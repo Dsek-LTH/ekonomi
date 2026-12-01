@@ -53,12 +53,12 @@ export function SectionBand({
   slotRef: (el: HTMLElement | null) => void;
 }) {
   // No shadow under it when the page scrolls: its own bottom rule is the divider, and it is
-  // pinned with the band, so the line stays put at any scroll.
+  // pinned with the band, so the line stays put at any scroll. Navigation, so never on paper.
   return (
     <div
       data-guide-edge="top"
       className={cn(
-        "sticky top-app-bar z-20 md:top-0 -ml-4 -mr-(--main-pr) mb-6 border-b border-border bg-background/90 pl-4 pr-(--main-pr) backdrop-blur-xl backdrop-saturate-150 md:-ml-6 md:pl-6",
+        "print:hidden sticky top-app-bar z-20 md:top-0 -ml-4 -mr-(--main-pr) mb-6 border-b border-border bg-background/90 pl-4 pr-(--main-pr) backdrop-blur-xl backdrop-saturate-150 md:-ml-6 md:pl-6",
         "-mt-6",
       )}
     >

@@ -47,10 +47,10 @@ export async function POST(req: Request) {
 
   // The needed size follows from the kind, which the schema cannot say: a spirit without bottle size
   // has meaningless levels, a can without volume drops out of the restaurangrapport's litres.
-  if (body.kind === "VOLUME" && !body.nominalMl) {
+  if (body.kind === "VOLUME" && !body.volumeMl) {
     return fail(422, "stock.calibrationNoVolume");
   }
-  if (body.kind === "UNIT" && !body.unitMl && traits.filesRestaurangrapport) {
+  if (body.kind === "UNIT" && !body.volumeMl && traits.filesRestaurangrapport) {
     return fail(422, "stock.sizeRequired");
   }
 
@@ -72,8 +72,7 @@ export async function POST(req: Request) {
         groupId: group,
         category: traits.filesRestaurangrapport ? (body.category ?? null) : null,
         abv: body.abv ?? null,
-        unitMl: body.unitMl ?? null,
-        nominalMl: body.nominalMl ?? null,
+        volumeMl: body.volumeMl ?? null,
         ean,
         costPriceOre: body.costPriceOre ?? null,
         shelfLifeMonths: body.shelfLifeMonths ?? null,

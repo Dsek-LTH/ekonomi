@@ -76,7 +76,6 @@
     "cloned": "Cost center cloned. Pick which cost center the copy is for.",
     "cloneFailed": "Could not clone the cost center",
     "unnamed": "Unnamed cost center",
-    "noResultUnit": "No result unit",
     "unlinked": "Not linked",
     "renameSheet": "Rename the cost center",
     "sheetNamePlaceholder": "Name of the cost center",
@@ -84,7 +83,6 @@
     "linkToAria": "Link to a cost center",
     "noFreeCostCenters": "No free cost centers",
     "clone": "Clone the cost center",
-    "sheetActions": "Actions",
     "copyContents": "Copy the contents",
     "selectRow": "Select the row",
     "selectAccount": "Select account {code}",
@@ -110,6 +108,7 @@
     "rangeCount": "{count} cells",
     "commentCell": "Comment on the cell",
     "cellComments": "Comments on the cell ({count})",
+    "sheetComments": "{count, plural, one {# comment} other {# comments}}",
     "commentsOn": "Comments on {where}",
     "closeComments": "Close comments",
     "replyPlaceholder": "Reply…",
@@ -127,7 +126,6 @@
     "totalIncome": "Total income",
     "totalCosts": "Total costs",
     "incompleteSum": "incomplete - a row could not be computed",
-    "view": "View",
     "detailBudget": "Detail budget",
     "changeName": "Rename the budget",
     "formulaBar": "Formula",
@@ -137,7 +135,11 @@
     "markedAccounts": "{count, plural, one {# account selected} other {# accounts selected}}",
     "heldAccounts": "{count, plural, one {# account} other {# accounts}}",
     "markedAccountRows": "{count, plural, =0 {Account without rows selected} one {Account with # row selected} other {Account with # rows selected}}",
-    "heldAccountRows": "{count, plural, =0 {Account without rows} one {Account with # row} other {Account with # rows}}"
+    "heldAccountRows": "{count, plural, =0 {Account without rows} one {Account with # row} other {Account with # rows}}",
+    "exportPdf": "Export as PDF",
+    "budgetActions": "Budget actions",
+    "changeCostCenter": "Change cost center",
+    "sheetActionsFor": "Actions for {name}"
   },
   "col": {
     "konto": "Account",
@@ -222,5 +224,24 @@
     "diffHintActuals": "The outcome minus the budget. Green is better than budgeted (more income or lower costs), red worse.",
     "diffHintBudget": "This budget minus the comparison. Green is better in this budget (more income or lower costs), red worse.",
     "ofBudget": "{label} (budget)"
+  },
+  "print": {
+    "budget": "Budget",
+    "status": "Status",
+    "adopted": "Adopted {date}",
+    "draft": "Draft",
+    "locked": "locked",
+    "comparison": "Compared with",
+    "costCenters": "Cost centers",
+    "printed": "Printed",
+    "costCenter": "Cost center",
+    "account": "Account",
+    "description": "Description",
+    "amount": "Amount",
+    "totalIncome": "Total income",
+    "totalCosts": "Total costs",
+    "noIncome": "No income",
+    "noCosts": "No costs",
+    "variables": "Variables"
   }
 }

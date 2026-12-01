@@ -1,14 +1,20 @@
 "use client";
 
-// A product's shelf drawn as bottles: a full one with its count for sealed, each opened bottle filled to its level.
-// A UNIT product is its count, nothing to draw.
+// A product's shelf drawn as bottles: one per rung that holds a bottle (a full one for sealed), filled to its level,
+// with how many stand there beneath it. A UNIT product is its count, nothing to draw.
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 import { LEVELS, bottlesAt, type OpenBottles } from "@/lib/stock/levels";
 import { cn } from "@/lib/ui/utils";
 
-/** Past this many open bottles the rest are a count, not more drawings. */
-const MAX_OPEN = 4;
+type Size = "sm" | "md" | "lg";
+/** The count's type at each size: a list row, a figure among figures (the product page), a headline. */
+const COUNT: Record<Size, string> = {
+  sm: "text-sm",
+  md: "text-xl font-semibold",
+  lg: "text-2xl font-semibold leading-none",
+};
+const BOTTLE: Record<Size, string> = { sm: "size-[18px]", md: "size-6", lg: "size-8" };
 
 export function BottleLevels({
   kind,
@@ -19,17 +25,17 @@ export function BottleLevels({
   kind: "UNIT" | "VOLUME";
   sealed: number;
   open: OpenBottles;
-  size?: "sm" | "lg";
+  size?: Size;
 }) {
   const t = useTranslations("stock");
-  const big = size === "lg";
 
   if (kind === "UNIT") {
     return (
       <span
         className={cn(
           "tabular-nums",
-          big ? "text-2xl font-semibold" : "",
+          // A row's count takes the row's own type.
+          size !== "sm" && COUNT[size],
           sealed === 0 && "text-muted",
         )}
       >
@@ -38,29 +44,41 @@ export function BottleLevels({
     );
   }
 
-  const levels = LEVELS.flatMap((l) => Array.from({ length: bottlesAt(open, l) }, () => l));
-  const shown = levels.slice(0, MAX_OPEN);
-  const more = levels.length - shown.length;
-  const label = t("holding.volume", { sealed, open: levels.length });
+  // A bottle per rung that holds one, sealed first and always there (faded at nought), with how many beneath.
+  const rungs = [
+    { level: 100, count: sealed },
+    ...LEVELS.filter((l) => bottlesAt(open, l) > 0).map((l) => ({
+      level: l,
+      count: bottlesAt(open, l),
+    })),
+  ];
+  const opened = rungs.slice(1).reduce((sum, r) => sum + r.count, 0);
+  const label = t("holding.volume", { sealed, open: opened });
 
   return (
-    <span role="img" aria-label={label} title={label} className="inline-flex items-center gap-1.5">
-      <span className={cn("inline-flex items-center gap-0.5", sealed === 0 && "opacity-40")}>
-        <Bottle level={100} big={big} />
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className={cn("inline-flex items-end", size === "sm" ? "gap-2" : "gap-4")}
+    >
+      {rungs.map(({ level, count }) => (
         <span
-          className={cn("tabular-nums", big ? "text-2xl font-semibold leading-none" : "text-sm")}
+          key={level}
+          className={cn(
+            "inline-flex flex-col items-center",
+            size === "sm" ? "gap-0.5" : "gap-1",
+            count === 0 && "opacity-40",
+          )}
         >
-          {sealed}
+          <Bottle level={level} size={size} />
+          <span
+            className={cn("leading-none tabular-nums", size === "sm" ? "text-xs" : COUNT[size])}
+          >
+            {count}
+          </span>
         </span>
-      </span>
-      {shown.length > 0 && (
-        <span className="inline-flex items-center gap-px border-l border-border pl-1.5">
-          {shown.map((l, i) => (
-            <Bottle key={i} level={l} big={big} />
-          ))}
-          {more > 0 && <span className="text-xs text-muted tabular-nums">+{more}</span>}
-        </span>
-      )}
+      ))}
     </span>
   );
 }
@@ -69,7 +87,7 @@ export function BottleLevels({
 const BODY =
   "M10.5 5.9l-2.6 2.6A2 2 0 0 0 7.3 9.9V20a1.5 1.5 0 0 0 1.5 1.5h6.4a1.5 1.5 0 0 0 1.5-1.5V9.9a2 2 0 0 0-.6-1.4l-2.6-2.6z";
 
-export function Bottle({ level, big = false }: { level: number; big?: boolean }) {
+export function Bottle({ level, size = "sm" }: { level: number; size?: Size }) {
   // The body's inside runs from y 5.9 to 20.7 and the level is measured over that, shoulder included.
   // The liquid continues under the stroke to 21.5, and the neck is never filled.
   const top = 5.9;
@@ -85,7 +103,7 @@ export function Bottle({ level, big = false }: { level: number; big?: boolean })
       strokeWidth="1.6"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={cn("shrink-0 text-muted", big ? "size-8" : "size-[18px]")}
+      className={cn("shrink-0 text-muted", BOTTLE[size])}
       aria-hidden
     >
       {fill > 0 && (

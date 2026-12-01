@@ -181,6 +181,29 @@ describe("joinSnapshots", () => {
     expect(lines[1].values).toEqual([undefined, 50]);
   });
 
+  it("puts the accounts in number order when the sides share none", () => {
+    const joined = joinSnapshots([
+      side("a", [
+        {
+          key: "SEX02",
+          name: "Sex",
+          resultUnit: null,
+          accounts: [account("3010", "INCOME", 1), account("5010", "COST", 1)],
+        },
+      ]),
+      side("b", [
+        {
+          key: "SEX02",
+          name: "Sex",
+          resultUnit: null,
+          accounts: [account("4010", "COST", 1), account("6010", "COST", 1)],
+        },
+      ]),
+    ]);
+    const codes = joined.sheets[0].accounts.map((a) => a.code);
+    expect(codes).toEqual(["3010", "4010", "5010", "6010"]);
+  });
+
   it("takes order and labels from the first side that mentions something", () => {
     const joined = joinSnapshots([
       side("a", [

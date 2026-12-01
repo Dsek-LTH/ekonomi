@@ -299,11 +299,14 @@ export function DateInput({
   id,
   min,
   max,
+  tight = false,
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "size" | "width"> & {
   size?: Size;
   /** A date's own width by default. */
   width?: FieldWidth;
+  /** Just the date and the icon, for two dates side by side in a narrow column: less padding, a smaller gap. */
+  tight?: boolean;
 }) {
   const t = useTranslations("common");
   const wiring = useFieldWiring(id);
@@ -323,14 +326,20 @@ export function DateInput({
   return (
     // relative for the hidden native control. The disabled look is spelled out because CONTROL's rules key off the inner input. min-w-fit keeps the box from clipping a whole date.
     <div
-      className={suffixBox(
-        size,
-        cn(
-          "relative min-w-fit",
-          FIELD_WIDTH[width],
-          disabled && "cursor-not-allowed bg-surface text-muted",
-          className,
-        ),
+      className={cn(
+        // Tight spells the box out rather than overriding suffixBox: cn joins classes, it does not
+        // resolve two paddings, so which one won would be down to stylesheet order.
+        tight
+          ? cn(
+              "focus-ring-within flex items-center gap-1",
+              CONTROL,
+              "field-ring h-10 rounded-control px-2 sm:h-8",
+            )
+          : suffixBox(size),
+        "relative min-w-fit",
+        FIELD_WIDTH[width],
+        disabled && "cursor-not-allowed bg-surface text-muted",
+        className,
       )}
     >
       <DateInputBase

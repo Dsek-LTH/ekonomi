@@ -123,6 +123,39 @@ describe("valueDelta", () => {
     expect(valueDelta({ qty: 10, valueOre: 100_000 }, { kind: "SPOILAGE", units: 0 })).toBe(0);
   });
 
+  it("takes a return to the seller off at the purchase price", () => {
+    // Ten bottles worth 1 000 kr, now priced 120 kr: two going back take 240 kr, not the 200 kr average.
+    expect(
+      valueDelta(
+        { qty: 10, valueOre: 100_000 },
+        { kind: "SUPPLIER_RETURN", units: -2, unitCostOre: 12_000 },
+      ),
+    ).toBe(-24_000);
+  });
+
+  it("never takes more on a return to the seller than the shelf holds", () => {
+    // The last bottles take what is left, whatever the price says.
+    expect(
+      valueDelta(
+        { qty: 10, valueOre: 100_000 },
+        { kind: "SUPPLIER_RETURN", units: -10, unitCostOre: 12_000 },
+      ),
+    ).toBe(-100_000);
+    // A price far above the average stops at the shelf's value.
+    expect(
+      valueDelta(
+        { qty: 10, valueOre: 10_000 },
+        { kind: "SUPPLIER_RETURN", units: -9, unitCostOre: 12_000 },
+      ),
+    ).toBe(-10_000);
+  });
+
+  it("takes an unpriced return to the seller off at the average", () => {
+    expect(valueDelta({ qty: 10, valueOre: 100_000 }, { kind: "SUPPLIER_RETURN", units: -2 })).toBe(
+      -20_000,
+    );
+  });
+
   it("prices stock arriving at the same average", () => {
     expect(valueDelta({ qty: 10, valueOre: 100_000 }, { kind: "RETURN", units: 2 })).toBe(20_000);
   });

@@ -41,8 +41,9 @@ const MAX_FRACTION = RECEIPT_MAX_FRACTION;
 /** The panel's width for CSS: a share of the frame it lies in, never under MIN_WIDTH. */
 const widthCss = (share: number) => `max(${MIN_WIDTH}px, ${(share * 100).toFixed(2)}%)`;
 
+// 32px, as the viewer's toolbar at the top right (receipt-viewer-impl.tsx), with the same edge and fill.
 const FLOATING_BTN =
-  "flex size-7 items-center justify-center rounded-control border border-border bg-background/90 text-foreground shadow-sm backdrop-blur transition-colors hover:bg-hover";
+  "flex size-8 items-center justify-center rounded-control border border-border bg-background/90 text-muted shadow-sm backdrop-blur transition-colors hover:bg-hover hover:text-foreground";
 
 export interface UploadCopy {
   lead?: string;
@@ -539,10 +540,8 @@ export function ReceiptPanelColumn() {
       }
     : {};
 
-  const controls = (
-    // Absolute, so the panel's own safe-area padding does not move it: it adds the
-    // inset itself below md, where the panel covers the screen.
-    <div className="absolute left-2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-20 flex items-center gap-1.5 md:top-2">
+  const buttons = (
+    <>
       {(!awaitingUpload || narrow) && (
         <PlainButton
           onClick={foldAway}
@@ -566,6 +565,14 @@ export function ReceiptPanelColumn() {
           {upload.uploading ? <Spinner size="sm" /> : <IconUpload className="size-4" />}
         </PlainButton>
       )}
+    </>
+  );
+
+  const controls = (
+    // Absolute, so the panel's own safe-area padding does not move it: it adds the
+    // inset itself below md, where the panel covers the screen.
+    <div className="absolute left-2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-20 flex items-center gap-1.5 md:top-2">
+      {buttons}
     </div>
   );
 
@@ -734,7 +741,7 @@ export function ReceiptPanelColumn() {
             "flex flex-col bg-background pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] md:pt-0 md:pb-0 print:hidden",
             "receipt-panel fixed inset-y-0 left-0 right-0 z-40",
             (entering || leavingNow) && "receipt-panel-moving",
-            "md:absolute md:left-auto md:z-20 md:w-[var(--receipt-w)] md:max-w-[70vw] md:border-l md:border-border",
+            "md:absolute md:left-auto md:z-20 md:w-[var(--receipt-w)] md:max-w-[70vw] md:border-l md:border-t md:border-border",
             leavingNow
               ? "pointer-events-none translate-y-full md:translate-x-full md:translate-y-0"
               : entering && "translate-y-full md:translate-x-full md:translate-y-0",

@@ -59,6 +59,11 @@ describe("classOf", () => {
     expect(classOf("ISSUE", "EXPENSED")).toBe("CONSUMPTION");
   });
 
+  it("books a return to the seller as a purchase undone", () => {
+    expect(classOf("SUPPLIER_RETURN", "CAPITALISED")).toBeNull();
+    expect(classOf("SUPPLIER_RETURN", "EXPENSED")).toBe("PURCHASE");
+  });
+
   it("leaves a spill at a night out, since the checkout already took it", () => {
     expect(classOf("WASTE", "CAPITALISED")).toBeNull();
   });

@@ -69,8 +69,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       id: true,
       kind: true,
       category: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       costPriceOre: true,
     },
   });
@@ -84,7 +83,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     entry.kind === "CHECKOUT" ||
     entry.kind === "WASTE" ||
     entry.kind === "SPOILAGE" ||
-    entry.kind === "ISSUE"
+    entry.kind === "ISSUE" ||
+    entry.kind === "SUPPLIER_RETURN"
       ? -1
       : 1;
   const open: OpenBottles = {};
@@ -149,8 +149,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
       id: true,
       kind: true,
       category: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       costPriceOre: true,
     },
   });

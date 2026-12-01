@@ -50,8 +50,7 @@ function findProduct(id: string) {
       id: true,
       kind: true,
       category: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       costPriceOre: true,
       shelfLifeMonths: true,
     },
@@ -222,9 +221,10 @@ export async function POST(req: Request) {
         LEVELS.map((l) => [l, Math.max(0, -(open[l] ?? 0))]).filter(([, n]) => (n as number) > 0),
       ) as OpenBottles,
     };
-    // A write-off is not a choice, so the ladder has no say. Everything else is picked, dregs first.
+    // A write-off is not a choice, so the ladder has no say, and the seller takes only sealed bottles back.
+    // Everything else is picked, dregs first.
     const bad =
-      body.kind === "SPOILAGE"
+      body.kind === "SPOILAGE" || body.kind === "SUPPLIER_RETURN"
         ? shortfall({ sealed: held.units, open: held.open }, pick)
         : pickFault({ sealed: held.units, open: held.open }, pick);
     if (bad) return fail(422, `stock.${bad}`);
@@ -241,8 +241,8 @@ export async function POST(req: Request) {
   const fault = entryFault(movement, product);
   if (fault) return fail(422, `stock.${fault}`);
 
-  // A purchase brings what was paid. Anything leaving costs the moving average now, never
-  // recomputed (lib/stock/value.ts).
+  // A purchase brings what was paid and a return to the seller takes it. Anything else leaving costs
+  // the moving average now, never recomputed (lib/stock/value.ts).
   const valueDeltaOre = valueDelta(
     { qty: costBasis({ units: held.units }), valueOre: held.valueOre },
     // The price now, which the row also captures.

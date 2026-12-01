@@ -11,10 +11,11 @@ import { IconCameraFlip } from "@/components/ui/icons";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
+import { validGtin } from "@/lib/stock/barcode";
 
 /** The slice of the API this uses. Not in lib.dom yet. */
 type Detector = {
-  detect: (source: CanvasImageSource) => Promise<{ rawValue: string }[]>;
+  detect: (source: CanvasImageSource) => Promise<{ rawValue: string; format?: string }[]>;
 };
 type DetectorCtor = new (opts?: { formats?: string[] }) => Detector;
 
@@ -24,6 +25,24 @@ type Choice =
 
 /** EAN-13 on a bottle, EAN-8 on something small, UPC on an import. */
 const FORMATS = ["ean_13", "ean_8", "upc_a", "upc_e"];
+
+/** How many reads must agree on a code before it counts: one frame's misread digit is the usual wrong scan. */
+const AGREE = 2;
+/** How far apart, in milliseconds, those reads may be. */
+const WINDOW_MS = 1000;
+
+/**
+ * The share of the picture's height that is read, around its middle, where the frame is drawn. Less to decode is
+ * faster (the WASM reader on a phone most of all), and a code elsewhere in view is not picked up by accident.
+ */
+const BAND = 0.5;
+
+/**
+ * Whether a read is a whole, correct code. UPC-E's check digit is worked out on the code it expands to, so it is not
+ * checked here and leans on the frames agreeing.
+ */
+const wellFormed = (code: string, format?: string): boolean =>
+  format === "upc_e" ? /^\d{8}$/.test(code) : validGtin(code);
 
 /** Something that can read a barcode. The fallback is imported only when the native detector is missing. */
 async function detectorFor(formats: string[]): Promise<Detector> {
@@ -82,10 +101,14 @@ export function BarcodeScanner({
         stream = await navigator.mediaDevices.getUserMedia({
           // `exact` on a flip, or the browser may treat it as a preference and return the camera already running.
           // The opening request is the exception, so a machine with no far side still gets a picture.
-          video:
-            choice.kind === "device"
+          // Full HD where the camera has it: at the default (often 640x480) a bottle's code is too few pixels to read.
+          video: {
+            ...(choice.kind === "device"
               ? { deviceId: { exact: choice.id } }
-              : { facingMode: choice.exact ? { exact: choice.side } : choice.side },
+              : { facingMode: choice.exact ? { exact: choice.side } : choice.side }),
+            width: { ideal: 1920 },
+            height: { ideal: 1080 },
+          },
         });
         if (done) return void stream.getTracks().forEach((track) => track.stop());
         const video = videoRef.current;
@@ -93,6 +116,10 @@ export function BarcodeScanner({
         video.srcObject = stream;
         await video.play();
         const track = stream.getVideoTracks()[0];
+        // Keep refocusing as the code comes closer. Not in every browser's types or cameras, so a refusal is ignored.
+        void track
+          ?.applyConstraints({ advanced: [{ focusMode: "continuous" } as MediaTrackConstraintSet] })
+          .catch(() => {});
         const settings = track?.getSettings();
         // The side this camera faces, read from the track rather than assumed from the request.
         const side =
@@ -136,13 +163,45 @@ export function BarcodeScanner({
       }
       if (done) return;
 
+      // The band around the middle is copied here each frame and read instead of the whole picture.
+      const canvas = document.createElement("canvas");
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      let last = "";
+      let seen = 0;
+      let lastAt = 0;
+
       const tick = async () => {
         if (done) return;
         const video = videoRef.current;
-        if (video && video.readyState >= 2) {
+        if (video && video.readyState >= 2 && video.videoWidth > 0) {
           try {
-            const [hit] = await detector.detect(video);
-            if (hit?.rawValue) {
+            let source: CanvasImageSource = video;
+            if (ctx) {
+              const w = video.videoWidth;
+              const h = Math.round(video.videoHeight * BAND);
+              const y = Math.round((video.videoHeight - h) / 2);
+              if (canvas.width !== w || canvas.height !== h) {
+                canvas.width = w;
+                canvas.height = h;
+              }
+              ctx.drawImage(video, 0, y, w, h, 0, 0, w, h);
+              source = canvas;
+            }
+            const hit = (await detector.detect(source)).find((r) =>
+              wellFormed(r.rawValue, r.format),
+            );
+            // Reads of one code within WINDOW_MS count together. A frame that reads nothing (blur, a hand
+            // moving) does not break the run, a different code does.
+            const now = performance.now();
+            if (hit) {
+              if (hit.rawValue === last && now - lastAt <= WINDOW_MS) seen += 1;
+              else {
+                last = hit.rawValue;
+                seen = 1;
+              }
+              lastAt = now;
+            }
+            if (hit && seen >= AGREE) {
               stop();
               onCode(hit.rawValue);
               return;
@@ -151,7 +210,7 @@ export function BarcodeScanner({
             // A frame that will not decode is the normal case, not an error.
           }
         }
-        frame = requestAnimationFrame(tick);
+        if (!done) frame = requestAnimationFrame(tick);
       };
       frame = requestAnimationFrame(tick);
     })();

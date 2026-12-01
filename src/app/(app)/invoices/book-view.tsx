@@ -592,7 +592,7 @@ export function BookPanel({
         </div>
       </Card>
 
-      <Card>
+      <Card className="overflow-hidden">
         <VoucherEditor
           rows={rows}
           onChange={setRows}

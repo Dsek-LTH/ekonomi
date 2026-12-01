@@ -75,6 +75,10 @@ export function PeriodDate({
   return (
     <DateInput
       size="sm"
+      // Two of these share a row in a 20rem column (PeriodRow): the field sets the width, and the
+      // box is just the date and the icon, or the pair runs over.
+      width="full"
+      tight
       value={draft}
       aria-label={ariaLabel}
       onChange={(e) => {

@@ -170,7 +170,8 @@ export function useRangeSelect({
     // Selecting, not writing: no text selection inside the input, so the drag selects cells.
     // The press then focuses the cell itself, as the browser would have.
     e.preventDefault();
-    hit.td.querySelector<HTMLInputElement>("input[data-cell]")?.focus({ preventScroll: true });
+    // A read-only sheet's cells are [data-cell] too, not inputs (use-budget-cells.tsx).
+    hit.td.querySelector<HTMLElement>("[data-cell]")?.focus({ preventScroll: true });
     setRange({ a: hit.cell, b: hit.cell });
     dragging.current = true;
     pointer.current = { x: e.clientX, y: e.clientY };
@@ -227,8 +228,8 @@ export function useRangeSelect({
 
   /** Focus a row's first cell without its focus starting a new block (`onFocus`). */
   function focusQuietly(line: string) {
-    const input = sheetRef.current?.querySelector<HTMLInputElement>(
-      `tr[data-line="${CSS.escape(line)}"] input[data-cell]`,
+    const input = sheetRef.current?.querySelector<HTMLElement>(
+      `tr[data-line="${CSS.escape(line)}"] [data-cell]`,
     );
     dragging.current = true;
     input?.focus({ preventScroll: true });

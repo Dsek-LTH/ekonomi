@@ -1,4 +1,5 @@
 import type { Locale } from "@/i18n/request";
+import { foldForSearch } from "@/lib/domain/search";
 
 // The FAQ text lives in messages/<locale>/faq-content/<category>.json, not the main catalogue, which is serialised into every page.
 // The page's chrome stays in messages/<locale>/faq.json. One file per category; CATEGORIES fixes the file list and order.
@@ -79,7 +80,7 @@ function blockText(block: FaqBlock): string[] {
   }
 }
 
-/** One lowercased haystack per question. Searches the answers too, not just the questions. */
+/** One folded haystack per question (lowercase, no accents). Searches the answers too, not just the questions. */
 export function searchText(item: FaqItem): string {
-  return [item.q, ...item.a.flatMap(blockText)].join(" ").toLowerCase();
+  return foldForSearch([item.q, ...item.a.flatMap(blockText)].join(" "));
 }

@@ -58,8 +58,7 @@ export async function issueBatch(
       name: true,
       kind: true,
       category: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       costPriceOre: true,
     },
   });

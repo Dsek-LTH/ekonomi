@@ -4,6 +4,7 @@ import "server-only";
 import { oreToSEK } from "@/lib/domain/money";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/server/db";
+import { idsMatching } from "@/lib/server/search";
 import type { IncomeReportStatus, IncomeSource } from "@/lib/domain/types";
 import { isoDay } from "@/lib/domain/date";
 import { isLegacyReport } from "@/lib/income/legacy";
@@ -272,7 +273,7 @@ const INCOME_ORDER: Record<string, (d: SortDir) => Prisma.IncomeReportOrderByWit
   };
 const INCOME_DEFAULT_ORDER = INCOME_ORDER.date("desc");
 
-function incomeListWhere(q: ListQuery): Prisma.IncomeReportWhereInput[] {
+async function incomeListWhere(q: ListQuery): Promise<Prisma.IncomeReportWhereInput[]> {
   const and: Prisma.IncomeReportWhereInput[] = [];
   const status = INCOME_TAB_STATUS[q.tab];
   if (status) and.push({ status });
@@ -282,7 +283,12 @@ function incomeListWhere(q: ListQuery): Prisma.IncomeReportWhereInput[] {
   // lines, an old one on the report itself.
   if (q.q) {
     const has = { contains: q.q, mode: "insensitive" as const };
-    const unit = { OR: [{ name: has }, { income: { properName: has } }] };
+    const unit = {
+      OR: [
+        { id: { in: await idsMatching("ResultUnit", ["name"], q.q) } },
+        { income: { id: { in: await idsMatching("ResultUnitIncome", ["properName"], q.q) } } },
+      ],
+    };
     and.push({
       OR: [
         { resultUnit: unit },
@@ -304,7 +310,7 @@ export async function getIncomePage(
   const where: Prisma.IncomeReportWhereInput = {
     AND: [
       { source: { in: sourcesOf(slug) } },
-      ...incomeListWhere(q),
+      ...(await incomeListWhere(q)),
       ...(during ? [{ date: during }] : []),
     ],
   };

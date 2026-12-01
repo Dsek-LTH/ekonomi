@@ -34,7 +34,6 @@
     "stocktake": "Stocktake",
     "faq": "FAQ",
     "profile": "My profile",
-    "members": "Members",
     "settings": "Settings",
     "cards": "Guild cards",
     "costCenters": "Cost centers",
@@ -52,6 +51,7 @@
     "boardPrices": "Board prices",
     "boardHistory": "My withdrawals",
     "boardInvoices": "Invoicing",
-    "expenseSettings": "Booking & mileage"
+    "expenseSettings": "Booking & mileage",
+    "leaderboard": "Leaderboard"
   }
 }

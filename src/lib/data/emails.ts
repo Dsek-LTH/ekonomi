@@ -2,6 +2,7 @@ import "server-only";
 
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/server/db";
+import { idsMatching } from "@/lib/server/search";
 import { mailEnabled } from "@/lib/server/mail";
 import { MAX_ATTEMPTS } from "@/lib/server/notify";
 import { LOGO_CID } from "@/lib/email/types";
@@ -102,9 +103,8 @@ export async function getEmailLog(opts: {
   if (opts.q) {
     and.push({
       OR: [
-        { subject: { contains: opts.q, mode: "insensitive" } },
-        { recipient: { name: { contains: opts.q, mode: "insensitive" } } },
-        { recipient: { email: { contains: opts.q, mode: "insensitive" } } },
+        { id: { in: await idsMatching("OutboundEmail", ["subject"], opts.q) } },
+        { recipientId: { in: await idsMatching("User", ["name", "email"], opts.q) } },
       ],
     });
   }

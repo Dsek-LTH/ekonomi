@@ -17,6 +17,7 @@ import { formatSEK } from "@/lib/ui/format";
 import type { MatchCandidate } from "@/lib/domain/matching";
 import type { BankTransaction } from "@/lib/domain/types";
 import { cn } from "@/lib/ui/utils";
+import { foldForSearch } from "@/lib/domain/search";
 
 type Candidate = MatchCandidate<BankTransaction>;
 
@@ -59,13 +60,13 @@ export function TransactionPicker({
   const nearMisses = candidates.filter((c) => c.fixable);
   const rest = candidates.filter((c) => !c.selectable && !c.fixable);
 
-  const q = query.trim().toLowerCase();
+  const q = foldForSearch(query.trim());
   const searched = useMemo(
     () =>
       q
         ? candidates.filter(
             (c) =>
-              c.txn.description.toLowerCase().includes(q) ||
+              foldForSearch(c.txn.description).includes(q) ||
               formatSEK(Math.abs(c.txn.amount)).includes(q) ||
               String(Math.abs(c.txn.amount)).includes(q),
           )

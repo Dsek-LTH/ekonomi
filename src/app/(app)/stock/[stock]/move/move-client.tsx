@@ -22,6 +22,7 @@ import { DateInput, Field } from "@/components/ui/field";
 import type { CreateStockMove } from "@/lib/api/schemas/stock";
 import type { MoveBatchDto, MoveProductDto, StockPlaceDto } from "@/lib/data/stock";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
+import { foldForSearch } from "@/lib/domain/search";
 
 /** Storage, called Mauer, in the pickers. Not a place: it is what the log's sum is, and nobody holds it. */
 const STORAGE = "storage";
@@ -115,10 +116,10 @@ export default function MoveClient({
   const totalUnits = lines.reduce((sum, l) => sum + l.units, 0);
 
   // From a place, only what it has to give back is listed.
-  const q = query.trim().toLowerCase();
+  const q = foldForSearch(query.trim());
   const offered = from === STORAGE ? products : products.filter((p) => maxOf(p) > 0);
   const shown = q
-    ? offered.filter((p) => p.name.toLowerCase().includes(q) || p.ean?.includes(q))
+    ? offered.filter((p) => foldForSearch(p.name).includes(q) || p.ean?.includes(q))
     : offered;
 
   // A scanned can goes up by one, like a tap on the stepper.

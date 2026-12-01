@@ -8,8 +8,8 @@ import {
   type TagSubject,
 } from "./event";
 
-const cans: TagSubject = { kind: "UNIT", unitMl: 330 };
-const vodka: TagSubject = { kind: "VOLUME", nominalMl: 700 };
+const cans: TagSubject = { kind: "UNIT", volumeMl: 330 };
+const vodka: TagSubject = { kind: "VOLUME", volumeMl: 700 };
 
 const move = (m: Partial<TagMovement>): TagMovement => ({
   kind: "CHECKOUT",

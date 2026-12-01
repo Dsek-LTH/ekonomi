@@ -34,6 +34,7 @@ import type {
 } from "@/lib/fortnox/sync";
 import type { FortnoxSyncStatus } from "@/lib/data/fortnox";
 import type { AccountRecord, BookkeepingSettings, FortnoxStatus } from "@/lib/domain/types";
+import { foldForSearch } from "@/lib/domain/search";
 
 interface LedgerYear {
   id: number;
@@ -75,9 +76,9 @@ export function FortnoxClient({
 
   const connected = fortnox.connected;
 
-  const q = accountQuery.trim().toLowerCase();
+  const q = foldForSearch(accountQuery.trim());
   const visibleAccounts = q
-    ? accounts.filter((a) => a.number.includes(q) || a.name.toLowerCase().includes(q))
+    ? accounts.filter((a) => a.number.includes(q) || foldForSearch(a.name).includes(q))
     : accounts;
 
   const lastAccountSync = accounts.reduce<string | null>(

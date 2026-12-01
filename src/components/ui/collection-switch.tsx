@@ -1,18 +1,17 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import Link from "next/link";
 
 import { cn } from "@/lib/ui/utils";
+import { useSlidingPill } from "@/lib/ui/use-sliding-pill";
 import { PlainButton } from "./button";
-
-// Measures before paint so the pill is in place on first frame. useLayoutEffect is a warned no-op on the server.
-const useMeasureEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
 
 export interface CollectionOption {
   value: string;
   label: string;
   count?: number;
+  /** Drawn before the label. Optional: most switches are words alone. */
+  icon?: (props: { className?: string }) => React.ReactNode;
 }
 
 export type Collections = {
@@ -35,44 +34,11 @@ const PILL = "rounded-mark bg-action-from/25";
 const Count = ({ count }: { count?: number }) =>
   count ? <span className="ml-1.5 tabular-nums opacity-70">{count}</span> : null;
 
-/** Where the active option is in the track's coordinates. `animate` is off for the first placement, so the pill does not slide in from the corner. */
-type Placement = { x: number; y: number; w: number; h: number; animate: boolean };
-
 export function CollectionSwitch({ label, value, options, href, onChange }: Collections) {
-  const itemRefs = useRef<(HTMLElement | null)[]>([]);
-  const [placement, setPlacement] = useState<Placement | null>(null);
-
   const activeIndex = options.findIndex((o) => o.value === value);
   // Watches labels and counts, not `options` (a fresh array every render).
   const shape = options.map((o) => `${o.value}:${o.label}:${o.count ?? ""}`).join("|");
-
-  useMeasureEffect(() => {
-    const el = itemRefs.current[activeIndex];
-    if (!el) {
-      setPlacement(null);
-      return;
-    }
-    // Measured from the track's padding edge (minus clientLeft), with bounding rects: offsetLeft/offsetWidth round to whole pixels.
-    const measure = () => {
-      const track = el.parentElement;
-      if (!track) return;
-      const r = el.getBoundingClientRect();
-      const t = track.getBoundingClientRect();
-      setPlacement((prev) => ({
-        x: r.left - t.left - track.clientLeft,
-        y: r.top - t.top - track.clientTop,
-        w: r.width,
-        h: r.height,
-        animate: prev !== null,
-      }));
-    };
-    measure();
-    // Widths change without a re-render (webfont landing, a count going 9 to 10 to the left), so the track is observed too.
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    if (el.parentElement) ro.observe(el.parentElement);
-    return () => ro.disconnect();
-  }, [activeIndex, shape]);
+  const { placement, collect, pillStyle, pillClass } = useSlidingPill(activeIndex, shape);
 
   const item = (active: boolean) =>
     cn(
@@ -87,31 +53,7 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
         : "text-muted hover:text-foreground",
     );
 
-  const pill = (
-    <span
-      aria-hidden
-      style={
-        placement
-          ? {
-              transform: `translate3d(${placement.x}px, ${placement.y}px, 0)`,
-              width: placement.w,
-              height: placement.h,
-            }
-          : undefined
-      }
-      className={cn(
-        "pointer-events-none absolute left-0 top-0",
-        PILL,
-        !placement && "opacity-0",
-        // `transform` and `width` together: options differ in width. Reduced motion is handled by globals.css.
-        placement?.animate && "transition-[transform,width] duration-200 ease-out",
-      )}
-    />
-  );
-
-  const collect = (i: number) => (el: HTMLElement | null) => {
-    itemRefs.current[i] = el;
-  };
+  const pill = <span aria-hidden style={pillStyle} className={cn(pillClass, PILL)} />;
 
   // Real hrefs, so links can be opened in a new tab and prefetched.
   if (href) {
@@ -127,6 +69,7 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
             data-tour={`scope:${o.value}`}
             className={item(o.value === value)}
           >
+            {o.icon && <o.icon className="mr-1.5 size-4 shrink-0" />}
             {o.label}
             <Count count={o.count} />
           </Link>
@@ -149,6 +92,7 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
           data-tour={`scope:${o.value}`}
           className={item(o.value === value)}
         >
+          {o.icon && <o.icon className="mr-1.5 size-4 shrink-0" />}
           {o.label}
           <Count count={o.count} />
         </PlainButton>

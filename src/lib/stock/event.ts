@@ -22,14 +22,13 @@ export interface TagMovement {
 export interface TagSubject {
   kind: StockKind;
   /** Millilitres in one whole unit: a bottle or a can. */
-  unitMl?: number | null;
-  nominalMl?: number | null;
+  volumeMl?: number | null;
 }
 
 /** What one whole thing at this rung holds, in the product's own unit. Shared with cells.ts so both round the same way. */
 function levelVolume(product: TagSubject, level: number): number {
   if (product.kind !== "VOLUME") return 1;
-  const whole = product.nominalMl ?? 0;
+  const whole = product.volumeMl ?? 0;
   if (level === 0) return whole;
   return isLevel(level) ? Math.round((whole * level) / 100) : 0;
 }
@@ -72,6 +71,20 @@ export function tagTotals(product: TagSubject, movements: readonly TagMovement[]
     else if (m.kind === "WASTE") spilled += spillVolume(product, m);
   }
   return { out, back, spilled, sold: Math.max(0, out - back - spilled) };
+}
+
+/**
+ * What a sold quantity cost, in öre, at a per-unit cost (the moving average, lib/data/stock.ts `unitCosts`). A
+ * spirit's sale is millilitres and its cost is per bottle. The event list and the event's sheet both use it, so the
+ * two show the same figure.
+ */
+export function soldValue(
+  product: { kind: StockKind; volumeMl?: number | null },
+  sold: number,
+  perUnitOre: number,
+): number {
+  const whole = product.kind === "VOLUME" ? (product.volumeMl ?? 0) : 1;
+  return whole > 0 ? Math.round((sold / whole) * perUnitOre) : 0;
 }
 
 /** What went out and is not yet returned or spilled: the ceiling on a return and on a spill. */

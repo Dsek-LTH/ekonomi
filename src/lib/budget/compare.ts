@@ -149,7 +149,10 @@ export interface Joined {
   vars: { name: string; values: (number | undefined)[] }[];
 }
 
-/** Full outer join of any number of sides. Order and labels follow the first side that has them. */
+/**
+ * Full outer join of any number of sides. Labels, and the order of sheets and rows, follow the first side that has
+ * them. Accounts are in number order, as on the budget sheet, so one side's accounts do not trail after the other's.
+ */
 export function joinSnapshots(snapshots: Snapshot[]): Joined {
   const n = snapshots.length;
   const blank = <T>() => Array.from({ length: n }, () => undefined as T | undefined);
@@ -224,6 +227,10 @@ export function joinSnapshots(snapshots: Snapshot[]): Joined {
       row.values[i] = value;
     }
   });
+
+  for (const js of sheets.values()) {
+    js.accounts.sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }));
+  }
 
   return { sheets: [...sheets.values()], vars: [...vars.values()] };
 }

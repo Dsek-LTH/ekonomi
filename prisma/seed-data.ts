@@ -813,7 +813,7 @@ export interface SeedStockProduct {
   kind: "UNIT" | "VOLUME";
   category: "OL" | "OVRIG_JASTDRYCK" | "VIN" | "SPRITDRYCK";
   abv: number;
-  /** A can's or bottle's millilitres: `unitMl` for a UNIT, `nominalMl` for a VOLUME. */
+  /** A can's or bottle's millilitres (`volumeMl`). */
   ml: number;
   costPriceOre: number;
   tags?: string[];

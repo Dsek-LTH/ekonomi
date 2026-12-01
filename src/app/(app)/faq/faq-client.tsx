@@ -14,6 +14,7 @@ import { ButtonLink, PlainButton } from "@/components/ui/button";
 import { IconChevronDown, IconReceipt } from "@/components/ui/icons";
 import { cn } from "@/lib/ui/utils";
 import { searchText, type FaqBlock, type FaqItem, type FaqSection } from "./faq-content";
+import { foldForSearch } from "@/lib/domain/search";
 
 const ALL = "all";
 
@@ -40,7 +41,7 @@ export function FaqClient({ sections }: { sections: FaqSection[] }) {
 
   // Every term has to hit, in any order. `null` means not searching, which differs from matched everything.
   const matches = useMemo(() => {
-    const terms = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const terms = foldForSearch(query.trim()).split(/\s+/).filter(Boolean);
     if (terms.length === 0) return null;
     return new Set(
       index.filter(([, text]) => terms.every((term) => text.includes(term))).map(([id]) => id),

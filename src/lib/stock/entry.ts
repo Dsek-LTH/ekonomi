@@ -10,6 +10,7 @@ type EntryFault =
   | "purchaseNotPositive"
   | "removalNotNegative"
   | "purchaseArrivesSealed"
+  | "supplierReturnSealed"
   | "nothingSpilled"
   | "spillMovesNoStock"
   | "volumeOnUnitProduct"
@@ -31,7 +32,13 @@ export interface ProposedEntry {
 // Kinds whose sign is fixed. COUNT and CORRECTION can go either way, and WASTE moves no stock.
 // SPOILAGE is a removal because a bottle broken in the cellar never left the shelf.
 const ADDS: readonly StockEntryKind[] = ["PURCHASE", "RETURN"];
-const REMOVES: readonly StockEntryKind[] = ["CHECKOUT", "SPOILAGE", "ISSUE", "WITHDRAWAL"];
+const REMOVES: readonly StockEntryKind[] = [
+  "CHECKOUT",
+  "SPOILAGE",
+  "ISSUE",
+  "WITHDRAWAL",
+  "SUPPLIER_RETURN",
+];
 
 export function entryFault(entry: ProposedEntry, product: { kind: StockKind }): EntryFault | null {
   const { kind, units, open } = entry;
@@ -62,6 +69,8 @@ export function entryFault(entry: ProposedEntry, product: { kind: StockKind }): 
 
   // Everything bought arrives sealed.
   if (kind === "PURCHASE" && movedLevels) return "purchaseArrivesSealed";
+  // The seller takes back only what it sold: sealed.
+  if (kind === "SUPPLIER_RETURN" && movedLevels) return "supplierReturnSealed";
 
   if (kind === "CORRECTION" && !entry.correctsId) return "correctionNeedsTarget";
 

@@ -258,6 +258,11 @@ enum StockEntryKind {
   /// end (see BoardWithdrawal). It leaves the stock at cost like any removal,
   /// and is its own kind because the books charge it somewhere else.
   WITHDRAWAL
+  /// Sealed bottles sent back to the seller (Systembolaget) for a refund. A
+  /// purchase undone: it leaves at the purchase price rather than the moving
+  /// average, is booked as a purchase, and comes off the restaurangrapport's
+  /// "inköpt volym". Never an opened bottle, since nobody takes one back.
+  SUPPLIER_RETURN
 }
 
 /// A thing a stock holds.
@@ -303,13 +308,14 @@ model StockProduct {
   /// it afterwards.
   abv Decimal? @db.Decimal(5, 2)
 
-  /// UNIT: what one unit holds, in millilitres. 330 for a can. This is what
-  /// turns a count of cans into the litres the report asks for.
-  unitMl Int?
-
-  /// VOLUME: the bottle as sold, in millilitres, so 700. What a sealed bottle
-  /// holds, and the whole an open one's level is a fraction of.
-  nominalMl Int?
+  /// What one can or one sealed bottle holds, in millilitres: 330, 700. This
+  /// is what turns a count into the litres the report asks for, and for a
+  /// VOLUME product it is the whole an open bottle's level is a fraction of.
+  ///
+  /// One column for both kinds. There were two (unitMl and nominalMl) from when
+  /// bottles were weighed and the bottle size was one of three calibration
+  /// figures; with the scale gone they meant the same thing.
+  volumeMl Int?
 
   /// What one whole unit costs to buy, in öre: a sealed bottle, a can.
   ///

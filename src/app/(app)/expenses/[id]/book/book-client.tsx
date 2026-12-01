@@ -466,7 +466,7 @@ export default function BookExpenseClient({
             )}
           </Card>
 
-          <Card>
+          <Card className="overflow-hidden">
             <VoucherEditor
               rows={rows}
               onChange={setRows}

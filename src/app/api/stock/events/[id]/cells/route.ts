@@ -44,8 +44,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       id: true,
       kind: true,
       category: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       costPriceOre: true,
     },
   });

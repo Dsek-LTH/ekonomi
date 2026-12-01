@@ -155,4 +155,17 @@ describe("entryFault, on a cellar write-off", () => {
       "volumeOnUnitProduct",
     );
   });
+
+  it("passes sealed stock going back to the seller", () => {
+    expect(entryFault(entry({ kind: "SUPPLIER_RETURN", units: -6 }), VOLUME)).toBeNull();
+  });
+
+  it("refuses a return to the seller that adds stock or moves open bottles", () => {
+    expect(entryFault(entry({ kind: "SUPPLIER_RETURN", units: 6 }), UNIT)).toBe(
+      "removalNotNegative",
+    );
+    expect(entryFault(entry({ kind: "SUPPLIER_RETURN", units: 0, open: { 40: -1 } }), VOLUME)).toBe(
+      "supplierReturnSealed",
+    );
+  });
 });

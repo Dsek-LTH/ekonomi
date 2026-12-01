@@ -92,8 +92,7 @@ export async function moveBatch(
       name: true,
       kind: true,
       category: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       costPriceOre: true,
     },
   });
@@ -214,7 +213,7 @@ export async function removeMoveBatch(
 
   const products = await tx.stockProduct.findMany({
     where: { id: { in: productIds } },
-    select: { id: true, kind: true, category: true, unitMl: true, nominalMl: true },
+    select: { id: true, kind: true, category: true, volumeMl: true },
   });
   await assertAllPossible(tx, products);
 

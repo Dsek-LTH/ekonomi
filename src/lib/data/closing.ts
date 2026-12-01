@@ -27,6 +27,7 @@ import { pageBounds, type ListQuery, type RowPage } from "@/lib/data/list-query"
 import { prisma } from "@/lib/server/db";
 import { bookedByOf } from "@/lib/server/review";
 import { isoDay } from "@/lib/domain/date";
+import { foldForSearch } from "@/lib/domain/search";
 
 export interface ClosingYear {
   /** Fortnox's financial-year id, which is what the URL carries. */
@@ -334,14 +335,14 @@ function reviewPick(s: ReviewState): ReviewPick {
 }
 
 function matchesSearch(v: ClosingVoucher, q: string): boolean {
-  const needle = q.toLowerCase();
+  const needle = foldForSearch(q);
   const e = v.evidence;
   const haystack = [
     v.key,
     v.description,
     e.kind === "expense" ? `${e.reference ?? ""} ${e.title}` : "",
   ];
-  return haystack.some((s) => s.toLowerCase().includes(needle));
+  return haystack.some((s) => foldForSearch(s).includes(needle));
 }
 
 // By series then number ("A-2" before "A-10"), the ledger's order.

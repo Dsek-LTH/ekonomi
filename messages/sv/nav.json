@@ -16,7 +16,6 @@
   "users": "Användare",
   "faq": "Frågor & svar",
   "profile": "Min profil",
-  "members": "Medlemmar",
   "brandTagline": "Ekonomi",
   "toDsek": "Till dsek.se",
   "doneMenu": "Klar",
@@ -58,5 +57,7 @@
   "boardInvoices": "Fakturering",
   "boardPrices": "Priser",
   "stockBookkeeping": "Bokföring",
-  "expenseSettings": "Bokföring & milersättning"
+  "expenseSettings": "Bokföring & milersättning",
+  "todo": "Att göra",
+  "leaderboard": "Topplista"
 }

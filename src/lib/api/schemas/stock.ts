@@ -24,6 +24,7 @@ const StockEntryKind = z.enum([
   "ISSUE",
   "COUNT",
   "CORRECTION",
+  "SUPPLIER_RETURN",
 ]);
 
 /** Which stock a request is about. Checked against the fixed set by the gate (lib/api/stock-gate.ts). */
@@ -72,8 +73,7 @@ export const CreateStockProduct = z.object({
   // Required in a stock that files the restaurangrapport, which the route checks.
   category: DrinkCategory.optional(),
   abv: Abv.optional(),
-  unitMl: z.int().positive().nullish(),
-  nominalMl: z.int().positive().nullish(),
+  volumeMl: z.int().positive().nullish(),
   costPriceOre: Ore.min(0),
   /** Months the product keeps from delivery. Nullable so clearing is expressible; capped at twenty years. */
   shelfLifeMonths: z.int().positive().max(240).nullish(),

@@ -1,23 +1,14 @@
-import { getTranslations } from "next-intl/server";
-import { requirePage } from "@/lib/server/current-user";
-import { canViewMemberScores } from "@/lib/domain/permissions";
-import { getMemberScoreRow, getMemberScores } from "@/lib/data/member-score";
-import { MembersClient } from "./members-client";
-import { titled } from "@/lib/server/page-title";
+import { redirect } from "next/navigation";
 
-export const generateMetadata = titled("members");
-
-// The profile's Medlemmar tab: every member's redovisningsbetyg, for MEMBER_SCORE_VIEW. `?id=` opens one breakdown.
+// Medlemmar moved to Översikt's Topplista, where the holders of MEMBER_SCORE_VIEW switch to every member. An old link
+// lands on the same list, or on the same member's breakdown.
 export default async function ProfileMembersPage({
   searchParams,
 }: {
   searchParams: Promise<{ id?: string }>;
 }) {
-  await requirePage(canViewMemberScores);
   const { id } = await searchParams;
-  const t = await getTranslations("nav");
-  const rows = await getMemberScores();
-  // Somebody with nothing in the year is not listed, but a link may name them.
-  const selected = id ? (rows.find((r) => r.userId === id) ?? (await getMemberScoreRow(id))) : null;
-  return <MembersClient title={t("members")} rows={rows} selected={selected} />;
+  redirect(
+    id ? `/dashboard/leaderboard?id=${encodeURIComponent(id)}` : "/dashboard/leaderboard?view=all",
+  );
 }

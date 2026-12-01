@@ -12,10 +12,14 @@ import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
-import { Menu, MenuItem } from "@/components/ui/menu";
-import { IconDots, IconPencil, IconTrash } from "@/components/ui/icons";
-import { PurchaseDialog, SpoilageDialog, StocktakeDialog } from "../product-actions";
-import { BottleLevels } from "@/components/stock/bottle-levels";
+import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
+import { IconDots, IconMinus, IconPencil, IconTrash, IconUndo } from "@/components/ui/icons";
+import {
+  PurchaseDialog,
+  SpoilageDialog,
+  StocktakeDialog,
+  SupplierReturnDialog,
+} from "../product-actions";
 import { isInternalCode, validGtin } from "@/lib/stock/barcode";
 import { Issue, Notice } from "@/components/ui/notice";
 import { CategoryMark } from "@/components/stock/category-mark";
@@ -25,12 +29,14 @@ import type { CellarRowDto, ProductEventDto, StockLevelDto } from "@/lib/data/st
 import { isDue, type Check } from "@/lib/stock/expiry";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { ChangeFeed } from "@/components/stock/change-feed";
+import { BottleLevels } from "@/components/stock/bottle-levels";
 import { ClientDataTable } from "@/components/ui/client-data-table";
+import { FilterTabs } from "@/components/ui/filter-tabs";
 import type { Column } from "@/components/ui/data-table";
 import { Tag } from "@/components/ui/status-pill";
 import { useTableControls } from "@/lib/data/use-list-query";
 import { EntryDialog } from "../entry-dialog";
-import { LEVELS, bottlesAt, levelSummary } from "@/lib/stock/levels";
+import { levelSummary } from "@/lib/stock/levels";
 import { alcoholPerKrona } from "@/lib/stock/onhand";
 import { cn } from "@/lib/ui/utils";
 import {
@@ -77,6 +83,7 @@ export default function StockProductClient({
   const [buyingUnits, setBuyingUnits] = useState<number | undefined>(undefined);
   const [counting, setCounting] = useState(false);
   const [spoiling, setSpoiling] = useState(false);
+  const [returning, setReturning] = useState(false);
   /** Which delivery is being ticked off, so only its own button spins. */
   const [checking, setChecking] = useState<string | null>(null);
   const [fixing, setFixing] = useState<CellarRowDto | null>(null);
@@ -144,10 +151,19 @@ export default function StockProductClient({
     goUp(href());
   }
 
-  const isVolume = product.kind === "VOLUME";
+  // The history opens on what happened last: a night (newest first, ProductEventDto) or a delivery or count.
+  const lastNight = events[0]?.date ?? "";
+  // The day each row happened, as its Datum column shows it: a correction has only when it was written.
+  const lastCellar = cellar.reduce((max, r) => {
+    const day = r.occurredAt ?? r.at.slice(0, 10);
+    return day > max ? day : max;
+  }, "");
+  const [historyTab, setHistoryTab] = useState<"events" | "cellar">(
+    traits.usesEvents && lastNight > lastCellar ? "events" : "cellar",
+  );
   const { onHand } = product;
-  /** What one whole thing holds: a bottle's nominal size, or a can's. */
-  const size = isVolume ? product.nominalMl : product.unitMl;
+  /** What one whole thing holds: a bottle or a can. */
+  const size = product.volumeMl;
 
   return (
     <PageShell
@@ -160,6 +176,46 @@ export default function StockProductClient({
       }
       back={href()}
       width="content"
+      // Everything done to the product, in one place: the movements first (the common two as
+      // buttons), then the record itself. The cards below only show.
+      aside={
+        canManage ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button size="sm" onClick={() => setBuying(true)}>
+              {t("products.purchase")}
+            </Button>
+            <Button size="sm" variant="secondary" onClick={() => setCounting(true)}>
+              {t("products.stocktake")}
+            </Button>
+            <Menu
+              label={t("products.actions", { name: product.name })}
+              iconOnly
+              variant="ghost"
+              size="sm"
+              icon={<IconDots className="size-4" />}
+            >
+              {/* Beside the stocktake: a broken bottle recorded as a count difference cannot be explained later. */}
+              <MenuItem onClick={() => setSpoiling(true)}>
+                <IconMinus className="size-4 shrink-0 text-muted" />
+                {t("products.spoilage")}
+              </MenuItem>
+              <MenuItem onClick={() => setReturning(true)}>
+                <IconUndo className="size-4 shrink-0 text-muted" />
+                {t("products.supplierReturn")}
+              </MenuItem>
+              <MenuSeparator />
+              <MenuItem onClick={() => setEditing(true)}>
+                <IconPencil className="size-4 shrink-0 text-muted" />
+                {t("products.edit")}
+              </MenuItem>
+              <MenuItem onClick={remove} className="text-danger hover:bg-danger-soft">
+                <IconTrash className="size-4 shrink-0" />
+                {t("products.remove")}
+              </MenuItem>
+            </Menu>
+          </div>
+        ) : undefined
+      }
     >
       {expiryUnset && (
         <Notice>
@@ -171,55 +227,32 @@ export default function StockProductClient({
           )}
         </Notice>
       )}
-      {/* Two columns from lg. `grid-cols-[minmax(0,1fr)]`, not a bare `grid`: an implicit `auto` column is as wide as its widest content, which made cards wider than a phone. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
-          <Card>
-            <CardHeader
-              title={t("product.inStock")}
-              action={
-                canManage ? (
-                  <div className="flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => setBuying(true)}>
-                      {t("products.purchase")}
-                    </Button>
-                    <Button size="sm" variant="secondary" onClick={() => setCounting(true)}>
-                      {t("products.stocktake")}
-                    </Button>
-                    {/* Beside the stocktake: a broken bottle recorded as a count difference cannot be explained later. */}
-                    <Button size="sm" variant="ghost" onClick={() => setSpoiling(true)}>
-                      {t("products.spoilage")}
-                    </Button>
-                  </div>
-                ) : undefined
-              }
-            />
-            {/* Across rather than down, auto-fitting so a can's two cells and a spirit's six lay out alike. */}
-            {/* The shelf as a picture first, as the list shows it. */}
-            <div className="px-inset pt-3">
-              <BottleLevels
-                kind={product.kind}
-                sealed={onHand.units}
-                open={onHand.open}
-                size="lg"
-              />
-            </div>
-            <CardBody className="grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-x-6 gap-y-4">
-              <Detail
-                label={isVolume ? t("product.sealed") : t("product.units")}
-                value={String(onHand.units)}
-              />
-              {isVolume &&
-                LEVELS.map((level) => (
-                  <Detail
-                    key={level}
-                    label={t("field.levelOf", { level })}
-                    value={String(bottlesAt(onHand.open, level))}
-                    dim={bottlesAt(onHand.open, level) === 0}
-                  />
-                ))}
+      {/* One column of cards. `grid-cols-[minmax(0,1fr)]`, not a bare `grid`: an implicit `auto` column is as wide as its widest content, which made cards wider than a phone. */}
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+        {/* What there is of it, then what it is: one card, the two halves split by a rule and each across the full width. */}
+        <Card>
+          <section className="min-w-0">
+            {/* Three cells for every product: what is on the shelf, its volume and its value. A spirit's
+                count is a bottle per rung that holds one (sealed first), drawn at its level, with how
+                many stand there beneath it (BottleLevels, as in the product list). On a phone the count takes the first line to itself. */}
+            <CardBody className="grid grid-cols-2 gap-x-6 gap-y-4 text-center sm:grid-cols-3">
+              <div className="col-span-2 sm:col-span-1">
+                <Detail
+                  large
+                  label={t("product.inStock")}
+                  value={
+                    <BottleLevels
+                      kind={product.kind}
+                      sealed={onHand.units}
+                      open={onHand.open}
+                      size="md"
+                    />
+                  }
+                />
+              </div>
               {/* Sealed and open together: an estimate for a spirit (see openMl), and the figure the restaurangrapport asks for. */}
               <Detail
+                large
                 label={t("product.totalVolume")}
                 value={
                   onHand.totalMl == null
@@ -229,67 +262,25 @@ export default function StockProductClient({
                 dim={onHand.totalMl == null}
               />
               <Detail
+                large
                 label={t("product.value")}
                 value={onHand.valueOre > 0 ? formatOreKr(onHand.valueOre) : "-"}
               />
             </CardBody>
-          </Card>
-
-          {product.impossible && <p className="text-sm text-danger">{t("product.impossible")}</p>}
-          {/* A made-up barcode from before the field checked: it cannot be scanned and the next edit refuses it. */}
-          {product.ean && !validGtin(product.ean) && <Issue>{t("barcode.invalidHint")}</Issue>}
-
-          {/* Best-before is hedged on purpose: the app has never seen a crate, only that a delivery came in and the product keeps so many months.
-              A row per delivery, since the work is going down them ticking each off. Deliveries the shelf has been empty since are gone, not dismissed. */}
-          {checks.length > 0 && (
-            <Card>
-              <CardHeader title={t("expiry.title")} />
-              <CheckTable
-                checks={checks}
-                canManage={canManage}
-                pending={checking}
-                onCheck={markChecked}
-                onWriteOff={() => setSpoiling(true)}
-              />
-            </Card>
-          )}
-        </div>
-
-        <div className="grid grid-cols-[minmax(0,1fr)] content-start gap-6">
-          {/* What the product is, apart from what there is of it: every field, so the page is the whole answer. */}
-          <Card>
-            <CardHeader
-              title={t("product.details")}
-              action={
-                canManage ? (
-                  <Menu
-                    label={t("products.actions", { name: product.name })}
-                    iconOnly
-                    variant="ghost"
-                    size="sm"
-                    icon={<IconDots className="size-4" />}
-                  >
-                    <MenuItem onClick={() => setEditing(true)}>
-                      <IconPencil className="size-4 shrink-0 text-muted" />
-                      {t("products.edit")}
-                    </MenuItem>
-                    <MenuItem onClick={remove} className="text-danger hover:bg-danger-soft">
-                      <IconTrash className="size-4 shrink-0" />
-                      {t("products.remove")}
-                    </MenuItem>
-                  </Menu>
-                ) : undefined
-              }
-            />
-            <CardBody className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-4 sm:grid-cols-2">
-              <Detail label={t("products.field.group")} value={product.groupName} />
+          </section>
+          {/* What the product is, apart from what there is of it. Nothing the page already says: the counting is the figure beside it, and the type follows the drink type where that is filed. */}
+          <section className="min-w-0 border-t border-divider">
+            <CardBody className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+              {/* Where the drink type is filed it decides the type (its accounts), so the two would read alike. */}
+              {!traits.filesRestaurangrapport && (
+                <Detail label={t("products.field.group")} value={product.groupName} />
+              )}
               {product.category && (
                 <Detail
                   label={t("products.field.category")}
                   value={t(`category.${product.category}`)}
                 />
               )}
-              <Detail label={t("products.field.kind")} value={t(`kindName.${product.kind}`)} />
               <Detail
                 label={t("products.field.tags")}
                 value={
@@ -393,41 +384,68 @@ export default function StockProductClient({
                 }
               />
             </CardBody>
-          </Card>
-        </div>
+          </section>
+        </Card>
 
-        {/* Nights are how the bar's stock leaves. A stock without them has no such history. */}
-        {traits.usesEvents && (
-          <div className="lg:col-span-2">
-            <Card>
-              <CardHeader title={t("product.events")} />
-              <EventTable rows={events} kind={product.kind} />
-            </Card>
-          </div>
+        {product.impossible && <p className="text-sm text-danger">{t("product.impossible")}</p>}
+        {/* A made-up barcode from before the field checked: it cannot be scanned and the next edit refuses it. */}
+        {product.ean && !validGtin(product.ean) && <Issue>{t("barcode.invalidHint")}</Issue>}
+
+        {/* Best-before is hedged on purpose: the app has never seen a crate, only that a delivery came in and the product keeps so many months.
+            A row per delivery, since the work is going down them ticking each off. Deliveries the shelf has been empty since are gone, not dismissed. */}
+        {checks.length > 0 && (
+          <Card>
+            <CardHeader title={t("expiry.title")} />
+            <CheckTable
+              checks={checks}
+              canManage={canManage}
+              pending={checking}
+              onCheck={markChecked}
+              onWriteOff={() => setSpoiling(true)}
+            />
+          </Card>
         )}
 
-        <div className="lg:col-span-2">
-          <Card>
-            <CardHeader
-              title={t("product.cellar")}
-
-              action={
-                <Link
-                  href={href(`/history?product=${product.id}`)}
-                  className="text-sm font-medium link"
-                >
-                  {t("product.wholeLog")}
-                </Link>
-              }
-            />
+        {/* The product's history in one card: the nights it went out on, and the deliveries, counts
+            and corrections. Tabs rather than two cards, so there is one search and one pager, and
+            an empty list is a 0 on its tab instead of a card of its own. */}
+        <Card>
+          <CardHeader
+            title={t("product.history")}
+            action={
+              <Link
+                href={href(`/history?product=${product.id}`)}
+                className="text-sm font-medium link"
+              >
+                {t("product.wholeLog")}
+              </Link>
+            }
+          />
+          {traits.usesEvents && (
+            // As a list's tab row (data-table.tsx): the underline on the row's foot, the head's rule under it.
+            <div className="px-inset">
+              <FilterTabs
+                options={[
+                  { value: "events", label: t("product.tab.events"), badge: events.length },
+                  { value: "cellar", label: t("product.tab.cellar"), badge: cellar.length },
+                ]}
+                value={historyTab}
+                onChange={setHistoryTab}
+                aria-label={t("product.history")}
+              />
+            </div>
+          )}
+          {historyTab === "events" ? (
+            <EventTable rows={events} kind={product.kind} />
+          ) : (
             <CellarTable
               rows={cellar}
               canManage={canManage}
               onFix={setFixing}
               onToPurchase={toPurchase}
             />
-          </Card>
-        </div>
+          )}
+        </Card>
       </div>
 
       {editing && (
@@ -455,6 +473,7 @@ export default function StockProductClient({
         />
       )}
       {spoiling && <SpoilageDialog product={product} onClose={() => setSpoiling(false)} />}
+      {returning && <SupplierReturnDialog product={product} onClose={() => setReturning(false)} />}
       {fixing && <EntryDialog row={fixing} onClose={() => setFixing(null)} />}
     </PageShell>
   );
@@ -465,17 +484,24 @@ function Detail({
   label,
   value,
   dim,
+  large,
 }: {
   label: string;
   value: React.ReactNode;
   /** Nothing on this rung: kept visible but quiet. */
   dim?: boolean;
+  /** A figure in the stock row, read before the details under it. */
+  large?: boolean;
 }) {
   return (
     <div className="min-w-0">
       <p className="text-[13px] text-muted">{label}</p>
       <div
-        className={cn("mt-0.5 text-sm font-medium tabular-nums", dim && "font-normal text-muted")}
+        className={cn(
+          "mt-0.5 tabular-nums",
+          large ? "text-xl font-semibold" : "text-sm font-medium",
+          dim && "font-normal text-muted",
+        )}
       >
         {value}
       </div>
@@ -543,6 +569,7 @@ function EventTable({ rows, kind }: { rows: ProductEventDto[]; kind: string }) {
       controls={controls}
       rowKey={(r) => r.eventId}
       searchPlaceholder={t("product.searchEvents")}
+      quietWhenShort
       expansion={(r) =>
         r.changes.length ? <ChangeFeed changes={r.changes} scope="event" /> : null
       }
@@ -678,6 +705,7 @@ function CellarTable({
       controls={controls}
       rowKey={(r) => r.id}
       searchPlaceholder={t("product.searchCellar")}
+      quietWhenShort
       empty={t("product.noCellar")}
     />
   );

@@ -12,13 +12,20 @@ import { useMutation } from "@/components/shell/use-mutation";
 import type { CreateStockEvent } from "@/lib/api/schemas/stock";
 import { today } from "@/lib/domain/date";
 
-export function EventDialog({ onClose }: { onClose: () => void }) {
+export function EventDialog({
+  onClose,
+  date: initialDate,
+}: {
+  onClose: () => void;
+  /** The day it is made on, when picked in the calendar. Today otherwise. */
+  date?: string;
+}) {
   const t = useTranslations("stock");
   const { href, stock } = useStock();
   const router = useRouter();
   const { pending, mutate } = useMutation();
   const [name, setName] = useState("");
-  const [date, setDate] = useState(today());
+  const [date, setDate] = useState(initialDate ?? today());
 
   const named = name.trim() !== "";
   const dated = date !== "";

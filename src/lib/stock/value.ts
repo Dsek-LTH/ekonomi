@@ -46,6 +46,7 @@ export function valueDelta(
   change: { kind: StockEntryKind; units: number; unitCostOre?: number | null },
 ): number {
   if (change.kind === "PURCHASE") return purchaseValueOre(change.units, change.unitCostOre);
+  if (change.kind === "SUPPLIER_RETURN") return -supplierReturnOre(held, change);
 
   const qty = costBasis({ units: change.units });
   if (qty < 0) return -costOfRemoval(held, -qty);
@@ -55,6 +56,19 @@ export function valueDelta(
       : purchaseValueOre(qty, change.unitCostOre);
   }
   return 0;
+}
+
+/**
+ * What sending sealed units back to the seller takes off the stock, positive. The refund is the purchase price,
+ * so that is what leaves. Never more than the shelf is worth, and the last units take what is left, so a price
+ * that has risen since the delivery cannot leave the shelf empty with value on it, or worth less than nothing.
+ * Unpriced, it leaves at the moving average like any removal.
+ */
+function supplierReturnOre(held: Valued, change: { units: number; unitCostOre?: number | null }) {
+  const qtyOut = -costBasis({ units: change.units });
+  if (qtyOut <= 0 || held.qty <= 0) return 0;
+  if (qtyOut >= held.qty || change.unitCostOre == null) return costOfRemoval(held, qtyOut);
+  return Math.min(purchaseValueOre(qtyOut, change.unitCostOre), held.valueOre);
 }
 
 /**

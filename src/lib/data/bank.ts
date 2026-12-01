@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
+import { idsMatching } from "@/lib/server/search";
 import type { During } from "@/lib/server/fiscal-year";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { oreToSEK as ore } from "@/lib/domain/money";
@@ -119,9 +120,9 @@ export async function getBankTransactionPage(
   if (q.q) {
     and.push({
       OR: [
-        { description: { contains: q.q, mode: "insensitive" } },
+        { id: { in: await idsMatching("BankTransaction", ["description"], q.q) } },
         { cardLast4: { contains: q.q, mode: "insensitive" } },
-        { card: { holder: { name: { contains: q.q, mode: "insensitive" } } } },
+        { card: { holderId: { in: await idsMatching("User", ["name"], q.q) } } },
         { matchedExpense: { reference: { contains: q.q, mode: "insensitive" } } },
       ],
     });

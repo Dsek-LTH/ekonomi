@@ -199,7 +199,8 @@ export async function getStockStats(q: StockStatsQuery): Promise<StockStats> {
     running[group] += e.valueDeltaOre;
     closes.set(date, { ...running });
 
-    if (e.kind === "PURCHASE") flow.purchasedOre += e.valueDeltaOre;
+    // A return to the seller is negative, so it nets off what was bought.
+    if (e.kind === "PURCHASE" || e.kind === "SUPPLIER_RETURN") flow.purchasedOre += e.valueDeltaOre;
     else if (e.kind === "COUNT" || e.kind === "CORRECTION") flow.adjustmentOre += e.valueDeltaOre;
     else if (destroyed(e.kind)) flow.wastedOre += -e.valueDeltaOre;
     flow.consumedOre += gone(e.kind, e.valueDeltaOre, false);

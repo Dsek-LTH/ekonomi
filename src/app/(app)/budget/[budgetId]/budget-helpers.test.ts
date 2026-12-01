@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CHANGES,
+  commentCount,
   landsInside,
   compareDiff,
   diffClass,
@@ -14,6 +15,7 @@ import {
   sheetFromUrl,
   sheetSearch,
 } from "./budget-helpers";
+import type { BudgetCC } from "./budget-types";
 
 describe("formulaIdleText", () => {
   const cell = {
@@ -160,5 +162,62 @@ describe("landsInside", () => {
 
   it("is false where none of them are", () => {
     expect(landsInside(["p", "x", "q"], "x", held)).toBe(false);
+  });
+});
+
+describe("commentCount", () => {
+  const comment = (id: string) => ({
+    id,
+    body: "?",
+    createdAt: "2026-11-29T00:00:00Z",
+    author: { id: "u", name: "U" },
+    field: null,
+  });
+  const line = (comments: ReturnType<typeof comment>[]) => ({
+    id: "l",
+    description: "",
+    expression: "0",
+    sortOrder: 0,
+    values: {},
+    quantity: null,
+    unitPrice: null,
+    comments,
+  });
+  const sheet = (accounts: BudgetCC["accounts"]): BudgetCC => ({
+    id: "cc",
+    sortOrder: 0,
+    label: null,
+    costCenter: null,
+    accounts,
+  });
+
+  it("counts comments on accounts and on their lines", () => {
+    const accounts = [
+      {
+        id: "a",
+        accountCode: "3001",
+        accountName: "",
+        comments: [comment("1")],
+        lineItems: [line([comment("2"), comment("3")])],
+      },
+      {
+        id: "b",
+        accountCode: "4001",
+        accountName: "",
+        comments: [],
+        lineItems: [line([comment("4")])],
+      },
+    ];
+    expect(commentCount(sheet(accounts))).toBe(4);
+  });
+
+  it("is zero for a sheet without comments", () => {
+    expect(
+      commentCount(
+        sheet([
+          { id: "a", accountCode: "3001", accountName: "", comments: [], lineItems: [line([])] },
+        ]),
+      ),
+    ).toBe(0);
   });
 });

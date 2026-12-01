@@ -27,6 +27,7 @@ const formatOreKrSigned = (ore: number) => formatOreKr(ore, { sign: true });
 
 const KINDS: StockEntryKind[] = [
   "PURCHASE",
+  "SUPPLIER_RETURN",
   "CHECKOUT",
   "RETURN",
   "WASTE",

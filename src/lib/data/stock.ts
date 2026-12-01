@@ -3,7 +3,7 @@ import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { impossible, onHand, type OnHand } from "@/lib/stock/onhand";
-import { tagTotals, type TagMovement } from "@/lib/stock/event";
+import { soldValue, tagTotals, type TagMovement } from "@/lib/stock/event";
 import { cellQty, cellTotals, type CellKind, type CellRow } from "@/lib/stock/cells";
 import type { DrinkCategory, StockEntryKind, StockKind } from "@/lib/domain/types";
 import { checkOf, lastEmptied, soonestCheck, type Check, type ShelfStep } from "@/lib/stock/expiry";
@@ -26,8 +26,7 @@ export interface StockProductDto {
   category?: DrinkCategory;
   /** Per cent. Decimal in the column; a number everywhere a person sees it. */
   abv?: number;
-  unitMl?: number;
-  nominalMl?: number;
+  volumeMl?: number;
   costPriceOre?: number;
   /** Months it keeps from delivery. Absent where unsaid and for things that do not go off (lib/stock/expiry.ts). */
   shelfLifeMonths?: number;
@@ -58,8 +57,7 @@ export async function getStockProducts(stock: StockSlug): Promise<StockProductDt
       group: { select: { name: true } },
       category: true,
       abv: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       costPriceOre: true,
       shelfLifeMonths: true,
       ean: true,
@@ -76,8 +74,7 @@ export async function getStockProducts(stock: StockSlug): Promise<StockProductDt
     groupName: p.group.name,
     category: opt(p.category),
     abv: p.abv == null ? undefined : Number(p.abv),
-    unitMl: opt(p.unitMl),
-    nominalMl: opt(p.nominalMl),
+    volumeMl: opt(p.volumeMl),
     costPriceOre: opt(p.costPriceOre),
     shelfLifeMonths: opt(p.shelfLifeMonths),
     ean: opt(p.ean),
@@ -444,6 +441,11 @@ export interface StockEventDetailDto extends StockEventDto {
   /** The cost centre this night is charged on, where it names its own. */
   costCenterId?: string;
   lines: TagLineDto[];
+  /**
+   * Each of the stock's products' cost per unit, in öre, at the moving average. The sheet values what went out as it
+   * is typed, including a product not on the night yet.
+   */
+  unitCostOre: Record<string, number>;
 }
 
 const TAG_ENTRY = {
@@ -492,16 +494,6 @@ async function unitCosts(productIds: string[]): Promise<Map<string, number>> {
   );
 }
 
-/** A spirit's sale is millilitres; its cost is per bottle. */
-const soldValue = (
-  product: { kind: StockKind; nominalMl?: number | null },
-  sold: number,
-  perUnitOre: number,
-): number => {
-  const whole = product.kind === "VOLUME" ? (product.nominalMl ?? 0) : 1;
-  return whole > 0 ? Math.round((sold / whole) * perUnitOre) : 0;
-};
-
 /**
  * The events, most recent first (the one being registered against is nearly always the latest). Every event's
  * arithmetic is folded here in two queries: all movements shown, and each touched product's unit cost.
@@ -520,7 +512,7 @@ export async function getStockEvents(stock: StockSlug, take = 50): Promise<Stock
     select: {
       ...TAG_ENTRY,
       eventId: true,
-      product: { select: { id: true, name: true, kind: true, nominalMl: true } },
+      product: { select: { id: true, name: true, kind: true, volumeMl: true } },
     },
   });
 
@@ -569,7 +561,7 @@ export async function getStockEvent(id: string): Promise<StockEventDetailDto | n
     select: {
       ...TAG_ENTRY,
       product: {
-        select: { id: true, name: true, kind: true, unitMl: true, nominalMl: true },
+        select: { id: true, name: true, kind: true, volumeMl: true },
       },
     },
   });
@@ -578,7 +570,11 @@ export async function getStockEvent(id: string): Promise<StockEventDetailDto | n
   for (const e of entries) {
     byProduct.set(e.product.id, [...(byProduct.get(e.product.id) ?? []), e]);
   }
-  const costs = await unitCosts([...byProduct.keys()]);
+  const stockProducts = await prisma.stockProduct.findMany({
+    where: { stockId: event.stockId },
+    select: { id: true },
+  });
+  const costs = await unitCosts(stockProducts.map((p) => p.id));
 
   // Every cell of the event at once, by the same fold the sheet's confirm uses, so a typed figure is checked against the same figure.
   const cells = cellTotals(
@@ -622,6 +618,7 @@ export async function getStockEvent(id: string): Promise<StockEventDetailDto | n
     stock: event.stockId as StockSlug,
     costCenterId: event.costCenterId ?? undefined,
     lines,
+    unitCostOre: Object.fromEntries(costs),
   };
 }
 
@@ -654,7 +651,7 @@ export async function getProductEvents(productId: string): Promise<ProductEventD
     getStockChanges({ productId, take: 200, onlyEdits: true }),
     prisma.stockProduct.findUnique({
       where: { id: productId },
-      select: { kind: true, unitMl: true, nominalMl: true },
+      select: { kind: true, volumeMl: true },
     }),
   ]);
   if (!product) return [];

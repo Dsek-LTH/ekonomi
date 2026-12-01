@@ -265,8 +265,9 @@ export function CostCenterSheet(props: {
 
   // Fixed widths; Beskrivning is elastic. On a phone (361px) the desktop set leaves
   // Beskrivning nothing, so chrome shrinks: gutter 58 to 0 (drag is not usable on touch),
-  // konto 110 to 26 (just the elbow), belopp 260 to 110 (equation is shown on tap, see
-  // `compact` in use-budget-cells.tsx).
+  // konto 110 to 56 (a four-digit number and its padding, and the header's "Konto"), belopp
+  // 260 to 84 (a six-figure amount with its sign; the equation is shown on tap, see `compact`
+  // in use-budget-cells.tsx).
   // The margin holds one thing at a time (number or tick box). The actions hold only the delete
   // (a 24px icon button and its cell's padding), the same at every width.
   const GUT_W = narrow ? 0 : 36,
@@ -276,10 +277,10 @@ export function CostCenterSheet(props: {
       ? undefined
       : c.key === "konto"
         ? narrow
-          ? 26
+          ? 56
           : 110
         : narrow
-          ? 110
+          ? 84
           : 260;
 
   const draft = (id: string): Draft => newRow[id] ?? { description: "", expression: "" };
@@ -1272,7 +1273,8 @@ export function CostCenterSheet(props: {
       >
         {/* Sticky layer is square and opaque; the rounded card inside it would show rows through its corner arcs. */}
         <div className="sticky top-app-bar z-10 bg-canvas md:hidden">
-          <div className="rounded-panel border border-border bg-background">
+          {/* `data-card`: edge to edge on a phone, like the grid under it (globals.css, "Cards on the phone"). */}
+          <div data-card="" className="rounded-panel border border-border bg-background">
             <PlainButton
               onClick={() => setSummaryOpen((o) => !o)}
               aria-expanded={summaryOpen}

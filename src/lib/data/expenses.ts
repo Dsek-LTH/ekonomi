@@ -1,6 +1,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
+import { idsMatching } from "@/lib/server/search";
 import type { During } from "@/lib/server/fiscal-year";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { ExpenseStatus as DbExpenseStatus } from "@/lib/generated/prisma/enums";
@@ -267,7 +268,7 @@ async function listScopeWhere(
   }
 }
 
-function listQueryWhere(q: ListQuery): Prisma.ExpenseWhereInput[] {
+async function listQueryWhere(q: ListQuery): Promise<Prisma.ExpenseWhereInput[]> {
   const and: Prisma.ExpenseWhereInput[] = [];
 
   // The tab is a stage (one or more statuses); the dropdown's picks are not read here.
@@ -277,13 +278,12 @@ function listQueryWhere(q: ListQuery): Prisma.ExpenseWhereInput[] {
   const date = dateRangeFilter(q, { dateOnly: true });
   if (date) and.push({ purchaseDate: date });
 
-  // Searchable columns asked of the database, case-insensitive.
+  // Searchable columns asked of the database, ignoring case and accents.
   if (q.q) {
     and.push({
       OR: [
-        { title: { contains: q.q, mode: "insensitive" } },
-        { reference: { contains: q.q, mode: "insensitive" } },
-        { submitter: { name: { contains: q.q, mode: "insensitive" } } },
+        { id: { in: await idsMatching("Expense", ["title", "reference"], q.q) } },
+        { submitterId: { in: await idsMatching("User", ["name"], q.q) } },
       ],
     });
   }
@@ -309,7 +309,7 @@ export async function getExpensePage(
     AND: [
       expenseScopeWhere(await expenseScopeOf(viewer)),
       await listScopeWhere(scope, viewer),
-      ...listQueryWhere(q),
+      ...(await listQueryWhere(q)),
       ...(during ? [{ purchaseDate: during }] : []),
     ],
   };

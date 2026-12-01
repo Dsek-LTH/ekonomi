@@ -1,6 +1,6 @@
 "use client";
 
-// Movements that belong to a product rather than a night (delivery, stocktake, write-off). They write through the same route and log as everything else.
+// Movements that belong to a product rather than a night (delivery, return to supplier, stocktake, write-off). They write through the same route and log as everything else.
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,107 @@ export function PurchaseDialog({
           count > 0 && (
             <Notice tone="info">
               {t("notice.worth", {
+                value: formatOreKr(product.costPriceOre * count, { decimals: 2 }),
+              })}
+            </Notice>
+          )
+        )}
+
+        <Field label={t("field.note")} requirement="optional">
+          <Input value={note} onChange={(e) => setNote(e.target.value)} />
+        </Field>
+      </div>
+      <ModalFooter blocker={blocker}>
+        <div className="ml-auto flex items-center gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            {t("cancel")}
+          </Button>
+          <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
+            {t("save")}
+          </Button>
+        </div>
+      </ModalFooter>
+    </Modal>
+  );
+}
+
+/**
+ * Sealed units back to the seller for a refund (SUPPLIER_RETURN). A delivery undone, so it says what leaves at the
+ * product's purchase price. The route caps it at what the shelf is worth (lib/stock/value.ts), hence approximate.
+ */
+export function SupplierReturnDialog({
+  product,
+  onClose,
+}: {
+  product: StockLevelDto;
+  onClose: () => void;
+}) {
+  const t = useTranslations("stock");
+  const { pending, mutate } = useMutation();
+  const [units, setUnits] = useState("");
+  const [occurredAt, setOccurredAt] = useState(today());
+  const [note, setNote] = useState("");
+
+  const count = int(units);
+  const onShelf = product.onHand.units;
+  // Why the save button is dead (see ModalFooter).
+  const blocker =
+    count <= 0
+      ? t("fault.returnNothing")
+      : count > onShelf
+        ? t("fault.moreThanOnShelf", { count: onShelf })
+        : null;
+
+  async function save() {
+    const body: CreateStockEntry = {
+      productId: product.id,
+      kind: "SUPPLIER_RETURN",
+      occurredAt,
+      // Negative, because the shelf is what this takes from. The route refuses the row if sign and kind disagree.
+      units: -count,
+      note: note.trim() || undefined,
+    };
+    const saved = await mutate("/api/stock/entries", {
+      body,
+      error: t("saveFailed"),
+      success: t("saved"),
+    });
+    if (saved) onClose();
+  }
+
+  return (
+    <Modal label={t("supplierReturn.title")} onClose={onClose} className="max-w-md">
+      <ModalHeader title={t("supplierReturn.title")} subtitle={product.name} />
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+        <p className="text-sm text-muted">{t("supplierReturn.lead")}</p>
+
+        <Field
+          label={
+            product.kind === "VOLUME" ? t("supplierReturn.bottles") : t("supplierReturn.units")
+          }
+          hint={t("supplierReturn.onShelf", { count: onShelf })}
+          requirement="required"
+        >
+          <Input
+            inputMode="numeric"
+            value={units}
+            onChange={(e) => setUnits(e.target.value)}
+            placeholder="0"
+            autoFocus
+          />
+        </Field>
+
+        <Field label={t("field.date")} requirement="required">
+          <DateInput value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
+        </Field>
+
+        {product.costPriceOre == null ? (
+          <Notice tone="warning">{t("supplierReturn.noCostPrice")}</Notice>
+        ) : (
+          count > 0 &&
+          count <= onShelf && (
+            <Notice tone="info">
+              {t("supplierReturn.worth", {
                 value: formatOreKr(product.costPriceOre * count, { decimals: 2 }),
               })}
             </Notice>

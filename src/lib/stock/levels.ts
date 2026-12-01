@@ -23,8 +23,8 @@ export const openCount = (open: OpenBottles): number =>
   LEVELS.reduce((sum, l) => sum + bottlesAt(open, l), 0);
 
 /** Open bottles in millilitres. An estimate, for display only, never for valuation. */
-export const openMl = (open: OpenBottles, nominalMl: number): number =>
-  LEVELS.reduce((sum, l) => sum + (bottlesAt(open, l) * l * nominalMl) / 100, 0);
+export const openMl = (open: OpenBottles, volumeMl: number): number =>
+  LEVELS.reduce((sum, l) => sum + (bottlesAt(open, l) * l * volumeMl) / 100, 0);
 
 /** Each is a message key under `errors.stock`. */
 type PickFault = "openBottlesFirst" | "notThatManyOpen" | "notThatManySealed";

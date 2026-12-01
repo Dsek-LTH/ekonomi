@@ -16,8 +16,7 @@ const h = vi.hoisted(() => ({
     stockId: "alcohol",
     kind: "UNIT" as string,
     category: "OL" as string,
-    unitMl: 330,
-    nominalMl: null as number | null,
+    volumeMl: 330 as number | null,
     costPriceOre: 1200,
     shelfLifeMonths: 9,
   },
@@ -102,8 +101,7 @@ beforeEach(() => {
     stockId: "alcohol",
     kind: "UNIT",
     category: "OL",
-    unitMl: 330,
-    nominalMl: null,
+    volumeMl: 330,
     costPriceOre: 1200,
     shelfLifeMonths: 9,
   };
@@ -261,7 +259,7 @@ describe("POST /api/stock/entries", () => {
     });
 
     it("writes a rung per level for a product counted by volume", async () => {
-      h.product = { ...h.product, kind: "VOLUME", unitMl: 700, nominalMl: 700 };
+      h.product = { ...h.product, kind: "VOLUME", volumeMl: 700 };
       const res = await post({
         productId: "p1",
         kind: "COUNT",

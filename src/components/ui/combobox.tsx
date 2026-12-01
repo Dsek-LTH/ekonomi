@@ -18,6 +18,7 @@ import {
 import { CheckMark } from "./checkbox";
 import { IconCheck, IconChevronDown } from "./icons";
 import { PlainButton } from "./button";
+import { foldForSearch } from "@/lib/domain/search";
 
 export interface ComboOption {
   value: string;
@@ -149,8 +150,11 @@ function ComboboxBase({
   const isPicked = (v: string) => values.includes(v);
   const picked = options.filter((o) => isPicked(o.value));
   const q = query.trim().toLowerCase();
+  const folded = foldForSearch(q);
   const filtered = q
-    ? options.filter((o) => o.label.toLowerCase().includes(q) || o.value.toLowerCase().includes(q))
+    ? options.filter(
+        (o) => foldForSearch(o.label).includes(folded) || foldForSearch(o.value).includes(folded),
+      )
     : options;
 
   const offer =

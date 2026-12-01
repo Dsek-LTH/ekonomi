@@ -184,6 +184,15 @@ export function ccTotals(cc: BudgetCC, ev: Evaluated | undefined): Totals {
   return { income, cost, result: income - cost };
 }
 
+/** How many comments a sheet has, on its accounts and on their lines' cells. */
+export function commentCount(cc: BudgetCC): number {
+  return cc.accounts.reduce(
+    (n, a) =>
+      n + a.comments.length + a.lineItems.reduce((m, li) => m + (li.comments?.length ?? 0), 0),
+    0,
+  );
+}
+
 export interface AdjustmentRow {
   change: BudgetChange;
   amount: number;

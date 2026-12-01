@@ -70,7 +70,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       // Checked as a removal is: a replay can land a rung below zero.
       const products = await tx.stockProduct.findMany({
         where: { id: { in: productIds } },
-        select: { id: true, kind: true, category: true, unitMl: true, nominalMl: true },
+        select: { id: true, kind: true, category: true, volumeMl: true },
       });
       await assertAllPossible(tx, products);
     }
@@ -126,7 +126,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     // Read for all products at once, not per product inside the transaction.
     const products = await tx.stockProduct.findMany({
       where: { id: { in: productIds } },
-      select: { id: true, kind: true, category: true, unitMl: true, nominalMl: true },
+      select: { id: true, kind: true, category: true, volumeMl: true },
     });
     await assertAllPossible(tx, products);
 

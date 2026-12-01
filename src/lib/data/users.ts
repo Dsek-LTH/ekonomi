@@ -2,6 +2,7 @@ import "server-only";
 
 import { cache } from "react";
 import { prisma } from "@/lib/server/db";
+import { idsMatching } from "@/lib/server/search";
 import { initials } from "@/lib/ui/format";
 import { ASSIGNABLE_ROLES } from "@/lib/domain/permissions";
 import { roleCapabilities } from "@/lib/server/capabilities";
@@ -62,10 +63,7 @@ export async function searchUsers(query: string, take = 20): Promise<User[]> {
   if (!q) return [];
   const users = await prisma.user.findMany({
     where: {
-      OR: [
-        { name: { contains: q, mode: "insensitive" } },
-        { email: { contains: q, mode: "insensitive" } },
-      ],
+      OR: [{ id: { in: await idsMatching("User", ["name", "email"], q) } }],
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take,

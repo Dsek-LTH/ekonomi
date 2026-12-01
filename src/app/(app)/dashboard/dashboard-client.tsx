@@ -59,7 +59,7 @@ const GROUP_HREF: Record<TodoGroupKind, string> = {
   exportExpenses: expensesHref("all", "export"),
   cardless: "/bank",
   overdueElsewhere: "/invoices",
-  membersBehind: "/profile/members",
+  membersBehind: "/dashboard/leaderboard?view=all",
 };
 
 const CALENDAR_HREF: Record<UpcomingItem["kind"], (id: string) => string> = {
@@ -114,12 +114,16 @@ export function DashboardClient({
   const empty = bands.length === 0 && groups.length === 0;
 
   return (
-    <PageShell
-      title={t("greeting", { name: firstName })}
-      width="content"
-      aside={<NewExpenseMenu size="sm" />}
-    >
+    // Översikt has tabs (Att göra, Topplista), so the band carries the title and the page header draws none. The
+    // greeting and Nytt utlägg are the page's own first line instead.
+    <PageShell title={t("greeting", { name: firstName })} width="content">
       <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-xl font-semibold tracking-tight">
+            {t("greeting", { name: firstName })}
+          </h2>
+          <NewExpenseMenu size="sm" />
+        </div>
         <InstallHint />
         {payoutMissing && (
           <Link href="/profile" className="hover:underline">

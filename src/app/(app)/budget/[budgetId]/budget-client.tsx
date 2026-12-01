@@ -3,12 +3,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { cn } from "@/lib/ui/utils";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { Combobox } from "@/components/ui/combobox";
 import { EditableText } from "@/components/ui/editable-text";
-import { OverlayScroll } from "@/components/ui/overlay-scroll";
 import { SidebarGroupLabel, SidebarItem, SidebarPanel } from "@/components/ui/sidebar-list";
 import { useRole } from "@/components/shell/role-context";
 import {
@@ -21,7 +21,8 @@ import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { PageShell } from "@/components/page-shell";
 import { startRouteProgress } from "@/components/shell/route-progress";
-import { IconGrid, IconList, IconLock, IconLockOpen } from "@/components/ui/icons";
+import { IconComment, IconDots, IconDownload, IconLock, IconLockOpen } from "@/components/ui/icons";
+import { Menu, MenuItem } from "@/components/ui/menu";
 import { Tag } from "@/components/ui/status-pill";
 
 import { buildGrid, orderedColumns, type BudgetGrid, type ColumnDef } from "@/lib/budget/grid";
@@ -41,21 +42,23 @@ import {
   sheetFromUrl,
   sheetSearch,
   compareSheets,
+  commentCount,
 } from "./budget-helpers";
 import { recomputeBudget } from "./recompute";
 import { useBudgetCells } from "./use-budget-cells";
 import { useUndo, type UndoStep } from "./use-undo";
 import { useComparison } from "./use-comparison";
 import { Rambudget } from "./rambudget";
+import { BudgetPrint } from "./budget-print";
 import { VariablesSheet } from "./variables-sheet";
 import { ChangesSheet } from "./changes-sheet";
 import { CostCenterSheet } from "./cost-center-sheet";
-import { CostCenterHeader } from "./cost-center-header";
+import { SheetMenu, SheetTitle } from "./cost-center-header";
 import type { Budget, BudgetClip, LineItem } from "./budget-types";
 import { withLine, withLineFields, withLineOrder, withoutLine } from "./patch-budget";
 import { SearchInput } from "@/components/ui/search-input";
 import { nameUnderUnit } from "@/lib/domain/cost-center-short-name";
-import { ViewToggle } from "@/components/ui/view-toggle";
+import { foldForSearch } from "@/lib/domain/search";
 
 // Other people's edits arrive pushed (the live stream below). This poll is only the safety net
 // for a stream that is down; a quiet budget answers it 304 with no body.
@@ -443,7 +446,7 @@ export default function BudgetClient({
     budget.costCenters.flatMap((c) => (c.costCenter ? [c.costCenter.id] : [])),
   );
   const availableCc = allCostCenters.filter((c) => c.active && !usedCc.has(c.id));
-  const q = search.trim().toLowerCase();
+  const q = foldForSearch(search.trim());
   // In sheet order (compareSheets), as the sidebar lists them.
   const sortedCc = [...budget.costCenters].sort((a, b) =>
     compareSheets(
@@ -454,9 +457,9 @@ export default function BudgetClient({
   const filteredCc = sortedCc.filter(
     (c) =>
       !q ||
-      sheetName(c, t("unnamed")).toLowerCase().includes(q) ||
-      (c.costCenter?.shortName?.toLowerCase().includes(q) ?? false) ||
-      (c.costCenter?.code.toLowerCase().includes(q) ?? false),
+      foldForSearch(sheetName(c, t("unnamed"))).includes(q) ||
+      foldForSearch(c.costCenter?.shortName ?? "").includes(q) ||
+      foldForSearch(c.costCenter?.code ?? "").includes(q),
   );
 
   const groups = groupByResultUnit(filteredCc, resultUnitOf);
@@ -478,20 +481,6 @@ export default function BudgetClient({
       ? (budget.costCenters.find((c) => c.id === selected) ?? null)
       : null;
   const ccCode = cc ? sheetKey(cc) : "";
-
-  // Which view is open; the detail view returns to the sheet last open there.
-  const view = selected === RAMBUDGET ? "FRAME" : "DETAIL";
-  const [lastDetail, setLastDetail] = useState<string | null>(urlSheet);
-  if (selected !== RAMBUDGET && selected !== lastDetail) setLastDetail(selected);
-  const detailTarget =
-    (lastDetail &&
-    (lastDetail === VARS ||
-      lastDetail === CHANGES ||
-      budget.costCenters.some((c) => c.id === lastDetail))
-      ? lastDetail
-      : null) ??
-    groups[0]?.items[0]?.id ??
-    VARS;
 
   /** The sheet after `id` in the list as drawn (the one before, if it was last), else Variabler. */
   const neighbourOf = (id: string) => {
@@ -530,83 +519,88 @@ export default function BudgetClient({
   }
 
   return (
-    <PageShell
-      // The name and the lock. The antagen date is edited in the budget list (budget-list-client.tsx).
-      title={
-        <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <EditableText
-            value={budget.name}
-            label={t("changeName")}
-            placeholder={t("namePlaceholder")}
-            disabled={!canEdit}
-            onSave={saveName}
-          />
-          {locked && <Tag tone="purple">{tList("locked")}</Tag>}
-        </span>
-      }
-      back="/budget"
-      // View, comparison and lock on the title line, so the sheet starts right under it.
-      aside={
-        <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
-          <ViewToggle
-            labels
-            aria-label={t("view")}
-            value={view}
-            options={[
-              { value: "DETAIL", label: t("detailBudget"), icon: IconList },
-              { value: "FRAME", label: t("frameBudget"), icon: IconGrid },
-            ]}
-            onChange={(v) => setSelected(v === "FRAME" ? RAMBUDGET : detailTarget)}
-            className="shrink-0"
-          />
-
-          <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-            <Combobox
-              size="sm"
-              options={[
-                { value: "", label: t("noComparison") },
-                ...compareOptions.map((o) => ({ value: o.value, label: o.label })),
-              ]}
-              value={compareTarget}
-              onChange={setCompareTarget}
-              placeholder={t("compareWith")}
-              searchPlaceholder={tList("searchPlaceholder")}
-              emptyText={t("nothingToCompare")}
-              aria-label={t("compareWith")}
-              className="min-w-0 flex-1 md:w-64 md:flex-none"
+    <>
+      {/* On paper the whole budget, whichever sheet is open: every cost centre in one file (budget-print.tsx). */}
+      <BudgetPrint budget={budget} comparison={comparison} />
+      <PageShell
+        className="print:hidden"
+        // The budget over what is open in it, as an expense's reference sits over its title. The budget's name is
+        // edited in place there. The antagen date is edited in the budget list (budget-list-client.tsx).
+        eyebrow={
+          <span className="inline-flex items-center gap-2">
+            <EditableText
+              value={budget.name}
+              label={t("changeName")}
+              placeholder={t("namePlaceholder")}
+              disabled={!canEdit}
+              onSave={saveName}
             />
+            {locked && <Tag tone="purple">{tList("locked")}</Tag>}
+          </span>
+        }
+        title={
+          selected === RAMBUDGET ? (
+            t("frameBudget")
+          ) : selected === VARS ? (
+            t("variables")
+          ) : selected === CHANGES ? (
+            t("changes")
+          ) : cc ? (
+            <SheetTitle cc={cc} canEdit={canEdit} api={api} />
+          ) : (
+            budget.name
+          )
+        }
+        back="/budget"
+        // What is done to the budget, in its own menu after the title. The title line's far end is
+        // only how it is looked at: the comparison. Which sheet, or the rambudget, is the sidebar's.
+        menu={
+          <Menu
+            label={t("budgetActions")}
+            iconOnly
+            variant="ghost"
+            size="sm"
+            loading={locking}
+            icon={<IconDots className="size-4" />}
+          >
+            {/* PDF goes through the browser's print dialog, as in Utfall. */}
+            <MenuItem onClick={() => window.print()}>
+              <IconDownload className="size-4 shrink-0" />
+              {t("exportPdf")}
+            </MenuItem>
             {canLock && (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={locking}
-                onClick={() => setLocked(!locked)}
-
-                aria-label={locked ? t("unlock") : t("lock")}
-                title={locked ? t("unlock") : t("lock")}
-              >
-                {locked ? <IconLockOpen className="size-4" /> : <IconLock className="size-4" />}
-                <span className="hidden md:inline">{locked ? t("unlock") : t("lock")}</span>
-              </Button>
+              <MenuItem onClick={() => setLocked(!locked)}>
+                {locked ? (
+                  <IconLockOpen className="size-4 shrink-0" />
+                ) : (
+                  <IconLock className="size-4 shrink-0" />
+                )}
+                {locked ? t("unlock") : t("lock")}
+              </MenuItem>
             )}
-          </div>
-        </div>
-      }
-    >
-      {ev.errors.length > 0 && <p className="text-sm text-warning">{tEval(ev.errors[0])}</p>}
-      {/* One element for both views, so the window-sized box is not swapped out from under its sizing hook. */}
-      <div ref={fillRef} className="lg:-mb-14 print:h-auto!">
-        {selected === RAMBUDGET ? (
-          <div className="lg:flex lg:h-full lg:flex-col">
-            <Rambudget
-              comparison={comparison}
-              ccIdOf={(key) => ccByCompareKey.get(key)}
-              impactOf={(key) => impactBySheet.get(key)}
-              showImpact={hasChanges}
-              onPick={setSelected}
-            />
-          </div>
-        ) : (
+          </Menu>
+        }
+        aside={
+          <Combobox
+            size="sm"
+            options={[
+              { value: "", label: t("noComparison") },
+              ...compareOptions.map((o) => ({ value: o.value, label: o.label })),
+            ]}
+            value={compareTarget}
+            onChange={setCompareTarget}
+            placeholder={t("compareWith")}
+            searchPlaceholder={tList("searchPlaceholder")}
+            emptyText={t("nothingToCompare")}
+            aria-label={t("compareWith")}
+            className="w-full md:w-64"
+          />
+        }
+      >
+        {ev.errors.length > 0 && <p className="text-sm text-warning">{tEval(ev.errors[0])}</p>}
+        {/* One element for both views, so the window-sized box is not swapped out from under its sizing hook. */}
+        <div ref={fillRef} className="lg:-mb-14 print:h-auto!">
+          {/* The rambudget is the sidebar's first entry, so the sidebar stays beside every view. */}
           <div className="flex flex-col gap-4 lg:h-full lg:flex-row">
             <SidebarPanel
               className="lg:flex lg:max-h-full lg:flex-col"
@@ -614,7 +608,9 @@ export default function BudgetClient({
               sheetLabel={t("pickCostCenter")}
 
               bar={
-                selected === VARS ? (
+                selected === RAMBUDGET ? (
+                  t("frameBudget")
+                ) : selected === VARS ? (
                   t("variables")
                 ) : selected === CHANGES ? (
                   t("changes")
@@ -635,9 +631,17 @@ export default function BudgetClient({
               }
             >
               <SidebarItem
+                active={selected === RAMBUDGET}
+                onClick={() => setSelected(RAMBUDGET)}
+                className="font-medium"
+              >
+                {t("frameBudget")}
+              </SidebarItem>
+
+              <SidebarItem
                 active={selected === VARS}
                 onClick={() => setSelected(VARS)}
-                className="flex items-center justify-between font-medium"
+                className="flex items-center justify-between border-t border-border font-medium"
               >
                 <span>{t("variables")}</span>
                 <span className="text-xs text-muted">{budget.variables.length}</span>
@@ -664,40 +668,70 @@ export default function BudgetClient({
                 />
               </div>
 
-              <OverlayScroll
-                className="max-h-[58vh] lg:min-h-0 lg:flex-1 lg:max-h-none"
-                frameClassName="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
-              >
+              {/* The app's own thin scrollbar, the same as the sheet's beside it. */}
+              <div className="max-h-[58vh] overflow-y-auto lg:min-h-0 lg:flex-1 lg:max-h-none">
                 {groups.map((g) => (
                   <div key={g.resultUnit}>
                     <SidebarGroupLabel>{resultUnitLabel(g.resultUnit, tGroup)}</SidebarGroupLabel>
                     <ul>
                       {g.items.map((c) => (
-                        <li key={c.id}>
+                        // The sheet's own actions in a ⋯ at the entry's end, shown on the open one and on hover.
+                        <li key={c.id} className="group/sheet relative">
                           <SidebarItem
                             active={selected === c.id}
                             onClick={() => setSelected(c.id)}
                             title={c.costCenter?.shortName ? c.costCenter.name : undefined}
-                            className="truncate"
+                            className={cn("flex items-center gap-2", canEdit && "pr-10")}
                           >
-                            {c.costCenter ? (
-                              <>
-                                <span className="font-mono text-xs text-muted">
-                                  {c.costCenter.code}
-                                </span>{" "}
-                                {nameUnderUnit(c.costCenter)}
-                              </>
-                            ) : (
-                              sheetName(c, t("unnamed"))
-                            )}
+                            <span className="min-w-0 flex-1 truncate">
+                              {c.costCenter ? (
+                                <>
+                                  <span className="font-mono text-xs text-muted">
+                                    {c.costCenter.code}
+                                  </span>{" "}
+                                  {nameUnderUnit(c.costCenter)}
+                                </>
+                              ) : (
+                                sheetName(c, t("unnamed"))
+                              )}
+                            </span>
+                            <CommentBadge
+                              count={commentCount(c)}
+                              label={t("sheetComments", { count: commentCount(c) })}
+                            />
                           </SidebarItem>
+                          {canEdit && (
+                            <SheetMenu
+                              cc={c}
+                              available={availableCc}
+                              api={api}
+                              onClone={() => cloneCc(c.id)}
+                              onCopyContents={() =>
+                                setClip({
+                                  kind: "accounts",
+                                  ids: c.accounts.map((a) => a.id),
+                                  label: sheetName(c, t("unnamed")),
+                                })
+                              }
+                              // The sheet beside it in the list, so removing the open one stays in a sheet.
+                              onRemoved={() => {
+                                if (selected === c.id) setSelected(neighbourOf(c.id));
+                              }}
+                              className={cn(
+                                "absolute top-1/2 right-3 -translate-y-1/2",
+                                selected === c.id
+                                  ? "opacity-100"
+                                  : "opacity-0 group-hover/sheet:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
+                              )}
+                            />
+                          )}
                         </li>
                       ))}
                     </ul>
                   </div>
                 ))}
                 {groups.length === 0 && <EmptyNote size="compact">{t("noCostCenters")}</EmptyNote>}
-              </OverlayScroll>
+              </div>
 
               {canEdit && (
                 <div className="flex gap-1.5 border-t border-border p-2">
@@ -741,7 +775,17 @@ export default function BudgetClient({
             </SidebarPanel>
 
             <div className="min-w-0 flex-1 lg:h-full lg:overflow-y-auto lg:overscroll-contain print:h-auto print:overflow-visible">
-              {selected === VARS ? (
+              {selected === RAMBUDGET ? (
+                <div className="lg:flex lg:h-full lg:flex-col">
+                  <Rambudget
+                    comparison={comparison}
+                    ccIdOf={(key) => ccByCompareKey.get(key)}
+                    impactOf={(key) => impactBySheet.get(key)}
+                    showImpact={hasChanges}
+                    onPick={setSelected}
+                  />
+                </div>
+              ) : selected === VARS ? (
                 <VariablesSheet
                   budget={budget}
                   ev={ev}
@@ -764,22 +808,6 @@ export default function BudgetClient({
                 />
               ) : cc ? (
                 <>
-                  <CostCenterHeader
-                    cc={cc}
-                    available={availableCc}
-                    canEdit={canEdit}
-                    api={api}
-                    onClone={() => cloneCc(cc.id)}
-                    onCopyContents={() => {
-                      setClip({
-                        kind: "accounts",
-                        ids: cc.accounts.map((a) => a.id),
-                        label: sheetName(cc, t("unnamed")),
-                      });
-                    }}
-                    // The sheet beside it in the list, so removing one stays in the detail view.
-                    onRemoved={() => setSelected(neighbourOf(cc.id))}
-                  />
                   <CostCenterSheet
                     cc={cc}
                     ccCode={ccCode}
@@ -813,8 +841,20 @@ export default function BudgetClient({
               )}
             </div>
           </div>
-        )}
-      </div>
-    </PageShell>
+        </div>
+      </PageShell>
+    </>
+  );
+}
+
+/** A sheet's comment count beside its name in the sidebar. Nothing when it has none. */
+function CommentBadge({ count, label }: { count: number; label: string }) {
+  if (count === 0) return null;
+  return (
+    <span className="flex shrink-0 items-center gap-0.5 text-xs text-muted" title={label}>
+      <IconComment aria-hidden className="size-3.5" />
+      <span aria-hidden>{count}</span>
+      <span className="sr-only">{label}</span>
+    </span>
   );
 }

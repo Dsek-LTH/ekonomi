@@ -75,7 +75,8 @@
   --color-border-control: #d1d1d6;
   /* A card's own edge. None on a light page, where the shadow does it. The
        dark theme draws a hairline, because a shadow does not read on near-black.
-       The border stays in the box in both, so nothing moves between themes. */
+       It is the ring in the dark --shadow-card, not a border, so nothing moves
+       between themes. On paper it is a printed card's border (SURFACE). */
   --color-edge: transparent;
   /* The lighter of the two rules: between rows of a list and between parts
        of one card. --color-border is the structural one (a table's head), and
@@ -479,7 +480,10 @@
   --skeleton-sheen: rgb(255 255 255 / 0.06);
 
   /* Elevation */
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.25);
+  /* The ring first: a shadow does not read on near-black, so the edge is a
+     hairline in --color-edge, drawn outside the box like the light ring. */
+  --shadow-card:
+    0 0 0 1px var(--color-edge), 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.25);
 
   /* The one that most needed fixing: on a dark ground the card shadow is 45%
      black 4px down, which filled the gutter under a selected pill almost
@@ -593,7 +597,10 @@
     --skeleton-sheen: rgb(255 255 255 / 0.06);
 
     /* Elevation */
-    --shadow-card: 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.25);
+    /* The ring first: a shadow does not read on near-black, so the edge is a
+     hairline in --color-edge, drawn outside the box like the light ring. */
+    --shadow-card:
+      0 0 0 1px var(--color-edge), 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.25);
 
     /* The one that most needed fixing: on a dark ground the card shadow is 45%
        black 4px down, which filled the gutter under a selected pill almost
@@ -893,18 +900,6 @@ summary {
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--color-scrollbar) transparent;
-}
-
-/* A box that draws its own. See components/ui/overlay-scroll.tsx, which floats
-   a thumb over the content so a narrow panel does not lose 11px of every row to
-   a gutter. Both properties are needed: the standard one for Firefox and recent
-   Chrome, the pseudo-element for the WebKit that predates it. */
-.no-native-scrollbar {
-  overflow-y: auto;
-  scrollbar-width: none;
-}
-.no-native-scrollbar::-webkit-scrollbar {
-  display: none;
 }
 
 /* Phone only. A tab row that runs past its edge fades out on that side, so
@@ -1224,11 +1219,11 @@ summary {
 }
 /* The cell box is the only selection indicator anywhere in the sheet, so nothing
    inside a cell draws one of its own: not the inputs, not the account picker,
-   not a row's ✕, not a tick box, because two lines around one thing reads as two
+   not a row's ✕, not a tick box, not a read-only cell, because two lines around one thing reads as two
    things. Outside a cell (the comment box below, the buttons above the sheet)
    the app's ordinary ring is untouched. */
-.budget-grid :is(td, th) :is(input, button):focus,
-.budget-grid :is(td, th) :is(input, button):focus-visible {
+.budget-grid :is(td, th) :is(input, button, [data-cell]):focus,
+.budget-grid :is(td, th) :is(input, button, [data-cell]):focus-visible {
   outline: none;
 }
 .budget-grid :is(td, th) input:focus-visible + [data-check] {

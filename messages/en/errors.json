@@ -307,6 +307,10 @@
     "ownBooking": "You konterade this day yourself, so somebody else needs to review and book it."
   },
   "stock": {
+    "systembolagetIdInvalid": "No article number found. Paste the product's link from systembolaget.se, or type just the digits.",
+    "systembolagetNotFound": "Systembolaget has no product with article number {id}.",
+    "systembolagetUnavailable": "Systembolaget did not answer. Try again, or fill in the product yourself.",
+    "systembolagetUnreadable": "Could not read the product page at Systembolaget. Fill in the product yourself.",
     "calibrationNoVolume": "The container's volume has to be more than nothing.",
     "correctionNeedsTarget": "A correction has to name the row it corrects.",
     "correctionTargetNotFound": "The row to be corrected was not found.",
@@ -366,7 +370,8 @@
     "moreThanTaken": "{place} has only taken {have} of {name} this year, not {want}.",
     "moveReturnedSince": "Some of what was moved has been brought back since. Undo the return first.",
     "placeNameTaken": "The stock already has a place with that name.",
-    "placeInUse": "Stock has been moved to or from the place, so the history names it. Archive it instead."
+    "placeInUse": "Stock has been moved to or from the place, so the history names it. Archive it instead.",
+    "supplierReturnSealed": "A return to the supplier is sealed."
   },
   "mileage": {
     "noReadings": "The mileage claim is missing an odometer reading before or after the journey.",

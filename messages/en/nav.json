@@ -16,7 +16,6 @@
   "users": "Users",
   "faq": "FAQ",
   "profile": "My profile",
-  "members": "Members",
   "brandTagline": "Finance",
   "toDsek": "To dsek.se",
   "doneMenu": "Done",
@@ -58,5 +57,7 @@
   "boardInvoices": "Invoicing",
   "boardPrices": "Prices",
   "stockBookkeeping": "Bookkeeping",
-  "expenseSettings": "Booking & mileage"
+  "expenseSettings": "Booking & mileage",
+  "todo": "To do",
+  "leaderboard": "Leaderboard"
 }

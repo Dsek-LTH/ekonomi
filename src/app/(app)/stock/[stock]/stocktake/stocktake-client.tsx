@@ -31,6 +31,7 @@ import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { Checkbox } from "@/components/ui/checkbox";
+import { foldForSearch } from "@/lib/domain/search";
 
 /** What has been typed and not yet booked, as typed. */
 type Draft = {
@@ -122,10 +123,10 @@ export default function StocktakeClient({
   }
 
   const groups = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = foldForSearch(query.trim());
     const shown = products.filter(
       (p) =>
-        (!q || p.name.toLowerCase().includes(q) || p.ean?.includes(q)) &&
+        (!q || foldForSearch(p.name).includes(q) || p.ean?.includes(q)) &&
         (!onlyDiffering || (counted(p.id) && differences(p).any)),
     );
     const by = new Map<string, StockLevelDto[]>();

@@ -4,6 +4,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
+import { idsMatching } from "@/lib/server/search";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
   costCentreWhereForPrefixes,
@@ -209,20 +210,17 @@ const INVOICE_ORDER: Record<
 };
 const INVOICE_DEFAULT_ORDER = INVOICE_ORDER.dueDate("asc");
 
-function invoiceListWhere(q: ListQuery): Prisma.SupplierInvoiceWhereInput[] {
+async function invoiceListWhere(q: ListQuery): Promise<Prisma.SupplierInvoiceWhereInput[]> {
   const and: Prisma.SupplierInvoiceWhereInput[] = [];
   const statuses = INVOICE_TAB_STATUSES[q.tab];
   if (statuses) and.push({ status: { in: statuses } });
   if (q.q) {
-    const has = { contains: q.q, mode: "insensitive" as const };
+    const columns = ["reference", "description", "supplierName", "invoiceNumber"] as const;
     and.push({
       OR: [
-        { reference: has },
-        { description: has },
-        { supplierName: has },
-        { invoiceNumber: has },
-        { receivedBy: { name: has } },
-        { resultUnit: { name: has } },
+        { id: { in: await idsMatching("SupplierInvoice", columns, q.q) } },
+        { receivedById: { in: await idsMatching("User", ["name"], q.q) } },
+        { resultUnitId: { in: await idsMatching("ResultUnit", ["name"], q.q) } },
       ],
     });
   }
@@ -263,7 +261,7 @@ export async function getInvoicePage(
   const where: Prisma.SupplierInvoiceWhereInput = {
     AND: [
       invoiceScopeWhere(v, { ownUnits }),
-      ...invoiceListWhere(q),
+      ...(await invoiceListWhere(q)),
       ...(during ? [invoiceYearWhere(during)] : []),
     ],
   };

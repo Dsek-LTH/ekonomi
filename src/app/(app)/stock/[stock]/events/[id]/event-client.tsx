@@ -52,14 +52,15 @@ import { LEVELS, type BottleStock, type OpenBottles } from "@/lib/stock/levels";
 import { isExpression, isQuantityInput, quantity } from "@/lib/stock/quantity";
 import { useGridFocus, useSeekFocus } from "@/lib/ui/use-grid-focus";
 import type { StockChangeDto, StockLevelDto, StockEventDetailDto } from "@/lib/data/stock";
-import type { TagTotals } from "@/lib/stock/event";
+import { soldValue, type TagTotals } from "@/lib/stock/event";
 import { ChangeFeed } from "@/components/stock/change-feed";
 import { Bottle } from "@/components/stock/bottle-levels";
 import { CategoryMark } from "@/components/stock/category-mark";
 import type { PatchStockEvent, WriteStockCells } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { usePhone } from "@/lib/ui/media";
-import { formatMovementLitres } from "@/lib/ui/format";
+import { formatMovementLitres, formatOreKr } from "@/lib/ui/format";
+import { foldForSearch } from "@/lib/domain/search";
 
 /** A figure in the product's own unit: litres for a spirit, a count otherwise. */
 const amount = (kind: string, n: number): string =>
@@ -147,8 +148,10 @@ export default function EventClient({
   ];
 
   /** The rows drawn, once the search has had its say. Narrowed for the eye only: `rows` is still the whole night. */
-  const hunt = search.trim().toLowerCase();
-  const found = hunt ? rows.filter((id) => byId.get(id)?.name.toLowerCase().includes(hunt)) : rows;
+  const hunt = foldForSearch(search.trim());
+  const found = hunt
+    ? rows.filter((id) => foldForSearch(byId.get(id)?.name ?? "").includes(hunt))
+    : rows;
 
   /** The drawn rows by product type in the order every stock screen keeps them. The keyboard grid is built from `shown`, so it walks rows in drawn order. */
   const rank = (id: string): number => {
@@ -202,6 +205,17 @@ export default function EventClient({
 
   const nightOf = (product: StockLevelDto): TagTotals =>
     nights.get(product.id) ?? totalsFromCells(product, product.id, live);
+
+  /** What the night's use of a product cost, in öre, at the moving average the server sent. */
+  const soldOre = (product: StockLevelDto, sold: number): number =>
+    soldValue(product, sold, event.unitCostOre[product.id] ?? 0);
+
+  /** What the night's use of a group's products cost, in öre. */
+  const groupOre = (ids: string[]): number =>
+    ids.reduce((sum, id) => {
+      const product = byId.get(id);
+      return product ? sum + soldOre(product, nightOf(product).sold) : sum;
+    }, 0);
 
   /** How many of these the event had to take when it started, not what is on the shelf now: the ladder is measured against what the night found (see `beforeTheNight`). */
   const available = (product: StockLevelDto, level: number): number =>
@@ -773,11 +787,15 @@ export default function EventClient({
                     <Fragment key={group}>
                       <tbody>
                         <tr className="border-b border-border bg-surface/60">
-                          <td colSpan={span} className="px-3 py-1">
+                          <td colSpan={span - 1} className="px-3 py-1">
                             <span className="flex items-center gap-2 text-xs font-medium text-muted">
                               <CategoryMark category={byId.get(ids[0])?.category} />
                               {byId.get(ids[0])?.groupName}
                             </span>
+                          </td>
+                          {/* The group's cost, under Gick åt: the sum of its rows. */}
+                          <td className="px-2 py-1 text-center text-xs font-medium tabular-nums text-muted">
+                            {groupOre(ids) > 0 && formatOreKr(groupOre(ids))}
                           </td>
                         </tr>
                       </tbody>
@@ -902,7 +920,21 @@ export default function EventClient({
                               ))}
 
                               <td className="px-2 py-1.5 text-center align-middle font-medium tabular-nums">
-                                {amount(product.kind, totals.sold)}
+                                {/* What it cost leads, as the event list sums it (lib/stock/event.ts
+                                    `soldValue`), and the quantity is the line under it. A product
+                                    with no cost yet shows only its quantity. */}
+                                {soldOre(product, totals.sold) > 0 ? (
+                                  <>
+                                    {formatOreKr(soldOre(product, totals.sold))}
+                                    <span className="block text-xs font-normal text-muted">
+                                      {product.kind === "VOLUME"
+                                        ? amount(product.kind, totals.sold)
+                                        : t("holding.unit", { units: totals.sold })}
+                                    </span>
+                                  </>
+                                ) : (
+                                  amount(product.kind, totals.sold)
+                                )}
                               </td>
                             </tr>
 

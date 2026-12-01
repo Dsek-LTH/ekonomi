@@ -19,9 +19,8 @@ export interface StockSubject {
   kind: StockKind;
   /** The drink type, in a stock that files the restaurangrapport. */
   category?: DrinkCategory | null;
-  /** UNIT: what one unit holds. VOLUME: what one sealed bottle holds. */
-  unitMl?: number | null;
-  nominalMl?: number | null;
+  /** What one can holds (UNIT), or one sealed bottle (VOLUME). */
+  volumeMl?: number | null;
   abv?: number | null;
 }
 
@@ -41,7 +40,7 @@ export interface OnHand {
 
 /** How much one whole unit of this product holds, or null if nobody has said. */
 export function unitVolume(p: StockSubject): number | null {
-  const ml = p.kind === "VOLUME" ? p.nominalMl : p.unitMl;
+  const ml = p.volumeMl;
   return ml != null && ml > 0 ? ml : null;
 }
 
@@ -80,13 +79,16 @@ export function impossible(product: StockSubject, state: OnHand): boolean {
 }
 
 /**
- * Millilitres bought, for the restaurangrapport's "inköpt volym". PURCHASE rows only.
+ * Millilitres bought, for the restaurangrapport's "inköpt volym". PURCHASE rows, less what went back to the
+ * seller (SUPPLIER_RETURN, whose units are negative).
  * Null for a product with no unit volume, so the gap is reported.
  */
 export function purchasedMl(product: StockSubject, log: readonly StockMovement[]): number | null {
   const per = unitVolume(product);
   if (per == null) return null;
-  return log.filter((m) => m.kind === "PURCHASE").reduce((sum, m) => sum + m.units * per, 0);
+  return log
+    .filter((m) => m.kind === "PURCHASE" || m.kind === "SUPPLIER_RETURN")
+    .reduce((sum, m) => sum + m.units * per, 0);
 }
 
 /** Litres of pure alcohol: volume × strength. Null when the ABV is unknown. */

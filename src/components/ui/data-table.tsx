@@ -164,6 +164,7 @@ export function DataTable<T>({
   expansion,
   expandAll,
   empty,
+  bare = false,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -192,6 +193,8 @@ export function DataTable<T>({
   expandAll?: boolean;
   /** A string, not a node: the table wraps it in an EmptyNote, and a <p> inside <p> breaks hydration. */
   empty?: string;
+  /** No search and no pager: the caller knows every row is on the one page (ClientDataTable's quietWhenShort). */
+  bare?: boolean;
 }) {
   const t = useTranslations("common.table");
   const [opened, setOpened] = useState<Set<string>>(new Set());
@@ -210,7 +213,7 @@ export function DataTable<T>({
   const pageRows = rows;
   const totalItems = controls.total;
 
-  const hasText = cols.some((c) => c.searchable);
+  const hasText = !bare && cols.some((c) => c.searchable);
   const hasTabs = !!tabs && tabs.length > 0;
   const toolbarSummary = !hasTabs && !!summary;
   const hasDate = cols.some((c) => c.dateRange);
@@ -564,13 +567,15 @@ export function DataTable<T>({
         </>
       )}
 
-      <Pagination
-        page={controls.page}
-        onPageChange={controls.setPage}
-        pageSize={controls.pageSize}
-        onPageSizeChange={controls.setPageSize}
-        totalItems={totalItems}
-      />
+      {!bare && (
+        <Pagination
+          page={controls.page}
+          onPageChange={controls.setPage}
+          pageSize={controls.pageSize}
+          onPageSizeChange={controls.setPageSize}
+          totalItems={totalItems}
+        />
+      )}
     </>
   );
 }

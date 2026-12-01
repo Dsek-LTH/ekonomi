@@ -36,8 +36,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       groupId: true,
       category: true,
       abv: true,
-      unitMl: true,
-      nominalMl: true,
+      volumeMl: true,
       ean: true,
       costPriceOre: true,
       shelfLifeMonths: true,
@@ -49,7 +48,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   // Checked against what the edit leaves behind: clearing the bottle size makes it unusable.
   const after = { ...existing, ...body };
-  if (after.kind === "VOLUME" && !after.nominalMl) {
+  if (after.kind === "VOLUME" && !after.volumeMl) {
     return fail(422, "stock.calibrationNoVolume");
   }
   const traits = STOCKS[g.stock];
@@ -89,8 +88,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     groupId,
     category: traits.filesRestaurangrapport ? body.category : undefined,
     abv: body.abv,
-    unitMl: body.unitMl,
-    nominalMl: body.nominalMl,
+    volumeMl: body.volumeMl,
     ean: body.ean,
     costPriceOre: body.costPriceOre,
     shelfLifeMonths: body.shelfLifeMonths,

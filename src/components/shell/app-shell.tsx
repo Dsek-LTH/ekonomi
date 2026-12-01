@@ -31,7 +31,8 @@ import {
   IconMail,
   IconReceipt,
   IconPerson,
-  IconUsers,
+  IconTrophy,
+  IconCheck,
 } from "../ui/icons";
 import {
   canSeeInvoices,
@@ -44,7 +45,6 @@ import {
   canBookkeep,
   canBookStock,
   canMoveStock,
-  canViewMemberScores,
   isAdmin,
 } from "@/lib/domain/permissions";
 import type { CurrentUser, FortnoxStatus } from "@/lib/domain/types";
@@ -73,6 +73,19 @@ const ALL = () => true;
 const SETTINGS_HOME = SETTINGS_ROOT;
 
 const OVERVIEW: NavItem = { href: "/dashboard", label: "overview", icon: IconGrid, visible: ALL };
+
+// Översikt's tabs. The sidebar keeps one Översikt row: the tabs are its pages, in the band.
+const LEADERBOARD: NavItem = {
+  href: "/dashboard/leaderboard",
+  label: "leaderboard",
+  icon: IconTrophy,
+  visible: ALL,
+};
+const OVERVIEW_GROUP: NavGroup = {
+  label: "overview",
+  icon: IconGrid,
+  items: [{ ...OVERVIEW, label: "todo", icon: IconCheck }, LEADERBOARD],
+};
 
 const HELP: NavItem = { href: "/faq", label: "faq", icon: IconHelp, visible: ALL };
 
@@ -277,20 +290,13 @@ const NAV_GROUPS: NavGroup[] = [
 const PROFILE_GROUP: NavGroup = {
   label: "profile",
   icon: IconPerson,
-  items: [
-    { href: "/profile", label: "profile", icon: IconPerson, visible: ALL },
-    {
-      href: "/profile/members",
-      label: "members",
-      icon: IconUsers,
-      visible: (u) => canViewMemberScores(u.capabilities),
-    },
-  ],
+  items: [{ href: "/profile", label: "profile", icon: IconPerson, visible: ALL }],
 };
 
 const SECTION_LABELS: Record<string, string> = Object.fromEntries(
   [
     OVERVIEW,
+    LEADERBOARD,
     HELP,
     SETTINGS,
     ...NAV_GROUPS.flatMap((g) => g.items),
@@ -357,13 +363,16 @@ export function AppShell({
     setLit({ path: pathname, section: activeSection });
   }
   const isActive = (href: string) => href === activeSection;
+  // The sidebar's Översikt row stands for both its tabs.
+  const navActive = (href: string) =>
+    isActive(href) || (href === OVERVIEW.href && isActive(LEADERBOARD.href));
 
   const navLink = (item: NavItem) =>
     navRow({
       href: item.href,
       label: t(item.label),
       icon: item.icon,
-      active: isActive(item.href),
+      active: navActive(item.href),
       count: counts[item.href] ?? 0,
       tour: item === SETTINGS ? "nav-settings" : undefined,
     });
@@ -414,7 +423,7 @@ export function AppShell({
     items: PROFILE_GROUP.items.filter((i) => i.visible(user)),
   };
   const tabSection =
-    [...groups, profileGroup].find(
+    [...groups, profileGroup, OVERVIEW_GROUP].find(
       (g) => g.items.length > 1 && g.items.some((i) => isActive(i.href)),
     ) ?? null;
   const sectionNav: SectionNav | null = tabSection && {
@@ -452,7 +461,7 @@ export function AppShell({
         overview={OVERVIEW}
         groups={groups}
         settings={SETTINGS.visible(user) ? SETTINGS : null}
-        isActive={isActive}
+        isActive={navActive}
         counts={counts}
         user={user}
         fortnox={fortnox}

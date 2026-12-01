@@ -34,7 +34,6 @@
     "stocktake": "Inventering",
     "faq": "Frågor & svar",
     "profile": "Min profil",
-    "members": "Medlemmar",
     "settings": "Inställningar",
     "cards": "Sektionskort",
     "costCenters": "Kostnadsställen",
@@ -52,6 +51,7 @@
     "boardPrices": "Styrelsepriser",
     "boardHistory": "Mina uttag",
     "boardInvoices": "Fakturering",
-    "expenseSettings": "Bokföring & milersättning"
+    "expenseSettings": "Bokföring & milersättning",
+    "leaderboard": "Topplista"
   }
 }

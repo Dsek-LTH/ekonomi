@@ -47,5 +47,16 @@
   "returnedTitle": "Sent back or corrected after attest",
   "returnedLead": "Attested, but the treasury found something that needed fixing.",
   "attestedOn": "attested {date}",
-  "slowestAttestsTitle": "Slowest attests"
+  "slowestAttestsTitle": "Slowest attests",
+  "leaderboard": {
+    "title": "Leaderboard",
+    "viewLabel": "Show",
+    "top": "Top 10",
+    "all": "Everyone",
+    "place": "Place {place}",
+    "you": "you",
+    "ownScore": "Your score",
+    "ownNone": "You have no score yet. It comes once you have reported a few purchases.",
+    "empty": "Nobody has a score yet."
+  }
 }

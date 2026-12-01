@@ -3,8 +3,9 @@
 // Accepts a full stop (a device-locale decimal pad). On blur the value is written out in full,
 // "1000" → "1 000,00" (sekToInput), and that text is what the field holds from then on, so it reads
 // the same idle and focused. No sign key: a phone's number pad has no minus.
+// Takes a sum too ("200+300", "1250*0,25"), worked out on blur or Enter. A bad sum stays as typed, in red.
 // Not type="number": it drops a lone "-", refuses "1 234,50" and blanks half-typed input.
-import { fullAmountForm, isAmountInput } from "@/lib/domain/money";
+import { isAmountInput, isSum, isSumInput, settleAmount } from "@/lib/domain/money";
 import { Input, SuffixedInput, type ControlSize, type FieldWidth } from "@/components/ui/field";
 import { cn } from "@/lib/ui/utils";
 
@@ -19,14 +20,22 @@ export function amountFieldProps({
     value,
     inputMode: "decimal" as const,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      if (!isAmountInput(e.target.value)) return;
-      onChange(e.target.value);
+      const v = e.target.value;
+      if (isAmountInput(v) || (isSum(v) && isSumInput(v))) onChange(v);
     },
     // On blur, not per keystroke: rewriting the separator moves the caret.
     onBlur: () => {
-      const shown = fullAmountForm(value);
+      const shown = settleAmount(value) ?? value;
       if (shown !== value) onChange(shown);
     },
+    // Enter works a sum out in place instead of submitting the form with it half read.
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      if (e.key !== "Enter" || !isSum(value)) return;
+      e.preventDefault();
+      const settled = settleAmount(value);
+      if (settled !== null) onChange(settled);
+    },
+    "aria-invalid": isSum(value) && settleAmount(value) === null ? true : undefined,
   };
 }
 
@@ -41,6 +50,7 @@ export function AmountInput({
   inputClassName,
   onFocus,
   onBlur,
+  onKeyDown,
   ...props
 }: {
   value: string;
@@ -62,6 +72,11 @@ export function AmountInput({
       field.onBlur();
       onBlur?.(e);
     },
+    onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
+      field.onKeyDown(e);
+      if (!e.defaultPrevented) onKeyDown?.(e);
+    },
+    "aria-invalid": field["aria-invalid"] ?? props["aria-invalid"],
     size,
     width,
   };

@@ -37,7 +37,8 @@
     "RETURN": "In",
     "SPOILAGE": "Kassation",
     "ISSUE": "Till plats",
-    "WITHDRAWAL": "Styrelseuttag"
+    "WITHDRAWAL": "Styrelseuttag",
+    "SUPPLIER_RETURN": "Retur till leverantör"
   },
   "kindName": {
     "UNIT": "Styckvara",
@@ -77,7 +78,9 @@
     "sizeRequired": "Volymen behövs till restaurangrapportens liter",
     "costRequired": "Inköpspriset behövs för att lagret ska kunna värderas",
     "eanInvalid": "Det här är ingen giltig streckkod. Kontrollera siffrorna eller skanna koden",
-    "internalCodeTyped": "Koder som börjar på 2 delas ut av appen. Markera att produkten saknar streckkod i stället"
+    "internalCodeTyped": "Koder som börjar på 2 delas ut av appen. Markera att produkten saknar streckkod i stället",
+    "supplierReturnSealed": "En retur till leverantören är oöppnad",
+    "returnNothing": "Skriv hur många som går tillbaka"
   },
   "log": {
     "empty": "Inga rörelser i det här urvalet.",
@@ -115,6 +118,13 @@
     "boardMember": "Styrelsen, {name}"
   },
   "products": {
+    "systembolaget": {
+      "link": "Länk eller artikelnummer från Systembolaget",
+      "linkPlaceholder": "systembolaget.se/produkt/… eller 141215",
+      "fetch": "Hämta",
+      "manual": "Fyll i själv",
+      "pickCategory": "Systembolaget: {category}. Välj vilket dryckesslag den är."
+    },
     "new": "Ny produkt",
     "actions": "Mer om {name}",
     "edit": "Ändra",
@@ -134,11 +144,11 @@
       "category": "Dryckesslag",
       "categorySearch": "Sök dryckesslag…",
       "abv": "Alkoholhalt",
-      "nominalMl": "Behållarens volym (ml)",
-      "unitMl": "Volym per styck (ml)",
+      "volumeMl": "Volym (ml)",
       "ean": "Streckkod (EAN)",
       "cost": "Pris inkl. pant (kr)",
       "systembolagetId": "Systembolagets artikelnummer",
+      "systembolagetIdPlaceholder": "141215 eller länk från systembolaget.se",
       "systembolagetIdInvalid": "Hittar inget artikelnummer. Klistra in produktens länk från systembolaget.se, eller skriv bara siffrorna.",
       "tags": "Taggar",
       "tagAdd": "Lägg till tagg…",
@@ -168,7 +178,8 @@
     "search": "Sök produkt…",
     "purchase": "Inköp",
     "stocktake": "Inventera",
-    "spoilage": "Kassera"
+    "spoilage": "Kassera",
+    "supplierReturn": "Retur"
   },
   "scan": {
     "action": "Skanna",
@@ -196,6 +207,15 @@
     "bottles": "Antal flaskor",
     "units": "Antal",
     "sealedHint": "Allt som köps in kommer oöppnat."
+  },
+  "supplierReturn": {
+    "title": "Retur till leverantör",
+    "lead": "Oöppnade flaskor som lämnas tillbaka till Systembolaget eller en annan leverantör mot återbetalning.",
+    "bottles": "Antal oöppnade flaskor",
+    "units": "Antal",
+    "onShelf": "{count} oöppnade på hyllan",
+    "worth": "Lagervärdet minskar med {value}, räknat från inköpspriset på produkten.",
+    "noCostPrice": "Produkten saknar inköpspris, så returen tas ut till lagrets snittpris."
   },
   "delivery": {
     "open": "Registrera leverans",
@@ -253,13 +273,10 @@
   "filterTag": "Taggar",
   "product": {
     "inStock": "I lager",
-    "sealed": "Oöppnade flaskor",
-    "units": "Antal",
     "value": "Lagervärde",
     "noCostPrice": "Inget inköpspris satt, så lagervärdet blir noll",
     "impossible": "Saldot går inte ihop. Inventera produkten för att rätta det.",
     "wholeLog": "Hela loggen",
-    "details": "Uppgifter",
     "ean": "Streckkod",
     "noEan": "Ingen streckkod",
     "noSystembolagetId": "Inget artikelnummer",
@@ -271,15 +288,18 @@
     "boardPrices": "Priser",
     "alcoholPerKrona": "Alkohol per krona",
     "totalVolume": "Total volym",
-    "events": "Ut och in",
     "searchEvents": "Sök tillfälle…",
     "noEvents": "Produkten har inte varit ute på något tillfälle ännu.",
-    "cellar": "Inköp, inventering och rättelser",
     "searchCellar": "Sök i lagerhändelserna…",
     "noCellar": "Inget har bokförts i lagret på produkten ännu.",
     "correction": "Rättelse",
     "correctionOf": "Rättelse av {kind}",
-    "countedTo": "räknat {qty}"
+    "countedTo": "räknat {qty}",
+    "history": "Historik",
+    "tab": {
+      "events": "Tillfällen",
+      "cellar": "Inköp och inventering"
+    }
   },
   "event": {
     "title": "Tillfällen",
@@ -362,7 +382,15 @@
       "sheet": "Ark",
       "changes": "Ändringar"
     },
-    "actions": "Mer om tillfället"
+    "actions": "Mer om tillfället",
+    "calendar": {
+      "previous": "Föregående månad",
+      "next": "Nästa månad",
+      "today": "I dag",
+      "newOn": "Nytt tillfälle {date}",
+      "more": "{count} till",
+      "noneInMonth": "Inga tillfällen i {month}."
+    }
   },
   "changes": {
     "none": "Inget har ändrats ännu.",

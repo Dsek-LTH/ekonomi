@@ -13,14 +13,14 @@ import {
 const vodka: StockSubject = {
   kind: "VOLUME",
   category: "SPRITDRYCK",
-  nominalMl: 700,
+  volumeMl: 700,
   abv: 40,
 };
 
 const cans: StockSubject = {
   kind: "UNIT",
   category: "OL",
-  unitMl: 330,
+  volumeMl: 330,
   abv: 5.2,
 };
 
@@ -136,6 +136,12 @@ describe("purchasedMl", () => {
     expect(purchasedMl(cans, year)).toBe((24 + 48) * 330);
   });
 
+  it("takes what went back to the seller off what was bought", () => {
+    expect(purchasedMl(cans, [...year, move({ kind: "SUPPLIER_RETURN", units: -6 })])).toBe(
+      (24 + 48 - 6) * 330,
+    );
+  });
+
   it("counts a spirit's purchases by the bottle, since everything bought is sealed", () => {
     expect(purchasedMl(vodka, [move({ kind: "PURCHASE", units: 2 })])).toBe(1400);
   });
@@ -173,13 +179,13 @@ describe("alcoholPerKrona", () => {
 });
 
 describe("unitVolume", () => {
-  it("reads a bottle from nominalMl and a can from unitMl", () => {
+  it("reads what a bottle or a can holds", () => {
     expect(unitVolume(vodka)).toBe(700);
     expect(unitVolume(cans)).toBe(330);
   });
 
   it("treats a zero or missing size as unknown", () => {
-    expect(unitVolume({ kind: "UNIT", category: "OL", unitMl: 0 })).toBeNull();
+    expect(unitVolume({ kind: "UNIT", category: "OL", volumeMl: 0 })).toBeNull();
     expect(unitVolume({ kind: "VOLUME", category: "SPRITDRYCK" })).toBeNull();
   });
 });

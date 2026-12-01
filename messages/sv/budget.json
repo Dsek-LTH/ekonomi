@@ -76,7 +76,6 @@
     "cloned": "Kostnadsstället klonat. Välj vilket kostnadsställe kopian gäller.",
     "cloneFailed": "Kunde inte klona kostnadsstället",
     "unnamed": "Namnlöst kostnadsställe",
-    "noResultUnit": "Utan resultatenhet",
     "unlinked": "Ej kopplat",
     "renameSheet": "Byt namn på kostnadsstället",
     "sheetNamePlaceholder": "Namn på kostnadsstället",
@@ -84,7 +83,6 @@
     "linkToAria": "Koppla till kostnadsställe",
     "noFreeCostCenters": "Inga lediga kostnadsställen",
     "clone": "Klona kostnadsstället",
-    "sheetActions": "Åtgärder",
     "copyContents": "Kopiera innehållet",
     "selectRow": "Markera raden",
     "selectAccount": "Markera konto {code}",
@@ -110,6 +108,7 @@
     "rangeCount": "{count} celler",
     "commentCell": "Kommentera cellen",
     "cellComments": "Cellens kommentarer ({count})",
+    "sheetComments": "{count, plural, one {# kommentar} other {# kommentarer}}",
     "commentsOn": "Kommentarer på {where}",
     "closeComments": "Stäng kommentarer",
     "replyPlaceholder": "Svara…",
@@ -127,7 +126,6 @@
     "totalIncome": "Summa intäkter",
     "totalCosts": "Summa utgifter",
     "incompleteSum": "ofullständig - en rad går inte att räkna ut",
-    "view": "Vy",
     "detailBudget": "Detaljbudget",
     "changeName": "Byt namn på budgeten",
     "formulaBar": "Formel",
@@ -137,7 +135,11 @@
     "markedAccounts": "{count, plural, one {# konto markerat} other {# konton markerade}}",
     "heldAccounts": "{count, plural, one {# konto} other {# konton}}",
     "markedAccountRows": "{count, plural, =0 {Konto utan rader markerat} one {Konto med # rad markerat} other {Konto med # rader markerat}}",
-    "heldAccountRows": "{count, plural, =0 {Konto utan rader} one {Konto med # rad} other {Konto med # rader}}"
+    "heldAccountRows": "{count, plural, =0 {Konto utan rader} one {Konto med # rad} other {Konto med # rader}}",
+    "exportPdf": "Exportera som PDF",
+    "budgetActions": "Åtgärder för budgeten",
+    "changeCostCenter": "Byt kostnadsställe",
+    "sheetActionsFor": "Åtgärder för {name}"
   },
   "col": {
     "konto": "Konto",
@@ -222,5 +224,24 @@
     "diffHintActuals": "Utfallet minus budgeten. Grönt är bättre än budgeterat (mer intäkter eller mindre kostnader), rött sämre.",
     "diffHintBudget": "Den här budgeten minus jämförelsen. Grönt är bättre i den här budgeten (mer intäkter eller mindre kostnader), rött sämre.",
     "ofBudget": "{label} (budget)"
+  },
+  "print": {
+    "budget": "Budget",
+    "status": "Status",
+    "adopted": "Antagen {date}",
+    "draft": "Utkast",
+    "locked": "låst",
+    "comparison": "Jämfört med",
+    "costCenters": "Kostnadsställen",
+    "printed": "Utskriven",
+    "costCenter": "Kostnadsställe",
+    "account": "Konto",
+    "description": "Beskrivning",
+    "amount": "Belopp",
+    "totalIncome": "Summa intäkter",
+    "totalCosts": "Summa kostnader",
+    "noIncome": "Inga intäkter",
+    "noCosts": "Inga kostnader",
+    "variables": "Variabler"
   }
 }

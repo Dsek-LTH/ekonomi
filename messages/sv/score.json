@@ -47,5 +47,16 @@
   "returnedTitle": "Skickade tillbaka eller rättade efter attest",
   "returnedLead": "Attesterade, men skattmästeriet hittade något som behövde rättas.",
   "attestedOn": "attesterad {date}",
-  "slowestAttestsTitle": "Långsammaste attesterna"
+  "slowestAttestsTitle": "Långsammaste attesterna",
+  "leaderboard": {
+    "title": "Topplista",
+    "viewLabel": "Visa",
+    "top": "Topp 10",
+    "all": "Alla",
+    "place": "Plats {place}",
+    "you": "du",
+    "ownScore": "Ditt betyg",
+    "ownNone": "Du har inget betyg än. Det kommer när du har redovisat några köp.",
+    "empty": "Ingen har ett betyg än."
+  }
 }

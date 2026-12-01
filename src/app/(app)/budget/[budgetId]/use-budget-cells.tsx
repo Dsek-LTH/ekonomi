@@ -253,8 +253,18 @@ export function useBudgetCells({
     gated,
   }: CellArgs) => {
     if (!isAdmin) {
+      // Read-only a gated cell is still a stop for the arrow keys (use-cell-edit.ts). One line,
+      // cut short like the input it stands in for, or a long word runs over the column rule.
       return (
-        <div className={cn("px-2 py-1 min-h-7", mono && "font-mono text-xs", className)}>
+        <div
+          {...(gated && { tabIndex: 0, "data-cell": `${id}:${field}` })}
+          title={actual || undefined}
+          className={cn(
+            "min-h-7 truncate px-2 py-1 outline-none",
+            mono && "font-mono text-xs",
+            className,
+          )}
+        >
           {actual || <span className="text-muted">{placeholder}</span>}
         </div>
       );
@@ -335,10 +345,23 @@ export function useBudgetCells({
       </>
     );
     if (!isAdmin) {
+      // Read-only (a locked budget, or no right to edit), a cell can still be selected and
+      // walked with the arrows, so the formula bar shows its whole formula.
       return (
         <div
+          // Focusable as a spreadsheet's cell is: selecting it is what fills the formula bar.
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          data-cell={gated ? key : undefined}
+          data-formula-key={key}
+          onFocus={() => setActive({ key, id, field, raw, sheet, url, payload, editText })}
+          onBlur={(e) => {
+            if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.dataset.formulaBar)
+              return;
+            setActive((a) => (a?.key === key ? null : a));
+          }}
           className={cn(
-            "px-2 py-1 min-h-7",
+            "px-2 py-1 min-h-7 outline-none",
             display === "formula" ? "font-mono text-xs" : "text-right tabular-nums",
             split && "flex items-center justify-end",
             empty && "text-muted",
@@ -414,10 +437,9 @@ export function useBudgetCells({
 
   /**
    * The spreadsheet's formula bar: the selected Belopp cell's whole formula, editable at full
-   * width. With no cell selected it lists what a formula can refer to.
+   * width. With no cell selected it lists what a formula can refer to. Read-only it only shows.
    */
   const renderFormulaBar = (labels: { formula: string; hint: string }) => {
-    if (!isAdmin) return null;
     const key = active?.key;
     const row = active ? grid.lineLoc.get(active.id)?.row : undefined;
     return (
@@ -429,7 +451,7 @@ export function useBudgetCells({
         <input
           data-formula-bar="true"
           aria-label={labels.formula}
-          readOnly={!active}
+          readOnly={!active || !isAdmin}
           value={active && key ? (pending[key] ?? active.editText) : ""}
           placeholder={labels.hint}
           onChange={(e) => active && setP(active.id, active.field, e.target.value)}
@@ -443,6 +465,13 @@ export function useBudgetCells({
           }}
           onBlur={(e) => {
             if (!active) return;
+            if (!isAdmin) {
+              // Read-only there is nothing to save. Back into its cell the selection stays.
+              const to = e.relatedTarget;
+              if (!(to instanceof HTMLElement && to.dataset.formulaKey === active.key))
+                setActive(null);
+              return;
+            }
             // Back into its own cell the edit carries on there.
             const to = e.relatedTarget;
             if (to instanceof HTMLElement && to.dataset.formulaKey === active.key) return;

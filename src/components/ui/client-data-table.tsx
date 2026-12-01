@@ -3,7 +3,7 @@
 // Filters, sorts and cuts in the browser, for lists that hold every row they will show. DataTable only renders.
 import { useMemo } from "react";
 
-import { isWholeDate } from "@/lib/data/list-query";
+import { PAGE_SIZES, isWholeDate } from "@/lib/data/list-query";
 import {
   DataTable,
   type Column,
@@ -12,6 +12,7 @@ import {
   type TabOption,
 } from "./data-table";
 import type { ClientControls } from "@/lib/data/use-list-query";
+import { foldForSearch } from "@/lib/domain/search";
 
 /**
  * A tab and the rows it selects. An option without a predicate (e.g. "Alla") matches everything.
@@ -46,7 +47,7 @@ function buildRowFilter<T>(
   filter: ClientSelectFilters<T> | undefined,
 ): (row: T) => boolean {
   const { query, dateFrom: from, dateTo: to } = controls;
-  const q = query.trim().toLowerCase();
+  const q = foldForSearch(query.trim());
   const pick = (flag: "searchable" | "dateRange") =>
     cols.flatMap((c) => (c[flag] && c.value ? [c.value] : []));
 
@@ -67,7 +68,7 @@ function buildRowFilter<T>(
     .filter((g) => g.length > 0);
 
   return (row) =>
-    (!search.length || search.some((v) => String(v(row)).toLowerCase().includes(q))) &&
+    (!search.length || search.some((v) => foldForSearch(String(v(row))).includes(q))) &&
     dates.every((v) => within(String(v(row)))) &&
     groups.every((g) => g.some((p) => p(row))) &&
     (tabPred?.(row) ?? true);
@@ -120,6 +121,7 @@ export function ClientDataTable<T>({
   expansion,
   expandAll,
   empty,
+  quietWhenShort = false,
 }: {
   columns: Column<T>[];
   rows: T[];
@@ -138,6 +140,8 @@ export function ClientDataTable<T>({
   expansion?: (row: T) => React.ReactNode;
   expandAll?: boolean;
   empty?: string;
+  /** Leave out search and pager while every row fits on the first page: a short list is read, not searched. */
+  quietWhenShort?: boolean;
 }) {
   const cols = useMemo(() => columns.filter((c) => !c.hidden), [columns]);
 
@@ -190,6 +194,7 @@ export function ClientDataTable<T>({
       expansion={expansion}
       expandAll={expandAll}
       empty={empty}
+      bare={quietWhenShort && rows.length <= PAGE_SIZES[0]}
     />
   );
 }

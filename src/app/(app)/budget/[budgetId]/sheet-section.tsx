@@ -129,8 +129,10 @@ export function SheetGrid({ sections }: { sections: Section[] }) {
   return (
     // From md, `overflow-clip` rather than auto: a scrolling box would hold the pinned card's
     // rows inside itself, and a clip still rounds the corners.
+    // `data-card`: on a phone the grid runs to the screen's edges (globals.css, "Cards on the phone").
     <div
       ref={wrap}
+      data-card=""
       className={cn(
         GRID_LINES,
         "budget-grid relative overflow-x-auto rounded-panel border border-border bg-background md:overflow-clip md:rounded-t-none md:border-t-0",
@@ -189,12 +191,19 @@ function SectionRows({ section, first }: { section: Section; first: boolean }) {
           <td />
         </tr>
       </tbody>
-      {accts.map((a) => (
-        <AccountBlock key={a.id} account={a} />
-      ))}
-      {ghosts.map((g) => (
-        <GhostAccountBlock key={g.code} account={g} />
-      ))}
+      {/* What only the other side has goes in among this side's accounts, by number, not after them. */}
+      {[
+        ...accts.map((a) => ({
+          code: a.accountCode,
+          row: <AccountBlock key={a.id} account={a} />,
+        })),
+        ...ghosts.map((g) => ({
+          code: g.code,
+          row: <GhostAccountBlock key={`ghost:${g.code}`} account={g} />,
+        })),
+      ]
+        .sort((a, b) => a.code.localeCompare(b.code, undefined, { numeric: true }))
+        .map((r) => r.row)}
       {!showCompare && <AddAccountRow kind={kind} />}
     </>
   );

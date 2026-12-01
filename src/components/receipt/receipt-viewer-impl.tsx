@@ -13,7 +13,13 @@ import {
   type ReactZoomPanPinchContentRef,
 } from "react-zoom-pan-pinch";
 import { useTranslations } from "next-intl";
-import { IconChevronDown, IconChevronLeft, IconChevronRight } from "@/components/ui/icons";
+import {
+  IconChevronDown,
+  IconChevronLeft,
+  IconChevronRight,
+  IconMinus,
+  IconPlus,
+} from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { useFocusTrap } from "@/lib/ui/focus-trap";
 import { useMediaQuery } from "@/lib/ui/media";
@@ -312,12 +318,13 @@ export default function ReceiptViewerImpl({
     >
       {(ctl) => (
         <>
-          <div className="absolute right-2 top-2 z-10 flex items-center gap-1 rounded-control border border-border bg-background/90 p-1 shadow-sm backdrop-blur">
+          {/* 32px tall, as the panel's own buttons at its top left (FLOATING in receipt-panel.tsx), so the two line up. */}
+          <div className="absolute right-2 top-2 z-10 flex h-8 items-center gap-0.5 rounded-control border border-border bg-background/90 px-0.5 shadow-sm backdrop-blur">
             <ToolBtn label={t("zoomOut")} onClick={() => ctl.zoomOut()}>
-              −
+              <IconMinus className="size-4" />
             </ToolBtn>
             <ToolBtn label={t("zoomIn")} onClick={() => ctl.zoomIn()}>
-              +
+              <IconPlus className="size-4" />
             </ToolBtn>
             <ToolBtn label={t("reset")} onClick={() => ctl.resetTransform()}>
               <ResetIcon />
@@ -325,7 +332,7 @@ export default function ReceiptViewerImpl({
             <ToolBtn label={t("rotate")} onClick={rotate}>
               <RotateIcon />
             </ToolBtn>
-            <span className="mx-0.5 h-5 w-px bg-border" />
+            <span aria-hidden className="mx-1 h-4 w-px bg-border" />
             <ToolBtn
               label={fullscreen ? t("exitFullscreen") : t("fullscreen")}
               title={fullscreen ? t("exitFullscreenKey") : t("fullscreenKey")}
@@ -474,15 +481,17 @@ function DocumentSheet({
   return (
     <div className="flex w-full flex-col items-center">
       {position && (
+        // Lines either side only between documents. Over the first there is nothing to divide, and its line ran just
+        // under the section band's rule beside the panel, two rules a few pixels apart.
         <div className="mb-3 flex w-full items-center gap-3">
-          <span aria-hidden className="h-px flex-1 bg-border" />
+          <span aria-hidden className={cn("h-px flex-1", position.index > 0 && "bg-border")} />
           <p className="flex min-w-0 max-w-[85%] items-center gap-2 rounded-control border border-border bg-background px-3 py-1 text-xs font-medium text-foreground shadow-sm">
             <span className="shrink-0 tabular-nums text-muted">
               {position.index + 1}/{position.total}
             </span>
             <span className="truncate">{position.name}</span>
           </p>
-          <span aria-hidden className="h-px flex-1 bg-border" />
+          <span aria-hidden className={cn("h-px flex-1", position.index > 0 && "bg-border")} />
         </div>
       )}
       {doc.svg ? (
@@ -667,8 +676,8 @@ function ToolBtn({
       aria-label={label}
       title={title ?? label}
       className={cn(
-        "flex items-center justify-center rounded-control text-[15px] leading-none text-foreground transition-colors hover:bg-hover disabled:opacity-30",
-        wide ? "h-7 gap-1.5 px-2" : "size-7",
+        "flex h-[26px] items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-30",
+        wide ? "gap-1.5 px-2 text-foreground" : "w-[26px]",
       )}
     >
       {children}

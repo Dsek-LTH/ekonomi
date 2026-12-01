@@ -17,7 +17,8 @@ import { IconAlert, IconLock, IconX } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { withBlankRows } from "@/lib/ui/blank-rows";
-import { isAmountInput, isSum, isSumInput, sekToInput, settleAmount } from "@/lib/domain/money";
+import { sekToInput } from "@/lib/domain/money";
+import { amountFieldProps } from "@/components/ui/amount-input";
 import type { VoucherBlocker } from "@/lib/domain/voucher";
 import { retagRowText } from "@/lib/domain/cost-center-tag";
 import type { AccountRecord, CostCenter, ProjectRecord } from "@/lib/domain/types";
@@ -278,28 +279,7 @@ export function VoucherEditor({
   }
   /** A debit or credit cell taking an amount or a sum (`1250*0,25+40`), worked out on blur. A bad sum stays as typed, in red. */
   function amountProps(r: VoucherEditorRow, field: "debit" | "credit") {
-    const value = r[field];
-    return {
-      value,
-      inputMode: "decimal" as const,
-      onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-        const v = e.target.value;
-        if (isAmountInput(v) || (isSum(v) && isSumInput(v))) patch(r.id, { [field]: v });
-      },
-      onBlur: () => {
-        // A plain amount in full and a sum as its answer, both as an amount field writes them
-        // (sekToInput), so the cell holds the same text when it is entered again.
-        const shown = settleAmount(value) ?? value;
-        if (shown !== value) patch(r.id, { [field]: shown });
-      },
-      onKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => {
-        if (e.key !== "Enter" || !isSum(value)) return;
-        e.preventDefault();
-        const settled = settleAmount(value);
-        if (settled !== null) patch(r.id, { [field]: settled });
-      },
-      "aria-invalid": isSum(value) && settleAmount(value) === null ? true : undefined,
-    };
+    return amountFieldProps({ value: r[field], onChange: (v) => patch(r.id, { [field]: v }) });
   }
 
   // Own layer at the right edge so the ✕ and the lock stay centred.

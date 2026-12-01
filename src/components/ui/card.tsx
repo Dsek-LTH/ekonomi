@@ -1,11 +1,14 @@
 import { cn } from "@/lib/ui/utils";
 
 /**
- * A surface that stands on the page: drawn by the step from the canvas and a soft shadow, not by a line. The border
- * is kept in the box in --color-edge (transparent on a light page, a hairline in dark) so nothing moves between
- * themes. For something that floats above the page (a menu, a popover) use --shadow-pop and a border instead.
+ * A surface that stands on the page: drawn by the step from the canvas and a soft shadow, not by a line. It has no
+ * border on screen. Its edge is the 1px ring at the front of --shadow-card (barely there on a light page, a hairline
+ * in --color-edge in dark), which sits outside the box, so a full-width band in a card (a list's group heading, a
+ * selected row) meets the edge. A border in the box, even a transparent one, left a 1px strip between the two.
+ * Paper has no shadow, so a printed card takes a real border. For something that floats above the page (a menu, a
+ * popover) use --shadow-pop and a border instead.
  */
-export const SURFACE = "rounded-panel border border-edge bg-background shadow-card";
+export const SURFACE = "rounded-panel bg-background shadow-card print:border print:border-edge";
 
 export function Card({ className, children, ...rest }: React.ComponentProps<"div">) {
   return (

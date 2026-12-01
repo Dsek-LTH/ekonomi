@@ -16,7 +16,9 @@ export type PurchaseMode = "CAPITALISED" | "EXPENSED";
  */
 export function classOf(kind: StockEntryKind, mode: PurchaseMode): PostingClass | null {
   switch (kind) {
+    // A return to the seller is a purchase undone, and is booked the same way.
     case "PURCHASE":
+    case "SUPPLIER_RETURN":
       return mode === "EXPENSED" ? "PURCHASE" : null;
     case "CHECKOUT":
     case "RETURN":

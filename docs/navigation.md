@@ -146,12 +146,16 @@ partly attested splits come out right.
 
 A member's score from 0 to 100 for how well they do their part, as buyer and
 as attester (lib/domain/member-score.ts).
-It is a property of a person, not a kind of thing, so it has no page in the
-nav. A member sees their own on Översikt and in full on the profile. The
-holders of MEMBER_SCORE_VIEW also get a Medlemmar tab in the profile overlay
-(`/profile/members`, every member's score with search), a "Släpar efter" card
-on Översikt naming whoever has purchases waiting, and the submitter's score
-beside their name on an utlägg. Every one of those opens the same breakdown.
+A member sees their own on Översikt and in full on the profile. Översikt has a
+second tab, Topplista (`/dashboard/leaderboard`), for everyone: the ten best
+scores, with medals for the first three, and the reader's own number under
+them when they are not on it. Their place is never shown, so nobody reads how
+far down they are. The holders of MEMBER_SCORE_VIEW get a "Topp 10 | Alla"
+toggle on that tab (`?view=all`, every member lowest first, with search), a
+"Släpar efter" card on Översikt naming whoever has purchases waiting, and the
+submitter's score beside their name on an utlägg. Every one of those opens the
+same breakdown (`?id=`). Everyone else is sent only the top ten's names and
+numbers. `/profile/members` redirects to the tab.
 It reads a rolling year, not the räkenskapsår.
 
 ## The räkenskapsår

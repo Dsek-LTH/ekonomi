@@ -320,7 +320,9 @@ function DocumentBar({
           {t("returned", { unit: d.returned.from ?? "-", reason: d.returned.reason })}
         </ClampedText>
       )}
-      {d.note && (
+      {/* The sender's words are read in the mail view (MailView), not repeated here. Only a note with no mail to
+          open shows here. */}
+      {d.note && !view && (
         <ClampedText className="text-xs text-muted">
           <span className="font-medium text-foreground">{d.fromName ?? d.fromAddress}:</span>{" "}
           {d.note}

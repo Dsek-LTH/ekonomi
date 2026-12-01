@@ -4,7 +4,8 @@
 // leaving a cell commits it); an edit begun by Enter, F2 or double-click keeps the arrows for
 // the caret. Enter ends an edit and moves down, Shift+Enter up. Tab is the browser's own.
 // Shift+arrow on a selected cell grows a block of cells instead, and Escape drops the block
-// (use-range-select.ts).
+// (use-range-select.ts). A read-only sheet's cells are not inputs but still [data-cell]: there
+// the arrows move between them and nothing else does anything.
 // Spread the returned props onto the element wrapping the tables.
 import {
   useRef,
@@ -39,12 +40,12 @@ const ARROWS: Record<string, Direction> = {
  */
 export function neighbourCell(
   container: HTMLElement,
-  from: HTMLInputElement,
+  from: HTMLElement,
   dir: Direction,
-): HTMLInputElement | null {
+): HTMLElement | null {
   // An account's blank row (sheet-account.tsx) is a stop too, so a column can be walked into it.
   const cells = Array.from(
-    container.querySelectorAll<HTMLInputElement>("input[data-cell], input[data-blank-cell]"),
+    container.querySelectorAll<HTMLElement>("[data-cell], input[data-blank-cell]"),
   );
   const box = (el: HTMLElement) => (el.closest("td") ?? el).getBoundingClientRect();
   const here = box(from);
@@ -57,7 +58,7 @@ export function neighbourCell(
   }
 
   const middle = here.left + here.width / 2;
-  let best: HTMLInputElement | null = null;
+  let best: HTMLElement | null = null;
   let bestTop = dir === "down" ? Infinity : -Infinity;
   for (const c of cells) {
     if (c === from) continue;
@@ -128,7 +129,7 @@ export function useCellEdit(
   }
 
   /** Focus the neighbour in `dir`. Leaving a cell commits it (its blur), and focus selects. */
-  function move(container: HTMLElement, input: HTMLInputElement, dir: Direction): boolean {
+  function move(container: HTMLElement, input: HTMLElement, dir: Direction): boolean {
     const next = neighbourCell(container, input, dir);
     if (!next) return false;
     next.focus();
@@ -165,6 +166,16 @@ export function useCellEdit(
       }
     }
     if (!t.dataset.cell) return; // not a sheet cell (the comment box, say)
+
+    // A read-only cell: the arrows move, and there is nothing to edit.
+    if (!(t instanceof HTMLInputElement)) {
+      if (dir && !e.shiftKey && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        e.preventDefault();
+        e.stopPropagation();
+        move(container, t, dir);
+      }
+      return;
+    }
 
     if (editing) {
       if (e.key === "Enter") {
@@ -220,7 +231,7 @@ export function useCellEdit(
     onDoubleClick: (e: MouseEvent) => {
       const t = e.target as HTMLElement;
       // Collapse the word-selection so a double-click leaves a caret.
-      if (t.dataset.cell) beginEdit(t as HTMLInputElement, "here");
+      if (t instanceof HTMLInputElement && t.dataset.cell) beginEdit(t, "here");
     },
   };
 }

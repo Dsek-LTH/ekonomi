@@ -307,6 +307,10 @@
     "ownBooking": "Du har konterat dagen själv, så någon annan behöver granska och bokföra den."
   },
   "stock": {
+    "systembolagetIdInvalid": "Hittar inget artikelnummer. Klistra in produktens länk från systembolaget.se, eller skriv bara siffrorna.",
+    "systembolagetNotFound": "Systembolaget har ingen produkt med artikelnummer {id}.",
+    "systembolagetUnavailable": "Systembolaget svarade inte. Försök igen, eller fyll i produkten själv.",
+    "systembolagetUnreadable": "Kunde inte läsa produktsidan hos Systembolaget. Fyll i produkten själv.",
     "calibrationNoVolume": "Behållarens volym måste vara större än noll.",
     "correctionNeedsTarget": "En rättelse måste peka ut raden den rättar.",
     "correctionTargetNotFound": "Raden som skulle rättas hittades inte.",
@@ -366,7 +370,8 @@
     "moreThanTaken": "{place} har bara tagit {have} st {name} i år, inte {want}.",
     "moveReturnedSince": "En del av det som flyttades har lämnats tillbaka sedan dess. Ångra återlämningen först.",
     "placeNameTaken": "Lagret har redan en plats med det namnet.",
-    "placeInUse": "Det har flyttats till eller från platsen, så den finns kvar i historiken. Arkivera den i stället."
+    "placeInUse": "Det har flyttats till eller från platsen, så den finns kvar i historiken. Arkivera den i stället.",
+    "supplierReturnSealed": "En retur till leverantören är oöppnad."
   },
   "mileage": {
     "noReadings": "Milersättningen saknar mätarställning före eller efter resan.",

@@ -29,8 +29,8 @@ const tx = {
   },
   stockProduct: {
     findMany: async () => [
-      { id: "p1", kind: "UNIT", category: "OL", unitMl: 330, nominalMl: null },
-      { id: "p2", kind: "UNIT", category: "OL", unitMl: 330, nominalMl: null },
+      { id: "p1", kind: "UNIT", category: "OL", volumeMl: 330 },
+      { id: "p2", kind: "UNIT", category: "OL", volumeMl: 330 },
     ],
   },
 };

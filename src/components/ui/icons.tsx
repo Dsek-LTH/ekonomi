@@ -349,6 +349,13 @@ export const IconChart = (p: P) => (
   </Svg>
 );
 
+export const IconTrophy = (p: P) => (
+  <Svg {...p}>
+    <path d="M8 4h8v5a4 4 0 0 1-8 0V4Z" />
+    <path d="M8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M9 20h6M10 17h4" />
+  </Svg>
+);
+
 export const IconBudget = (p: P) => (
   <Svg {...p}>
     <rect x="4" y="3" width="16" height="18" rx="2" />

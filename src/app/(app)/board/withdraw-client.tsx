@@ -23,6 +23,7 @@ import { useFormat } from "@/lib/ui/use-format";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
 
 import { kr, kronor, useRemoveWithdrawal } from "./tab-view";
+import { foldForSearch } from "@/lib/domain/search";
 
 interface Product {
   id: string;
@@ -108,9 +109,9 @@ export default function WithdrawClient({
     .filter((l) => l.qty > 0);
   const total = lines.reduce((sum, l) => sum + l.qty * byId.get(l.productId)!.priceOre, 0);
 
-  const q = query.trim().toLowerCase();
+  const q = foldForSearch(query.trim());
   const shown = q
-    ? products.filter((p) => p.name.toLowerCase().includes(q) || p.ean?.includes(q))
+    ? products.filter((p) => foldForSearch(p.name).includes(q) || p.ean?.includes(q))
     : products;
 
   // Matched here, not by the stock's lookup, which a board member may not read. A scanned can goes up by one.

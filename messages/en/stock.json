@@ -37,7 +37,8 @@
     "RETURN": "In",
     "SPOILAGE": "Write-off",
     "ISSUE": "To a place",
-    "WITHDRAWAL": "Board withdrawal"
+    "WITHDRAWAL": "Board withdrawal",
+    "SUPPLIER_RETURN": "Return to supplier"
   },
   "kindName": {
     "UNIT": "Counted in units",
@@ -77,7 +78,9 @@
     "sizeRequired": "The volume is needed for the report's litres",
     "costRequired": "The cost price is needed before the stock can be valued",
     "eanInvalid": "This is not a valid barcode. Check the digits or scan the code",
-    "internalCodeTyped": "Codes starting with 2 are given out by the app. Mark the product as having none instead"
+    "internalCodeTyped": "Codes starting with 2 are given out by the app. Mark the product as having none instead",
+    "supplierReturnSealed": "A return to the supplier is sealed",
+    "returnNothing": "Say how many go back"
   },
   "log": {
     "empty": "No movements in this selection.",
@@ -115,6 +118,13 @@
     "boardMember": "Board, {name}"
   },
   "products": {
+    "systembolaget": {
+      "link": "Link or article number from Systembolaget",
+      "linkPlaceholder": "systembolaget.se/produkt/… or 141215",
+      "fetch": "Fetch",
+      "manual": "Fill in yourself",
+      "pickCategory": "Systembolaget: {category}. Pick which drink type it is."
+    },
     "new": "New product",
     "actions": "More about {name}",
     "edit": "Edit",
@@ -134,11 +144,11 @@
       "category": "Drink type",
       "categorySearch": "Search drink types…",
       "abv": "Alcohol by volume",
-      "nominalMl": "Container volume (ml)",
-      "unitMl": "Volume per unit (ml)",
+      "volumeMl": "Volume (ml)",
       "ean": "Barcode (EAN)",
       "cost": "Price incl. deposit (kr)",
       "systembolagetId": "Systembolaget article number",
+      "systembolagetIdPlaceholder": "141215 or a link from systembolaget.se",
       "systembolagetIdInvalid": "No article number in there. Paste the product's link from systembolaget.se, or type just the digits.",
       "tags": "Tags",
       "tagAdd": "Add a tag…",
@@ -168,7 +178,8 @@
     "search": "Search products…",
     "purchase": "Purchase",
     "stocktake": "Stocktake",
-    "spoilage": "Write off"
+    "spoilage": "Write off",
+    "supplierReturn": "Return"
   },
   "scan": {
     "action": "Scan",
@@ -196,6 +207,15 @@
     "bottles": "Bottles",
     "units": "Units",
     "sealedHint": "Everything bought arrives sealed."
+  },
+  "supplierReturn": {
+    "title": "Return to supplier",
+    "lead": "Sealed bottles handed back to Systembolaget or another supplier for a refund.",
+    "bottles": "Sealed bottles",
+    "units": "Units",
+    "onShelf": "{count} sealed on the shelf",
+    "worth": "The stock's value goes down by {value}, from the product's purchase price.",
+    "noCostPrice": "This product has no purchase price, so the return leaves at the stock's average cost."
   },
   "delivery": {
     "open": "Record a delivery",
@@ -253,13 +273,10 @@
   "filterTag": "Tags",
   "product": {
     "inStock": "In stock",
-    "sealed": "Sealed bottles",
-    "units": "Units",
     "value": "Stock value",
     "noCostPrice": "No purchase price set, so the stock value comes to nothing",
     "impossible": "The balance does not add up. Take a stocktake to correct it.",
     "wholeLog": "The whole log",
-    "details": "Details",
     "ean": "Barcode",
     "noEan": "No barcode",
     "noSystembolagetId": "No article number",
@@ -271,15 +288,18 @@
     "boardPrices": "Prices",
     "alcoholPerKrona": "Alcohol per krona",
     "totalVolume": "Total volume",
-    "events": "Out and in",
     "searchEvents": "Search occasions…",
     "noEvents": "The product has not been out to an occasion yet.",
-    "cellar": "Deliveries, stocktakes and corrections",
     "searchCellar": "Search cellar events…",
     "noCellar": "Nothing has been booked in the cellar on this product yet.",
     "correction": "Correction",
     "correctionOf": "Correction of {kind}",
-    "countedTo": "counted {qty}"
+    "countedTo": "counted {qty}",
+    "history": "History",
+    "tab": {
+      "events": "Occasions",
+      "cellar": "Purchases and counts"
+    }
   },
   "event": {
     "title": "Occasions",
@@ -362,7 +382,15 @@
       "sheet": "Sheet",
       "changes": "Changes"
     },
-    "actions": "More about the event"
+    "actions": "More about the event",
+    "calendar": {
+      "previous": "Previous month",
+      "next": "Next month",
+      "today": "Today",
+      "newOn": "New event on {date}",
+      "more": "{count} more",
+      "noneInMonth": "No events in {month}."
+    }
   },
   "changes": {
     "none": "Nothing has been changed yet.",

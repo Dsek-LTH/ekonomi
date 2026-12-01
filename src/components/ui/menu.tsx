@@ -139,7 +139,8 @@ export function Menu({
       )}
 
       {/* Portalled with fixed positioning so overflow ancestors (TableScroll) cannot clip it.
-      z-[210] is the combobox's layer: above modals at z-[200], below notifications at z-[220]. */}
+      z-[210] is the combobox's layer: above modals at z-[200], below notifications at z-[220].
+      Never on paper: a "PDF" item prints while its panel is still closing. */}
       {shown &&
         rect &&
         createPortal(
@@ -152,7 +153,7 @@ export function Menu({
 
             style={panelStyle()}
             className={cn(
-              "z-[210] max-h-[min(70vh,26rem)] w-max max-w-[min(22rem,80vw)] overflow-y-auto rounded-panel border border-border bg-background p-1 shadow-[var(--shadow-pop)]",
+              "z-[210] max-h-[min(70vh,26rem)] w-max print:hidden max-w-[min(22rem,80vw)] overflow-y-auto rounded-panel border border-border bg-background p-1 shadow-[var(--shadow-pop)]",
               narrow ? "min-w-28" : "min-w-56",
             )}
           >

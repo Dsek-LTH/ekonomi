@@ -15,12 +15,17 @@ import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { useMutation } from "@/components/shell/use-mutation";
 import type { StockProductDto } from "@/lib/data/stock";
 import type { CreateStockProduct } from "@/lib/api/schemas/stock";
-import { parseSystembolagetId } from "@/lib/stock/systembolaget";
+import {
+  parseSystembolagetId,
+  systembolagetName,
+  type SystembolagetProduct,
+} from "@/lib/stock/systembolaget";
+import { resolveApiError } from "@/lib/ui/api-error";
 import { MAX_TAG, MAX_TAGS, cleanTags, hasTag } from "@/lib/stock/tags";
 import { isInternalCode, validGtin } from "@/lib/stock/barcode";
 import type { DrinkCategory, StockKind } from "@/lib/domain/types";
 import { CATEGORIES } from "@/lib/domain/categories";
-import { oreToSEK, sekToInput, sekToOre } from "@/lib/domain/money";
+import { isSum, oreToSEK, sekToInput, sekToOre, settleAmount } from "@/lib/domain/money";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useStock, type StockGroupChoice } from "@/components/stock/stock-context";
 import { cn } from "@/lib/ui/utils";
@@ -35,8 +40,8 @@ type Draft = {
   /** The drink type. Only asked for in a stock that files the restaurangrapport. */
   category: DrinkCategory;
   abv: string;
-  unitMl: string;
-  nominalMl: string;
+  /** What one can or bottle holds. */
+  volumeMl: string;
   costPrice: string;
   shelfLifeMonths: string;
   ean: string;
@@ -56,8 +61,7 @@ const emptyDraft = (groups: StockGroupChoice[]): Draft => ({
   groupId: groupFor(groups, "OL"),
   category: "OL",
   abv: "",
-  unitMl: "",
-  nominalMl: "",
+  volumeMl: "",
   costPrice: "",
   shelfLifeMonths: "",
   ean: "",
@@ -72,8 +76,7 @@ const draftOf = (p: StockProductDto): Draft => ({
   groupId: p.groupId,
   category: p.category ?? "OL",
   abv: p.abv?.toString() ?? "",
-  unitMl: p.unitMl?.toString() ?? "",
-  nominalMl: p.nominalMl?.toString() ?? "",
+  volumeMl: p.volumeMl?.toString() ?? "",
   costPrice: p.costPriceOre != null ? sekToInput(oreToSEK(p.costPriceOre)) : "",
   shelfLifeMonths: p.shelfLifeMonths?.toString() ?? "",
   ean: p.ean ?? "",
@@ -86,8 +89,11 @@ const draftOf = (p: StockProductDto): Draft => ({
 const num = (s: string): number | undefined => {
   const trimmed = s.trim();
   if (trimmed === "") return undefined;
+  // A sum not yet worked out (Enter on a dialog's last field) is read as its answer.
+  const settled = isSum(trimmed) ? settleAmount(trimmed) : trimmed;
+  if (settled == null) return undefined;
   // Spaces out first: an amount field holds "1 000,00" (sekToInput).
-  const n = Number(trimmed.replace(/\s/g, "").replace(",", "."));
+  const n = Number(settled.replace(/\s/g, "").replace(",", "."));
   return Number.isFinite(n) ? n : undefined;
 };
 const int = (s: string): number | undefined => {
@@ -136,6 +142,54 @@ export function ProductDialog({
   }
   const ownCode = product && isInternalCode(product.ean) ? product.ean : null;
 
+  // A new product in the bar's stock starts with a choice: read it off Systembolaget's page, or type it in.
+  const tRoot = useTranslations();
+  const [step, setStep] = useState<"source" | "form">(!product && reported ? "source" : "form");
+  const [link, setLink] = useState("");
+  const [fetching, setFetching] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
+  // Their category, kept where it names no one drink type of ours, so the field can say what to pick from.
+  const [sbCategory, setSbCategory] = useState<string | null>(null);
+  const linkId = parseSystembolagetId(link);
+
+  async function fetchFromSystembolaget() {
+    if (!linkId || fetching) return;
+    setFetching(true);
+    setFetchError(null);
+    try {
+      const res = await fetch(
+        `/api/stock/systembolaget?stock=${encodeURIComponent(stock)}&q=${encodeURIComponent(linkId)}`,
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setFetchError(resolveApiError(tRoot, data) ?? tRoot("common.error.action"));
+        return;
+      }
+      const sb = data as SystembolagetProduct;
+      setD((p) => {
+        const category = sb.category ?? p.category;
+        const volume = sb.volumeMl?.toString() ?? "";
+        return {
+          ...p,
+          name: systembolagetName(sb),
+          kind: sb.kind,
+          category,
+          groupId: groupFor(groups, category),
+          abv: sb.abv?.toString().replace(".", ",") ?? "",
+          volumeMl: volume,
+          costPrice: sb.costPriceOre != null ? sekToInput(oreToSEK(sb.costPriceOre)) : "",
+          systembolagetId: sb.systembolagetId,
+        };
+      });
+      setSbCategory(sb.category ? null : sb.categoryText || null);
+      setStep("form");
+    } catch {
+      setFetchError(tRoot("common.error.network"));
+    } finally {
+      setFetching(false);
+    }
+  }
+
   const isVolume = traits.usesOpenLevels && d.kind === "VOLUME";
 
   /** The tags on offer: the rest of the shelf's, less what this product already carries (those are the chips above the picker). */
@@ -170,9 +224,9 @@ export function ProductDialog({
             ? "internalCodeTyped"
             : reported && num(d.abv) == null
               ? "abvRequired"
-              : isVolume && !int(d.nominalMl)
+              : isVolume && !int(d.volumeMl)
                 ? "calibrationNoVolume"
-                : reported && !isVolume && !int(d.unitMl)
+                : reported && !isVolume && !int(d.volumeMl)
                   ? "sizeRequired"
                   : num(d.costPrice) == null
                     ? "costRequired"
@@ -195,8 +249,7 @@ export function ProductDialog({
       category: reported ? d.category : undefined,
       // The button is dead until `blocker` is null, so the fallback below is for the compiler.
       abv: reported ? (num(d.abv) ?? 0) : undefined,
-      unitMl: isVolume ? null : (int(d.unitMl) ?? null),
-      nominalMl: isVolume ? (int(d.nominalMl) ?? null) : null,
+      volumeMl: int(d.volumeMl) ?? null,
       costPriceOre: sekToOre(num(d.costPrice) ?? 0),
       // Null, not undefined, when cleared: undefined in a PATCH means "leave it alone".
       shelfLifeMonths: int(d.shelfLifeMonths) || null,
@@ -220,6 +273,54 @@ export function ProductDialog({
     if (saved === null) return;
     if (!product && saved.id) onCreated?.(saved.id);
     onClose();
+  }
+
+  if (step === "source") {
+    return (
+      <Modal label={t("products.new")} onClose={onClose} className="max-w-2xl">
+        <ModalHeader title={t("products.new")} />
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-inset py-4">
+          <Field
+            label={t("products.systembolaget.link")}
+            error={
+              fetchError ??
+              (link.trim() !== "" && !linkId
+                ? t("products.field.systembolagetIdInvalid")
+                : undefined)
+            }
+          >
+            <Input
+              value={link}
+              onChange={(e) => {
+                setLink(e.target.value);
+                setFetchError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  void fetchFromSystembolaget();
+                }
+              }}
+              placeholder={t("products.systembolaget.linkPlaceholder")}
+              autoFocus
+            />
+          </Field>
+        </div>
+        <ModalFooter>
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="secondary" onClick={onClose}>
+              {t("cancel")}
+            </Button>
+            <Button variant="secondary" onClick={() => setStep("form")}>
+              {t("products.systembolaget.manual")}
+            </Button>
+            <Button onClick={fetchFromSystembolaget} disabled={!linkId} loading={fetching}>
+              {t("products.systembolaget.fetch")}
+            </Button>
+          </div>
+        </ModalFooter>
+      </Modal>
+    );
   }
 
   return (
@@ -309,7 +410,12 @@ export function ProductDialog({
                 <Input
                   value={d.systembolagetId}
                   onChange={(e) => set("systembolagetId", e.target.value)}
-                  placeholder="141215"
+                  // A pasted link is shortened to its article number on leaving, so what was read is visible.
+                  onBlur={() => {
+                    const id = parseSystembolagetId(d.systembolagetId);
+                    if (id && id !== d.systembolagetId) set("systembolagetId", id);
+                  }}
+                  placeholder={t("products.field.systembolagetIdPlaceholder")}
                   className="tabular-nums"
                 />
               </Field>
@@ -337,18 +443,28 @@ export function ProductDialog({
                 </FieldGroup>
               </div>
               <div className="sm:col-span-3">
-                <FieldGroup label={t("products.field.category")} requirement="required">
+                <FieldGroup
+                  label={t("products.field.category")}
+                  // Fetched with a category that is not one drink type: say what Systembolaget calls it.
+                  hint={
+                    sbCategory
+                      ? t("products.systembolaget.pickCategory", { category: sbCategory })
+                      : undefined
+                  }
+                  requirement="required"
+                >
                   {/* A searchable field: long names like "Alkoholdrycksliknande preparat" make a native select a scroll. */}
                   <Combobox
                     value={d.category}
                     // The type follows the drink type: it is where that drink type's accounts are.
-                    onChange={(v) =>
+                    onChange={(v) => {
+                      setSbCategory(null);
                       setD((p) => ({
                         ...p,
                         category: v as DrinkCategory,
                         groupId: groupFor(groups, v as DrinkCategory),
-                      }))
-                    }
+                      }));
+                    }}
                     options={CATEGORIES.map((c) => ({
                       value: c,
                       label: t(`category.${c}`),
@@ -395,26 +511,17 @@ export function ProductDialog({
             </div>
           )}
           <div className={reported ? "sm:col-span-3" : "sm:col-span-2"}>
-            {isVolume ? (
-              <Field label={t("products.field.nominalMl")} requirement="required">
-                <Input
-                  value={d.nominalMl}
-                  onChange={(e) => set("nominalMl", e.target.value)}
-                  inputMode="numeric"
-                />
-              </Field>
-            ) : (
-              <Field
-                label={t("products.field.unitMl")}
-                requirement={reported ? "required" : "optional"}
-              >
-                <Input
-                  value={d.unitMl}
-                  onChange={(e) => set("unitMl", e.target.value)}
-                  inputMode="numeric"
-                />
-              </Field>
-            )}
+            {/* One field whatever the kind: a can's size and a bottle's are the same question. */}
+            <Field
+              label={t("products.field.volumeMl")}
+              requirement={reported || isVolume ? "required" : "optional"}
+            >
+              <Input
+                value={d.volumeMl}
+                onChange={(e) => set("volumeMl", e.target.value)}
+                inputMode="numeric"
+              />
+            </Field>
           </div>
 
           <div className={reported ? "sm:col-span-3" : "sm:col-span-2"}>
