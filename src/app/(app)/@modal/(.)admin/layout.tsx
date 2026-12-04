@@ -32,7 +32,7 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
   const tCommon = useTranslations("common");
   const pathname = usePathname();
   const router = useProgressRouter();
-  const backToApp = useCloseOverlay("/dashboard");
+  const backToApp = useCloseOverlay(SETTINGS_ROOT, "/dashboard");
   const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
   const { user } = useRole();

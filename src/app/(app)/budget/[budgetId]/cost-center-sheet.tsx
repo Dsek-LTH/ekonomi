@@ -1427,8 +1427,8 @@ export function CostCenterSheet(props: {
           ))}
 
         {/* The totals, the formula bar and the column header as one card, pinned so they stay
-            in view while the rows scroll: under what the shell pins (--sticky-top, app-shell.tsx: the section band,
-            h-11 and its border) while the page scrolls, at the top of the sheet pane from lg,
+            in view while the rows scroll: under what the shell pins over the page
+            (--sticky-top, app-shell.tsx) while the page scrolls, at the top of the sheet pane from lg,
             where the pane scrolls on its own (budget-client.tsx). The grid hangs straight from
             it (SheetGrid), so no gap below (mb-0 over space-y-4). Above it an opaque strip keeps
             rows from showing between band and card, needless from lg, where nothing is above

@@ -84,14 +84,41 @@ export function useGoUp(): (parent: string) => void {
 }
 
 /**
- * Closing an overlay (the settings), which is not going up: back to the page it opened over, or `fallback` when it
- * was opened directly.
+ * How many history entries in a row, counting this one, lie under `root`: the steps Back takes to leave it. Null
+ * when the entries behind cannot be read (no Navigation API), or when nothing outside `root` is behind them.
  */
-export function useCloseOverlay(fallback: string): { href: string; close: () => void } {
+function stepsOutOf(root: string): number | null {
+  const nav = navigationApi();
+  const current = nav?.currentEntry;
+  if (!nav || !current) return null;
+  const entries = nav.entries();
+  const under = (url: string | null) => {
+    if (!url) return false;
+    const path = new URL(url).pathname;
+    return path === root || path.startsWith(`${root}/`);
+  };
+  let steps = 1;
+  while (current.index - steps >= 0 && under(entries[current.index - steps]?.url ?? null)) steps++;
+  return current.index - steps >= 0 ? steps : null;
+}
+
+/**
+ * Closing an overlay (the settings), which is not going up: back to the page it opened over, past every page opened
+ * inside the overlay (a user, then a role), or `fallback` when it was opened directly. Without the Navigation API the
+ * entries behind cannot be read, so it goes back one step.
+ */
+export function useCloseOverlay(
+  root: string,
+  fallback: string,
+): { href: string; close: () => void } {
   const router = useProgressRouter();
+  const go = useHistoryGo();
   const close = useCallback(() => {
-    if (canGoBackInApp()) router.back();
+    const steps = stepsOutOf(root);
+    if (steps !== null) go(steps);
+    else if (navigationApi()) router.replace(fallback);
+    else if (canGoBackInApp()) router.back();
     else router.push(fallback);
-  }, [router, fallback]);
+  }, [router, go, root, fallback]);
   return { href: fallback, close };
 }

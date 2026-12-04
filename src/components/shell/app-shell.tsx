@@ -422,9 +422,15 @@ export function AppShell({
     ...PROFILE_GROUP,
     items: PROFILE_GROUP.items.filter((i) => i.visible(user)),
   };
+  // A section's tabs stand only on pages beneath one of them. The sidebar keeps the section you came from lit on a
+  // record (carriedSection), but an invoice opened from Översikt is not one of Översikt's pages, so no band.
+  const ownRoute = sectionHref(pathname);
   const tabSection =
     [...groups, profileGroup, OVERVIEW_GROUP].find(
-      (g) => g.items.length > 1 && g.items.some((i) => isActive(i.href)),
+      (g) =>
+        g.items.length > 1 &&
+        g.items.some((i) => isActive(i.href)) &&
+        g.items.some((i) => i.href === ownRoute),
     ) ?? null;
   const sectionNav: SectionNav | null = tabSection && {
     label: t(tabSection.label),
@@ -513,62 +519,72 @@ export function AppShell({
           </aside>
         </div>
 
+        {/* The phone's app bar and the section band stand outside the scrolling box, above it. Inside it, they
+        moved with the box's own bounce when a fast flick ran past the top, and the canvas showed between the band
+        and the header. On a phone the window scrolls instead, and both stick to it. */}
         <div
-          data-main-scroll
-          className="relative flex min-w-0 flex-1 flex-col md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain print:overflow-visible"
+          className={cn(
+            "flex min-w-0 flex-1 flex-col md:min-h-0",
+            receiptTab ? "[--main-pr:1.5rem] md:[--main-pr:3rem]" : "[--main-pr:1.5rem]",
+          )}
         >
-          <header
-            data-guide-edge="top"
-            className="sticky top-0 z-20 flex h-app-bar shrink-0 items-center gap-3 border-b border-transparent bg-background px-4 pt-[env(safe-area-inset-top)] md:hidden print:hidden"
+          <SectionNavProvider
+            value={{
+              nav: sectionNav,
+              slot: sectionSlot,
+              reportOwn: setPageOwn,
+            }}
           >
-            {/* The one way to move between sections on a phone, on every page: no bottom bar that comes and goes. */}
-            <MenuButton
-              open={menuShown}
-              onClick={() => setMenuOpen(true)}
-              waiting={Object.values(counts).some((n) => n > 0)}
-            />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/symbol_rosa.svg" alt="D-sektionen" className="h-6" />
-            <p className="min-w-0 flex-1 truncate text-sm font-semibold">
-              {section ?? "D-sektionen"}
-            </p>
-            {fiscal && <FiscalYearPicker fiscal={fiscal} />}
-          </header>
-
-          <main
-            id="main"
-            tabIndex={-1}
-            className={cn(
-              "receipt-main w-full flex-1 pl-4 pt-6 md:pl-6",
-              // Nothing floats over the foot of a phone's page any more: room for the home indicator and a breath.
-              "pb-[calc(env(safe-area-inset-bottom)+2rem)] md:pb-20",
-              receiptTab ? "[--main-pr:1.5rem] md:[--main-pr:3rem]" : "[--main-pr:1.5rem]",
-              "pr-(--main-pr)",
-              // `--sticky-top`: how much is pinned over the page, for a page's own sticky parts
-              // (a table head). The phone's app bar, and the section band (h-11 and its border)
-              // where the section has tabs. The app bar is gone from md.
-              sectionNav
-                ? "[--sticky-top:calc(3rem+1px+env(safe-area-inset-top)+2.75rem+1px)] md:[--sticky-top:calc(2.75rem+1px)]"
-                : "[--sticky-top:calc(3rem+1px+env(safe-area-inset-top))] md:[--sticky-top:0px]",
-            )}
-          >
-            <SectionNavProvider
-              value={{
-                nav: sectionNav,
-                slot: sectionSlot,
-                reportOwn: setPageOwn,
-              }}
+            <header
+              data-guide-edge="top"
+              className="sticky top-0 z-20 flex h-app-bar shrink-0 items-center gap-3 border-b border-transparent bg-background px-4 pt-[env(safe-area-inset-top)] md:hidden print:hidden"
             >
-              {sectionNav && (
-                <SectionBand
-                  section={sectionNav}
-                  own={pageOwn ?? sectionNav.root}
-                  slotRef={setSectionSlot}
-                />
-              )}
-              <FiscalYearProvider value={fiscal?.selected ?? null}>{children}</FiscalYearProvider>
-            </SectionNavProvider>
-          </main>
+              {/* The one way to move between sections on a phone, on every page: no bottom bar that comes and goes. */}
+              <MenuButton
+                open={menuShown}
+                onClick={() => setMenuOpen(true)}
+                waiting={Object.values(counts).some((n) => n > 0)}
+              />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/symbol_rosa.svg" alt="D-sektionen" className="h-6" />
+              <p className="min-w-0 flex-1 truncate text-sm font-semibold">
+                {section ?? "D-sektionen"}
+              </p>
+              {fiscal && <FiscalYearPicker fiscal={fiscal} />}
+            </header>
+
+            {sectionNav && (
+              <SectionBand
+                section={sectionNav}
+                own={pageOwn ?? sectionNav.root}
+                slotRef={setSectionSlot}
+              />
+            )}
+
+            <div
+              data-main-scroll
+              className="relative flex min-w-0 flex-1 flex-col md:min-h-0 md:overflow-y-auto md:overflow-x-hidden md:overscroll-contain print:overflow-visible"
+            >
+              <main
+                id="main"
+                tabIndex={-1}
+                className={cn(
+                  "receipt-main w-full flex-1 pl-4 pt-6 md:pl-6",
+                  // Nothing floats over the foot of a phone's page any more: room for the home indicator and a breath.
+                  "pb-[calc(env(safe-area-inset-bottom)+2rem)] md:pb-20",
+                  "pr-(--main-pr)",
+                  // `--sticky-top`: how much is pinned over the page, for a page's own sticky parts (a table head).
+                  // On a phone the app bar, and the section band (h-11 and its border) where the section has tabs.
+                  // From md both stand above the scrolling box, so nothing is pinned over it.
+                  sectionNav
+                    ? "[--sticky-top:calc(3rem+1px+env(safe-area-inset-top)+2.75rem+1px)] md:[--sticky-top:0px]"
+                    : "[--sticky-top:calc(3rem+1px+env(safe-area-inset-top))] md:[--sticky-top:0px]",
+                )}
+              >
+                <FiscalYearProvider value={fiscal?.selected ?? null}>{children}</FiscalYearProvider>
+              </main>
+            </div>
+          </SectionNavProvider>
         </div>
 
         <ReceiptPanelColumn />

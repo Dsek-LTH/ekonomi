@@ -45,7 +45,14 @@ Rules:
   spent is left for the browser's Back to land in. Up is never "where you came
   from": a record opened from Översikt goes up to its list, and the browser's
   own Back still returns to Översikt. Closing the settings overlay is not going
-  up and returns to the page it opened over (`useCloseOverlay`).
+  up and returns to the page it opened over (`useCloseOverlay`). It goes back
+  past every page opened inside the overlay at once, so closing a user opened
+  from Användare leaves settings rather than landing on the list.
+- A record keeps the sidebar lit on the area you came from
+  (`carriedSection`), but a section's tabs stand only on pages beneath one of
+  them. An utlägg opened from Bank keeps Utlägg's band with Bank lit. A
+  levfaktura opened from Översikt has no band: it is not one of Översikt's
+  pages.
 - Leaving never loses work, so a working page does not ask before you go. A
   booking screen (utlägg booking, levfaktura kontering) keeps what is typed as
   a draft on the computer (`useLocalDraft`) and brings it back with a

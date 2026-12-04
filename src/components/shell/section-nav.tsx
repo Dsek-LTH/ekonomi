@@ -52,15 +52,13 @@ export function SectionBand({
   own: boolean;
   slotRef: (el: HTMLElement | null) => void;
 }) {
-  // No shadow under it when the page scrolls: its own bottom rule is the divider, and it is
-  // pinned with the band, so the line stays put at any scroll. Navigation, so never on paper.
+  // Above the page's scrolling box, not in it (app-shell.tsx), so it never parts from the header. On a phone the
+  // window scrolls and it sticks under the app bar, with the page passing beneath. No shadow under it: its own
+  // bottom rule is the divider. Navigation, so never on paper.
   return (
     <div
       data-guide-edge="top"
-      className={cn(
-        "print:hidden sticky top-app-bar z-20 md:top-0 -ml-4 -mr-(--main-pr) mb-6 border-b border-border bg-background/90 pl-4 pr-(--main-pr) backdrop-blur-xl backdrop-saturate-150 md:-ml-6 md:pl-6",
-        "-mt-6",
-      )}
+      className="receipt-main print:hidden sticky top-app-bar z-20 shrink-0 border-b border-border bg-background/90 pl-4 pr-(--main-pr) backdrop-blur-xl backdrop-saturate-150 md:static md:bg-background md:pl-6 md:backdrop-filter-none"
     >
       {own && (
         <h1 className="sr-only">
