@@ -14,17 +14,16 @@ to disk and never logged.
 """
 import base64
 import json
+import multiprocessing
 import os
 import threading
 import time
 import urllib.request
+from concurrent.futures import ProcessPoolExecutor
+from concurrent.futures.process import BrokenProcessPool
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
-
-import cv2  # noqa: E402
-import numpy as np  # noqa: E402
-from paddleocr import PaddleOCR  # noqa: E402
 
 PORT = int(os.environ.get("PORT", "8080"))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
@@ -34,19 +33,30 @@ PADDLE_THREADS = int(os.environ.get("PADDLE_THREADS", os.cpu_count() or 8))
 VISION_THREADS = int(os.environ.get("VISION_THREADS", os.cpu_count() or 8))
 MAX_BYTES = 15 * 1024 * 1024
 
-# oneDNN off: on the cluster's CPUs it fails ("ConvertPirAttribute2RuntimeAttribute not support").
-ocr = PaddleOCR(
-    lang="sv",
-    use_doc_orientation_classify=True,
-    use_doc_unwarping=False,
-    use_textline_orientation=False,
-    enable_mkldnn=False,
-    cpu_threads=PADDLE_THREADS,
-)
-# One receipt at a time per engine: each already uses every thread it is given.
-paddle_lock = threading.Lock()
+# PaddleOCR runs in a process of its own: it holds Python's lock for a whole receipt, and in this process that left
+# the server unable to accept a connection, so the cluster's probes failed and the container was restarted mid-read.
+# One worker, so one receipt at a time: it already uses every thread it is given.
+ocr = None
+pool = None
+pool_lock = threading.Lock()
 vision_lock = threading.Lock()
 vision_ready = threading.Event()
+
+
+def load():
+    """In the worker: PaddleOCR and its models. oneDNN off, since on the cluster's CPUs it fails
+    ("ConvertPirAttribute2RuntimeAttribute not support")."""
+    global ocr
+    from paddleocr import PaddleOCR
+
+    ocr = PaddleOCR(
+        lang="sv",
+        use_doc_orientation_classify=True,
+        use_doc_unwarping=False,
+        use_textline_orientation=False,
+        enable_mkldnn=False,
+        cpu_threads=PADDLE_THREADS,
+    )
 
 
 def to_lines(texts, boxes):
@@ -67,13 +77,37 @@ def to_lines(texts, boxes):
     return "\n".join(" ".join(t for _, t in sorted(line)) for line in lines)
 
 
-def read(image_bytes):
+def predict(image_bytes):
+    """In the worker: an image's text, or None when it is not one."""
+    import cv2
+    import numpy as np
+
     image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return None
-    with paddle_lock:
-        res = ocr.predict(image)[0]
+    res = ocr.predict(image)[0]
     return to_lines(res["rec_texts"], [list(map(float, b)) for b in res["rec_boxes"]])
+
+
+def ready():
+    """In the worker: true once load() has run, so the server listens only when PaddleOCR can read."""
+    return ocr is not None
+
+
+def new_pool():
+    global pool
+    pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"), initializer=load)
+    pool.submit(ready).result()
+
+
+def read(image_bytes):
+    try:
+        return pool.submit(predict, image_bytes).result()
+    except BrokenProcessPool:
+        # The worker died (out of memory, a crash in PaddlePaddle). A new one for the next receipt.
+        with pool_lock:
+            new_pool()
+        raise
 
 
 SCHEMA = {
@@ -130,7 +164,8 @@ def vision(image_bytes):
         # The thinking variants spend every token thinking even so: VISION_MODEL is an -instruct one.
         "think": False,
         "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image_bytes).decode()]}],
-        "options": {"temperature": 0, "num_gpu": 0, "num_thread": VISION_THREADS, "num_predict": 1200},
+        # Room for a long receipt: a cut-off answer is not JSON. A dozen lines take about 800 tokens.
+        "options": {"temperature": 0, "num_gpu": 0, "num_thread": VISION_THREADS, "num_predict": 4000},
     }
     with vision_lock:
         resp = ollama("/api/chat", body, timeout=600)
@@ -182,7 +217,14 @@ class Handler(BaseHTTPRequestHandler):
         pass
 
 
+class Server(ThreadingHTTPServer):
+    # Room for the probes and a waiting request while a receipt is read.
+    request_queue_size = 64
+    daemon_threads = True
+
+
 if __name__ == "__main__":
+    new_pool()
     threading.Thread(target=pull_vision_model, daemon=True).start()
     print(f"listening on {PORT}", flush=True)
-    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()
+    Server(("0.0.0.0", PORT), Handler).serve_forever()

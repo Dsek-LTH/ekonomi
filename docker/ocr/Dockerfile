@@ -12,9 +12,8 @@ ENV HOME=/tmp PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK=True PADDLE_PDX_CACHE_HOME=/
 WORKDIR /app
 COPY server.py ./
 
-# The PaddleOCR models baked in, so a new pod serves without downloading. Importing server.py loads them and stops
-# there (it serves only when run as a script).
-RUN python -c "import server" && chgrp -R 0 /opt/paddle && chmod -R g=u /opt/paddle
+# The PaddleOCR models baked in, so a new pod serves without downloading.
+RUN python -c "import server; server.load()" && chgrp -R 0 /opt/paddle && chmod -R g=u /opt/paddle
 
 USER 1001
 EXPOSE 8080

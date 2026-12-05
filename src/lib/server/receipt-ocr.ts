@@ -37,6 +37,13 @@ async function post(path: string, image: Buffer, timeoutMs: number): Promise<Res
   });
 }
 
+/** Why a call failed, for the log: the error's name and code, never what the receipt said. */
+function failure(e: unknown): string {
+  if (!(e instanceof Error)) return "unknown";
+  const code = (e.cause as { code?: string } | undefined)?.code;
+  return code ? `${e.name} (${code})` : e.name;
+}
+
 export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
   if (!ocrUrl()) return { ok: false, reason: "off" };
 
@@ -52,9 +59,13 @@ export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
   try {
     const res = await post("/read", image, READ_TIMEOUT_MS);
     if (res.status === 415) return { ok: false, reason: "notImage" };
-    if (!res.ok) return { ok: false, reason: "down" };
+    if (!res.ok) {
+      console.warn(`[receipt-ocr] /read answered ${res.status}`);
+      return { ok: false, reason: "down" };
+    }
     text = ((await res.json()) as { text: string }).text;
-  } catch {
+  } catch (e) {
+    console.warn(`[receipt-ocr] /read failed: ${failure(e)}`);
     return { ok: false, reason: "down" };
   }
   const read = parseReceipt(text);
@@ -67,9 +78,12 @@ export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
     if (res.ok) {
       const seen = receiptFromVision((await res.json()) as VisionAnswer, read.date);
       if (seen.balanced) return { ok: true, receipt: seen, source: "vision" };
+    } else {
+      console.warn(`[receipt-ocr] /vision answered ${res.status}`);
     }
-  } catch {
+  } catch (e) {
     // Down, busy or too slow: the text's reading stands.
+    console.warn(`[receipt-ocr] /vision failed: ${failure(e)}`);
   }
   return { ok: true, receipt: read, source: "ocr" };
 }
