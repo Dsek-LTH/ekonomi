@@ -164,8 +164,15 @@ def vision(image_bytes):
         # The thinking variants spend every token thinking even so: VISION_MODEL is an -instruct one.
         "think": False,
         "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image_bytes).decode()]}],
-        # Room for a long receipt: a cut-off answer is not JSON. A dozen lines take about 800 tokens.
-        "options": {"temperature": 0, "num_gpu": 0, "num_thread": VISION_THREADS, "num_predict": 4000},
+        # A photo alone is about 4 000 tokens, which filled Ollama's default context of 4 096 and cut the answer off
+        # after three tokens. A dozen lines take about 800 more; a cut-off answer is not JSON.
+        "options": {
+            "temperature": 0,
+            "num_gpu": 0,
+            "num_thread": VISION_THREADS,
+            "num_ctx": 16384,
+            "num_predict": 4000,
+        },
     }
     with vision_lock:
         resp = ollama("/api/chat", body, timeout=600)
