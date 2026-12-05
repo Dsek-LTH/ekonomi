@@ -297,15 +297,18 @@ async function listQueryWhere(q: ListQuery): Promise<Prisma.ExpenseWhereInput[]>
  * `paymentType` are not. The search is `ILIKE '%q%'`, which no btree answers, so it reads the table
  * (pg_trgm would fix that).
  */
-export async function getExpensePage(
+/**
+ * The utlägg a list query shows, every page of it. Shared by the page, the receipt count and the receipt download,
+ * so the three can never disagree about which rows "the list" is.
+ */
+async function listWhere(
   viewer: Viewer,
   scope: ExpenseListScope,
   q: ListQuery,
-  /** The räkenskapsår, by purchase date. */
-  { during }: { during?: During } = {},
-): Promise<RowPage<Expense>> {
+  during?: During,
+): Promise<Prisma.ExpenseWhereInput> {
   // Both always applied: what this screen is about, and what the viewer may see at all. Neither may reach past the scope.
-  const where: Prisma.ExpenseWhereInput = {
+  return {
     AND: [
       expenseScopeWhere(await expenseScopeOf(viewer)),
       await listScopeWhere(scope, viewer),
@@ -313,6 +316,16 @@ export async function getExpensePage(
       ...(during ? [{ purchaseDate: during }] : []),
     ],
   };
+}
+
+export async function getExpensePage(
+  viewer: Viewer,
+  scope: ExpenseListScope,
+  q: ListQuery,
+  /** The räkenskapsår, by purchase date. */
+  { during }: { during?: During } = {},
+): Promise<RowPage<Expense>> {
+  const where = await listWhere(viewer, scope, q, during);
 
   const { skip, take } = pageBounds(q);
   const order = EXPENSE_ORDER[q.sort];
@@ -337,6 +350,68 @@ export async function getExpensePage(
       return mapped;
     }),
     total,
+  };
+}
+
+/** One utlägg's documents, for the list's receipt download (api/expenses/receipts). */
+export interface ExpenseReceipts {
+  id: string;
+  reference?: string;
+  title: string;
+  receipts: { id: string; objectKey: string; filename: string }[];
+}
+
+/** How many documents the utlägg of a list query hold, every page of it: the count on the list's download button. */
+export async function countExpenseReceiptsForList(
+  viewer: Viewer,
+  scope: ExpenseListScope,
+  q: ListQuery,
+  { during }: { during?: During } = {},
+): Promise<number> {
+  return prisma.receipt.count({ where: { expense: await listWhere(viewer, scope, q, during) } });
+}
+
+/**
+ * The documents of every utlägg the list shows for this query, every page of it, in the list's order, or of the utlägg
+ * named by `ids` (rows ticked on the list), still within what the viewer may see. `limit` caps the utlägg, not the
+ * files: the caller says when it was reached.
+ */
+export async function getExpenseReceiptsForList(
+  viewer: Viewer,
+  scope: ExpenseListScope,
+  q: ListQuery,
+  { during, limit, ids }: { during?: During; limit: number; ids?: string[] },
+): Promise<{ expenses: ExpenseReceipts[]; truncated: boolean }> {
+  const where: Prisma.ExpenseWhereInput = {
+    AND: [
+      await listWhere(viewer, scope, q, during),
+      { receipts: { some: {} } },
+      ...(ids ? [{ id: { in: ids } }] : []),
+    ],
+  };
+  const order = EXPENSE_ORDER[q.sort];
+  const rows = await prisma.expense.findMany({
+    where,
+    orderBy: order ? order(q.dir) : EXPENSE_DEFAULT_ORDER,
+    take: limit + 1,
+    select: {
+      id: true,
+      reference: true,
+      title: true,
+      receipts: {
+        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        select: { id: true, objectKey: true, filename: true },
+      },
+    },
+  });
+  return {
+    expenses: rows.slice(0, limit).map((e) => ({
+      id: e.id,
+      reference: e.reference ?? undefined,
+      title: e.title,
+      receipts: e.receipts,
+    })),
+    truncated: rows.length > limit,
   };
 }
 

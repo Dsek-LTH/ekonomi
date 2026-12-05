@@ -2,6 +2,8 @@
 
 // Ticking rows on a list to remind somebody: row boxes, select-all, the "Påminn" bar and its dialog. The same
 // on every list that offers it. Ticks are for the rows on screen; paging or filtering leaves hidden boxes behind.
+// A list can tick rows for other things too (`pickable`, `actions`): the utlägg list's receipt download. Then every
+// pickable row has a box, and "Påminn" goes to the ticked rows that can be reminded about.
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -19,6 +21,8 @@ export function useReminderPicks<T>({
   rowId,
   remindable,
   rowLabel,
+  pickable,
+  actions,
 }: {
   rows: readonly T[];
   /** Holds SEND_REMINDERS. Without it there is no column and no button. */
@@ -29,6 +33,10 @@ export function useReminderPicks<T>({
   remindable: (row: T) => boolean;
   /** What the box is called to a screen reader: the row's name. */
   rowLabel: (row: T) => string;
+  /** Rows that get a box for `actions`, whether or not they can be reminded about. Absent: only remindable rows. */
+  pickable?: (row: T) => boolean;
+  /** More buttons for the bar, given the ticked rows. `main` when there is no Påminn after them to be the main one. */
+  actions?: (ticked: T[], opts: { main: boolean }) => React.ReactNode;
 }): {
   /** Hidden when not `enabled`, so it can sit first in any list's columns. */
   column: Column<T>;
@@ -43,12 +51,26 @@ export function useReminderPicks<T>({
   const [open, setOpen] = useState(false);
 
   // The callers' functions are inline, so new on every render. The rows are what changes.
-  const choosable = useMemo(
+  const remindableIds = useMemo(
     () => (enabled ? rows.filter(remindable).map(rowId) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [enabled, rows],
   );
+  const picksMore = Boolean(pickable);
+  const choosable = useMemo(
+    () =>
+      pickable
+        ? rows.filter((r) => pickable(r) || remindableIds.includes(rowId(r))).map(rowId)
+        : remindableIds,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rows, remindableIds, picksMore],
+  );
   const ticked = useMemo(() => picked.filter((id) => choosable.includes(id)), [picked, choosable]);
+  /** The ticked rows Påminn goes to. All of them unless the list ticks for other things too. */
+  const toRemind = ticked.filter((id) => remindableIds.includes(id));
+  // Generic words for the boxes when they are not only for reminding.
+  const pickAllLabel = pickable ? t("pickAllRows") : t("pickAll");
+  const pickLabel = (label: string) => (pickable ? t("pickRow", { label }) : t("pick", { label }));
 
   const column = useMemo<Column<T>>(
     () => ({
@@ -59,12 +81,12 @@ export function useReminderPicks<T>({
             checked={choosable.length > 0 && ticked.length === choosable.length}
             indeterminate={ticked.length > 0 && ticked.length < choosable.length}
             onChange={() => setPicked(ticked.length === choosable.length ? [] : choosable)}
-            label={t("pickAll")}
+            label={pickAllLabel}
           />
         </Centred>
       ),
       className: "w-10 align-middle",
-      hidden: !enabled,
+      hidden: !enabled && !pickable,
       // With the buttons at the foot of the card on a phone: there is no checkbox column there.
       mobile: "actions",
       cell: (row: T) => {
@@ -78,14 +100,14 @@ export function useReminderPicks<T>({
               onChange={() =>
                 setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
               }
-              label={t("pick", { label: rowLabel(row) })}
+              label={pickLabel(rowLabel(row))}
             />
           </Centred>
         ) : null;
       },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [enabled, choosable, ticked, t],
+    [enabled, pickable, choosable, ticked, t],
   );
 
   return {
@@ -96,12 +118,23 @@ export function useReminderPicks<T>({
         <Button variant="quiet" onClick={() => setPicked([])}>
           {t("clearPicked")}
         </Button>
-        <Button onClick={() => setOpen(true)}>{t("remindPicked")}</Button>
+        {actions?.(
+          rows.filter((r) => ticked.includes(rowId(r))),
+          { main: toRemind.length === 0 },
+        )}
+        {/* Counted only when it reaches fewer than are ticked, so "Påminn (2)" says which part it is. */}
+        {toRemind.length > 0 && (
+          <Button onClick={() => setOpen(true)}>
+            {toRemind.length < ticked.length
+              ? t("remindSome", { count: toRemind.length })
+              : t("remindPicked")}
+          </Button>
+        )}
       </SelectionBar>
     ),
     dialog: open ? (
       <ReminderDialog
-        {...(subject === "expense" ? { expenseIds: ticked } : { transactionIds: ticked })}
+        {...(subject === "expense" ? { expenseIds: toRemind } : { transactionIds: toRemind })}
         onClose={() => setOpen(false)}
         onSent={() => setPicked([])}
       />

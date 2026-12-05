@@ -141,6 +141,7 @@ export function Field({
   error,
   requirement,
   className,
+  "data-goto": goto,
   children,
 }: {
   label: string;
@@ -149,6 +150,8 @@ export function Field({
   requirement?: Requirement;
   /** Placement in a grid (a column span), not looks. */
   className?: string;
+  /** A name a form's "Saknas" list finds the field by (expenses/new). */
+  "data-goto"?: string;
   children: React.ReactNode;
 }) {
   const id = useId();
@@ -157,7 +160,7 @@ export function Field({
   return (
     // The label wraps the control (no htmlFor: a Field takes arbitrary children). The provider is outside the label, or the label stops looking like one to the tree.
     <FieldCtx.Provider value={{ id, describedBy, invalid: Boolean(error) }}>
-      <label className={cn("block min-w-0", className)}>
+      <label className={cn("block min-w-0", className)} data-goto={goto}>
         <FieldContent
           label={label}
           hint={hint}

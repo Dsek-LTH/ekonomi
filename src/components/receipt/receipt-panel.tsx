@@ -94,6 +94,10 @@ type Ctx = {
   /** Bumped to ask the column to open, with its slide-in: the phone's receipt row lives in the page. */
   openRequests: number;
   requestOpen: () => void;
+  /** Open the column's file picker, or the panel when it has none drawn (`usePickReceipt`). */
+  pick: () => void;
+  /** Lent by the column while it takes uploads. */
+  lendPicker: (open: (() => void) | null) => void;
 };
 
 const PanelCtx = createContext<Ctx | null>(null);
@@ -112,6 +116,14 @@ export function useReceiptTabShowing(): boolean {
 /** The page's documents, for showing them outside the panel (the phone's receipt row). Null while it has none. */
 export function useReceiptDocuments(): ViewerDocument[] | null {
   return usePanel().source?.docs ?? null;
+}
+
+/**
+ * Ask for a document from outside the panel ("Saknas: kvitto" in the action bar). Opens the file picker at once when
+ * the column has one, which needs the click's own call stack (a browser opens no picker otherwise), else the panel.
+ */
+export function usePickReceipt(): () => void {
+  return usePanel().pick;
 }
 
 /** Open the panel the way its own tab does, sliding in. For a control outside it (the phone's receipt row). */
@@ -143,6 +155,14 @@ export function ReceiptPanelProvider({
   const [covers, setCovers] = useState(0);
   const [openRequests, setOpenRequests] = useState(0);
   const requestOpen = useCallback(() => setOpenRequests((n) => n + 1), []);
+  const pickerRef = useRef<(() => void) | null>(null);
+  const lendPicker = useCallback((open: (() => void) | null) => {
+    pickerRef.current = open;
+  }, []);
+  const pick = useCallback(
+    () => (pickerRef.current ? pickerRef.current() : requestOpen()),
+    [requestOpen],
+  );
 
   const setCollapsed = useCallback((next: boolean, persist = true) => {
     setCollapsedState(next);
@@ -167,6 +187,8 @@ export function ReceiptPanelProvider({
       setCovers,
       openRequests,
       requestOpen,
+      pick,
+      lendPicker,
     }),
     [
       source,
@@ -179,6 +201,8 @@ export function ReceiptPanelProvider({
       covers,
       openRequests,
       requestOpen,
+      pick,
+      lendPicker,
     ],
   );
 
@@ -329,6 +353,7 @@ export function ReceiptPanelColumn() {
     covers,
     openRequests,
     requestOpen,
+    lendPicker,
   } = usePanel();
   const covered = covers > 0;
   const t = useTranslations("receipt");
@@ -385,6 +410,15 @@ export function ReceiptPanelColumn() {
     setEntering(collapsed);
     setCollapsed(false);
   }, [openRequests, collapsed, setCollapsed]);
+
+  // Lent to the provider while this page takes uploads (`usePickReceipt`). The input is only drawn while the column is,
+  // so without it the panel is opened instead, where the reader picks the file.
+  const takesUploads = Boolean(source?.upload);
+  useEffect(() => {
+    if (!takesUploads) return;
+    lendPicker(() => (fileInput.current ? fileInput.current.click() : requestOpen()));
+    return () => lendPicker(null);
+  }, [takesUploads, lendPicker, requestOpen]);
 
   // Opened by the page on a phone (Source.onClose): slide in, as the panel's own opening does. A layout effect, so the
   // starting position is set before the browser paints the panel at its end.

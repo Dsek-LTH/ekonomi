@@ -2,13 +2,15 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
+import { useSearchParams } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
 import { NewExpenseMenu } from "@/components/new-expense-menu";
 import { Card } from "@/components/ui/card";
 import { useReminderPicks } from "@/components/reminder-picks";
 import { useRole } from "@/components/shell/role-context";
 import { canRemindAboutExpense } from "@/lib/domain/reminders";
-import { IconCheck } from "@/components/ui/icons";
+import { IconCheck, IconDownload } from "@/components/ui/icons";
+import { Button } from "@/components/ui/button";
 import { DataTable, type Column, type TabFilter } from "@/components/ui/data-table";
 import { useScopeSwitch, useUrlTableControls } from "@/lib/data/use-list-query";
 import {
@@ -35,6 +37,7 @@ export function ExpensesClient({
   scopes,
   ownBooked,
   canRemind,
+  receiptCount,
 }: {
   page: RowPage<Expense>;
   /** What waits on the reader under each tab, for its pink count. See
@@ -49,6 +52,8 @@ export function ExpensesClient({
   ownBooked: string[];
   /** Holds SEND_REMINDERS, so the rows can be ticked and reminded about. */
   canRemind: boolean;
+  /** How many documents the whole list holds, every page: the count on "Ladda ned alla kvitton". Only on Alla. */
+  receiptCount: number;
 }) {
   const t = useTranslations("expenses");
   const tPayment = useTranslations("common.payment");
@@ -57,6 +62,7 @@ export function ExpensesClient({
   // server. See useUrlTableControls. `page.rows` is already the page.
   const defaultTab = expenseDefaultTab(scope);
   const controls = useUrlTableControls(page.total, defaultTab);
+  const searchParams = useSearchParams();
   const setScope = useScopeSwitch(controls.tab, (s) => expenseDefaultTab(s as ExpenseScope));
   const { user } = useRole();
   const showOwnOnly = scope === "mine";
@@ -71,6 +77,28 @@ export function ExpensesClient({
     rowId: (e) => e.id,
     remindable: (e) => canRemindAboutExpense(e, user.id),
     rowLabel: (e) => e.reference ?? e.title,
+    // On Alla every row with a document can be ticked for the receipt download too (api/expenses/receipts).
+    pickable: scope === "all" ? (e) => e.receipts.length > 0 : undefined,
+    actions:
+      scope === "all"
+        ? (ticked, { main }) => {
+            const files = ticked.reduce((n, e) => n + e.receipts.length, 0);
+            return files > 0 ? (
+              <Button
+                variant={main ? "primary" : "secondary"}
+                onClick={() => {
+                  window.location.href = `/api/expenses/receipts?ids=${ticked
+                    .filter((e) => e.receipts.length > 0)
+                    .map((e) => e.id)
+                    .join(",")}`;
+                }}
+              >
+                <IconDownload className="size-4" />
+                {t("downloadPickedReceipts", { count: files })}
+              </Button>
+            ) : null;
+          }
+        : undefined,
   });
 
   // Stage is a tab, the same six on every scope. No predicates: these are names the server matches on (STATUS_TAB in lib/data/expenses.ts).
@@ -196,6 +224,21 @@ export function ExpensesClient({
           // On the list's own toolbar: it adds a row to what is below it.
           action={
             <>
+              {/* Every receipt the list shows, every page of it, as one zip (api/expenses/receipts). Only on Alla:
+                  the route serves the whole organisation's utlägg, so it is for whoever may see them all. */}
+              {scope === "all" && (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    window.location.href = `/api/expenses/receipts?${searchParams.toString()}`;
+                  }}
+                  title={t("downloadReceiptsHint")}
+                  disabled={receiptCount === 0}
+                >
+                  <IconDownload className="size-4" />
+                  {t("downloadAllReceipts", { count: receiptCount })}
+                </Button>
+              )}
               <NewExpenseMenu variant="primary" />
             </>
           }

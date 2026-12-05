@@ -4,6 +4,9 @@
   "description": "Följ utlägget hela vägen, från kvitto till bokföring.",
   "new": "Nytt utlägg",
   "searchPlaceholder": "Sök utlägg...",
+  "downloadAllReceipts": "{count, plural, one {Ladda ned # kvitto} other {Ladda ned alla # kvitton}}",
+  "downloadPickedReceipts": "{count, plural, one {Ladda ned # kvitto} other {Ladda ned # kvitton}}",
+  "downloadReceiptsHint": "Alla kvitton i listan, alla sidor, som en zip-fil",
   "noMatch": "Inga utlägg matchar filtret.",
   "emptyTitle": "Inga utlägg här",
   "emptyDescription": "Skapa ditt första utlägg genom att ladda upp ett kvitto.",
@@ -228,7 +231,7 @@
     "match": "Matchning",
     "paymentType": "Betalsätt",
     "payoutMissing": "Lägg till konto i Min profil",
-    "goesTo": "Skickas till {resultUnits} för attest.",
+    "attestBy": "Attesteras av",
     "resubmit": "Skicka in igen",
     "submit": "Skicka in för attest",
     "claim": "Vad gäller det?",
@@ -318,6 +321,9 @@
     "pickAll": "Välj alla utlägg på sidan att påminna om",
     "pick": "Välj {label} att påminna om",
     "remindPicked": "Påminn",
+    "pickAllRows": "Välj alla utlägg på sidan",
+    "pickRow": "Välj {label}",
+    "remindSome": "Påminn ({count})",
     "picked": "{count, plural, one {# vald} other {# valda}}",
     "clearPicked": "Avmarkera"
   }

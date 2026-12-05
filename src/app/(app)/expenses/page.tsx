@@ -1,5 +1,9 @@
 import { requireUser } from "@/lib/server/current-user";
-import { getExpensePage, type ExpenseListScope } from "@/lib/data/expenses";
+import {
+  countExpenseReceiptsForList,
+  getExpensePage,
+  type ExpenseListScope,
+} from "@/lib/data/expenses";
 import { parseListQuery, type SearchParams } from "@/lib/data/list-query";
 import { getReviewQueue } from "@/lib/data/review-queue";
 import { getExpenseTabCounts } from "@/lib/data/nav-counts";
@@ -49,10 +53,12 @@ export default async function ExpensesPage({
   // The räkenskapsår narrows every tab.
   const fiscal = await getFiscalYear();
   const during = fiscal ? fiscalYearWhere(fiscal) : undefined;
-  const [page, queue, waiting] = await Promise.all([
+  const [page, queue, waiting, receiptCount] = await Promise.all([
     getExpensePage(user, listScope, query, { during }),
     books ? getReviewQueue(user, { during }) : null,
     getExpenseTabCounts(user, scope, fiscal),
+    // The download button's count, every page of the list. Only Alla has the button (api/expenses/receipts).
+    scope === "all" ? countExpenseReceiptsForList(user, listScope, query, { during }) : 0,
   ]);
 
   return (
@@ -63,6 +69,7 @@ export default async function ExpensesPage({
       scopes={scopes}
       ownBooked={queue?.ownIds ?? []}
       canRemind={canSendReminders(user.capabilities)}
+      receiptCount={receiptCount}
     />
   );
 }

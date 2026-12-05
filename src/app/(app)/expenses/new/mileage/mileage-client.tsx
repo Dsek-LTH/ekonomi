@@ -11,6 +11,7 @@ import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { PageShell } from "@/components/page-shell";
+import { AttestUnits } from "@/components/attest-units";
 import Link from "next/link";
 import { PaymentTag } from "@/components/ui/payment-tag";
 import { Card, CardBody } from "@/components/ui/card";
@@ -278,9 +279,9 @@ export default function MileageClient({
     ...new Set(
       allocations
         .map((a) => costCenters.find((c) => c.code === a.costCenterCode)?.resultUnit)
-        .filter(Boolean),
+        .filter((u): u is string => Boolean(u)),
     ),
-  ].join(", ");
+  ];
 
   return (
     <PageShell title={pageTitle} back={back} width="content">
@@ -408,6 +409,7 @@ export default function MileageClient({
               value={allocations}
               onChange={setAllocations}
             />
+            <AttestUnits units={resultUnits} />
           </FieldGroup>
 
           <p className="text-xs text-muted">
@@ -432,9 +434,6 @@ export default function MileageClient({
               <Amount value={grossSEK} />
             </span>
             <PaymentTag type="MILEAGE" />
-            {resultUnits && (
-              <span className="text-xs text-muted">{tWizard("goesTo", { resultUnits })}</span>
-            )}
           </>
         }
         missing={missing}
@@ -445,6 +444,7 @@ export default function MileageClient({
               blocker={blocker}
               paymentType="MILEAGE"
               className="text-xs text-warning"
+              oneLine
             />
           ) : undefined
         }

@@ -1,8 +1,8 @@
 "use client";
 
 // The bars pinned to the foot of a long form or sheet: totals, what is missing, and the way out.
-import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { Fragment, useEffect, useState } from "react";
+import { Button, PlainButton } from "@/components/ui/button";
 import { cn } from "@/lib/ui/utils";
 
 /**
@@ -60,6 +60,9 @@ export function PinnedBar({
   );
 }
 
+/** Something still to fill in: a name, or a name that takes the reader to the field. */
+export type MissingItem = string | { label: string; go: () => void };
+
 /** Pinned to the foot of the form: what this utlägg comes to, what is missing before it can be sent, and the two ways out. */
 export function ActionBar({
   summary,
@@ -74,7 +77,7 @@ export function ActionBar({
 }: {
   summary: React.ReactNode;
   /** Short names of what is still to fill in. Empty once nothing is. */
-  missing: string[];
+  missing: MissingItem[];
   /** "Saknas", what the list is led by. */
   missingLabel: string;
   /** Anything else stopping it, said in full (too old, no payout account). */
@@ -91,11 +94,33 @@ export function ActionBar({
     <PinnedBar className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
       <div className="min-w-0 text-sm md:flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{summary}</div>
-        {missing.length > 0 ? (
-          <p className="mt-0.5 text-xs text-warning">{`${missingLabel}: ${missing.join(", ")}`}</p>
-        ) : (
-          note && <div className="mt-0.5">{note}</div>
-        )}
+        {/* From md, always one line, there or not, so the bar keeps its height while the form is filled in. A note too
+            long for it truncates (the form says it in full where it applies, such as under the date). */}
+        <div className="mt-0.5 flex min-w-0 text-xs md:h-4 md:items-center md:overflow-hidden">
+          {missing.length > 0 ? (
+            <p className="min-w-0 text-warning md:truncate">
+              {`${missingLabel}: `}
+              {missing.map((item, i) => (
+                <Fragment key={typeof item === "string" ? item : item.label}>
+                  {i > 0 && ", "}
+                  {typeof item === "string" ? (
+                    item
+                  ) : (
+                    // Dotted until hovered: a way to the field, quieter than a link in a line that is a warning.
+                    <PlainButton
+                      onClick={item.go}
+                      className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                    >
+                      {item.label}
+                    </PlainButton>
+                  )}
+                </Fragment>
+              ))}
+            </p>
+          ) : (
+            note
+          )}
+        </div>
       </div>
       <div className="flex gap-2.5 md:shrink-0">
         <Button

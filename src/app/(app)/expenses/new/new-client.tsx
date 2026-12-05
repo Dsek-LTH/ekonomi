@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useGoUp } from "@/components/shell/route-history";
 import { useTranslations } from "next-intl";
-import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
+import { ReceiptPanelSource, usePickReceipt } from "@/components/receipt/receipt-panel";
 import { usePhone } from "@/lib/ui/media";
 import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { AmountInput } from "@/components/ui/amount-input";
 import { PageShell } from "@/components/page-shell";
+import { AttestUnits } from "@/components/attest-units";
 import { Field, FieldGroup, Input, DateInput } from "@/components/ui/field";
 import { SubmitBlockerNote } from "@/components/submit-blocker-note";
 import {
@@ -105,6 +106,7 @@ export default function NewExpenseClient({
   const t = useTranslations("expenses.wizard");
   const phone = usePhone();
   const tReceipt = useTranslations("receipt");
+  const pickReceipt = usePickReceipt();
   const tCommon = useTranslations("common");
   const fiscalYear = useFiscalYear();
   const { date } = useFormat();
@@ -586,25 +588,41 @@ export default function NewExpenseClient({
     label: underlagCaption(tReceipt("underlagLabel"), i, receiptFiles.length, d.filename),
   }));
 
-  // What still has to be filled in before this can be sent, by name, in the order the page asks.
+  /** Take the reader to a field by its `data-goto`, or to a part of it: scrolled to the middle, the caret in its first control. */
+  function goTo(name: string, part?: string) {
+    const box = document.querySelector<HTMLElement>(`[data-goto="${name}"]`);
+    const target = (part && box?.querySelector<HTMLElement>(part)) || box;
+    if (!target) return;
+    target.scrollIntoView({ block: "center", behavior: "smooth" });
+    target
+      .querySelector<HTMLElement>(
+        'input:not([type="hidden"]):not([tabindex="-1"]), button:not([tabindex="-1"])',
+      )
+      ?.focus({ preventScroll: true });
+  }
+
+  // What still has to be filled in before this can be sent, by name, in the order the page asks. Each name takes the
+  // reader there: the receipt to the file picker, the rest to their field.
   const missing = [
-    !hasReceipt && t("missing.receipt"),
-    !form.title.trim() && t("missing.title"),
-    !dateComplete && t("missing.date"),
-    magnitude === 0 && t("missing.amount"),
-    (allocations.length === 0 || allocations.some((a) => !a.costCenterCode)) &&
-      t("missing.costCenter"),
-    paymentType === "CARD" && !matchDone && t("missing.match"),
-  ].filter((m): m is string => Boolean(m));
+    !hasReceipt && { label: t("missing.receipt"), go: pickReceipt },
+    !form.title.trim() && { label: t("missing.title"), go: () => goTo("title") },
+    !dateComplete && { label: t("missing.date"), go: () => goTo("date") },
+    magnitude === 0 && { label: t("missing.amount"), go: () => goTo("amount") },
+    (allocations.length === 0 || allocations.some((a) => !a.costCenterCode)) && {
+      label: t("missing.costCenter"),
+      go: () => goTo("costCenter", "[data-unpicked]"),
+    },
+    paymentType === "CARD" && !matchDone && { label: t("missing.match"), go: () => goTo("match") },
+  ].filter((m): m is { label: string; go: () => void } => Boolean(m));
 
   // Whose attest it goes to: the result units its cost centres belong to.
   const resultUnits = [
     ...new Set(
       allocations
         .map((a) => costCenters.find((c) => c.code === a.costCenterCode)?.resultUnit)
-        .filter(Boolean),
+        .filter((u): u is string => Boolean(u)),
     ),
-  ].join(", ");
+  ];
 
   function removeDocument(key: string) {
     const d = docs.find((x) => x.key === key);
@@ -681,55 +699,67 @@ export default function NewExpenseClient({
               </FieldGroup>
             )}
 
-            <Field label={t("description")} requirement="required">
-              <Input
-                // Not on a phone: iOS raises no keyboard without a tap, and a caret would sit in a field the receipt panel covers.
-                autoFocus={!phone}
-                onFocus={selectOnce}
-                value={form.title}
-                onChange={(e) => setForm({ ...form, title: e.target.value })}
-              />
-            </Field>
+            {/* One line where the card is wide enough: the description takes what is left beside a date and an amount at their
+                own widths. A container query, since the receipt panel and nav rail eat the width. */}
+            <div className="@container">
+              <div className="grid gap-3 @2xl:flex @2xl:items-start @2xl:gap-5">
+                <Field
+                  label={t("description")}
+                  requirement="required"
+                  className="min-w-0 @2xl:flex-1"
+                  data-goto="title"
+                >
+                  <Input
+                    // Not on a phone: iOS raises no keyboard without a tap, and a caret would sit in a field the receipt panel covers.
+                    autoFocus={!phone}
+                    onFocus={selectOnce}
+                    value={form.title}
+                    onChange={(e) => setForm({ ...form, title: e.target.value })}
+                  />
+                </Field>
 
-            {/* Halves on a phone; from sm side by side at their own widths (a date, an amount), not spread over the card. */}
-            <div className="grid grid-cols-2 gap-3 sm:flex sm:items-start sm:gap-5">
-              <Field
-                label={t("purchaseDate")}
-                requirement="required"
-                error={
-                  dateIncomplete
-                    ? t("dateIncomplete")
-                    : dateInFuture
-                      ? t("dateFuture")
-                      : dateOutsideYear
-                        ? tCommon("dateOutsideFiscalYear", {
-                            year: fiscalYearLabel(fiscalYear!),
-                          })
-                        : undefined
-                }
-                // A hint rather than an error: the date is real, it just cannot be sent without a dispens.
-                hint={dateTooLate ? tooLateHint : undefined}
-              >
-                <DateInput
-                  min={fiscalYear?.fromDate}
-                  max={fiscalYear?.toDate}
-                  value={form.purchaseDate}
-                  onChange={(e) => setForm({ ...form, purchaseDate: e.target.value })}
-                />
-              </Field>
-              {/* FieldGroup, not Field: a <label> forwards clicks to the first labelable element, which would be a direction button. */}
-              <Field label={t("amount")} requirement="required">
-                <AmountInput
-                  value={form.gross}
-                  onChange={(gross: string) => {
-                    setForm({ ...form, gross });
-                    // A single row is the whole amount, so it follows it.
-                    if (allocations.length === 1) {
-                      setAllocations([{ ...allocations[0], amount: gross }]);
+                {/* Halves on a phone; from sm side by side at their own widths (a date, an amount), not spread over the card. */}
+                <div className="grid grid-cols-2 gap-3 sm:flex sm:items-start sm:gap-5">
+                  <Field
+                    label={t("purchaseDate")}
+                    requirement="required"
+                    data-goto="date"
+                    error={
+                      dateIncomplete
+                        ? t("dateIncomplete")
+                        : dateInFuture
+                          ? t("dateFuture")
+                          : dateOutsideYear
+                            ? tCommon("dateOutsideFiscalYear", {
+                                year: fiscalYearLabel(fiscalYear!),
+                              })
+                            : undefined
                     }
-                  }}
-                />
-              </Field>
+                    // A hint rather than an error: the date is real, it just cannot be sent without a dispens.
+                    hint={dateTooLate ? tooLateHint : undefined}
+                  >
+                    <DateInput
+                      min={fiscalYear?.fromDate}
+                      max={fiscalYear?.toDate}
+                      value={form.purchaseDate}
+                      onChange={(e) => setForm({ ...form, purchaseDate: e.target.value })}
+                    />
+                  </Field>
+                  {/* FieldGroup, not Field: a <label> forwards clicks to the first labelable element, which would be a direction button. */}
+                  <Field label={t("amount")} requirement="required" data-goto="amount">
+                    <AmountInput
+                      value={form.gross}
+                      onChange={(gross: string) => {
+                        setForm({ ...form, gross });
+                        // A single row is the whole amount, so it follows it.
+                        if (allocations.length === 1) {
+                          setAllocations([{ ...allocations[0], amount: gross }]);
+                        }
+                      }}
+                    />
+                  </Field>
+                </div>
+              </div>
             </div>
 
             {duplicates.length > 0 && (
@@ -757,12 +787,15 @@ export default function NewExpenseClient({
             )}
 
             <FieldGroup label={t("distribution")} requirement="required">
-              <AllocationEditor
-                costCenters={selectableCostCenters}
-                grossAmount={magnitude}
-                value={allocations}
-                onChange={setAllocations}
-              />
+              <div data-goto="costCenter">
+                <AllocationEditor
+                  costCenters={selectableCostCenters}
+                  grossAmount={magnitude}
+                  value={allocations}
+                  onChange={setAllocations}
+                />
+              </div>
+              <AttestUnits units={resultUnits} />
             </FieldGroup>
           </CardBody>
         </Card>
@@ -774,13 +807,15 @@ export default function NewExpenseClient({
                 {t("matchTitle")}
                 <MatchHelp />
               </h2>
-              <TransactionPicker
-                candidates={candidates}
-                selectedId={matchId}
-                onPick={setMatchId}
-                amount={Math.abs(grossSEK)}
-                onUseAmount={takeBankAmount}
-              />
+              <div data-goto="match">
+                <TransactionPicker
+                  candidates={candidates}
+                  selectedId={matchId}
+                  onPick={setMatchId}
+                  amount={Math.abs(grossSEK)}
+                  onUseAmount={takeBankAmount}
+                />
+              </div>
             </CardBody>
           </Card>
         )}
@@ -793,9 +828,6 @@ export default function NewExpenseClient({
               <Amount value={grossSEK} signed />
             </span>
             <PaymentTag type={paymentType} />
-            {resultUnits && (
-              <span className="text-xs text-muted">{t("goesTo", { resultUnits })}</span>
-            )}
           </>
         }
         missing={missing}
@@ -806,6 +838,7 @@ export default function NewExpenseClient({
               blocker={blocker}
               paymentType={paymentType}
               className="text-xs text-warning"
+              oneLine
             />
           ) : undefined
         }

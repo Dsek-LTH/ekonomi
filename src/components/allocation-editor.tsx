@@ -11,7 +11,7 @@ import { parseSEK, sekToInput } from "@/lib/domain/money";
 import { AmountInput } from "@/components/ui/amount-input";
 import { CONTROL_CELL, CONTROL_SIZES } from "@/components/ui/field";
 import { Combobox } from "@/components/ui/combobox";
-import { IconX } from "@/components/ui/icons";
+import { IconPlus, IconX } from "@/components/ui/icons";
 import { formatSEK } from "@/lib/ui/format";
 import type { CostCenter } from "@/lib/domain/types";
 
@@ -80,7 +80,8 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange }: 
   const comment = cn(
     "min-w-0 w-full border border-border-control bg-background italic text-muted",
     CONTROL_SIZES.sm,
-    "text-sm placeholder:text-muted focus:not-italic focus:text-foreground",
+    // The placeholder names the field on a phone's cards. In the table the column head does, so it is not said on every row.
+    "text-sm placeholder:text-muted focus:not-italic focus:text-foreground @xl:placeholder:text-transparent",
     CONTROL_CELL,
   );
 
@@ -95,13 +96,17 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange }: 
         >
           <span className="px-2.5 py-2">{t("costCenter")}</span>
           <span className="px-2.5 py-2">{t("comment")}</span>
-          <span className="px-2.5 py-2 text-right">{t("amountPlaceholder")}</span>
-          <span />
+          {/* Over the remove column too, so the head has no empty cell. Padded by that column to sit over the amounts. */}
+          <span className="col-span-2 py-2 pl-2.5 pr-[calc(2.25rem+0.625rem)] text-right">
+            {t("amountPlaceholder")}
+          </span>
         </div>
 
         {value.map((row) => (
           <div
             key={row.id}
+            // Found by a form's "Saknas: kostnadsställe" (expenses/new), which puts the caret in the first row still to pick.
+            data-unpicked={row.costCenterCode ? undefined : true}
             className={cn(
               "group relative grid gap-2 rounded-control border border-border bg-surface/50 p-2",
               "@xl:gap-0 @xl:divide-x @xl:divide-border @xl:rounded-none @xl:border-0 @xl:border-b @xl:bg-transparent @xl:p-0 @xl:last:border-b-0",
@@ -148,7 +153,7 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange }: 
                   aria-label={t("amountPlaceholder")}
                   suffix={t("unit")}
                   className={CONTROL_CELL}
-                  inputClassName="text-right"
+                  inputClassName="text-right @xl:placeholder:text-transparent"
                 />
               )}
             </div>
@@ -171,6 +176,8 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange }: 
           </div>
         ))}
 
+        {/* Differens under the amounts, as the voucher table's foot (components/voucher-editor.tsx): green at nothing, red
+            otherwise. No sum beside it, since when the rows meet the utlägg that is the amount already asked above. */}
         <div
           className={cn(
             "flex flex-wrap items-center justify-between gap-2 pt-1",
@@ -178,58 +185,34 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange }: 
             COLS,
           )}
         >
-          <div className="@xl:col-span-2 @xl:flex @xl:items-center @xl:justify-between @xl:gap-2 @xl:px-2.5 @xl:py-2">
+          <div className="@xl:px-1.5 @xl:py-1.5">
             <Button
-              variant="link"
+              variant="ghost"
+              size="xs"
               type="button"
               onClick={add}
               disabled={single ? costCenters.length < 2 : value.length >= costCenters.length}
-              className="text-sm"
             >
+              <IconPlus className="size-3.5" />
               {single ? t("split") : t("add")}
             </Button>
-            {!single && (
-              <span className="hidden @xl:inline">
-                <BalanceChip balanced={balanced} left={left} gross={grossAmount} />
-              </span>
-            )}
           </div>
           {!single && (
-            <span className="flex items-center gap-2 @xl:block @xl:px-2.5 @xl:py-2 @xl:text-right">
-              <span className="@xl:hidden">
-                <BalanceChip balanced={balanced} left={left} gross={grossAmount} />
+            <span className="flex items-baseline gap-3 text-sm font-medium tabular-nums @xl:contents">
+              <span className="@xl:px-2.5 @xl:py-2 @xl:text-right">{t("difference")}</span>
+              <span
+                className={cn(
+                  "whitespace-nowrap @xl:px-2.5 @xl:py-2 @xl:text-right",
+                  // Nothing to meet yet is not wrong, so not red.
+                  grossAmount === 0 ? "text-muted" : balanced ? "text-success" : "text-danger",
+                )}
+              >
+                {formatSEK(balanced ? 0 : Math.abs(left))}
               </span>
-              <span className="text-sm font-medium tabular-nums">{formatSEK(total)}</span>
             </span>
           )}
-          <span className="hidden @xl:block" />
         </div>
       </div>
     </div>
-  );
-}
-
-/** Whether the rows meet the amount, in the shape of BalanceChip (voucher-editor.tsx). */
-function BalanceChip({
-  balanced,
-  left,
-  gross,
-}: {
-  balanced: boolean;
-  left: number;
-  gross: number;
-}) {
-  const t = useTranslations("allocation");
-  const chip =
-    "inline-flex items-center gap-1.5 rounded-control px-2.5 py-0.5 text-xs font-medium tabular-nums";
-  // Nothing to meet yet: not red.
-  if (gross === 0)
-    return <span className={cn(chip, "bg-surface text-muted")}>{t("noAmount")}</span>;
-  if (balanced)
-    return <span className={cn(chip, "bg-success-soft text-success")}>{t("balancedChip")}</span>;
-  return (
-    <span className={cn(chip, "bg-danger-soft text-danger")}>
-      {left > 0 ? t("left", { amount: formatSEK(left) }) : t("over", { amount: formatSEK(-left) })}
-    </span>
   );
 }

@@ -4,6 +4,9 @@
   "description": "Follow an expense all the way, from receipt to bookkeeping.",
   "new": "New expense",
   "searchPlaceholder": "Search expenses...",
+  "downloadAllReceipts": "{count, plural, one {Download # receipt} other {Download all # receipts}}",
+  "downloadPickedReceipts": "{count, plural, one {Download # receipt} other {Download # receipts}}",
+  "downloadReceiptsHint": "Every receipt in the list, every page, as a zip file",
   "noMatch": "No expenses match the filter.",
   "emptyTitle": "No expenses here",
   "emptyDescription": "Create your first expense by uploading a receipt.",
@@ -228,7 +231,7 @@
     "match": "Match",
     "paymentType": "Payment type",
     "payoutMissing": "Add an account under My profile",
-    "goesTo": "Goes to {resultUnits} for approval.",
+    "attestBy": "Approved by",
     "resubmit": "Submit again",
     "submit": "Submit for approval",
     "claim": "What is this?",
@@ -318,6 +321,9 @@
     "pickAll": "Select every expense on the page to remind about",
     "pick": "Select {label} to remind about",
     "remindPicked": "Remind",
+    "pickAllRows": "Select every expense on the page",
+    "pickRow": "Select {label}",
+    "remindSome": "Remind ({count})",
     "picked": "{count} selected",
     "clearPicked": "Clear selection"
   }

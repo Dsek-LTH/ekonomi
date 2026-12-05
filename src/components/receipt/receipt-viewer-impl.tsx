@@ -17,6 +17,7 @@ import {
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
+  IconDownload,
   IconMinus,
   IconPlus,
 } from "@/components/ui/icons";
@@ -92,7 +93,6 @@ export default function ReceiptViewerImpl({
   }, []);
 
   const [turns, setTurns] = useState<Record<string, number>>({});
-  const inView = useRef(0);
 
   const docsKey = documents.map((d) => d.src).join("\u0000");
   const [openedFor, setOpenedFor] = useState(docsKey);
@@ -130,7 +130,7 @@ export default function ReceiptViewerImpl({
   const startDrag = (e: React.PointerEvent) => {
     release();
     if (e.pointerType === "touch") return;
-    if (e.target instanceof Element && e.target.closest(TEXT_SELECTOR)) return;
+    if (e.target instanceof Element && e.target.closest(`${TEXT_SELECTOR}, button`)) return;
     setDragging(true);
   };
   useEffect(() => {
@@ -209,7 +209,6 @@ export default function ReceiptViewerImpl({
           }
         }
         if (best >= 0) {
-          inView.current = best;
           reportCurrent.current(best);
         }
       },
@@ -229,7 +228,6 @@ export default function ReceiptViewerImpl({
     const y = Math.min(0, Math.max(lowest, state.positionY - offset));
     jumpQuiet.current = Date.now() + JUMP_MS + 100;
     rotateHold.current = false;
-    inView.current = i;
     reportCurrent.current(i);
     ctl.setTransform(state.positionX, y, state.scale, JUMP_MS, "easeOut");
   };
@@ -237,11 +235,26 @@ export default function ReceiptViewerImpl({
   const docName = (d: ViewerDocument, i: number) =>
     d.label ?? d.filename ?? t("documentN", { n: i + 1 });
 
-  const rotate = () => {
-    const d = documents[Math.min(inView.current, documents.length - 1)];
-    if (!d) return;
+  // Both take the document they are about: with several, their buttons are on each document's own caption, so which
+  // one they act on is never a guess (it used to be whichever was most in view).
+  const rotate = (d: ViewerDocument) => {
     rotateHold.current = true;
     setTurns((prev) => ({ ...prev, [d.src]: ((prev[d.src] ?? 0) + 90) % 360 }));
+  };
+
+  /**
+   * The document as its file. A link with `download`, which the browser honours for our own URLs and for a file still
+   * waiting in the browser (a blob), whatever the route's `inline` says. The file's own name where it has one.
+   */
+  const download = (d: ViewerDocument) => {
+    // An empty href would download this page itself.
+    if (!d.src) return;
+    const a = document.createElement("a");
+    a.href = d.src;
+    a.download = d.filename ?? "";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
   };
 
   useFocusTrap(fullscreen, containerRef);
@@ -295,8 +308,9 @@ export default function ReceiptViewerImpl({
       maxScale={10}
       // Up and down only while the page fits the width: there is nothing to the side to pan to. Zoomed in, the page is
       // wider than the panel and both ways open up.
-      panning={{ excluded: [TEXT_EXCLUDE], lockAxisX: zoom <= 1 }}
-      doubleClick={{ mode: "zoomIn", excluded: [TEXT_EXCLUDE] }}
+      // "button": a caption's own buttons are pressed, not grabbed.
+      panning={{ excluded: [TEXT_EXCLUDE, "button"], lockAxisX: zoom <= 1 }}
+      doubleClick={{ mode: "zoomIn", excluded: [TEXT_EXCLUDE, "button"] }}
       wheel={{ step: 0.005, wheelDisabled: true }}
       trackPadPanning={{ disabled: false, lockAxisX: zoom <= 1 }}
       // Pan on the compositor (translate3d). The library defaults to 2D because 3D blurs SVG on Safari.
@@ -329,9 +343,14 @@ export default function ReceiptViewerImpl({
             <ToolBtn label={t("reset")} onClick={() => ctl.resetTransform()}>
               <ResetIcon />
             </ToolBtn>
-            <ToolBtn label={t("rotate")} onClick={rotate}>
-              <RotateIcon />
-            </ToolBtn>
+            {/* A lone document has no caption to carry them, and nothing else they could be about. */}
+            {documents.length === 1 && (
+              <DocumentActions
+                name={docName(documents[0], 0)}
+                onRotate={() => rotate(documents[0])}
+                onDownload={() => download(documents[0])}
+              />
+            )}
             <span aria-hidden className="mx-1 h-4 w-px bg-border" />
             <ToolBtn
               label={fullscreen ? t("exitFullscreen") : t("fullscreen")}
@@ -397,6 +416,13 @@ export default function ReceiptViewerImpl({
                           }
                         : undefined
                     }
+                    actions={
+                      <DocumentActions
+                        name={docName(d, i)}
+                        onRotate={() => rotate(d)}
+                        onDownload={() => download(d)}
+                      />
+                    }
                     width={pdfWidth}
                     pixelRatio={pixelRatio}
                     turn={turns[d.src] ?? 0}
@@ -441,6 +467,7 @@ export default function ReceiptViewerImpl({
 function DocumentSheet({
   doc,
   position,
+  actions,
   width,
   pixelRatio,
   turn,
@@ -449,6 +476,8 @@ function DocumentSheet({
 }: {
   doc: ViewerDocument;
   position?: { index: number; total: number; name: string };
+  /** This document's own buttons, on its caption. Only drawn with `position`: a lone document's are in the toolbar. */
+  actions?: React.ReactNode;
   width: number;
   pixelRatio: number | undefined;
   turn: number;
@@ -485,12 +514,18 @@ function DocumentSheet({
         // under the section band's rule beside the panel, two rules a few pixels apart.
         <div className="mb-3 flex w-full items-center gap-3">
           <span aria-hidden className={cn("h-px flex-1", position.index > 0 && "bg-border")} />
-          <p className="flex min-w-0 max-w-[85%] items-center gap-2 rounded-control border border-border bg-background px-3 py-1 text-xs font-medium text-foreground shadow-sm">
+          <div className="flex min-w-0 max-w-[85%] items-center gap-2 rounded-control border border-border bg-background py-0.5 pl-3 pr-0.5 text-xs font-medium text-foreground shadow-sm">
             <span className="shrink-0 tabular-nums text-muted">
               {position.index + 1}/{position.total}
             </span>
             <span className="truncate">{position.name}</span>
-          </p>
+            {actions && (
+              <>
+                <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
+                <span className="flex shrink-0 items-center gap-0.5">{actions}</span>
+              </>
+            )}
+          </div>
           <span aria-hidden className={cn("h-px flex-1", position.index > 0 && "bg-border")} />
         </div>
       )}
@@ -651,6 +686,29 @@ function JumpBar({
         <IconChevronRight className="size-4" />
       </ToolBtn>
     </div>
+  );
+}
+
+/** Rotate and download for one document, its name in the labels so a screen reader and a tooltip both say which. */
+function DocumentActions({
+  name,
+  onRotate,
+  onDownload,
+}: {
+  name: string;
+  onRotate: () => void;
+  onDownload: () => void;
+}) {
+  const t = useTranslations("receipt");
+  return (
+    <>
+      <ToolBtn label={t("rotateDoc", { name })} onClick={onRotate}>
+        <RotateIcon />
+      </ToolBtn>
+      <ToolBtn label={t("downloadDoc", { name })} onClick={onDownload}>
+        <IconDownload className="size-4" />
+      </ToolBtn>
+    </>
   );
 }
 

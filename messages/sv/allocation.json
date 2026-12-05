@@ -6,11 +6,8 @@
   "amountPlaceholder": "Belopp",
   "unit": "kr",
   "removeRow": "Ta bort rad",
-  "add": "+ Lägg till kostnadsställe",
-  "left": "{amount} kvar att fördela",
-  "over": "{amount} för mycket fördelat",
-  "balancedChip": "Fördelat",
+  "add": "Lägg till kostnadsställe",
   "split": "Dela upp på flera kostnadsställen",
   "comment": "Kommentar",
-  "noAmount": "Inget belopp att fördela"
+  "difference": "Differens"
 }
