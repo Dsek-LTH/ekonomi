@@ -938,3 +938,35 @@ total, and always checked by a person.
   all.
 - `OCR_URL` switches it on. Without it, only PDFs are read.
 - The check shows the receipt as a link, and says so when the vision model read the lines.
+
+### Tuning on the cluster (2026-12-06)
+
+On the node the service runs on (2 x Xeon Gold 5218, 32 physical cores with hyperthreading), PaddleOCR on six
+photos, then the chosen settings on all 15:
+
+| PaddleOCR                         | Per receipt | Whole |
+| --------------------------------- | ----------- | ----- |
+| 4 / 8 / 16 / 32 threads           | 35 / 32 / 31 / 31 s | 4 of 6 each |
+| 8 threads, detection at 1280 px   | 24 s        | 4 of 6 |
+| 8 threads, detection at 960 px    | 22 s        | 3 of 6 |
+| orientation classifier off        | 32 s        | 4 of 6 |
+| mobile detector (PP-OCRv5)        | 21 s        | 3 of 6 |
+| oneDNN                            | fails on these CPUs, PIR off or not |  |
+| all 15: 8 threads at 1280 / 32 threads, no limit | 29 / 37 s | the same 6 of 15 |
+
+Qwen3-VL 8B on two photos PaddleOCR cannot settle, then on all 15:
+
+| Vision model                | Per receipt (two photos) | Whole |
+| --------------------------- | ------------------------ | ----- |
+| 48 / 32 / 16 threads        | 54 / 56 / 78 s           | both, each |
+| 32 threads, photo at 1280 px | 34 s (half the tokens)  | both |
+| 32 threads, photo at 960 px | 33 s (the same tokens)   | both |
+| all 15 at 1280 px           | 6 of 15 whole, 8 of 15 with PaddleOCR | |
+
+- Threads past 8 do little for PaddleOCR. The vision model wants one thread per physical core and nothing from
+  hyperthreads.
+- Two unreadable photos ran the vision model on for six minutes. Its answer is now capped at 1 500 tokens (15 lines
+  took about 1 000).
+- Set: PaddleOCR 8 threads with detection at 1280 px (an 8 CPU limit), the vision model 32 threads on the photo at
+  1280 px (a 32 CPU limit). A receipt PaddleOCR settles takes about half a minute, one that goes on to the vision
+  model about a minute and a half.

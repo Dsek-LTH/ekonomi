@@ -28,9 +28,17 @@ os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
 PORT = int(os.environ.get("PORT", "8080"))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 VISION_MODEL = os.environ.get("VISION_MODEL", "qwen3-vl:8b-instruct")
-# A pod sees every core of its node but may use only its limit, so the threads are set, not counted.
-PADDLE_THREADS = int(os.environ.get("PADDLE_THREADS", os.cpu_count() or 8))
+# A pod sees every core of its node but may use only its limit, so the threads are set, not counted. Measured on the
+# cluster (docs/stock.md, section 12): PaddleOCR gains little past 8 threads, the vision model wants every physical
+# core and nothing from hyperthreads.
+PADDLE_THREADS = int(os.environ.get("PADDLE_THREADS", "8"))
 VISION_THREADS = int(os.environ.get("VISION_THREADS", os.cpu_count() or 8))
+# The longest side PaddleOCR detects text on. Larger photos are scaled down for detection only, and lines are still
+# read at full size: 1280 read the same receipts as no limit, about a quarter faster.
+PADDLE_DET_LIMIT = int(os.environ.get("PADDLE_DET_LIMIT", "1280"))
+# The longest side of what the vision model is shown. Its tokens grow with the photo, so 1280 halves the time of a
+# full-size photo and read the same receipts. Less gains nothing: the model scales up to about the same.
+VISION_MAX_SIDE = int(os.environ.get("VISION_MAX_SIDE", "1280"))
 MAX_BYTES = 15 * 1024 * 1024
 
 # PaddleOCR runs in a process of its own: it holds Python's lock for a whole receipt, and in this process that left
@@ -56,6 +64,8 @@ def load():
         use_textline_orientation=False,
         enable_mkldnn=False,
         cpu_threads=PADDLE_THREADS,
+        text_det_limit_side_len=PADDLE_DET_LIMIT,
+        text_det_limit_type="max",
     )
 
 
@@ -156,7 +166,24 @@ def pull_vision_model():
             time.sleep(30)
 
 
+def shrink(image_bytes, side):
+    """The photo with its longest side at most `side`, as JPEG. As it came when already small, or not an image."""
+    import cv2
+    import numpy as np
+
+    image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return image_bytes
+    h, w = image.shape[:2]
+    f = side / max(h, w)
+    if f >= 1:
+        return image_bytes
+    image = cv2.resize(image, (round(w * f), round(h * f)), interpolation=cv2.INTER_AREA)
+    return cv2.imencode(".jpg", image, [cv2.IMWRITE_JPEG_QUALITY, 92])[1].tobytes()
+
+
 def vision(image_bytes):
+    image_bytes = shrink(image_bytes, VISION_MAX_SIDE)
     body = {
         "model": VISION_MODEL,
         "stream": False,
@@ -164,14 +191,15 @@ def vision(image_bytes):
         # The thinking variants spend every token thinking even so: VISION_MODEL is an -instruct one.
         "think": False,
         "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image_bytes).decode()]}],
-        # A photo alone is about 4 000 tokens, which filled Ollama's default context of 4 096 and cut the answer off
-        # after three tokens. A dozen lines take about 800 more; a cut-off answer is not JSON.
+        # A full-size photo is up to 4 000 tokens, which filled Ollama's default context of 4 096 and cut the answer
+        # off after three tokens. The answer is capped at 1 500: 15 lines took about 1 000, and a photo the model
+        # cannot read can otherwise run on for minutes, holding up the next receipt.
         "options": {
             "temperature": 0,
             "num_gpu": 0,
             "num_thread": VISION_THREADS,
             "num_ctx": 16384,
-            "num_predict": 4000,
+            "num_predict": 1500,
         },
     }
     with vision_lock:
