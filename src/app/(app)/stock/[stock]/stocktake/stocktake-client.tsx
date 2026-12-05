@@ -410,9 +410,17 @@ export default function StocktakeClient({
         missingLabel=""
         note={
           increases.length > 0 ? (
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warning">
-              <span>{t("stocktakeSheet.increases", { count: increases.length })}</span>
-              <Button variant="link" type="button" onClick={increasesToDelivery}>
+            // One line from md, as ActionBar keeps it: the sentence truncates, the button does not.
+            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-xs text-warning md:flex-nowrap">
+              <span className="min-w-0 md:truncate">
+                {t("stocktakeSheet.increases", { count: increases.length })}
+              </span>
+              <Button
+                variant="link"
+                type="button"
+                onClick={increasesToDelivery}
+                className="shrink-0"
+              >
                 {t("stocktakeSheet.toDelivery")}
               </Button>
             </div>

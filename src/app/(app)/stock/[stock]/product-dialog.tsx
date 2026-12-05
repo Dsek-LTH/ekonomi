@@ -42,7 +42,9 @@ type Draft = {
   abv: string;
   /** What one can or bottle holds. */
   volumeMl: string;
+  /** The price without pant, as an invoice prints it. Saved with the pant added (StockProduct.costPriceOre). */
   costPrice: string;
+  deposit: string;
   shelfLifeMonths: string;
   ean: string;
   /** Said to have no barcode, so it is given one of the section's own. */
@@ -63,6 +65,7 @@ const emptyDraft = (groups: StockGroupChoice[]): Draft => ({
   abv: "",
   volumeMl: "",
   costPrice: "",
+  deposit: "",
   shelfLifeMonths: "",
   ean: "",
   noBarcode: false,
@@ -77,7 +80,9 @@ const draftOf = (p: StockProductDto): Draft => ({
   category: p.category ?? "OL",
   abv: p.abv?.toString() ?? "",
   volumeMl: p.volumeMl?.toString() ?? "",
-  costPrice: p.costPriceOre != null ? sekToInput(oreToSEK(p.costPriceOre)) : "",
+  // The stored price includes the pant, so the field shows it less the pant.
+  costPrice: p.costPriceOre != null ? sekToInput(oreToSEK(p.costPriceOre - p.depositOre)) : "",
+  deposit: p.depositOre > 0 ? sekToInput(oreToSEK(p.depositOre)) : "",
   shelfLifeMonths: p.shelfLifeMonths?.toString() ?? "",
   ean: p.ean ?? "",
   noBarcode: isInternalCode(p.ean),
@@ -177,7 +182,13 @@ export function ProductDialog({
           groupId: groupFor(groups, category),
           abv: sb.abv?.toString().replace(".", ",") ?? "",
           volumeMl: volume,
-          costPrice: sb.costPriceOre != null ? sekToInput(oreToSEK(sb.costPriceOre)) : "",
+          // Their shelf price includes the pant. Where they state the pant it is split off; where not, the
+          // whole price stands and the pant field is left for a person.
+          costPrice:
+            sb.costPriceOre != null
+              ? sekToInput(oreToSEK(sb.costPriceOre - (sb.depositOre ?? 0)))
+              : "",
+          deposit: sb.depositOre ? sekToInput(oreToSEK(sb.depositOre)) : "",
           systembolagetId: sb.systembolagetId,
         };
       });
@@ -250,7 +261,9 @@ export function ProductDialog({
       // The button is dead until `blocker` is null, so the fallback below is for the compiler.
       abv: reported ? (num(d.abv) ?? 0) : undefined,
       volumeMl: int(d.volumeMl) ?? null,
-      costPriceOre: sekToOre(num(d.costPrice) ?? 0),
+      // Stored with the pant included, which is what the stock is valued at (docs/stock.md). Empty pant is none.
+      costPriceOre: sekToOre(num(d.costPrice) ?? 0) + sekToOre(num(d.deposit) ?? 0),
+      depositOre: sekToOre(num(d.deposit) ?? 0),
       // Null, not undefined, when cleared: undefined in a PATCH means "leave it alone".
       shelfLifeMonths: int(d.shelfLifeMonths) || null,
       // Said to have none: the route gives it the section's own (or keeps the one it has), so nothing is sent for the field.
@@ -531,6 +544,17 @@ export function ProductDialog({
               requirement="required"
             >
               <AmountInput width="full" value={d.costPrice} onChange={(v) => set("costPrice", v)} />
+            </Field>
+          </div>
+          <div className={reported ? "sm:col-span-3" : "sm:col-span-2"}>
+            {/* Its own figure, as on the invoice. Added to the price when saved, since the stock is valued with pant. */}
+            <Field label={t("products.field.deposit")} requirement="optional">
+              <AmountInput
+                width="full"
+                value={d.deposit}
+                onChange={(v) => set("deposit", v)}
+                placeholder="0,00"
+              />
             </Field>
           </div>
           <div className={reported ? "sm:col-span-3" : "sm:col-span-2"}>

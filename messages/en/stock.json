@@ -70,7 +70,7 @@
     "spillMovesNoStock": "A spill moves no stock",
     "nothingSpilled": "Say how much was destroyed",
     "purchaseNothing": "Say how many came in",
-    "moreThanOnShelf": "There are only {count} on the shelf",
+    "moreThanOnShelf": "There are only {count} in stock",
     "moreBottlesThanWentOut": "More bottles home than went out",
     "nameRequired": "The product needs a name",
     "eanRequired": "The barcode is needed. Scan it or type it in, or mark the product as having none",
@@ -146,7 +146,8 @@
       "abv": "Alcohol by volume",
       "volumeMl": "Volume (ml)",
       "ean": "Barcode (EAN)",
-      "cost": "Price incl. deposit (kr)",
+      "cost": "Price excl. deposit (kr)",
+      "deposit": "Deposit (kr)",
       "systembolagetId": "Systembolaget article number",
       "systembolagetIdPlaceholder": "141215 or a link from systembolaget.se",
       "systembolagetIdInvalid": "No article number in there. Paste the product's link from systembolaget.se, or type just the digits.",
@@ -200,7 +201,7 @@
   },
   "notice": {
     "worth": "The stock's value goes up by {value}, from the product's purchase price.",
-    "noCostPrice": "This product has no purchase price, so the delivery goes on the shelf worth nothing. Fill the price in on the product first if the stock value is to be right."
+    "noCostPrice": "This product has no purchase price, so the delivery goes into stock worth nothing. Fill the price in on the product first if the stock value is to be right."
   },
   "purchase": {
     "title": "Register a delivery",
@@ -213,7 +214,7 @@
     "lead": "Sealed bottles handed back to Systembolaget or another supplier for a refund.",
     "bottles": "Sealed bottles",
     "units": "Units",
-    "onShelf": "{count} sealed on the shelf",
+    "onShelf": "{count} sealed in stock",
     "worth": "The stock's value goes down by {value}, from the product's purchase price.",
     "noCostPrice": "This product has no purchase price, so the return leaves at the stock's average cost."
   },
@@ -246,7 +247,7 @@
   },
   "stocktake": {
     "title": "Stocktake",
-    "lead": "Type what is actually on the shelf. The difference from the log is booked as an adjustment.",
+    "lead": "Type what is actually in stock. The difference from the log is booked as an adjustment.",
     "sealed": "Sealed bottles",
     "units": "Units",
     "expected": "The log says {count}",
@@ -265,7 +266,7 @@
     "sealed": "Sealed",
     "onShelf": "On the shelf: {count}",
     "worth": "The stock's value is written down by roughly {value}.",
-    "noValue": "This product is worth nothing on the shelf, so the write-off is recorded without an amount.",
+    "noValue": "This product is worth nothing in stock, so the write-off is recorded without an amount.",
     "noteHint": "Say what happened, if you can.",
     "atEvent": "Something broken at a pub is booked as spill on that occasion, not here."
   },
@@ -282,7 +283,8 @@
     "noSystembolagetId": "No article number",
     "size": "Volume each",
     "abv": "Strength",
-    "unitCost": "Cost price incl. deposit",
+    "unitCost": "Cost price excl. deposit",
+    "deposit": "Deposit",
     "boardPrice": "Board price",
     "noBoardPrice": "None, the board cannot take it",
     "boardPrices": "Prices",
@@ -316,7 +318,7 @@
     "remove": "Remove occasion",
     "removeTitle": "Remove {name}?",
     "removeDescription": "Nothing is booked on this occasion, so nothing else changes when it goes.",
-    "removeUsed": "{count, plural, =1 {1 movement} other {# movements}} across {products, plural, =1 {1 product} other {# products}} go with the occasion. What went out comes back onto the shelf, and what came home part-used leaves it. The stock value is recomputed without the night. This cannot be undone.",
+    "removeUsed": "{count, plural, =1 {1 movement} other {# movements}} across {products, plural, =1 {1 product} other {# products}} go with the occasion. What went out comes back into stock, and what came home part-used leaves it. The stock value is recomputed without the night. This cannot be undone.",
     "removeFailed": "Could not remove the occasion",
     "removed": "The occasion was removed.",
     "removedWithLog": "The occasion was removed, and {count, plural, =1 {1 movement} other {# movements}} in the log with it.",
@@ -356,8 +358,6 @@
         "nothingOut": "Nothing has gone out on this occasion yet, so nothing can come back or break."
       },
       "newProduct": "Add “{name}”",
-      "search": "Search products on the sheet…",
-      "noMatch": "Nothing on this occasion matches “{text}”. Add it on an empty row below.",
       "scan": "Scan a barcode. It adds the product. If the occasion already has it, you jump to its row",
       "save": "Save",
       "discard": "Clear",
@@ -370,7 +370,9 @@
       "swap": "Switch product",
       "swapTo": "Switch to…",
       "swapCancel": "Cancel the switch",
-      "onShelf": "{count} on the shelf",
+      "onShelf": "{count} in stock",
+      "showLevel": "Add a row for bottles at {level} %",
+      "total": "Total for the night",
       "scanShort": "Scan"
     },
     "continue": "Continue registering",

@@ -172,11 +172,16 @@ export default function EventsClient({
     <Card className="overflow-hidden">
       <div className="flex items-center gap-2 border-b border-divider px-inset py-2">
         <h2 className="min-w-0 flex-1 truncate font-semibold">{monthName(monthDate)}</h2>
-        {month !== todayIso.slice(0, 7) && (
-          <Button size="sm" variant="ghost" onClick={() => setMonth(todayIso.slice(0, 7))}>
-            {t("event.calendar.today")}
-          </Button>
-        )}
+        {/* Kept on this month too, only hidden: it is taller than the arrows, so coming and going it moved the header.
+            No transition while hidden, or the button's own `transition-all` holds it on screen until it has run. */}
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => setMonth(todayIso.slice(0, 7))}
+          className={cn(month === todayIso.slice(0, 7) && "invisible transition-none!")}
+        >
+          {t("event.calendar.today")}
+        </Button>
         <IconButton
           label={t("event.calendar.previous")}
           onClick={() => setMonth(shiftMonth(month, -1))}

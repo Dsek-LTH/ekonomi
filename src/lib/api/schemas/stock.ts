@@ -75,6 +75,8 @@ export const CreateStockProduct = z.object({
   abv: Abv.optional(),
   volumeMl: z.int().positive().nullish(),
   costPriceOre: Ore.min(0),
+  /** The pant `costPriceOre` includes. Optional so a client that does not ask for it leaves it as it was. */
+  depositOre: Ore.min(0).optional(),
   /** Months the product keeps from delivery. Nullable so clearing is expressible; capped at twenty years. */
   shelfLifeMonths: z.int().positive().max(240).nullish(),
   systembolagetId: SystembolagetId.nullish(),

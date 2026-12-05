@@ -12,6 +12,7 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { Card } from "@/components/ui/card";
+import { CardFooterBar } from "@/components/action-bar";
 import { EditableText } from "@/components/ui/editable-text";
 import { Combobox } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
@@ -19,11 +20,10 @@ import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { FilterTabs } from "@/components/ui/filter-tabs";
-import { SearchInput } from "@/components/ui/search-input";
 import {
+  IconAlert,
   IconDots,
   IconList,
-  IconLock,
   IconScan,
   IconSwap,
   IconTrash,
@@ -60,7 +60,6 @@ import type { PatchStockEvent, WriteStockCells } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { usePhone } from "@/lib/ui/media";
 import { formatMovementLitres, formatOreKr } from "@/lib/ui/format";
-import { foldForSearch } from "@/lib/domain/search";
 
 /** A figure in the product's own unit: litres for a spirit, a count otherwise. */
 const amount = (kind: string, n: number): string =>
@@ -101,11 +100,14 @@ export default function EventClient({
   const locale = useLocale();
   /** A product a scan has just put on the sheet, waiting for the caret. */
   const [seeking, setSeeking] = useState<string | null>(null);
-  const [search, setSearch] = useState("");
   /** Which cell has the caret. A cell shows its working only while it does. */
   const [focusKey, setFocusKey] = useState<string | null>(null);
   /** The row whose product is being changed: its name is a picker until chosen or called off. */
   const [swapping, setSwapping] = useState<string | null>(null);
+  /** Rungs somebody asked for that `drawnLines` would otherwise leave out, by product. */
+  const [opened, setOpened] = useState<Record<string, number[]>>({});
+  /** A rung just asked for, as `productId|level`, waiting for the caret. */
+  const [aim, setAim] = useState<string | null>(null);
 
   /** Every cell's input, so the keyboard can move between them. */
   const { focusCell, register, handleKey } = useGridFocus();
@@ -147,18 +149,12 @@ export default function EventClient({
     ),
   ];
 
-  /** The rows drawn, once the search has had its say. Narrowed for the eye only: `rows` is still the whole night. */
-  const hunt = foldForSearch(search.trim());
-  const found = hunt
-    ? rows.filter((id) => foldForSearch(byId.get(id)?.name ?? "").includes(hunt))
-    : rows;
-
   /** The drawn rows by product type in the order every stock screen keeps them. The keyboard grid is built from `shown`, so it walks rows in drawn order. */
   const rank = (id: string): number => {
     const at = stockGroups.findIndex((g) => g.id === byId.get(id)?.groupId);
     return at === -1 ? stockGroups.length : at;
   };
-  const shown = [...found].sort((a, b) => rank(a) - rank(b));
+  const shown = [...rows].sort((a, b) => rank(a) - rank(b));
   const groups: [string, string[]][] = [];
   for (const id of shown) {
     const group = byId.get(id)?.groupId ?? "";
@@ -282,6 +278,12 @@ export default function EventClient({
     for (const [key, fault] of faults) if (refOf(key).productId === productId) return fault;
     return undefined;
   };
+
+  /** The fault the save bar says in full: the one in the cell with the caret, else the first. */
+  const shownFault: [string, string] | undefined =
+    focusKey && faults.has(focusKey)
+      ? [focusKey, faults.get(focusKey)!]
+      : faults.entries().next().value;
 
   // ── Typing ──
   function type(key: string, text: string) {
@@ -457,12 +459,10 @@ export default function EventClient({
   }
 
   // Scanning a barcode onto the sheet and inventing a product, shared with the delivery sheet.
-  // A scan clears the search too, or a narrowed sheet would hide the row it just asked for.
   const { scan, invent, overlay } = useProductScan({
     unknownError: t("scan.unknown"),
     knownTags: tagsInUse(products),
     onScanned: (id) => {
-      setSearch("");
       add(id);
       setSeeking(id);
     },
@@ -481,7 +481,7 @@ export default function EventClient({
   // 32px, not the voucher editor's 40: an event sheet runs to forty products and their rungs.
   // `scroll-mt`: a cell moved to by keyboard stops below the pinned toolbar and head, not under them.
   const cellInput =
-    "block h-8 w-full scroll-mt-[calc(var(--sticky-top)+0.5rem+var(--sheet-tools,0px)+2rem)] bg-transparent px-2 text-center text-sm tabular-nums placeholder:text-muted focus-inset";
+    "block h-8 w-full scroll-mt-[calc(var(--sticky-top)+0.5rem+var(--sheet-tools,0px)+2rem)] px-2 text-center text-sm tabular-nums placeholder:text-muted focus-inset";
 
   /**
    * The rows a product takes up: a can is one row, a spirit its name then one row per rung of its ladder.
@@ -490,17 +490,40 @@ export default function EventClient({
   const sheetLines = (product: StockLevelDto): number[] =>
     product.kind !== "VOLUME" ? [WHOLE] : [WHOLE, ...LEVELS];
 
+  /**
+   * The rows actually drawn. Whole always, a part-full rung only when the night found bottles at it, a figure is on it
+   * or somebody asked for it. Most spirits have one or two open bottles, so the full ladder was mostly locked cells.
+   * The rest stay one click away under the ladder: a bottle that went out whole can come home at any level.
+   */
+  const drawnLines = (product: StockLevelDto): number[] =>
+    sheetLines(product).filter(
+      (level) =>
+        level === WHOLE ||
+        available(product, level) > 0 ||
+        opened[product.id]?.includes(level) ||
+        CELL_KINDS.some((kind) => {
+          const key = cellKey({ productId: product.id, kind, level });
+          return (live.get(key) ?? 0) !== 0 || typed[key] !== undefined;
+        }),
+    );
+
+  /** Draw a rung the ladder left out, and put the caret in it. */
+  function showLevel(productId: string, level: number) {
+    setOpened((prev) => ({ ...prev, [productId]: [...(prev[productId] ?? []), level] }));
+    setAim(`${productId}|${level}`);
+  }
+
   const rungName = (level: number): string =>
     level === WHOLE ? t("event.level.sealed") : t("event.level.rung", { level });
 
   // ── Walking the grid ──
-  // A row per line of the sheet and a column per direction; locked cells and rows a search hid are holes. Movement is lib/ui/grid-nav.ts,
+  // A row per line of the sheet and a column per direction; locked cells are holes. Movement is lib/ui/grid-nav.ts,
   // not the budget sheet's `use-cell-edit`, since tabbing here would pass each row's product link and remove button.
   const grid: (string | null)[][] = [];
   for (const productId of shown) {
     const product = byId.get(productId);
     if (!product) continue;
-    for (const level of sheetLines(product)) {
+    for (const level of drawnLines(product)) {
       grid.push(
         CELL_KINDS.map((kind) =>
           lockOn(product, kind, level) ? null : cellKey({ productId, kind, level }),
@@ -521,7 +544,7 @@ export default function EventClient({
     (productId) => {
       const product = byId.get(productId);
       if (!product) return false;
-      for (const level of sheetLines(product)) {
+      for (const level of drawnLines(product)) {
         for (const kind of CELL_KINDS) {
           if (focusCell(cellKey({ productId, kind, level }))) return true;
         }
@@ -529,6 +552,22 @@ export default function EventClient({
       return false;
     },
     [products, added],
+  );
+
+  // The rung just drawn is there by the time this runs. Its first open box takes the caret: In, most often, since a
+  // rung nobody had bottles at cannot send any out. On a phone only the column showing can take it.
+  useSeekFocus(
+    aim,
+    () => setAim(null),
+    (wanted) => {
+      const [productId, level] = wanted.split("|");
+      for (const kind of phone ? [column] : CELL_KINDS) {
+        if (focusCell(cellKey({ productId, kind, level: Number(level) }))) break;
+      }
+      // Done either way: a rung whose boxes are all locked has nowhere to put it.
+      return true;
+    },
+    [opened],
   );
 
   const onCellKey = (e: React.KeyboardEvent<HTMLInputElement>, key: string) =>
@@ -559,11 +598,8 @@ export default function EventClient({
     const lock = lockOn(product, kind, level);
     if (lock) {
       return (
-        <span
-          className="flex h-8 items-center justify-center text-muted"
-          title={t(`event.sheet.locked.${lock}`)}
-        >
-          <IconLock className="size-3.5" />
+        // Blank and greyed, not an icon: on a spirit's ladder half the grid can be locked, and the boxes that take a figure should stand out.
+        <span className="block h-8 bg-surface/70" title={t(`event.sheet.locked.${lock}`)}>
           <span className="sr-only">{t(`event.sheet.locked.${lock}`)}</span>
         </span>
       );
@@ -573,18 +609,28 @@ export default function EventClient({
     const raw = typed[key];
     const changed = raw !== undefined && number(key) !== (base.get(key) ?? 0);
     const working = raw !== undefined && focusKey !== key && isExpression(raw);
+    const fault = faults.get(key);
     return (
       <input
         ref={register(key)}
         inputMode="numeric"
         className={cn(
           cellInput,
-          // A cell on its way to the log over one that merely holds working.
-          changed ? "bg-warning-soft/60 font-medium" : working && "bg-accent-soft/40",
+          // A figure that cannot be booked over one on its way to the log over one that merely holds working.
+          // One background per cell, never two: cn() only joins, and a `bg-transparent` beside a tint won or lost
+          // by stylesheet order (it hid the red).
+          fault
+            ? "bg-danger-soft font-medium text-danger"
+            : changed
+              ? "bg-warning-soft/60 font-medium"
+              : working
+                ? "bg-accent-soft/40"
+                : "bg-transparent",
           pending === key && "text-muted",
         )}
         value={display(key)}
-        title={working ? raw : undefined}
+        title={fault ? t(`fault.${fault}`) : working ? raw : undefined}
+        aria-invalid={fault ? true : undefined}
         placeholder="0"
         disabled={!canManage}
         // Arriving seeds the cell with what it says, so editing 120 to 100 is an edit.
@@ -618,7 +664,9 @@ export default function EventClient({
   );
 
   return (
+    // Five short columns: at full width the counts sit far from the names they belong to.
     <PageShell
+      className="mx-auto max-w-4xl"
       title={
         <EditableText
           value={event.name}
@@ -649,7 +697,10 @@ export default function EventClient({
               <span className="capitalize">{longDate}</span>
             )}
           </span>
+          {/* With words, unlike the app's other view toggles (ui/view-toggle.tsx): these are two different things, the
+              night's figures and how they got there, and as bare icons the second read as another way to draw the first. */}
           <ViewToggle
+            labels
             aria-label={t("event.view.label")}
             value={view}
             options={[
@@ -692,29 +743,19 @@ export default function EventClient({
             <div
               ref={toolsRef}
               // 0.5rem below the band when pinned, the gap filled with the page (`before:`) so rows
-              // do not show between. Its own border, laid over the card's (-m-px), so a pinned
-              // toolbar is framed while one at rest looks like the card's top.
-              className="sticky top-[calc(var(--sticky-top)+0.5rem)] z-10 -mx-px -mt-px rounded-t-panel border border-b-0 border-border bg-background before:pointer-events-none before:absolute before:inset-x-[-1px] before:bottom-[calc(100%+1px)] before:h-2 before:bg-canvas"
+              // do not show between. The toolbar itself is square and the page's colour, and the
+              // white rounded panel with its border is drawn under its content (`after:`, -z inside
+              // its own stacking context), so no row shows through outside the rounded corners.
+              // Laid over the card's border (-m-px): framed when pinned, the card's top at rest.
+              className="sticky top-[calc(var(--sticky-top)+0.5rem)] z-10 -mx-px -mt-px bg-canvas before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-2 before:bg-canvas after:pointer-events-none after:absolute after:inset-0 after:-z-10 after:rounded-t-panel after:border after:border-b-0 after:border-border after:bg-background"
             >
-              <div className="flex flex-wrap items-center gap-2 border-b border-border px-inset py-2">
-                <div className="min-w-0 flex-1 sm:max-w-72">
-                  <SearchInput
-                    value={search}
-                    onChange={(e) => setSearch(e.target.value)}
-                    placeholder={t("event.sheet.search")}
-                    aria-label={t("event.sheet.search")}
-                  />
-                </div>
-                {canManage && (
-                  <Button variant="secondary" onClick={scan} title={t("event.sheet.scan")}>
-                    <IconScan className="size-4" />
-                    <span className="hidden sm:inline">{t("event.sheet.scanShort")}</span>
-                  </Button>
-                )}
-                {/* Picking by name puts that product on the event, and an unknown name offers to
-                  make it. A code the event already has, scanned, jumps to its row. */}
-                {canManage && (
-                  <div className="w-full sm:w-64">
+              {/* Add and scan, for whoever may book. There is no search: the sheet is one night's
+                  products, short enough to read, and adding by name already finds a product. */}
+              {canManage && (
+                <div className="flex flex-wrap items-center gap-2 border-b border-border px-inset py-2">
+                  {/* Picking by name puts that product on the event, and an unknown name offers to
+                    make it. A code the event already has, scanned, jumps to its row. */}
+                  <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
                     <Combobox
                       size="sm"
                       value=""
@@ -730,8 +771,12 @@ export default function EventClient({
                       align="left"
                     />
                   </div>
-                )}
-              </div>
+                  <Button variant="secondary" onClick={scan} title={t("event.sheet.scan")}>
+                    <IconScan className="size-4" />
+                    <span className="hidden sm:inline">{t("event.sheet.scanShort")}</span>
+                  </Button>
+                </div>
+              )}
               <div className="border-b border-border px-inset md:hidden">
                 <FilterTabs
                   options={CELL_KINDS.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
@@ -786,15 +831,18 @@ export default function EventClient({
                   {groups.map(([group, ids]) => (
                     <Fragment key={group}>
                       <tbody>
-                        <tr className="border-b border-border bg-surface/60">
-                          <td colSpan={span - 1} className="px-3 py-1">
-                            <span className="flex items-center gap-2 text-xs font-medium text-muted">
+                        {/* The type's header in ink on the full surface, so the sheet reads as its groups. A
+                            spirit's own row is a fainter tint of it, which binds its rungs to it and keeps one
+                            spirit apart from the next without passing for a header. */}
+                        <tr className="border-y border-border bg-surface">
+                          <td colSpan={span - 1} className="px-3 py-1.5">
+                            <span className="flex items-center gap-2 text-sm font-semibold">
                               <CategoryMark category={byId.get(ids[0])?.category} />
                               {byId.get(ids[0])?.groupName}
                             </span>
                           </td>
                           {/* The group's cost, under Gick åt: the sum of its rows. */}
-                          <td className="px-2 py-1 text-center text-xs font-medium tabular-nums text-muted">
+                          <td className="px-2 py-1.5 text-center text-sm font-semibold tabular-nums">
                             {groupOre(ids) > 0 && formatOreKr(groupOre(ids))}
                           </td>
                         </tr>
@@ -804,7 +852,10 @@ export default function EventClient({
                         if (!product) return null;
                         const totals = nightOf(product);
                         const fault = faultOn(productId);
-                        const lines = sheetLines(product);
+                        const lines = drawnLines(product);
+                        const left = canManage
+                          ? sheetLines(product).filter((level) => !lines.includes(level))
+                          : [];
                         const isVolume = product.kind === "VOLUME";
                         const shelf = shelfOf(product);
 
@@ -814,7 +865,9 @@ export default function EventClient({
                             className="divide-y divide-divider border-b border-border last:border-0"
                           >
                             {/* A spirit's own row carries its name and total, typing happens on the ladder below. A can's one row is both. */}
-                            <tr className={cn("divide-x divide-border", isVolume && "bg-surface")}>
+                            <tr
+                              className={cn("divide-x divide-border", isVolume && "bg-surface/40")}
+                            >
                               <td className="group px-2 py-1 align-middle">
                                 <div className="flex items-center justify-between gap-2">
                                   {swapping === productId ? (
@@ -860,22 +913,22 @@ export default function EventClient({
                                       >
                                         {product.name}
                                       </Link>
-                                      <span className="block truncate text-xs tabular-nums text-muted md:shrink-0">
-                                        {isVolume
-                                          ? t("holding.volume", {
-                                              sealed: shelf.sealed,
-                                              open: LEVELS.reduce(
-                                                (n, l) => n + (shelf.open[l] ?? 0),
-                                                0,
-                                              ),
-                                            })
-                                          : t("holding.unit", {
-                                              units: shelf.sealed,
-                                            })}
-                                      </span>
+                                      {/* A can's count only. A spirit's shelf is on its rungs below, and a summary
+                                          here read as a second, different count of the same bottles. */}
+                                      {!isVolume && (
+                                        <span className="block truncate text-xs tabular-nums text-muted md:shrink-0">
+                                          {t("holding.unit", { units: shelf.sealed })}
+                                        </span>
+                                      )}
+                                      {/* A mark, not a line: a sentence under the name made the row taller. The
+                                          sentence itself is the red cell's tooltip and the save bar's status. */}
                                       {fault && (
-                                        <span className="block text-xs text-danger md:basis-full">
-                                          {t(`fault.${fault}`)}
+                                        <span
+                                          title={t(`fault.${fault}`)}
+                                          className="hidden shrink-0 self-center text-danger md:inline-flex"
+                                        >
+                                          <IconAlert className="size-3.5" />
+                                          <span className="sr-only">{t(`fault.${fault}`)}</span>
                                         </span>
                                       )}
                                     </span>
@@ -921,17 +974,18 @@ export default function EventClient({
 
                               <td className="px-2 py-1.5 text-center align-middle font-medium tabular-nums">
                                 {/* What it cost leads, as the event list sums it (lib/stock/event.ts
-                                    `soldValue`), and the quantity is the line under it. A product
-                                    with no cost yet shows only its quantity. */}
+                                    `soldValue`), and the quantity follows it on the same line, so the
+                                    row stays the 32px of its boxes. A product with no cost yet shows
+                                    only its quantity. */}
                                 {soldOre(product, totals.sold) > 0 ? (
-                                  <>
+                                  <span className="whitespace-nowrap">
                                     {formatOreKr(soldOre(product, totals.sold))}
-                                    <span className="block text-xs font-normal text-muted">
+                                    <span className="ml-1.5 text-xs font-normal text-muted">
                                       {product.kind === "VOLUME"
                                         ? amount(product.kind, totals.sold)
                                         : t("holding.unit", { units: totals.sold })}
                                     </span>
-                                  </>
+                                  </span>
                                 ) : (
                                   amount(product.kind, totals.sold)
                                 )}
@@ -967,42 +1021,90 @@ export default function EventClient({
                                   <td />
                                 </tr>
                               ))}
+
+                            {/* The rungs left out, as small buttons under the ladder. Only the first column: the row is a way in, not a line of figures. */}
+                            {left.length > 0 && (
+                              <tr>
+                                <td className="py-0.5 pl-4 pr-2">
+                                  <span className="flex flex-wrap items-center gap-x-3 text-xs">
+                                    {left.map((level) => (
+                                      <button
+                                        key={level}
+                                        type="button"
+                                        onClick={() => showLevel(productId, level)}
+                                        title={t("event.sheet.showLevel", { level })}
+                                        aria-label={t("event.sheet.showLevel", { level })}
+                                        className="rounded text-muted hover:text-foreground"
+                                      >
+                                        + {rungName(level)}
+                                      </button>
+                                    ))}
+                                  </span>
+                                </td>
+                                <td colSpan={span - 1} />
+                              </tr>
+                            )}
                           </tbody>
                         );
                       })}
                     </Fragment>
                   ))}
 
-                  {/* Said inside the table, under its head. */}
-                  {shown.length === 0 && rows.length > 0 && (
-                    <tbody>
-                      <tr>
-                        <td colSpan={span} className="px-inset py-4">
-                          <EmptyNote>
-                            {t("event.sheet.noMatch", {
-                              text: search.trim(),
-                            })}
-                          </EmptyNote>
+                  {/* The whole night: the figure the occasions list shows. */}
+                  {rows.length > 0 && (
+                    <tfoot>
+                      <tr className="border-t border-border bg-surface/60 font-medium">
+                        <td colSpan={span - 1} className="px-2 py-1.5">
+                          {t("event.sheet.total")}
+                        </td>
+                        <td className="px-2 py-1.5 text-center tabular-nums">
+                          {formatOreKr(groupOre(rows))}
                         </td>
                       </tr>
-                    </tbody>
+                    </tfoot>
                   )}
                 </table>
               </TableScroll>
             )}
 
             {canManage && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-b-panel border-t border-border bg-background px-inset py-3">
-                <span className="text-sm text-muted">
-                  {changed.length === 0
-                    ? t("event.sheet.nothingToSave")
-                    : faults.size > 0
-                      ? t("event.sheet.unsavedWithFaults", {
-                          count: changed.length,
-                          faults: faults.size,
-                        })
+              // Pinned to the foot of the window once something is typed, so unsaved figures are never out of sight on a long sheet.
+              // As the toolbar at the top: 0.5rem off the edge when pinned, the gap filled with the page (`after:`) so rows do
+              // not show beneath. Pinned, the bar itself is square and the page's colour, and the white rounded panel with its
+              // border is drawn under its content (`before:`, -z inside the bar's own stacking context), so no row shows
+              // through outside the rounded corners. Laid over the card's border (-m-px).
+              <CardFooterBar
+                className={cn(
+                  // Important, as the two below: CardFooterBar sets its own border colour, `sticky` and `bottom-0`.
+                  "border-border!",
+                  changed.length === 0
+                    ? "static!"
+                    : "bottom-2! -mx-px -mb-px rounded-none! border-0! bg-canvas! before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-b-panel before:border before:border-border before:bg-background after:pointer-events-none after:absolute after:inset-x-0 after:top-full after:h-2 after:bg-canvas",
+                )}
+              >
+                {/* What is wrong, said here rather than under the row: the fault of the cell with the caret, else the
+                    first one, after the product it is on. The count follows, muted. */}
+                {shownFault ? (
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5 text-sm">
+                    <IconAlert className="size-4 shrink-0 text-danger" />
+                    <span className="min-w-0 truncate text-danger">
+                      {byId.get(refOf(shownFault[0]).productId)?.name}:{" "}
+                      {t(`fault.${shownFault[1]}`)}
+                    </span>
+                    <span className="shrink-0 text-muted">
+                      {t("event.sheet.unsavedWithFaults", {
+                        count: changed.length,
+                        faults: faults.size,
+                      })}
+                    </span>
+                  </span>
+                ) : (
+                  <span className="text-sm text-muted">
+                    {changed.length === 0
+                      ? t("event.sheet.nothingToSave")
                       : t("event.sheet.unsaved", { count: changed.length })}
-                </span>
+                  </span>
+                )}
                 <div className="flex items-center gap-2">
                   {changed.length > 0 && (
                     <Button variant="secondary" onClick={discard} disabled={pending !== null}>
@@ -1018,7 +1120,7 @@ export default function EventClient({
                     {t("event.sheet.save")}
                   </Button>
                 </div>
-              </div>
+              </CardFooterBar>
             )}
           </Card>
         </>

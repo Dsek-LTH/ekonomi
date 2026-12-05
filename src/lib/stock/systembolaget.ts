@@ -34,8 +34,10 @@ export interface SystembolagetProduct {
   abv: number | null;
   /** What one can or bottle holds. */
   volumeMl: number | null;
-  /** Their shelf price with pant, which is what the form asks for. */
+  /** Their shelf price with pant. */
   costPriceOre: number | null;
+  /** The pant in that price, where their page states it (`recycleFee`). Null for a person to fill in. */
+  depositOre: number | null;
   /** Null where their category is not one we file (alkoholfritt, say), for a person to pick. */
   category: DrinkCategory | null;
   /** Their own category line ("Öl, Ljus lager"), shown where `category` is null. */
@@ -107,12 +109,14 @@ export function readSystembolagetPage(html: string, id: string): SystembolagetPr
   const poured = level1 === "SPIRITS";
   const volume = finite(p.volume);
   const price = finite(p.priceInclVat);
+  const deposit = finite(p.recycleFee);
   return {
     systembolagetId: id,
     name,
     abv: finite(p.alcoholPercentage),
     volumeMl: volume && volume > 0 ? Math.round(volume) : null,
     costPriceOre: price != null && price >= 0 ? Math.round(price * 100) : null,
+    depositOre: deposit != null && deposit >= 0 ? Math.round(deposit * 100) : null,
     category,
     categoryText: text(p.customCategoryTitle),
     packaging: text(p.bottleText),

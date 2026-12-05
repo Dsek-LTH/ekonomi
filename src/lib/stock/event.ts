@@ -1,4 +1,4 @@
-// What a night sold: taken out - brought back - spilled, per event, in the product's own unit
+// What a night used up: taken out less brought back, per event, in the product's own unit
 // (units for a can, millilitres for a spirit). Each kind counts along its own direction, because
 // the event sheet writes a lowered cell as a same-kind movement with the opposite sign.
 
@@ -55,7 +55,11 @@ export interface TagTotals {
   out: number;
   back: number;
   spilled: number;
-  /** Taken out less returned and destroyed, floored at zero. */
+  /**
+   * What the night used up: taken out less brought back, floored at zero. A spill is part of it, not taken off it: a
+   * spill moves no stock (cells.ts `entryColumns`), so what was dropped had already left the shelf at checkout and is
+   * as gone as what was poured. `spilled` says how much of this was lost rather than served.
+   */
   sold: number;
 }
 
@@ -70,7 +74,7 @@ export function tagTotals(product: TagSubject, movements: readonly TagMovement[]
     else if (m.kind === "RETURN") back += movementVolume(product, m);
     else if (m.kind === "WASTE") spilled += spillVolume(product, m);
   }
-  return { out, back, spilled, sold: Math.max(0, out - back - spilled) };
+  return { out, back, spilled, sold: Math.max(0, out - back) };
 }
 
 /**

@@ -328,6 +328,12 @@ model StockProduct {
   /// this times a count. See lib/stock/value.ts.
   costPriceOre Int?
 
+  /// The pant on one unit, in öre, which `costPriceOre` already includes. Kept
+  /// apart only so the form can ask for the price and the pant as two figures,
+  /// the way an invoice prints them: the stock accounts carry pant (docs/stock.md),
+  /// so nothing that values the stock reads this. Zero for a glass bottle.
+  depositOre Int @default(0)
+
   /// How long this keeps from the day it is delivered, in whole months.
   ///
   /// A fact about the product rather than about a crate, which is the only

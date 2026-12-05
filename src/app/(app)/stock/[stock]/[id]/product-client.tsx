@@ -342,13 +342,24 @@ export default function StockProductClient({
                   )
                 }
               />
+              {/* The two figures the form asks for. The stock is valued at their sum (costPriceOre includes the pant). */}
               <Detail
                 label={t("product.unitCost")}
                 value={
                   product.costPriceOre == null ? (
                     <span className="text-muted">{t("product.noCostPrice")}</span>
                   ) : (
-                    formatOreKr(product.costPriceOre, { decimals: 2 })
+                    formatOreKr(product.costPriceOre - product.depositOre, { decimals: 2 })
+                  )
+                }
+              />
+              <Detail
+                label={t("product.deposit")}
+                value={
+                  product.depositOre > 0 ? (
+                    formatOreKr(product.depositOre, { decimals: 2 })
+                  ) : (
+                    <span className="text-muted">-</span>
                   )
                 }
               />

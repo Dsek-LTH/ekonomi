@@ -39,6 +39,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       volumeMl: true,
       ean: true,
       costPriceOre: true,
+      depositOre: true,
       shelfLifeMonths: true,
       systembolagetId: true,
       tags: true,
@@ -91,6 +92,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     volumeMl: body.volumeMl,
     ean: body.ean,
     costPriceOre: body.costPriceOre,
+    depositOre: body.depositOre,
     shelfLifeMonths: body.shelfLifeMonths,
     systembolagetId: body.systembolagetId,
     // `undefined` leaves the list; an empty list is a real edit.

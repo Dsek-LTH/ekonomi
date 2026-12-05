@@ -273,7 +273,8 @@ export default function StockLogClient({
           rowKey={(r) => r.id}
           searchPlaceholder={t("log.searchPlaceholder")}
           action={
-            <div className="flex flex-wrap items-center gap-2">
+            // `shrink!`: the toolbar sets its action `flex-none`, which kept these filters on one line past the card's edge.
+            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:shrink!">
               <span className="flex h-10 items-center gap-2 text-sm text-muted sm:h-8">
                 <Checkbox
                   checked={showRevisions}
@@ -366,7 +367,8 @@ function DateFilter({
   }
 
   return (
-    <span className="w-32">
+    // 10rem, as the table's own date filter (components/ui/data-table.tsx). At 8rem the field ran into the next one.
+    <span className="w-40 shrink-0">
       <DateInput
         size="sm"
         value={typed}

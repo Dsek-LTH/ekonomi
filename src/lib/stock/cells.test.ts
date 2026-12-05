@@ -111,7 +111,7 @@ describe("totalsFromCells", () => {
         stored({ kind: "WASTE", spilledQty: 2 }),
       ),
     );
-    expect(totals).toEqual({ out: 120, back: 37, spilled: 2, sold: 81 });
+    expect(totals).toEqual({ out: 120, back: 37, spilled: 2, sold: 83 });
   });
 
   it("counts a spirit in millilitres", () => {
@@ -124,13 +124,13 @@ describe("totalsFromCells", () => {
     expect(totals).toEqual({ out: 700, back: 280, spilled: 0, sold: 420 });
   });
 
-  it("charges a dropped open bottle what was left in it", () => {
+  it("counts a dropped bottle as used up, what was left in it as spilled", () => {
     const totals = totalsFromCells(
       vodka,
       "p1",
       cellsOf(stored({ units: -2 }), stored({ kind: "WASTE", level: 40, spilledQty: 1 })),
     );
-    expect(totals).toMatchObject({ spilled: 280, sold: 1120 });
+    expect(totals).toMatchObject({ spilled: 280, sold: 1400 });
   });
 
   it("agrees with the fold over stored rows, which is the point of it", () => {

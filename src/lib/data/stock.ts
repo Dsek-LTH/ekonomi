@@ -27,7 +27,10 @@ export interface StockProductDto {
   /** Per cent. Decimal in the column; a number everywhere a person sees it. */
   abv?: number;
   volumeMl?: number;
+  /** Per unit, pant included: what the stock is valued at. */
   costPriceOre?: number;
+  /** The pant `costPriceOre` includes. Zero where there is none. */
+  depositOre: number;
   /** Months it keeps from delivery. Absent where unsaid and for things that do not go off (lib/stock/expiry.ts). */
   shelfLifeMonths?: number;
   ean?: string;
@@ -59,6 +62,7 @@ export async function getStockProducts(stock: StockSlug): Promise<StockProductDt
       abv: true,
       volumeMl: true,
       costPriceOre: true,
+      depositOre: true,
       shelfLifeMonths: true,
       ean: true,
       systembolagetId: true,
@@ -76,6 +80,7 @@ export async function getStockProducts(stock: StockSlug): Promise<StockProductDt
     abv: p.abv == null ? undefined : Number(p.abv),
     volumeMl: opt(p.volumeMl),
     costPriceOre: opt(p.costPriceOre),
+    depositOre: p.depositOre,
     shelfLifeMonths: opt(p.shelfLifeMonths),
     ean: opt(p.ean),
     systembolagetId: opt(p.systembolagetId),

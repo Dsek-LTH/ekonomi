@@ -75,6 +75,7 @@ export async function POST(req: Request) {
         volumeMl: body.volumeMl ?? null,
         ean,
         costPriceOre: body.costPriceOre ?? null,
+        depositOre: body.depositOre ?? 0,
         shelfLifeMonths: body.shelfLifeMonths ?? null,
         systembolagetId: body.systembolagetId ?? null,
         // Cleaned by the schema; the fallback is only for a missing field.

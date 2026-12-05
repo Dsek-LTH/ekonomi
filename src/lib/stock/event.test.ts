@@ -61,13 +61,13 @@ describe("spillVolume", () => {
 
 describe("tagTotals", () => {
   it("works out a night of cans", () => {
-    // 120 out, 37 home, 2 dropped: 81 sold.
+    // 120 out, 37 home, 2 of them dropped: 83 used up, the 2 dropped among them.
     const totals = tagTotals(cans, [
       move({ kind: "CHECKOUT", units: -120 }),
       move({ kind: "RETURN", units: 37 }),
       move({ kind: "WASTE", spilledQty: 2 }),
     ]);
-    expect(totals).toEqual({ out: 120, back: 37, spilled: 2, sold: 81 });
+    expect(totals).toEqual({ out: 120, back: 37, spilled: 2, sold: 83 });
   });
 
   it("adds up two takeouts of one night", () => {
@@ -89,12 +89,12 @@ describe("tagTotals", () => {
     expect(totals).toEqual({ out: 700, back: 280, spilled: 0, sold: 420 });
   });
 
-  it("charges a dropped open bottle to the night at what was left in it", () => {
+  it("counts a dropped bottle as used up, what was left in it as spilled", () => {
     const totals = tagTotals(vodka, [
       move({ kind: "CHECKOUT", units: -2 }),
       move({ kind: "WASTE", spilledQty: 1, level: 40 }),
     ]);
-    expect(totals).toEqual({ out: 1400, back: 0, spilled: 280, sold: 1120 });
+    expect(totals).toEqual({ out: 1400, back: 0, spilled: 280, sold: 1400 });
   });
 
   it("counts a bottle that never came back as sold in full", () => {
@@ -118,7 +118,7 @@ describe("tagTotals", () => {
       move({ kind: "WASTE", spilledQty: 5 }),
       move({ kind: "WASTE", spilledQty: -3 }),
     ]);
-    expect(totals).toEqual({ out: 120, back: 37, spilled: 2, sold: 81 });
+    expect(totals).toEqual({ out: 120, back: 37, spilled: 2, sold: 83 });
   });
 
   it("leaves a delivery and a stocktake out of it", () => {
