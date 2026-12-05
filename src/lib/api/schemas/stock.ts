@@ -82,6 +82,8 @@ export const CreateStockProduct = z.object({
   systembolagetId: SystembolagetId.nullish(),
   // No default: absent must mean "not touching these" under `.partial()`. The POST fills in an empty list itself.
   tags: Tags.optional(),
+  /** Receipt names learnt for it (lib/stock/receipt.ts). The whole list, as with tags. */
+  receiptNames: z.array(z.string().trim().min(1).max(200)).max(50).optional(),
 });
 export type CreateStockProduct = z.infer<typeof CreateStockProduct>;
 

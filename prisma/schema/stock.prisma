@@ -334,6 +334,12 @@ model StockProduct {
   /// so nothing that values the stock reads this. Zero for a glass bottle.
   depositOre Int @default(0)
 
+  /// The names Systembolaget's receipts print for it ("Hofbräu Mün Oktoberfest
+  /// 6,3% 500 ml"), learnt when a person matches a receipt line to it. A web
+  /// order's receipt has no article numbers, so this is how the next receipt
+  /// finds it (lib/stock/receipt.ts).
+  receiptNames String[] @default([])
+
   /// How long this keeps from the day it is delivered, in whole months.
   ///
   /// A fact about the product rather than about a crate, which is the only

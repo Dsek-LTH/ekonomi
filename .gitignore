@@ -64,3 +64,9 @@ next-env.d.ts
 # its own history and belongs to itself, so it is not vendored here and not a
 # submodule. See README, "Optional integrations".
 /intakt
+
+# Receipt archives from the utlägg list's download: real receipts, never committed.
+/kvitton-*.zip
+
+# The OCR service run locally (docker/ocr/README.md).
+docker/ocr/.venv/

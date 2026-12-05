@@ -856,3 +856,85 @@ below zero, or if a place has since returned what the move gave it.
       It could show the place it grants.
 - [ ] Changes to places are not in the settings audit (`StockSettingsChange`).
 - [ ] A coach-mark step for Flytta.
+
+## 12. Receipts (2026-12-05)
+
+A Systembolaget receipt read onto the delivery sheet, so a pallet is not typed product by product. Reading happens on
+our own server and nowhere else: receipts carry names and card digits, and no outside OCR or AI service sees them.
+
+### What a receipt looks like
+
+Checked on 28 real receipts (13 PDFs, 15 photos and screenshots).
+
+- **Web order** (`Försäljningskvitto`, `Kvitto`, a PDF): name, quantity, price and sum on one line, what it comes in
+  under it, and a `..., Pant` line where there is pant. **No article numbers.** A clean text layer, so no OCR.
+- **Till receipt** (a photo): the name on one line and `article quantity * price sum` on the next, then `+ Pant`.
+  Returns print negative sums and `Retur`. One of a kind has no `quantity *`.
+- **Advance and refund receipts** (`Förskottskvitto`, `Återbetalningskvitto`): no lines, read as nothing to add.
+
+### Built
+
+- `lib/stock/receipt.ts`: `parseReceipt` reads both layouts into lines, the delivery date and the total, and marks a
+  line whose quantity times price is not its sum, and a receipt whose lines (with pant) miss its total. A web line's
+  columns are split every possible way, since a space also groups thousands, and the split that adds up wins.
+  `matchLine` finds the product by article number, then by a name a person matched before
+  (`StockProduct.receiptNames`), then by a guess on shared words where strength and size do not contradict.
+- `POST /api/stock/receipt?stock=` takes a PDF (manage), reads its text with `pdfLines` and returns the lines and their
+  matches. Saves nothing.
+- The delivery sheet's **Läs kvitto** opens a check: per line the product (changeable, or skipped), a guess marked as
+  one, and where the receipt's price with pant differs from the product's, a box to take it (ticked). Applying adds
+  the counts to the sheet's rows, takes the receipt's delivery date, saves the prices and learnt names on the
+  products, and books nothing: Spara does, as for a typed delivery.
+- All 11 web orders among the samples read whole: every line consistent, every total met.
+
+### Photos
+
+A bake-off on the 15 photos (`docker/ocr-bench`, scored without a key: lines that add up, receipts that meet their
+total), on an M2 with 8 GB and no GPU:
+
+| Engine                          | Lines that add up | Whole receipts | Per receipt                      |
+| ------------------------------- | ----------------- | -------------- | -------------------------------- |
+| tesseract (eng / swe)           | 11 / 7            | 1 / 1          | 0.8 / 2.2 s                      |
+| PaddleOCR PP-OCRv5, `lang="sv"` | 43                | 6              | 24 s                             |
+| the same, mobile detector       | 38                | 5              | 15.6 s                           |
+| Qwen3-VL 4B (Ollama)            | not judged        |                | over 15 min, the machine swapped |
+
+PaddleOCR read no line wrongly. Its misses were skewed or blurred photos.
+
+The same on the cluster (`okd/ekonomi/ocr-bench` in dumbo-m, Ollama with 32 cores, PaddleOCR with 16), with each
+vision model's lines also checked against PaddleOCR's by article number:
+
+| Engine | Agree with PaddleOCR | Disagree | Whole receipts | Per receipt |
+|---|---|---|---|---|
+| PaddleOCR (oneDNN off, it fails on these CPUs) | | | 6 | about 24 s |
+| Qwen3-VL 4B instruct | 7 | 4 | 4 | 61 s |
+| Qwen3-VL 8B instruct | 17 | 4 | 6 | 73 s |
+
+- The thinking variants (`qwen3-vl:4b`, `:8b`) spent every token thinking, despite `think: false`, and answered nothing.
+- A vision model invents figures: on one receipt both read the article numbers and names right and gave 4 x 170 where
+  it says 30 x 139, lines that agree with themselves and a total to match. Only the printed total gives that away.
+- PaddleOCR and the 8B got different receipts whole: 9 of 15 between them. The rest are photos neither could read.
+
+So: PaddleOCR first, and the 8B only for a receipt PaddleOCR does not balance, taken only if it meets the printed
+total, and always checked by a person.
+
+- [x] Measure Qwen3-VL 4B and 8B and PaddleOCR on the cluster (2026-12-05, above).
+- [x] Photos through the same route (2026-12-05, below).
+- [ ] Ask for a better photo when one reads badly: a hint in the upload ("the whole receipt, straight from above")
+      would likely help more than a larger model.
+- [ ] Returns: a till receipt marked `return` onto a multi-row supplier return.
+- [ ] Link the read receipt to its utlägg.
+- [ ] Unmatched lines can only be matched to an existing product. Creating one from a line is not offered.
+
+### Photos, built
+
+- `docker/ocr/server.py`: our own OCR service. `POST /read` answers PaddleOCR's text, `POST /vision` Qwen3-VL 8B's
+  lines through Ollama in the same pod. Images stay in memory and are not logged. dumbo-m `okd/ekonomi/ocr` builds
+  it from this repo's main branch and lets only the ekonomi pods reach it. The ekonomi Route's timeout is 8 minutes,
+  since a hard photo takes two.
+- `lib/server/receipt-ocr.ts`: a photo is normalised as any receipt (HEIC to JPEG, rotation, size), read by
+  PaddleOCR and parsed by `parseReceipt`. Only when that does not balance does it go to the vision model, whose
+  answer (`receiptFromVision`) is taken only if it balances. Otherwise PaddleOCR's reading stands, flagged lines and
+  all.
+- `OCR_URL` switches it on. Without it, only PDFs are read.
+- The check shows the receipt as a link, and says so when the vision model read the lines.

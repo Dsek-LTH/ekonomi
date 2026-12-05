@@ -5,7 +5,7 @@
 // the route refuses a delivery that moved a rung (`entryFault`, "purchaseArrivesSealed").
 // Unlike the event sheet nothing is booked until Spara, since a pallet is checked against its invoice total first. The draft is kept in the browser (see `Draft`).
 import { useStock } from "@/components/stock/stock-context";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -16,7 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { DateInput, Field, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconScan, IconX } from "@/components/ui/icons";
+import { IconReceipt, IconScan, IconX } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
@@ -30,6 +30,8 @@ import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { formatOreKr } from "@/lib/ui/format";
+import type { ReadReceipt } from "@/app/api/stock/receipt/route";
+import { ReceiptDialog, type ReceiptApply } from "./receipt-dialog";
 
 /** The sheet as it stands, unsent, stored as one object in localStorage (lib/ui/use-local-draft.ts). Quantities are the typed text (`24*10+30`), not resolved numbers. */
 type Draft = {
@@ -197,6 +199,75 @@ export default function DeliveryClient({
     setSeeking(id);
   }
 
+  // ── Reading a receipt ──
+  // The PDF or photo goes to our own server (api/stock/receipt), which reads its lines and matches them. Nothing is
+  // saved until the person applies the dialog, and nothing is booked until Spara. The file stays in the browser as
+  // an object URL, so the dialog can show the receipt beside its lines.
+  const receiptInput = useRef<HTMLInputElement>(null);
+  const [reading, setReading] = useState<"pdf" | "photo" | null>(null);
+  const [receipt, setReceipt] = useState<{ read: ReadReceipt; url: string } | null>(null);
+
+  function closeReceipt() {
+    if (receipt) URL.revokeObjectURL(receipt.url);
+    setReceipt(null);
+  }
+
+  async function readReceipt(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    setReading(file.type === "application/pdf" ? "pdf" : "photo");
+    try {
+      const read = await mutate<ReadReceipt>(`/api/stock/receipt?stock=${stock}`, {
+        key: "receipt",
+        method: "POST",
+        body: form,
+        refresh: false,
+        error: t("receipt.failed"),
+      });
+      if (read) setReceipt({ read, url: URL.createObjectURL(file) });
+    } finally {
+      setReading(null);
+    }
+  }
+
+  /**
+   * The checked receipt onto the sheet: counts added to what the rows say (a sum, so a row typed by hand keeps it),
+   * the receipt's day as the delivery's, then the prices and names saved to the products. The products are written
+   * before the refresh, so the sheet's prices and total follow.
+   */
+  async function applyReceipt(apply: ReceiptApply) {
+    closeReceipt();
+    setDraft((d) => {
+      const typed = { ...d.typed };
+      const rows = [...d.rows];
+      for (const { productId, qty } of apply.counts) {
+        const was = typed[productId]?.trim();
+        typed[productId] = was ? `${was}+${qty}` : String(qty);
+        if (!rows.includes(productId)) rows.push(productId);
+      }
+      return { ...d, rows, typed, occurredAt: apply.date ?? d.occurredAt };
+    });
+    const patches = new Map<string, Record<string, unknown>>();
+    for (const p of apply.prices) {
+      patches.set(p.productId, { costPriceOre: p.costPriceOre, depositOre: p.depositOre });
+    }
+    for (const n of apply.names) {
+      patches.set(n.productId, { ...patches.get(n.productId), receiptNames: n.receiptNames });
+    }
+    for (const [id, body] of patches) {
+      await mutate(`/api/stock/products/${id}`, {
+        key: `receipt-${id}`,
+        method: "PATCH",
+        body,
+        refresh: false,
+        error: t("receipt.saveFailed"),
+      });
+    }
+    if (apply.prices.length > 0)
+      notify.success(t("receipt.pricesUpdated", { count: apply.prices.length }));
+    if (patches.size > 0) router.refresh();
+  }
+
   // Scanning a barcode onto the sheet and inventing a product, shared with the stocktake event.
   const { scan, invent, overlay } = useProductScan({
     unknownError: t("scan.unknown"),
@@ -278,6 +349,32 @@ export default function DeliveryClient({
       {/* Summary beside the sheet from lg (sticky). Below lg it stacks above with two fields, and the total and Spara ride the sheet's sticky footer. */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         <Card className="w-full shrink-0 lg:sticky lg:top-14 lg:order-2 lg:w-72">
+          <div className="border-b border-border px-inset py-4">
+            <Button
+              variant="secondary"
+              className="w-full"
+              loading={reading !== null}
+              onClick={() => receiptInput.current?.click()}
+            >
+              <IconReceipt className="size-4" />
+              {t("receipt.read")}
+            </Button>
+            {/* A photo goes through OCR, and maybe the vision model after it: a minute or two on the cluster's CPUs. */}
+            {reading === "photo" && (
+              <p className="mt-2 text-xs text-muted">{t("receipt.readingPhoto")}</p>
+            )}
+            <input
+              ref={receiptInput}
+              type="file"
+              accept="application/pdf,image/*"
+              className="hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = "";
+                if (file) void readReceipt(file);
+              }}
+            />
+          </div>
           <div className="grid gap-3 px-inset py-4 sm:grid-cols-2 lg:grid-cols-1">
             <Field label={t("delivery.forLabel")} requirement="optional">
               <Input
@@ -425,6 +522,15 @@ export default function DeliveryClient({
       {unpriced.length > 0 && <Notice tone="warning">{t("notice.noCostPrice")}</Notice>}
 
       {overlay}
+      {receipt && (
+        <ReceiptDialog
+          receipt={receipt.read}
+          fileUrl={receipt.url}
+          products={products}
+          onApply={(a) => void applyReceipt(a)}
+          onClose={closeReceipt}
+        />
+      )}
     </PageShell>
   );
 }

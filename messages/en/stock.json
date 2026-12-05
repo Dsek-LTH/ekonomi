@@ -584,5 +584,41 @@
     "less": "Fewer {name}",
     "more": "More {name}",
     "units": "Number of {name}"
+  },
+  "receipt": {
+    "read": "Read receipt",
+    "failed": "Could not read the receipt",
+    "readingPhoto": "A photo takes a minute or two to read.",
+    "saveFailed": "Could not save the product's price",
+    "pricesUpdated": "{count, plural, one {Price updated on one product} other {Price updated on # products}}",
+    "title": "Systembolaget receipt",
+    "showFile": "Show the receipt",
+    "byVision": "The photo was hard to read, so an AI model read the lines. They meet the receipt's total, but compare quantities and prices with the receipt before adding them.",
+    "noLines": "The receipt has no items. Advance and refund receipts have no lines to read.",
+    "isReturn": "This is a return receipt. Returns cannot be read yet.",
+    "balanced": "The lines match the receipt's total, {total}.",
+    "unbalanced": "The lines do not add up to the receipt's total. Compare with the receipt before adding.",
+    "col": {
+      "line": "On the receipt",
+      "product": "Product",
+      "price": "Price"
+    },
+    "noName": "No name",
+    "inconsistent": "Quantity times price is not the line's sum. Check the line.",
+    "qtyAt": "{qty} at {price}",
+    "deposit": "deposit {deposit}",
+    "skip": "Skip",
+    "pick": "Choose product",
+    "search": "Search products...",
+    "productFor": "Product for {name}",
+    "guess": "Guessed from the name",
+    "takePrice": "Change price to {to} (was {from})",
+    "newPrice": "Change to {to}",
+    "was": "was {from}",
+    "unpriced": "no price",
+    "samePrice": "Same price",
+    "unmatched": "{count, plural, one {One line has no product. Choose one or skip it.} other {# lines have no product. Choose one or skip them.}}",
+    "cancel": "Cancel",
+    "apply": "{count, plural, one {Add one line} other {Add # lines}}"
   }
 }

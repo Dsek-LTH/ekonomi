@@ -584,5 +584,41 @@
     "less": "Färre {name}",
     "more": "Fler {name}",
     "units": "Antal {name}"
+  },
+  "receipt": {
+    "read": "Läs kvitto",
+    "failed": "Kunde inte läsa kvittot",
+    "readingPhoto": "Ett foto tar en till två minuter att läsa.",
+    "saveFailed": "Kunde inte spara produktens pris",
+    "pricesUpdated": "{count, plural, one {Priset uppdaterat på en produkt} other {Priset uppdaterat på # produkter}}",
+    "title": "Kvitto från Systembolaget",
+    "showFile": "Visa kvittot",
+    "byVision": "Fotot var svårläst, så raderna lästes av en AI-modell. De stämmer med kvittots summa, men jämför antal och pris med kvittot innan du lägger till.",
+    "noLines": "Kvittot har inga varor. Förskotts- och återbetalningskvitton har inga rader att läsa.",
+    "isReturn": "Det här är ett returkvitto. Returer kan inte läsas in än.",
+    "balanced": "Raderna stämmer med kvittots summa, {total}.",
+    "unbalanced": "Raderna går inte ihop med kvittots summa. Jämför med kvittot innan du lägger till.",
+    "col": {
+      "line": "På kvittot",
+      "product": "Produkt",
+      "price": "Pris"
+    },
+    "noName": "Namn saknas",
+    "inconsistent": "Antal gånger pris blir inte radens summa. Kontrollera raden.",
+    "qtyAt": "{qty} st à {price}",
+    "deposit": "pant {deposit}",
+    "skip": "Hoppa över",
+    "pick": "Välj produkt",
+    "search": "Sök produkt...",
+    "productFor": "Produkt för {name}",
+    "guess": "Gissad från namnet",
+    "takePrice": "Byt pris till {to} (var {from})",
+    "newPrice": "Byt till {to}",
+    "was": "var {from}",
+    "unpriced": "saknar pris",
+    "samePrice": "Samma pris",
+    "unmatched": "{count, plural, one {En rad saknar produkt. Välj en eller hoppa över den.} other {# rader saknar produkt. Välj en eller hoppa över dem.}}",
+    "cancel": "Avbryt",
+    "apply": "{count, plural, one {Lägg till en rad} other {Lägg till # rader}}"
   }
 }

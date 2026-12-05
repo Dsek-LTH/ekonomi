@@ -1,0 +1,280 @@
+import { describe, expect, it } from "vitest";
+import {
+  foldName,
+  matchLine,
+  oreOf,
+  parseReceipt,
+  receiptFromVision,
+  type MatchableProduct,
+} from "./receipt";
+
+// Shaped on real receipts, with the order numbers made up and no card or payment lines.
+const WEB = `Försäljningskvitto
+
+Beställningsdatum                 2026-09-27 00:45                       Systembolaget AB
+Leveransdatum                     2026-10-09                             556059-9473
+Beställningsnummer                E10000001
+Kvittonummer                      C-1000001
+
+Vara                                                             Antal           Pris          Totalt
+Schöfferhofer Weizen 5% brk 330                                    48           14,90          715,20
+Burk (330 ml), Pant                                                              2,00           96,00
+Franziskaner Hefe-Weissbier 5% 500                                 40           25,90        1 036,00
+Flaska (500 ml)
+Pearlicious Cider 4,5% 500ml                                       40           19,90          796,00
+Returglas (500 ml), Pant                                                         3,00          120,00
+Tomback, 15-buteljs                                                 2           28,00           56,00
+(0 ml)
+Avgift                                                                                           0,00
+ Totalsumma                                                                                  2 819,20
+
+
+Moms %                    Moms kr                    Netto                   Brutto
+25,00 %                   563,84                     2 255,36                2 819,20
+
+Betalning
+Betalt förskott (SEK)                              2 819,20
+`;
+
+const TILL = `Systembolaget
+Traktorvägen 4
+226 60 LUND
+OrgNr: 556059-9473
+Butik: 1253 Kassa: 04 Nr: 3266
+Datum: 2026-09-17 Tid: 14:56
+Local Trop Hard Selt Org4,5% brk330
+107035 24 * 20,90 501,60
++ Pant 2.0 24 * 2,00 48,00
+Smirnoff Ice 4% 275ml
+173102 24 * 23,90 573,60
+Antal varor 48 st
+Total 1 123,20 kr
+Moms% Moms Netto Totalt
+25,00 224,64 898,56 1123,20
+Totalt 224,64 898,56 1123,20
+`;
+
+const TILL_RETURN = `Systembolaget
+Datum: 2026-11-03 Tid: 13:34
+Retur
+(Vanlig retur)
+Garage Hard Lemon 4% 275ml
+8886503 15 * 21,90 -328,50
+Nr: E10000001
+Retur
+(Vanlig retur)
+Tomback, 15-buteljs
+91501 -28,00
+Nr: E10000001
+Total -356,50 kr
+`;
+
+const REFUND = `Återbetalningskvitto
+
+Beställningsdatum                           2026-08-13 10:34
+Beställningsnummer                          E10000002
+ Total                                                          −3 948,00
+Moms %                         Moms kr                         Netto              Brutto
+25,00 %                        −789,60                         −3 158,40          −3 948,00
+`;
+
+describe("oreOf", () => {
+  it("reads Swedish amounts with thousands and a minus", () => {
+    expect(oreOf("1 036,00")).toBe(103600);
+    expect(oreOf("-2 163,00")).toBe(-216300);
+    expect(oreOf("−3 948,00")).toBe(-394800);
+    expect(oreOf("14,90")).toBe(1490);
+  });
+});
+
+describe("parseReceipt", () => {
+  it("reads a web order: lines, pant, the delivery date and the order number", () => {
+    const r = parseReceipt(WEB);
+    expect(r.kind).toBe("sale");
+    expect(r.date).toBe("2026-10-09");
+    expect(r.orderNumber).toBe("E10000001");
+    expect(r.lines.map((l) => [l.name, l.qty, l.priceOre, l.depositOre, l.sumOre])).toEqual([
+      ["Schöfferhofer Weizen 5% brk 330", 48, 1490, 200, 71520],
+      ["Franziskaner Hefe-Weissbier 5% 500", 40, 2590, 0, 103600],
+      ["Pearlicious Cider 4,5% 500ml", 40, 1990, 300, 79600],
+      ["Tomback, 15-buteljs", 2, 2800, 0, 5600],
+    ]);
+    expect(r.lines.every((l) => l.consistent)).toBe(true);
+    expect(r.totalOre).toBe(281920);
+    expect(r.balanced).toBe(true);
+  });
+
+  it("reads a till receipt with article numbers and pant", () => {
+    const r = parseReceipt(TILL);
+    expect(r.kind).toBe("sale");
+    expect(r.date).toBe("2026-09-17");
+    expect(r.lines).toMatchObject([
+      {
+        name: "Local Trop Hard Selt Org4,5% brk330",
+        systembolagetId: "107035",
+        qty: 24,
+        depositOre: 200,
+      },
+      { name: "Smirnoff Ice 4% 275ml", systembolagetId: "173102", qty: 24, priceOre: 2390 },
+    ]);
+    expect(r.balanced).toBe(true);
+  });
+
+  it("tells a quantity from a price when a space could group thousands", () => {
+    const r = parseReceipt("Fireball Cinnamon & Whisky 33% 500     10     199,00     1 990,00");
+    expect(r.lines[0]).toMatchObject({
+      name: "Fireball Cinnamon & Whisky 33% 500",
+      qty: 10,
+      priceOre: 19900,
+    });
+  });
+
+  it("flags a misread line instead of trusting it", () => {
+    const r = parseReceipt(TILL.replace("501,60", "901,60"));
+    expect(r.lines[0]!.consistent).toBe(false);
+    expect(r.balanced).toBe(false);
+  });
+
+  it("knows a return, single items included", () => {
+    const r = parseReceipt(TILL_RETURN);
+    expect(r.kind).toBe("return");
+    expect(r.lines.map((l) => [l.name, l.systembolagetId, l.qty, l.sumOre])).toEqual([
+      ["Garage Hard Lemon 4% 275ml", "8886503", 15, -32850],
+      ["Tomback, 15-buteljs", "91501", 1, -2800],
+    ]);
+    expect(r.balanced).toBe(true);
+  });
+
+  it("finds no lines on a refund receipt", () => {
+    const r = parseReceipt(REFUND);
+    expect(r.kind).toBe("none");
+    expect(r.lines).toEqual([]);
+  });
+
+  it("finds nothing in text that is not a receipt", () => {
+    expect(parseReceipt("Hej\nDetta är ett brev").kind).toBe("none");
+  });
+});
+
+describe("receiptFromVision", () => {
+  it("reads lines, pant onto the line above, and the balance", () => {
+    const r = receiptFromVision(
+      {
+        lines: [
+          { nr: "107035", name: "Local Trop Hard Selt", qty: 24, price: 20.9, sum: 501.6 },
+          { nr: "pant", qty: 24, price: 2, sum: 48 },
+          { nr: "173102", name: "Smirnoff Ice 4% 275ml", qty: 24, price: 23.9, sum: 573.6 },
+        ],
+        total: 1123.2,
+      },
+      "2026-09-17",
+    );
+    expect(r).toMatchObject({ kind: "sale", date: "2026-09-17", totalOre: 112320, balanced: true });
+    expect(r.lines.map((l) => [l.systembolagetId, l.qty, l.priceOre, l.depositOre])).toEqual([
+      ["107035", 24, 2090, 200],
+      ["173102", 24, 2390, 0],
+    ]);
+  });
+
+  it("does not balance an invented line against a total it does not meet", () => {
+    const r = receiptFromVision({
+      lines: [{ nr: "773701", name: "Cremant", qty: 4, price: 170, sum: 680 }],
+      total: 4170,
+    });
+    expect(r.lines[0]!.consistent).toBe(true);
+    expect(r.balanced).toBe(false);
+  });
+
+  it("flags a line whose quantity times price is not its sum, and drops one with no figures", () => {
+    const r = receiptFromVision({
+      lines: [
+        { nr: "x78902", qty: 5, price: 219, sum: 1000 },
+        { nr: "1", qty: Number.NaN, price: 1, sum: 1 },
+      ],
+      total: null,
+    });
+    expect(r.lines).toHaveLength(1);
+    expect(r.lines[0]).toMatchObject({ systembolagetId: "78902", consistent: false });
+    expect(r.balanced).toBe(false);
+  });
+});
+
+describe("matchLine", () => {
+  const products: MatchableProduct[] = [
+    {
+      id: "weizen",
+      name: "Schöfferhofer Weizen 33 cl burk",
+      abv: 5,
+      volumeMl: 330,
+      receiptNames: [],
+    },
+    {
+      id: "hofbrau",
+      name: "Hofbräu München Oktoberfestbier 50 cl flaska",
+      abv: 6.3,
+      volumeMl: 500,
+      receiptNames: [],
+    },
+    {
+      id: "hofbrau33",
+      name: "Hofbräu München Oktoberfestbier 33 cl burk",
+      abv: 6.3,
+      volumeMl: 330,
+      receiptNames: [],
+    },
+    { id: "smirnoff", name: "Smirnoff Ice", systembolagetId: "173102", receiptNames: [] },
+    { id: "tomback", name: "Back för 15 flaskor", receiptNames: ["Tomback, 15-buteljs"] },
+  ];
+  const line = (name: string, systembolagetId?: string) =>
+    ({
+      name,
+      systembolagetId,
+      qty: 1,
+      priceOre: 0,
+      depositOre: 0,
+      sumOre: 0,
+      consistent: true,
+    }) as const;
+
+  it("matches the article number first", () => {
+    expect(matchLine(line("anything", "173102"), products)).toEqual({
+      productId: "smirnoff",
+      by: "id",
+    });
+  });
+
+  it("matches a name a person matched before", () => {
+    expect(matchLine(line("TOMBACK, 15-BUTELJS"), products)).toEqual({
+      productId: "tomback",
+      by: "known",
+    });
+  });
+
+  it("guesses by name, with the size telling a can from a bottle", () => {
+    expect(matchLine(line("Hofbräu Mün Oktoberfest 6,3% 500 ml"), products)).toEqual({
+      productId: "hofbrau",
+      by: "name",
+    });
+    expect(matchLine(line("Schöfferhofer Weizen 5% brk 330"), products)).toEqual({
+      productId: "weizen",
+      by: "name",
+    });
+  });
+
+  it("leaves a stranger unmatched rather than guessing", () => {
+    expect(matchLine(line("Jägermeister 35% 700 ml"), products)).toEqual({
+      productId: null,
+      by: null,
+    });
+  });
+
+  it("refuses a name match whose strength disagrees", () => {
+    expect(matchLine(line("Schöfferhofer Weizen 0,5% brk 330"), products).productId).toBeNull();
+  });
+});
+
+describe("foldName", () => {
+  it("drops case and accents", () => {
+    expect(foldName("Hofbräu MÜN")).toBe("hofbrau mun");
+  });
+});

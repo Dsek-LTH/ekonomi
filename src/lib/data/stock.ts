@@ -38,6 +38,8 @@ export interface StockProductDto {
   systembolagetId?: string;
   /** Free labels, cleaned and sorted. Always a list, never absent (lib/stock/tags.ts). */
   tags: string[];
+  /** Names Systembolaget's receipts print for it, learnt from matches (lib/stock/receipt.ts). */
+  receiptNames: string[];
 }
 
 export interface StockLevelDto extends StockProductDto {
@@ -67,6 +69,7 @@ export async function getStockProducts(stock: StockSlug): Promise<StockProductDt
       ean: true,
       systembolagetId: true,
       tags: true,
+      receiptNames: true,
     },
   });
   return rows.map((p) => ({
@@ -85,6 +88,7 @@ export async function getStockProducts(stock: StockSlug): Promise<StockProductDt
     ean: opt(p.ean),
     systembolagetId: opt(p.systembolagetId),
     tags: p.tags,
+    receiptNames: p.receiptNames,
   }));
 }
 

@@ -1,0 +1,188 @@
+"""Receipt OCR for ekonomi, on our own servers: no receipt goes to an outside service (docs/stock.md, "Receipts").
+
+    POST /read     an image -> {"text": "..."}: PaddleOCR's text, one printed line per line, top to bottom
+    POST /vision   an image -> {"lines": [{nr, name, qty, price, sum}], "total": n | null}: Qwen3-VL's reading
+    GET  /healthz  200 once PaddleOCR is loaded
+
+ekonomi asks /read first and parses the text itself. It asks /vision only for a receipt whose read lines do not add up
+to its printed total, and takes that answer only if its lines do: a vision model can invent a line that looks right
+(4 x 170 for 30 x 139 on a real receipt), and only the printed total shows it.
+
+The vision model runs in Ollama at OLLAMA_URL, in the same pod on the cluster, never the shared public one. /vision
+answers 503 until the model is pulled, or when VISION_MODEL is empty. Images are held in memory only: never written
+to disk and never logged.
+"""
+import base64
+import json
+import os
+import threading
+import time
+import urllib.request
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
+
+import cv2  # noqa: E402
+import numpy as np  # noqa: E402
+from paddleocr import PaddleOCR  # noqa: E402
+
+PORT = int(os.environ.get("PORT", "8080"))
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
+VISION_MODEL = os.environ.get("VISION_MODEL", "qwen3-vl:8b-instruct")
+# A pod sees every core of its node but may use only its limit, so the threads are set, not counted.
+PADDLE_THREADS = int(os.environ.get("PADDLE_THREADS", os.cpu_count() or 8))
+VISION_THREADS = int(os.environ.get("VISION_THREADS", os.cpu_count() or 8))
+MAX_BYTES = 15 * 1024 * 1024
+
+# oneDNN off: on the cluster's CPUs it fails ("ConvertPirAttribute2RuntimeAttribute not support").
+ocr = PaddleOCR(
+    lang="sv",
+    use_doc_orientation_classify=True,
+    use_doc_unwarping=False,
+    use_textline_orientation=False,
+    enable_mkldnn=False,
+    cpu_threads=PADDLE_THREADS,
+)
+# One receipt at a time per engine: each already uses every thread it is given.
+paddle_lock = threading.Lock()
+vision_lock = threading.Lock()
+vision_ready = threading.Event()
+
+
+def to_lines(texts, boxes):
+    """Boxes [x1,y1,x2,y2] -> text lines: sorted by centre y, a new line when the gap passes half a box height."""
+    items = sorted(zip(texts, boxes), key=lambda tb: (tb[1][1] + tb[1][3]) / 2)
+    lines, cur, cy, h = [], [], None, None
+    for t, b in items:
+        c = (b[1] + b[3]) / 2
+        bh = b[3] - b[1]
+        if cur and abs(c - cy) > max(h, bh) * 0.5:
+            lines.append(cur)
+            cur = []
+        if not cur:
+            cy, h = c, bh
+        cur.append((b[0], t))
+    if cur:
+        lines.append(cur)
+    return "\n".join(" ".join(t for _, t in sorted(line)) for line in lines)
+
+
+def read(image_bytes):
+    image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+    if image is None:
+        return None
+    with paddle_lock:
+        res = ocr.predict(image)[0]
+    return to_lines(res["rec_texts"], [list(map(float, b)) for b in res["rec_boxes"]])
+
+
+SCHEMA = {
+    "type": "object",
+    "properties": {
+        "lines": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "nr": {"type": "string"},
+                    "name": {"type": "string"},
+                    "qty": {"type": "integer"},
+                    "price": {"type": "number"},
+                    "sum": {"type": "number"},
+                },
+                "required": ["nr", "qty", "price", "sum"],
+            },
+        },
+        "total": {"type": ["number", "null"]},
+    },
+    "required": ["lines", "total"],
+}
+PROMPT = (
+    "This is a Swedish Systembolaget receipt. List every product line: the article number (the digits before "
+    "the quantity), the product name above it, quantity, unit price and line sum. A '+ Pant' line is its own line "
+    "with nr 'pant'. Returns have negative sums. Give the printed Total. Swedish decimals use comma."
+)
+
+
+def ollama(path, body, timeout):
+    req = urllib.request.Request(f"{OLLAMA_URL}{path}", json.dumps(body).encode(), {"Content-Type": "application/json"})
+    return json.load(urllib.request.urlopen(req, timeout=timeout))
+
+
+def pull_vision_model():
+    """In the background, so PaddleOCR serves while a few GB download. Retried: Ollama may start after us."""
+    while VISION_MODEL:
+        try:
+            ollama("/api/pull", {"model": VISION_MODEL, "stream": False}, timeout=3600)
+            vision_ready.set()
+            print(f"{VISION_MODEL} ready", flush=True)
+            return
+        except Exception as e:  # noqa: BLE001
+            print(f"pull {VISION_MODEL}: {e}", flush=True)
+            time.sleep(30)
+
+
+def vision(image_bytes):
+    body = {
+        "model": VISION_MODEL,
+        "stream": False,
+        "format": SCHEMA,
+        # The thinking variants spend every token thinking even so: VISION_MODEL is an -instruct one.
+        "think": False,
+        "messages": [{"role": "user", "content": PROMPT, "images": [base64.b64encode(image_bytes).decode()]}],
+        "options": {"temperature": 0, "num_gpu": 0, "num_thread": VISION_THREADS, "num_predict": 1200},
+    }
+    with vision_lock:
+        resp = ollama("/api/chat", body, timeout=600)
+    return json.loads(resp["message"]["content"])
+
+
+class Handler(BaseHTTPRequestHandler):
+    def send(self, status, body):
+        data = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self):
+        if self.path == "/healthz":
+            self.send(200, {"ok": True, "vision": vision_ready.is_set()})
+        else:
+            self.send(404, {"error": "not found"})
+
+    def do_POST(self):
+        if self.path not in ("/read", "/vision"):
+            return self.send(404, {"error": "not found"})
+        length = int(self.headers.get("Content-Length") or 0)
+        if length <= 0 or length > MAX_BYTES:
+            return self.send(413, {"error": "image missing or too large"})
+        image = self.rfile.read(length)
+        t = time.time()
+        try:
+            if self.path == "/read":
+                text = read(image)
+                if text is None:
+                    return self.send(415, {"error": "not an image"})
+                self.send(200, {"text": text})
+            else:
+                if not vision_ready.is_set():
+                    return self.send(503, {"error": "vision model not ready"})
+                self.send(200, vision(image))
+        except Exception as e:  # noqa: BLE001
+            # The error only: what failed, never what the receipt said.
+            print(f"{self.path} failed: {type(e).__name__}: {e}", flush=True)
+            self.send(500, {"error": type(e).__name__})
+        finally:
+            print(f"{self.path} {time.time() - t:.1f}s", flush=True)
+
+    def log_message(self, *args):
+        # The timing line above is the log. The default one adds nothing and is noise from the probes.
+        pass
+
+
+if __name__ == "__main__":
+    threading.Thread(target=pull_vision_model, daemon=True).start()
+    print(f"listening on {PORT}", flush=True)
+    ThreadingHTTPServer(("0.0.0.0", PORT), Handler).serve_forever()

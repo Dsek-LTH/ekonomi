@@ -32,3 +32,9 @@ docker-compose*.yml
 
 # The sibling intakt clone. Its own build, never part of this image.
 /intakt
+
+# Receipt archives from the utlägg list's download (api/expenses/receipts): real receipts with names and
+# card digits, kept for testing the receipt reader. Never in an image.
+/kvitton-*.zip
+
+docker/ocr/.venv/

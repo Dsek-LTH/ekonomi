@@ -43,6 +43,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       shelfLifeMonths: true,
       systembolagetId: true,
       tags: true,
+      receiptNames: true,
     },
   });
   if (!existing) return fail(404, "stock.productNotFound");
@@ -97,6 +98,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     systembolagetId: body.systembolagetId,
     // `undefined` leaves the list; an empty list is a real edit.
     tags: body.tags,
+    receiptNames: body.receiptNames,
   };
 
   /**

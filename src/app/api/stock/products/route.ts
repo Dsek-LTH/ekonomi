@@ -80,6 +80,7 @@ export async function POST(req: Request) {
         systembolagetId: body.systembolagetId ?? null,
         // Cleaned by the schema; the fallback is only for a missing field.
         tags: body.tags ?? [],
+        receiptNames: body.receiptNames ?? [],
       },
       select: { id: true },
     })
