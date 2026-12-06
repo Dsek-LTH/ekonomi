@@ -25,6 +25,7 @@ import type {
   CostAllocation,
   Expense,
   Role,
+  StockPurchaseLine,
   Verification,
   VerificationLine,
 } from "@/lib/domain/types";
@@ -488,6 +489,26 @@ export async function getExpense(id: string, viewer?: Viewer): Promise<Expense |
           lines: { orderBy: { sortOrder: "asc" }, include: { costCenter: true } },
         },
       },
+      // The deliveries bought on it, for the kontering's suggestion (stockPurchaseOf).
+      stockEntries: {
+        where: { kind: "PURCHASE" },
+        select: {
+          valueDeltaOre: true,
+          product: {
+            select: {
+              group: {
+                select: {
+                  id: true,
+                  name: true,
+                  sortOrder: true,
+                  stockAccount: true,
+                  stock: { select: { purchaseMode: true } },
+                },
+              },
+            },
+          },
+        },
+      },
     },
   });
   if (!e) return null;
@@ -521,8 +542,45 @@ export async function getExpense(id: string, viewer?: Viewer): Promise<Expense |
       date: ev.createdAt.toISOString(),
     })),
   };
+  const stockPurchase = stockPurchaseOf(e.stockEntries);
+  if (stockPurchase.length > 0) mapped.stockPurchase = stockPurchase;
   if (viewer) annotateAttest(e, mapped, await attestCtx(viewer));
   return mapped;
+}
+
+/**
+ * What the deliveries on an utlägg took into stock, summed per product type, in the types' own order. Only a stock
+ * that books its purchases on the stock accounts (CAPITALISED): there the utlägg's kontering is those accounts. A
+ * café purchase is a cost, konterad as any other.
+ */
+function stockPurchaseOf(
+  entries: {
+    valueDeltaOre: number;
+    product: {
+      group: {
+        id: string;
+        name: string;
+        sortOrder: number;
+        stockAccount: string | null;
+        stock: { purchaseMode: string };
+      };
+    };
+  }[],
+): StockPurchaseLine[] {
+  const byGroup = new Map<
+    string,
+    { group: (typeof entries)[number]["product"]["group"]; ore: number }
+  >();
+  for (const { valueDeltaOre, product } of entries) {
+    const g = product.group;
+    if (g.stock.purchaseMode !== "CAPITALISED") continue;
+    const was = byGroup.get(g.id);
+    byGroup.set(g.id, { group: g, ore: (was?.ore ?? 0) + valueDeltaOre });
+  }
+  return [...byGroup.values()]
+    .filter((x) => x.ore !== 0)
+    .sort((a, b) => a.group.sortOrder - b.group.sortOrder)
+    .map((x) => ({ group: x.group.name, account: x.group.stockAccount, amount: ore(x.ore) }));
 }
 
 /** One member's utlägg from the last fifteen months, as little of each as the duplicate check needs (lib/domain/duplicates.ts). */

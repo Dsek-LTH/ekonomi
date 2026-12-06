@@ -51,6 +51,9 @@ export interface UploadCopy {
   fileTypes?: string;
   action?: string;
   addLabel?: string;
+  /** While `uploading`: what is happening to the file, for a page that does more than store it. */
+  busy?: string;
+  busyHint?: string;
 }
 
 type Source = {
@@ -656,8 +659,8 @@ export function ReceiptPanelColumn() {
             <span className="flex size-12 items-center justify-center rounded-control bg-accent-soft text-accent">
               <Spinner size="lg" />
             </span>
-            <p className="mt-4 text-sm font-medium">{t("uploading")}</p>
-            <p className="mt-1 text-xs text-muted">{t("uploadingHint")}</p>
+            <p className="mt-4 text-sm font-medium">{upload.copy?.busy ?? t("uploading")}</p>
+            <p className="mt-1 text-xs text-muted">{upload.copy?.busyHint ?? t("uploadingHint")}</p>
           </div>
         ) : (
           <>

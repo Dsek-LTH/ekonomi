@@ -16,7 +16,6 @@ export type NotificationKind = Schema.NotificationKind;
 
 // ── Avtal ─────────────────────────────────────────────────────────
 
-
 // ── Alkohollager ──────────────────────────────────────────────────
 
 export type StockKind = Schema.StockKind;
@@ -247,6 +246,19 @@ export interface Expense {
   updatedAt: string;
   /** The dispens that let this late utlägg past the filing deadline, if any. */
   deadlineWaiver?: DeadlineWaiver;
+  /**
+   * What was taken into a stock on this utlägg, per product type, for the kontering's first suggestion. Only for a
+   * stock whose purchases are booked on its stock accounts (CAPITALISED). Absent on the lists, and when nothing was.
+   */
+  stockPurchase?: StockPurchaseLine[];
+}
+
+export interface StockPurchaseLine {
+  /** The product type, "Öl". */
+  group: string;
+  /** Its stock account, or null while the stock's settings have none. */
+  account: string | null;
+  amount: number; // SEK
 }
 
 interface DeadlineWaiver {

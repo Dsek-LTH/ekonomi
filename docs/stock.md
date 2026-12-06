@@ -881,10 +881,8 @@ Checked on 28 real receipts (13 PDFs, 15 photos and screenshots).
   (`StockProduct.receiptNames`), then by a guess on shared words where strength and size do not contradict.
 - `POST /api/stock/receipt?stock=` takes a PDF (manage), reads its text with `pdfLines` and returns the lines and their
   matches. Saves nothing.
-- The delivery sheet's **Läs kvitto** opens a check: per line the product (changeable, or skipped), a guess marked as
-  one, and where the receipt's price with pant differs from the product's, a box to take it (ticked). Applying adds
-  the counts to the sheet's rows, takes the receipt's delivery date, saves the prices and learnt names on the
-  products, and books nothing: Spara does, as for a typed delivery.
+- The delivery sheet's **Läs kvitto** (superseded 2026-12-06, see "Receipt beside the sheet" below) opened a check
+  in a dialog before the lines went onto the sheet.
 - All 11 web orders among the samples read whole: every line consistent, every total met.
 
 ### Photos
@@ -923,7 +921,7 @@ total, and always checked by a person.
 - [ ] Ask for a better photo when one reads badly: a hint in the upload ("the whole receipt, straight from above")
       would likely help more than a larger model.
 - [ ] Returns: a till receipt marked `return` onto a multi-row supplier return.
-- [ ] Link the read receipt to its utlägg.
+- [x] Link the read receipt to its utlägg (2026-12-06, below).
 - [ ] Unmatched lines can only be matched to an existing product. Creating one from a line is not offered.
 
 ### Photos, built
@@ -998,3 +996,29 @@ the edge proxy's minute and came back as a network error), and needed 32 CPUs an
 the guard against that was weaker than it looked: its lines were checked against its own reading of the total, which
 on one receipt it had invented to match. Photos are read by the OCR alone, in a second or two. Lines that do not add
 up are flagged, and the rest is typed by hand.
+
+### Receipt beside the sheet, and the utlägg made with the delivery (2026-12-06)
+
+- The read receipt stays in the app's receipt panel (`ReceiptPanelSource`) beside the delivery sheet, with its zoom
+  and rotation, so the rows are checked against it where they are typed. On a phone it is the receipt row under the
+  title. The file is held in memory only: a reload keeps the draft's rows and loses the receipt.
+- The dialog is gone. Matched lines go onto the sheet at once (added to what a row says). Under each row's name are
+  the receipt lines it came from, a guess marked as one, a line that does not add up marked, and **Fel produkt**,
+  which takes the line off the row and back to waiting. Lines with no product wait above the rows, each to be given
+  one or skipped, and Spara waits for them.
+- A row is priced at the receipt's price with pant where a line that adds up has one, the product's own price
+  struck through beside it. Prices and learnt names are written to the products only at Spara, before the rows (a
+  row captures its product's price), so a receipt read and thrown away changes nothing.
+- The side card compares the receipt's total with the sheet's and says by how much they differ.
+- **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): Eget utlägg, Sektionskort (for
+  somebody who holds one) or Inget utlägg. Spara then opens a draft utlägg of the person saving: titled
+  `Systembolaget - <Inköpt till>`, the receipt attached, the delivery day as its date and the receipt's total (else
+  the sheet's) as its amount, and every delivery row pointing at it (`StockEntry.expenseId`). The person is taken to
+  the draft, to choose the cost centre and send it for attest. A draft, so a misread never goes into attest by itself.
+- The booking screen suggests the kontering of such an utlägg from its deliveries: one row per product type, on the
+  type's stock account, at what the deliveries took in (`Expense.stockPurchase`, `lib/data/expenses.ts`). Whatever
+  else the receipt held is left for the bookkeeper.
+
+- [ ] The café: its purchases are costs, so an utlägg made there would be konterad on the purchase cost account.
+- [ ] A receipt read in two parts (two receipts for one delivery) attaches only the last to the utlägg.
+- [ ] Creating a product from a waiting line.

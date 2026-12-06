@@ -3,9 +3,14 @@
 // A delivery as a sheet: one row per product and how many came in, for a pallet of many products (the per-product form is in product-actions.tsx).
 // Same vocabulary as the event sheet (stock/events/[id]/event-client.tsx) with two columns, since everything bought arrives sealed:
 // the route refuses a delivery that moved a rung (`entryFault`, "purchaseArrivesSealed").
-// Unlike the event sheet nothing is booked until Spara, since a pallet is checked against its invoice total first. The draft is kept in the browser (see `Draft`).
+// Unlike the event sheet nothing is booked until Spara, since a pallet is checked against its receipt first. The draft is kept in the browser (see `Draft`).
+//
+// A receipt read here stays in the receipt panel beside the sheet, so the rows are checked against it where they are
+// typed. Its lines go straight onto the sheet. A line with no product waits above the rows for one. Where the stock
+// keeps its purchases on the stock accounts, Spara can also open the utlägg the purchase is paid back on, with the
+// receipt attached and the deliveries pointing at it (docs/stock.md, section 12).
 import { useStock } from "@/components/stock/stock-context";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -16,8 +21,10 @@ import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { DateInput, Field, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconReceipt, IconScan, IconX } from "@/components/ui/icons";
+import { IconAlert, IconCheck, IconReceipt, IconScan, IconX } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
+import { SegmentedControl } from "@/components/ui/segmented-control";
+import { ReceiptPanelSource, usePickReceipt } from "@/components/receipt/receipt-panel";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -25,13 +32,16 @@ import { useLocalDraft } from "@/lib/ui/use-local-draft";
 import { useProductScan } from "@/components/stock/use-product-scan";
 import { tagsInUse } from "@/lib/stock/tags";
 import { isExpression, isQuantityInput, quantity } from "@/lib/stock/quantity";
+import { foldName } from "@/lib/stock/receipt";
 import { useGridFocus, useSeekFocus } from "@/lib/ui/use-grid-focus";
 import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { formatOreKr } from "@/lib/ui/format";
 import type { ReadReceipt } from "@/app/api/stock/receipt/route";
-import { ReceiptDialog, type ReceiptApply } from "./receipt-dialog";
+
+/** How the purchase was paid, and so which utlägg Spara opens. NONE: a supplier invoice, or an utlägg already made. */
+type PaidWith = "REIMBURSEMENT" | "CARD" | "NONE";
 
 /** The sheet as it stands, unsent, stored as one object in localStorage (lib/ui/use-local-draft.ts). Quantities are the typed text (`24*10+30`), not resolved numbers. */
 type Draft = {
@@ -42,7 +52,22 @@ type Draft = {
   occurredAt: string;
   /** What the delivery was bought for, "Höstsittningen": free text written onto every row as its note. Not a StockEvent link, since an `eventId` enters that night's arithmetic (`stock.eventOnNightOnly`). */
   note: string;
+  /** Null until chosen: then the stock's default (`makesExpense`). */
+  paidWith: PaidWith | null;
 };
+
+/** A read receipt, held in memory only (a file does not fit in the draft): a reload keeps the rows and loses this. */
+type HeldReceipt = {
+  read: ReadReceipt;
+  /** The file as an object URL, for the panel. */
+  url: string;
+  file: File;
+  /** Per line: the product it went onto the sheet as, "" while it waits for one, SKIP when left out. */
+  chosen: string[];
+};
+
+/** A line left off the sheet: an option of its own, so "no product" is a choice and not a forgotten one. */
+const SKIP = "skip";
 
 /** Its own key, so a draft cannot be read back onto a different screen. */
 /** Per stock: a draft holds product ids, and the two stocks share none. */
@@ -51,16 +76,24 @@ export const deliveryDraftKey = (stock: string) => `stock:delivery:draft:${stock
 export default function DeliveryClient({
   products,
   today,
+  makesExpense,
+  holdsCard,
 }: {
   products: StockLevelDto[];
   /** Today in Stockholm, decided by the server. See the page. */
   today: string;
+  /** Whether Spara can open the purchase's utlägg (see the page). */
+  makesExpense: boolean;
+  /** Whether a purchase on the section's card can be chosen: only by somebody who holds one. */
+  holdsCard: boolean;
 }) {
   const t = useTranslations("stock");
+  const tPay = useTranslations("common.payment");
   const { href, stock } = useStock();
   const router = useRouter();
   const notify = useNotify();
   const confirm = useConfirm();
+  const pickReceipt = usePickReceipt();
   const { mutate } = useMutation();
   const [saving, setSaving] = useState(false);
 
@@ -69,8 +102,15 @@ export default function DeliveryClient({
     typed: {},
     occurredAt: today,
     note: "",
+    paidWith: null,
   });
   const { rows, typed, occurredAt, note } = draft;
+  // A card chosen once is not offered to somebody who no longer holds one.
+  const paidWith: PaidWith = !makesExpense
+    ? "NONE"
+    : draft.paidWith === "CARD" && !holdsCard
+      ? "REIMBURSEMENT"
+      : (draft.paidWith ?? "REIMBURSEMENT");
   const setRows = (next: (prev: string[]) => string[]) =>
     setDraft((d) => ({ ...d, rows: next(d.rows) }));
   const setTyped = (next: (prev: Record<string, string>) => Record<string, string>) =>
@@ -112,13 +152,105 @@ export default function DeliveryClient({
     setTyped((prev) => ({ ...prev, [id]: text }));
   };
 
+  // ── The receipt ──
+  // The PDF or photo goes to our own server (api/stock/receipt), which reads its lines and matches them to products.
+  // Matched lines are added to the sheet at once (a sum, so a count typed by hand keeps it). Prices and learnt names
+  // are only written to the products at Spara, so a receipt read and thrown away changes nothing.
+  const [reading, setReading] = useState(false);
+  const [receipt, setReceipt] = useState<HeldReceipt | null>(null);
+
+  function forgetReceipt() {
+    if (receipt) URL.revokeObjectURL(receipt.url);
+    setReceipt(null);
+  }
+
+  /** A receipt line's count onto (or, negative, off) a product's row. A row brought to nothing leaves the sheet. */
+  function addCount(id: string, qty: number) {
+    setDraft((d) => {
+      const was = d.typed[id]?.trim();
+      const text = was ? `${was}${qty < 0 ? "-" : "+"}${Math.abs(qty)}` : String(qty);
+      const left = quantity(text);
+      if (qty < 0 && left.ok && left.value === 0) {
+        const typed = { ...d.typed };
+        delete typed[id];
+        return { ...d, rows: d.rows.filter((r) => r !== id), typed };
+      }
+      return {
+        ...d,
+        rows: d.rows.includes(id) ? d.rows : [...d.rows, id],
+        typed: { ...d.typed, [id]: text },
+      };
+    });
+  }
+
+  async function readReceipt(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    setReading(true);
+    try {
+      const read = await mutate<ReadReceipt>(`/api/stock/receipt?stock=${stock}`, {
+        key: "receipt",
+        method: "POST",
+        body: form,
+        refresh: false,
+        error: t("receipt.failed"),
+      });
+      if (!read) return;
+      forgetReceipt();
+      // Only a sale goes onto the sheet. A return or an empty receipt is shown and says why.
+      const sale = read.kind === "sale";
+      const chosen = read.matches.map((m) => (sale ? (m.productId ?? "") : SKIP));
+      setReceipt({ read, url: URL.createObjectURL(file), file, chosen });
+      if (!sale) return;
+      read.lines.forEach((line, i) => {
+        if (chosen[i] && byId.has(chosen[i]!)) addCount(chosen[i]!, line.qty);
+      });
+      if (read.date) setOccurredAt(read.date);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  /** A waiting line given its product (onto the sheet) or skipped. */
+  function choose(i: number, value: string) {
+    if (!receipt) return;
+    setReceipt({ ...receipt, chosen: receipt.chosen.map((c, j) => (j === i ? value : c)) });
+    if (value !== SKIP && byId.has(value)) addCount(value, receipt.read.lines[i]!.qty);
+  }
+
+  /** A line put on the wrong product: off its row and back to waiting. */
+  function unchoose(i: number) {
+    if (!receipt) return;
+    const was = receipt.chosen[i]!;
+    setReceipt({ ...receipt, chosen: receipt.chosen.map((c, j) => (j === i ? "" : c)) });
+    if (byId.has(was)) addCount(was, -receipt.read.lines[i]!.qty);
+  }
+
+  /** The receipt's lines on a row. */
+  const linesOn = (id: string): number[] =>
+    receipt ? receipt.chosen.flatMap((c, i) => (c === id ? [i] : [])) : [];
+
+  const waiting = receipt ? receipt.chosen.flatMap((c, i) => (c === "" ? [i] : [])) : [];
+
+  /** The receipt's price for a row's product with its pant, from a line that adds up. A misread price is not taken. */
+  const receiptPrice = (id: string): { costPriceOre: number; depositOre: number } | null => {
+    const line = linesOn(id)
+      .map((i) => receipt!.read.lines[i]!)
+      .find((l) => l.consistent);
+    return line
+      ? { costPriceOre: line.priceOre + line.depositOre, depositOre: line.depositOre }
+      : null;
+  };
+
+  /** What a row is priced at: the receipt's figure where it has one, else the product's. */
+  const unitPrice = (id: string): number | null =>
+    receiptPrice(id)?.costPriceOre ?? byId.get(id)?.costPriceOre ?? null;
+
   // ── What the pallet comes to ──
-  // Priced from the product, which is what the route values it at (lib/stock/value.ts), so it should match the invoice.
-  const totalOre = rows.reduce(
-    (sum, id) => sum + (byId.get(id)?.costPriceOre ?? 0) * number(id),
-    0,
-  );
-  const unpriced = rows.filter((id) => byId.get(id)?.costPriceOre == null);
+  // Priced as the route will value it (lib/stock/value.ts): the receipt's prices are on the products before a row is written.
+  const totalOre = rows.reduce((sum, id) => sum + (unitPrice(id) ?? 0) * number(id), 0);
+  const unpriced = rows.filter((id) => unitPrice(id) == null);
+  const receiptTotal = receipt?.read.kind === "sale" ? receipt.read.totalOre : undefined;
 
   // ── Booking ──
 
@@ -128,20 +260,105 @@ export default function DeliveryClient({
     .filter((r) => r.qty > 0 && byId.has(r.id));
 
   /**
-   * Write the whole sheet: one PURCHASE of sealed units per product through the per-product route, sequentially,
-   * since each delivery replays that product's log (`replayProduct`). Rows the server refuses stay in the draft, booked ones are removed.
+   * The receipt's prices and names onto the products about to be booked, before their rows: a row captures its
+   * product's price as it is written. False when a write failed (`mutate` has said what).
+   */
+  async function learnFromReceipt(): Promise<boolean> {
+    if (!receipt) return true;
+    const patches = new Map<string, Record<string, unknown>>();
+    let priced = 0;
+    for (const { id } of pending_rows) {
+      const product = byId.get(id)!;
+      const price = receiptPrice(id);
+      if (price && price.costPriceOre !== product.costPriceOre) {
+        patches.set(id, { ...price });
+        priced++;
+      }
+      // Learnt unless the article number found it (it will again) or the name is known already.
+      const names = [...product.receiptNames];
+      for (const i of linesOn(id)) {
+        const line = receipt.read.lines[i]!;
+        if (line.systembolagetId || !line.name) continue;
+        if (!names.some((n) => foldName(n) === foldName(line.name))) names.push(line.name);
+      }
+      if (names.length > product.receiptNames.length) {
+        patches.set(id, { ...patches.get(id), receiptNames: names });
+      }
+    }
+    for (const [id, body] of patches) {
+      const ok = await mutate(`/api/stock/products/${id}`, {
+        key: `receipt-${id}`,
+        method: "PATCH",
+        body,
+        refresh: false,
+        error: t("receipt.saveFailed"),
+      });
+      if (!ok) return false;
+    }
+    if (priced > 0) notify.success(t("receipt.pricesUpdated", { count: priced }));
+    return true;
+  }
+
+  /**
+   * The purchase's utlägg, as a draft of the person saving: the receipt attached, the day and the amount filled in
+   * (the receipt's total, else the sheet's). Its cost centre and the sending for attest are theirs, on the utlägg.
+   */
+  async function openExpense(): Promise<string | null> {
+    const base = receipt ? t("delivery.expenseTitleReceipt") : t("delivery.expenseTitle");
+    const title = note.trim() ? `${base} - ${note.trim()}` : base;
+    const made = await mutate<{ id: string }>("/api/expenses", {
+      key: "expense",
+      method: "POST",
+      body: { paymentType: paidWith, title },
+      refresh: false,
+      error: t("delivery.expenseFailed"),
+    });
+    if (!made) return null;
+    // Neither of these stops the delivery: the draft is there and can be finished by hand.
+    if (receipt) {
+      const form = new FormData();
+      form.append("file", receipt.file);
+      await mutate(`/api/expenses/${made.id}/receipts`, {
+        key: "expense-receipt",
+        method: "POST",
+        body: form,
+        refresh: false,
+        error: t("delivery.expenseReceiptFailed"),
+      });
+    }
+    await mutate(`/api/expenses/${made.id}`, {
+      key: "expense-fields",
+      method: "PATCH",
+      body: { purchaseDate: occurredAt, grossAmount: receiptTotal ?? totalOre },
+      refresh: false,
+      error: t("delivery.expenseFieldsFailed"),
+    });
+    return made.id;
+  }
+
+  /**
+   * Write the whole sheet: the receipt's prices first, then the utlägg if one is made, then one PURCHASE of sealed
+   * units per product through the per-product route, sequentially, since each delivery replays that product's log
+   * (`replayProduct`). Rows the server refuses stay in the draft, booked ones are removed.
    */
   async function save() {
-    if (pending_rows.length === 0 || saving) return;
+    if (pending_rows.length === 0 || saving || waiting.length > 0) return;
     setSaving(true);
     const written: string[] = [];
+    let expenseId: string | null = null;
     try {
+      if (!(await learnFromReceipt())) return;
+      if (paidWith !== "NONE") {
+        expenseId = await openExpense();
+        if (!expenseId) return;
+      }
       for (const row of pending_rows) {
         const body: CreateStockEntry = {
           productId: row.id,
           kind: "PURCHASE",
           occurredAt,
           units: row.qty,
+          expenseId,
           note: note.trim() || undefined,
         };
         const made = await mutate<{ id: string }>("/api/stock/entries", {
@@ -159,7 +376,13 @@ export default function DeliveryClient({
       setSaving(false);
     }
 
-    if (written.length === 0) return;
+    const expenseLink = expenseId
+      ? { label: t("delivery.openExpense"), href: `/expenses/${expenseId}` }
+      : undefined;
+    if (written.length === 0) {
+      if (expenseLink) notify.info(t("delivery.expenseWithoutRows"), { action: expenseLink });
+      return;
+    }
 
     const done = new Set(written);
     setDraft((d) => ({
@@ -167,7 +390,15 @@ export default function DeliveryClient({
       rows: d.rows.filter((id) => !done.has(id)),
       typed: Object.fromEntries(Object.entries(d.typed).filter(([id]) => !done.has(id))),
     }));
-    notify.success(t("delivery.saved", { count: written.length }));
+    const all = written.length === pending_rows.length;
+    if (all) forgetReceipt();
+    if (expenseId && all) {
+      // The utlägg is the next thing to do: its cost centre, then sending it for attest.
+      notify.success(t("delivery.savedWithExpense", { count: written.length }));
+      router.push(`/expenses/${expenseId}`);
+      return;
+    }
+    notify.success(t("delivery.saved", { count: written.length }), { action: expenseLink });
     // Only now: the shelf figures and product list are out of date once something is written.
     router.refresh();
   }
@@ -180,16 +411,21 @@ export default function DeliveryClient({
       confirmLabel: t("delivery.discard"),
       tone: "danger",
     });
-    if (ok) clearDraft();
+    if (!ok) return;
+    clearDraft();
+    forgetReceipt();
   }
 
-  /** Take a product off the sheet. Nothing is written yet, so this only forgets what was typed. */
+  /** Take a product off the sheet. Nothing is written yet, so this only forgets what was typed. Its receipt lines go back to waiting. */
   function drop(id: string) {
     setDraft((d) => {
       const typed = { ...d.typed };
       delete typed[id];
       return { ...d, rows: d.rows.filter((row) => row !== id), typed };
     });
+    if (receipt && receipt.chosen.includes(id)) {
+      setReceipt({ ...receipt, chosen: receipt.chosen.map((c) => (c === id ? "" : c)) });
+    }
   }
 
   function add(id: string) {
@@ -197,75 +433,6 @@ export default function DeliveryClient({
     setRows((prev) => (prev.includes(id) ? prev : [...prev, id]));
     // Straight into the box.
     setSeeking(id);
-  }
-
-  // ── Reading a receipt ──
-  // The PDF or photo goes to our own server (api/stock/receipt), which reads its lines and matches them. Nothing is
-  // saved until the person applies the dialog, and nothing is booked until Spara. The file stays in the browser as
-  // an object URL, so the dialog can show the receipt beside its lines.
-  const receiptInput = useRef<HTMLInputElement>(null);
-  const [reading, setReading] = useState(false);
-  const [receipt, setReceipt] = useState<{ read: ReadReceipt; url: string } | null>(null);
-
-  function closeReceipt() {
-    if (receipt) URL.revokeObjectURL(receipt.url);
-    setReceipt(null);
-  }
-
-  async function readReceipt(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    setReading(true);
-    try {
-      const read = await mutate<ReadReceipt>(`/api/stock/receipt?stock=${stock}`, {
-        key: "receipt",
-        method: "POST",
-        body: form,
-        refresh: false,
-        error: t("receipt.failed"),
-      });
-      if (read) setReceipt({ read, url: URL.createObjectURL(file) });
-    } finally {
-      setReading(false);
-    }
-  }
-
-  /**
-   * The checked receipt onto the sheet: counts added to what the rows say (a sum, so a row typed by hand keeps it),
-   * the receipt's day as the delivery's, then the prices and names saved to the products. The products are written
-   * before the refresh, so the sheet's prices and total follow.
-   */
-  async function applyReceipt(apply: ReceiptApply) {
-    closeReceipt();
-    setDraft((d) => {
-      const typed = { ...d.typed };
-      const rows = [...d.rows];
-      for (const { productId, qty } of apply.counts) {
-        const was = typed[productId]?.trim();
-        typed[productId] = was ? `${was}+${qty}` : String(qty);
-        if (!rows.includes(productId)) rows.push(productId);
-      }
-      return { ...d, rows, typed, occurredAt: apply.date ?? d.occurredAt };
-    });
-    const patches = new Map<string, Record<string, unknown>>();
-    for (const p of apply.prices) {
-      patches.set(p.productId, { costPriceOre: p.costPriceOre, depositOre: p.depositOre });
-    }
-    for (const n of apply.names) {
-      patches.set(n.productId, { ...patches.get(n.productId), receiptNames: n.receiptNames });
-    }
-    for (const [id, body] of patches) {
-      await mutate(`/api/stock/products/${id}`, {
-        key: `receipt-${id}`,
-        method: "PATCH",
-        body,
-        refresh: false,
-        error: t("receipt.saveFailed"),
-      });
-    }
-    if (apply.prices.length > 0)
-      notify.success(t("receipt.pricesUpdated", { count: apply.prices.length }));
-    if (patches.size > 0) router.refresh();
   }
 
   // Scanning a barcode onto the sheet and inventing a product, shared with the stocktake event.
@@ -319,13 +486,59 @@ export default function DeliveryClient({
     );
   }
 
-  const headerCell = "px-2 py-2.5 text-center font-medium";
+  /** Under a row's name: the receipt lines it came from, to compare with the receipt in the panel. */
+  function receiptNotes(id: string) {
+    const lines = linesOn(id);
+    if (lines.length === 0) return null;
+    return (
+      <ul className="mt-0.5 space-y-0.5">
+        {lines.map((i) => {
+          const line = receipt!.read.lines[i]!;
+          const guess = receipt!.read.matches[i]!.by === "name";
+          return (
+            <li key={i} className="flex min-w-0 items-center gap-1.5 text-xs text-muted">
+              {!line.consistent && (
+                <span title={t("receipt.inconsistent")} className="shrink-0 text-warning">
+                  <IconAlert className="size-3.5" />
+                  <span className="sr-only">{t("receipt.inconsistent")}</span>
+                </span>
+              )}
+              <span className="min-w-0 truncate">
+                {line.name || t("receipt.noName")}
+                {", "}
+                {t("receipt.qtyAt", {
+                  qty: line.qty,
+                  price: formatOreKr(line.priceOre, { decimals: 2 }),
+                })}
+              </span>
+              {guess && <span className="shrink-0 text-warning">{t("receipt.guessShort")}</span>}
+              <PlainButton
+                onClick={() => unchoose(i)}
+                className="shrink-0 link"
+                aria-label={t("receipt.wrongProductFor", { name: line.name })}
+              >
+                {t("receipt.wrongProduct")}
+              </PlainButton>
+            </li>
+          );
+        })}
+      </ul>
+    );
+  }
 
-  // The buttons that book or discard, drawn in the summary card from lg and the sheet's footer below it (only one on screen).
+  const headerCell = "px-2 py-2.5 text-center font-medium";
+  const productOptions = useMemo(
+    () => products.map((p) => ({ value: p.id, label: p.name })),
+    [products],
+  );
+
+  // The buttons that book or discard, drawn in the summary card on a wide page and the sheet's footer otherwise (only one on screen).
   const saveStatus =
-    pending_rows.length === 0
-      ? t("delivery.nothingToSave")
-      : t("delivery.unsaved", { count: pending_rows.length });
+    waiting.length > 0
+      ? t("receipt.unmatched", { count: waiting.length })
+      : pending_rows.length === 0
+        ? t("delivery.nothingToSave")
+        : t("delivery.unsaved", { count: pending_rows.length });
   const saveButtons = (
     <div className="flex items-center gap-2">
       {pending_rows.length > 0 && (
@@ -335,198 +548,290 @@ export default function DeliveryClient({
       )}
       <Button
         onClick={save}
-        disabled={pending_rows.length === 0}
+        disabled={pending_rows.length === 0 || waiting.length > 0}
         loading={saving}
         className="flex-1"
       >
-        {t("delivery.save")}
+        {paidWith === "NONE" ? t("delivery.save") : t("delivery.saveWithExpense")}
       </Button>
     </div>
   );
 
+  // The receipt's total beside the sheet's: the check that every line made it, at the right price.
+  const receiptCheck =
+    receipt === null ? null : receipt.read.kind === "none" ? (
+      <Notice tone="warning">{t("receipt.noLines")}</Notice>
+    ) : receipt.read.kind === "return" ? (
+      <Notice tone="warning">{t("receipt.isReturn")}</Notice>
+    ) : receiptTotal === undefined ? (
+      <Notice tone="warning">{t("receipt.noTotal")}</Notice>
+    ) : receiptTotal === totalOre ? (
+      <p className="flex items-center gap-1.5 text-sm text-success">
+        <IconCheck className="size-4 shrink-0" />
+        {t("receipt.matchesSheet", { total: formatOreKr(receiptTotal, { decimals: 2 }) })}
+      </p>
+    ) : (
+      <Notice tone="warning">
+        {t("receipt.differsFromSheet", {
+          total: formatOreKr(receiptTotal, { decimals: 2 }),
+          diff: formatOreKr(Math.abs(receiptTotal - totalOre), { decimals: 2 }),
+        })}
+      </Notice>
+    );
+
+  const panelDocs = receipt
+    ? [
+        {
+          src: receipt.url,
+          mimeType: receipt.file.type || "image/jpeg",
+          filename: receipt.file.name,
+        },
+      ]
+    : [];
+
   return (
     <PageShell title={t("delivery.title")} back={href()} width="wide">
-      {/* Summary beside the sheet from lg (sticky). Below lg it stacks above with two fields, and the total and Spara ride the sheet's sticky footer. */}
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <Card className="w-full shrink-0 lg:sticky lg:top-14 lg:order-2 lg:w-72">
-          <div className="border-b border-border px-inset py-4">
-            <Button
-              variant="secondary"
-              className="w-full"
-              loading={reading}
-              onClick={() => receiptInput.current?.click()}
-            >
-              <IconReceipt className="size-4" />
-              {t("receipt.read")}
-            </Button>
-            <input
-              ref={receiptInput}
-              type="file"
-              accept="application/pdf,image/*"
-              className="hidden"
-              onChange={(e) => {
-                const file = e.target.files?.[0];
-                e.target.value = "";
-                if (file) void readReceipt(file);
-              }}
-            />
-          </div>
-          <div className="grid gap-3 px-inset py-4 sm:grid-cols-2 lg:grid-cols-1">
-            <Field label={t("delivery.forLabel")} requirement="optional">
-              <Input
-                size="sm"
-                value={note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t("delivery.forPlaceholder")}
-              />
-            </Field>
-            <Field label={t("field.date")} requirement="required">
-              <DateInput
-                size="sm"
-                value={occurredAt}
-                onChange={(e) => setOccurredAt(e.target.value)}
-              />
-            </Field>
-          </div>
-          <div className="hidden space-y-3 border-t border-border px-inset py-4 lg:block">
-            <div>
-              <div className="text-xs text-muted">{t("delivery.total")}</div>
-              <div className="mt-1 text-2xl font-semibold tabular-nums">
-                {formatOreKr(totalOre, { decimals: 2 })}
+      <ReceiptPanelSource
+        documents={panelDocs}
+        onFile={(file) => void readReceipt(file)}
+        uploading={reading}
+        uploadCopy={{
+          lead: t("receipt.dropzone"),
+          leadShort: t("receipt.read"),
+          action: t("receipt.read"),
+          addLabel: t("receipt.readAnother"),
+          busy: t("receipt.reading"),
+          busyHint: t("receipt.readingHint"),
+        }}
+      />
+
+      {/* A container, not the viewport: the receipt panel takes its share of the width beside the page. Summary
+          beside the sheet where there is room (sticky); otherwise above it, with the total and Spara in the sheet's sticky footer. */}
+      <div className="@container">
+        <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
+          <Card className="w-full shrink-0 @4xl:sticky @4xl:top-14 @4xl:order-2 @4xl:w-72">
+            {!receipt && (
+              <div className="border-b border-border px-inset py-4">
+                <Button
+                  variant="secondary"
+                  className="w-full"
+                  loading={reading}
+                  onClick={pickReceipt}
+                >
+                  <IconReceipt className="size-4" />
+                  {t("receipt.read")}
+                </Button>
               </div>
-              <div className="mt-1 text-sm text-muted">{saveStatus}</div>
+            )}
+            <div className="grid gap-3 px-inset py-4 @lg:grid-cols-2 @4xl:grid-cols-1">
+              <Field label={t("delivery.forLabel")} requirement="optional">
+                <Input
+                  size="sm"
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t("delivery.forPlaceholder")}
+                />
+              </Field>
+              <Field label={t("field.date")} requirement="required">
+                <DateInput
+                  size="sm"
+                  value={occurredAt}
+                  onChange={(e) => setOccurredAt(e.target.value)}
+                />
+              </Field>
+              {makesExpense && (
+                <Field label={t("delivery.paidWith")} className="@lg:col-span-2 @4xl:col-span-1">
+                  <SegmentedControl<PaidWith>
+                    size="sm"
+                    value={paidWith}
+                    onChange={(v) => setDraft((d) => ({ ...d, paidWith: v }))}
+                    options={[
+                      { value: "REIMBURSEMENT", label: tPay("REIMBURSEMENT.label") },
+                      ...(holdsCard ? [{ value: "CARD" as const, label: tPay("CARD.label") }] : []),
+                      { value: "NONE", label: t("delivery.paidNone") },
+                    ]}
+                  />
+                </Field>
+              )}
             </div>
-            {saveButtons}
-          </div>
-        </Card>
-
-        <Card className="min-w-0 flex-1 lg:order-1">
-          <table className="w-full table-fixed border-collapse text-sm">
-            <thead>
-              <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
-                <th className={cn(headerCell, "w-[40%] text-left")}>{t("delivery.col.product")}</th>
-                {/* Columns of their own: the figures are read down against an invoice. */}
-                <th className={cn(headerCell, "w-[19%] text-right")}>{t("delivery.col.price")}</th>
-                <th className={cn(headerCell, "w-[17%]")}>{t("delivery.col.in")}</th>
-                <th className={cn(headerCell, "w-[24%] text-right")}>{t("delivery.col.sum")}</th>
-              </tr>
-            </thead>
-
-            <tbody className="divide-y divide-divider">
-              {rows.map((id) => {
-                const product = byId.get(id);
-                if (!product) return null;
-                const qty = number(id);
-                return (
-                  <tr key={id} className="divide-x divide-border">
-                    <td className="group px-2 py-1.5 align-middle">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="min-w-0 truncate">
-                          <Link href={href(`/${id}`)} className="font-medium hover:underline">
-                            {product.name}
-                          </Link>
-                        </span>
-                        {/* Always visible on a phone, which has no hover; from md it appears with the row. */}
-                        <PlainButton
-                          onClick={() => drop(id)}
-                          className="shrink-0 rounded-control p-0.5 text-muted transition-opacity hover:text-foreground md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
-                          aria-label={t("delivery.remove")}
-                        >
-                          <IconX className="size-4" />
-                        </PlainButton>
-                      </div>
-                    </td>
-                    {/* Text, not a disabled box: the price is the product's own figure. A product nobody has priced says so in the warning colour. */}
-                    <td
-                      className={cn(
-                        "px-2 py-1.5 text-right text-xs tabular-nums",
-                        product.costPriceOre == null ? "text-warning" : "text-muted",
-                      )}
-                    >
-                      {product.costPriceOre == null
-                        ? t("delivery.unpriced")
-                        : formatOreKr(product.costPriceOre, {
-                            decimals: 2,
-                          })}
-                    </td>
-                    <td className="p-0 align-middle">{cellFor(product)}</td>
-                    {/* The line as the invoice prints it (price times count), blank until there is a count. */}
-                    <td className="px-2 py-1.5 text-right text-sm tabular-nums">
-                      {qty > 0 && product.costPriceOre != null
-                        ? formatOreKr(product.costPriceOre * qty, {
-                            decimals: 2,
-                          })
-                        : ""}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-
-            {/* The only way onto an empty sheet, so never hidden. */}
-            <tbody className="border-t border-border">
-              <tr className="divide-x divide-border">
-                <td colSpan={4} className="p-0 align-middle">
-                  {/* Scanning a code already on the sheet jumps to its row instead of adding a second one. */}
-                  <div className="flex items-center gap-1 pr-1">
-                    <div className="min-w-0 flex-1">
-                      <Combobox
-                        value=""
-                        onChange={add}
-                        options={products
-                          .filter((p) => !rows.includes(p.id))
-                          .map((p) => ({ value: p.id, label: p.name }))}
-                        onCreate={invent}
-                        createLabel={(text) => t("delivery.newProduct", { name: text })}
-                        placeholder={t("delivery.addProduct")}
-                        searchPlaceholder={t("delivery.addSearch")}
-                        aria-label={t("delivery.addProduct")}
-                        align="left"
-                        buttonClassName="h-10 w-full bg-transparent px-2 text-left text-sm text-muted focus-inset"
-                      />
-                    </div>
-                    <IconButton
-                      label={t("delivery.scan")}
-                      title={t("delivery.scan")}
-                      onClick={scan}
-                    >
-                      <IconScan className="size-4" />
-                    </IconButton>
-                  </div>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {/* Below lg, where the summary is above the sheet: the total and Spara stay with the rows, sticky. */}
-          <CardFooterBar className="lg:hidden">
-            <span className="text-sm text-muted">{saveStatus}</span>
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <span className="flex items-baseline gap-2">
-                <span className="text-xs text-muted">{t("delivery.total")}</span>
-                <span className="text-lg font-semibold tabular-nums">
+            {receiptCheck && (
+              <div className="border-t border-border px-inset py-4">{receiptCheck}</div>
+            )}
+            <div className="hidden space-y-3 border-t border-border px-inset py-4 @4xl:block">
+              <div>
+                <div className="text-xs text-muted">{t("delivery.total")}</div>
+                <div className="mt-1 text-2xl font-semibold tabular-nums">
                   {formatOreKr(totalOre, { decimals: 2 })}
-                </span>
-              </span>
+                </div>
+                <div className="mt-1 text-sm text-muted">{saveStatus}</div>
+              </div>
               {saveButtons}
             </div>
-          </CardFooterBar>
-        </Card>
+          </Card>
+
+          <Card className="min-w-0 flex-1 @4xl:order-1">
+            {/* Receipt lines with no product yet, above the rows: each needs one, or to be skipped, before Spara. */}
+            {waiting.length > 0 && (
+              <div className="space-y-2 border-b border-border bg-warning-soft/30 px-inset py-3">
+                <p className="text-sm font-medium">
+                  {t("receipt.unmatched", { count: waiting.length })}
+                </p>
+                <ul className="space-y-2">
+                  {waiting.map((i) => {
+                    const line = receipt!.read.lines[i]!;
+                    return (
+                      <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <div className="min-w-0 flex-1">
+                          <div className="truncate text-sm">{line.name || t("receipt.noName")}</div>
+                          <div className="text-xs tabular-nums text-muted">
+                            {t("receipt.qtyAt", {
+                              qty: line.qty,
+                              price: formatOreKr(line.priceOre, { decimals: 2 }),
+                            })}
+                          </div>
+                        </div>
+                        <div className="w-full @md:w-64">
+                          <Combobox
+                            size="sm"
+                            value=""
+                            onChange={(v) => choose(i, v)}
+                            options={[{ value: SKIP, label: t("receipt.skip") }, ...productOptions]}
+                            placeholder={t("receipt.pick")}
+                            searchPlaceholder={t("receipt.search")}
+                            aria-label={t("receipt.productFor", { name: line.name })}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
+
+            <table className="w-full table-fixed border-collapse text-sm">
+              <thead>
+                <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+                  <th className={cn(headerCell, "w-[44%] text-left")}>
+                    {t("delivery.col.product")}
+                  </th>
+                  {/* Columns of their own: the figures are read down against the receipt. */}
+                  <th className={cn(headerCell, "w-[18%] text-right")}>
+                    {t("delivery.col.price")}
+                  </th>
+                  <th className={cn(headerCell, "w-[15%]")}>{t("delivery.col.in")}</th>
+                  <th className={cn(headerCell, "w-[23%] text-right")}>{t("delivery.col.sum")}</th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-divider">
+                {rows.map((id) => {
+                  const product = byId.get(id);
+                  if (!product) return null;
+                  const qty = number(id);
+                  const price = unitPrice(id);
+                  const repriced = price !== product.costPriceOre;
+                  return (
+                    <tr key={id} className="divide-x divide-border">
+                      <td className="group px-2 py-1.5 align-middle">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="min-w-0 truncate">
+                            <Link href={href(`/${id}`)} className="font-medium hover:underline">
+                              {product.name}
+                            </Link>
+                          </span>
+                          {/* Always visible on a phone, which has no hover; from md it appears with the row. */}
+                          <PlainButton
+                            onClick={() => drop(id)}
+                            className="shrink-0 rounded-control p-0.5 text-muted transition-opacity hover:text-foreground md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
+                            aria-label={t("delivery.remove")}
+                          >
+                            <IconX className="size-4" />
+                          </PlainButton>
+                        </div>
+                        {receiptNotes(id)}
+                      </td>
+                      {/* Text, not a box: the product's own figure, or the receipt's, which Spara saves on the product. */}
+                      <td
+                        className={cn(
+                          "px-2 py-1.5 text-right text-xs tabular-nums",
+                          price == null ? "text-warning" : "text-muted",
+                        )}
+                      >
+                        {price == null
+                          ? t("delivery.unpriced")
+                          : formatOreKr(price, { decimals: 2 })}
+                        {repriced && price != null && (
+                          <span className="block text-muted line-through">
+                            {product.costPriceOre == null
+                              ? null
+                              : formatOreKr(product.costPriceOre, { decimals: 2 })}
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-0 align-middle">{cellFor(product)}</td>
+                      {/* The line as the receipt prints it (price times count), blank until there is a count. */}
+                      <td className="px-2 py-1.5 text-right text-sm tabular-nums">
+                        {qty > 0 && price != null ? formatOreKr(price * qty, { decimals: 2 }) : ""}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+
+              {/* The only way onto an empty sheet, so never hidden. */}
+              <tbody className="border-t border-border">
+                <tr className="divide-x divide-border">
+                  <td colSpan={4} className="p-0 align-middle">
+                    {/* Scanning a code already on the sheet jumps to its row instead of adding a second one. */}
+                    <div className="flex items-center gap-1 pr-1">
+                      <div className="min-w-0 flex-1">
+                        <Combobox
+                          value=""
+                          onChange={add}
+                          options={productOptions.filter((p) => !rows.includes(p.value))}
+                          onCreate={invent}
+                          createLabel={(text) => t("delivery.newProduct", { name: text })}
+                          placeholder={t("delivery.addProduct")}
+                          searchPlaceholder={t("delivery.addSearch")}
+                          aria-label={t("delivery.addProduct")}
+                          align="left"
+                          buttonClassName="h-10 w-full bg-transparent px-2 text-left text-sm text-muted focus-inset"
+                        />
+                      </div>
+                      <IconButton
+                        label={t("delivery.scan")}
+                        title={t("delivery.scan")}
+                        onClick={scan}
+                      >
+                        <IconScan className="size-4" />
+                      </IconButton>
+                    </div>
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+
+            {/* Where the summary is above the sheet: the total and Spara stay with the rows, sticky. */}
+            <CardFooterBar className="@4xl:hidden">
+              <span className="text-sm text-muted">{saveStatus}</span>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                <span className="flex items-baseline gap-2">
+                  <span className="text-xs text-muted">{t("delivery.total")}</span>
+                  <span className="text-lg font-semibold tabular-nums">
+                    {formatOreKr(totalOre, { decimals: 2 })}
+                  </span>
+                </span>
+                {saveButtons}
+              </div>
+            </CardFooterBar>
+          </Card>
+        </div>
       </div>
 
       {/* An unpriced product books fine, but the shelf gains nothing for it and the total is short. */}
       {unpriced.length > 0 && <Notice tone="warning">{t("notice.noCostPrice")}</Notice>}
 
       {overlay}
-      {receipt && (
-        <ReceiptDialog
-          receipt={receipt.read}
-          fileUrl={receipt.url}
-          products={products}
-          onApply={(a) => void applyReceipt(a)}
-          onClose={closeReceipt}
-        />
-      )}
     </PageShell>
   );
 }

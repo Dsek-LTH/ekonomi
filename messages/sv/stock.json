@@ -243,7 +243,18 @@
     "nothingToSave": "Inget att spara ännu.",
     "discard": "Rensa",
     "discardTitle": "Rensa leveransen?",
-    "discardMessage": "{count, plural, =1 {1 ifylld rad} other {# ifyllda rader}} tas bort. Inget är bokfört, så det går inte att få tillbaka."
+    "discardMessage": "{count, plural, =1 {1 ifylld rad} other {# ifyllda rader}} tas bort. Inget är bokfört, så det går inte att få tillbaka.",
+    "paidWith": "Utlägg",
+    "paidNone": "Inget utlägg",
+    "saveWithExpense": "Spara och skapa utlägg",
+    "expenseTitle": "Inköp till lagret",
+    "expenseTitleReceipt": "Systembolaget",
+    "expenseFailed": "Utlägget kunde inte skapas. Inget är bokfört.",
+    "expenseReceiptFailed": "Kvittot kunde inte läggas på utlägget. Lägg till det på utlägget.",
+    "expenseFieldsFailed": "Datum och belopp kunde inte fyllas i på utlägget. Fyll i dem på utlägget.",
+    "expenseWithoutRows": "Utlägget skapades som utkast, men leveransen bokfördes inte.",
+    "openExpense": "Öppna utlägget",
+    "savedWithExpense": "{count, plural, =1 {1 rad bokfördes} other {# rader bokfördes}}. Välj kostnadsställe och skicka utlägget på attest."
   },
   "stocktake": {
     "title": "Inventera",
@@ -590,17 +601,8 @@
     "failed": "Kunde inte läsa kvittot",
     "saveFailed": "Kunde inte spara produktens pris",
     "pricesUpdated": "{count, plural, one {Priset uppdaterat på en produkt} other {Priset uppdaterat på # produkter}}",
-    "title": "Kvitto från Systembolaget",
-    "showFile": "Visa kvittot",
     "noLines": "Kvittot har inga varor. Förskotts- och återbetalningskvitton har inga rader att läsa.",
     "isReturn": "Det här är ett returkvitto. Returer kan inte läsas in än.",
-    "balanced": "Raderna stämmer med kvittots summa, {total}.",
-    "unbalanced": "Raderna går inte ihop med kvittots summa. Jämför med kvittot innan du lägger till.",
-    "col": {
-      "line": "På kvittot",
-      "product": "Produkt",
-      "price": "Pris"
-    },
     "noName": "Namn saknas",
     "inconsistent": "Antal gånger pris blir inte radens summa. Kontrollera raden.",
     "qtyAt": "{qty} st à {price}",
@@ -609,14 +611,16 @@
     "pick": "Välj produkt",
     "search": "Sök produkt...",
     "productFor": "Produkt för {name}",
-    "guess": "Gissad från namnet",
-    "takePrice": "Byt pris till {to} (var {from})",
-    "newPrice": "Byt till {to}",
-    "was": "var {from}",
-    "unpriced": "saknar pris",
-    "samePrice": "Samma pris",
     "unmatched": "{count, plural, one {En rad saknar produkt. Välj en eller hoppa över den.} other {# rader saknar produkt. Välj en eller hoppa över dem.}}",
-    "cancel": "Avbryt",
-    "apply": "{count, plural, one {Lägg till en rad} other {Lägg till # rader}}"
+    "dropzone": "Dra hit kvittot från Systembolaget eller välj en fil",
+    "readAnother": "Läs ett annat kvitto",
+    "reading": "Läser kvittot…",
+    "readingHint": "Raderna läggs in i leveransen.",
+    "guessShort": "gissad",
+    "wrongProduct": "Fel produkt",
+    "wrongProductFor": "Fel produkt för {name}",
+    "noTotal": "Kvittots summa gick inte att läsa. Jämför raderna med kvittot.",
+    "matchesSheet": "Leveransen stämmer med kvittots summa, {total}.",
+    "differsFromSheet": "Kvittots summa är {total}. Leveransen skiljer sig med {diff}. Jämför raderna med kvittot."
   }
 }

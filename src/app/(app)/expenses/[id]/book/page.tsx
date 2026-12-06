@@ -29,6 +29,7 @@ export default async function BookExpensePage({ params }: { params: Promise<{ id
       settings.bankAccount,
       settings.memberDebtAccount,
       ...lines.map((l) => l.account),
+      ...(expense?.stockPurchase ?? []).flatMap((p) => (p.account ? [p.account] : [])),
     ]),
     getActiveProjects(lines.flatMap((l) => (l.project ? [l.project] : []))),
   ]);
