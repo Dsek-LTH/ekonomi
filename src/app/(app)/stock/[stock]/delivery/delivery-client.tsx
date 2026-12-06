@@ -24,6 +24,7 @@ import {
   IconAlert,
   IconCheck,
   IconInvoice,
+  IconPlus,
   IconScan,
   IconUpload,
   IconX,
@@ -39,7 +40,8 @@ import { useLocalDraft } from "@/lib/ui/use-local-draft";
 import { useProductScan } from "@/components/stock/use-product-scan";
 import { tagsInUse } from "@/lib/stock/tags";
 import { isExpression, isQuantityInput, quantity } from "@/lib/stock/quantity";
-import { foldName } from "@/lib/stock/receipt";
+import { abvOf, foldName, volumeOf } from "@/lib/stock/receipt";
+import { ProductDialog, type ProductSeed } from "../product-dialog";
 import { useGridFocus, useSeekFocus } from "@/lib/ui/use-grid-focus";
 import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
@@ -255,10 +257,32 @@ export default function DeliveryClient({
   }
 
   /** A waiting line given its product (onto the sheet) or skipped. */
-  function choose(i: number, value: string) {
+  function choose(i: number, value: string, created = false) {
     if (!receipt) return;
-    setReceipt({ ...receipt, chosen: receipt.chosen.map((c, j) => (j === i ? value : c)) });
-    if (value !== SKIP && byId.has(value)) addCount(value, receipt.read.lines[i]!.qty);
+    setReceipt((r) => r && { ...r, chosen: r.chosen.map((c, j) => (j === i ? value : c)) });
+    // A product just made is not among `products` until the page refreshes, which the form's save starts. Its row
+    // waits in the draft until then.
+    if (value !== SKIP && (created || byId.has(value))) addCount(value, receipt.read.lines[i]!.qty);
+  }
+
+  /** A waiting line whose product is being made, with what the form starts from. */
+  const [creating, setCreating] = useState<{ line: number; seed: ProductSeed } | null>(null);
+
+  /** The product form, filled in from a receipt line: its name (or what was typed), strength, size, price and number. */
+  function createFor(i: number, typed?: string) {
+    const line = receipt!.read.lines[i]!;
+    setCreating({
+      line: i,
+      seed: {
+        name: typed?.trim() || line.name,
+        abv: abvOf(line.name),
+        volumeMl: volumeOf(line.name),
+        priceOre: line.consistent ? line.priceOre : undefined,
+        depositOre: line.depositOre,
+        systembolagetId: line.systembolagetId,
+        receiptName: line.name || undefined,
+      },
+    });
   }
 
   /** A line put on the wrong product: off its row and back to waiting. */
@@ -751,16 +775,33 @@ export default function DeliveryClient({
                             })}
                           </div>
                         </div>
-                        <div className="w-full @md:w-64">
-                          <Combobox
+                        <div className="flex w-full items-center gap-2 @md:w-auto">
+                          <div className="min-w-0 flex-1 @md:w-64 @md:flex-none">
+                            <Combobox
+                              size="sm"
+                              value=""
+                              onChange={(v) => choose(i, v)}
+                              options={[
+                                { value: SKIP, label: t("receipt.skip") },
+                                ...productOptions,
+                              ]}
+                              onCreate={(text) => createFor(i, text)}
+                              createLabel={(text) => t("delivery.newProduct", { name: text })}
+                              placeholder={t("receipt.pick")}
+                              searchPlaceholder={t("receipt.search")}
+                              aria-label={t("receipt.productFor", { name: line.name })}
+                            />
+                          </div>
+                          {/* The product is not in the stock yet: made from the line, with what the receipt says filled in. */}
+                          <Button
+                            variant="secondary"
                             size="sm"
-                            value=""
-                            onChange={(v) => choose(i, v)}
-                            options={[{ value: SKIP, label: t("receipt.skip") }, ...productOptions]}
-                            placeholder={t("receipt.pick")}
-                            searchPlaceholder={t("receipt.search")}
-                            aria-label={t("receipt.productFor", { name: line.name })}
-                          />
+                            onClick={() => createFor(i)}
+                            aria-label={t("receipt.createFor", { name: line.name })}
+                          >
+                            <IconPlus className="size-4" />
+                            {t("receipt.create")}
+                          </Button>
                         </div>
                       </li>
                     );
@@ -952,6 +993,15 @@ export default function DeliveryClient({
       {unpriced.length > 0 && <Notice tone="warning">{t("notice.noCostPrice")}</Notice>}
 
       {overlay}
+      {creating && (
+        <ProductDialog
+          product={null}
+          seed={creating.seed}
+          knownTags={tagsInUse(products)}
+          onClose={() => setCreating(null)}
+          onCreated={(id) => choose(creating.line, id, true)}
+        />
+      )}
     </PageShell>
   );
 }

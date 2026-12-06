@@ -234,13 +234,13 @@ export function foldName(s: string): string {
 }
 
 /** "6,3%" in a receipt name, as a number. */
-function abvOf(name: string): number | undefined {
+export function abvOf(name: string): number | undefined {
   const m = /(\d{1,2}(?:[,.]\d{1,2})?)\s?%/.exec(name);
   return m ? Number(m[1]!.replace(",", ".")) : undefined;
 }
 
 /** "500 ml", "500ml", "brk330", "330" at the end, "SB 750": the size in millilitres. */
-function volumeOf(name: string): number | undefined {
+export function volumeOf(name: string): number | undefined {
   const ml = /(\d{3,4})\s?ml\b/i.exec(name) ?? /(?:brk|flaska|SB)\s?(\d{3,4})\b/i.exec(name);
   if (ml) return Number(ml[1]);
   const tail = /\b(\d{3,4})$/.exec(name.trim());

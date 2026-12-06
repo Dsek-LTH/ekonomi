@@ -2,7 +2,7 @@
 
 // The form a product is created and corrected in, opened from the list (new) and from the product page (existing).
 import { Issue } from "@/components/ui/notice";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
@@ -106,10 +106,35 @@ const int = (s: string): number | undefined => {
   return n == null ? undefined : Math.round(n);
 };
 
+/**
+ * A product to start from, read off a receipt line (stock/[stock]/delivery). Prices in öre, the price without pant
+ * as the receipt prints it. Its name is learnt as a receipt name, so the next receipt finds the product.
+ */
+export interface ProductSeed {
+  name: string;
+  abv?: number;
+  volumeMl?: number;
+  priceOre?: number;
+  depositOre?: number;
+  systembolagetId?: string;
+  receiptName?: string;
+}
+
+/** A seed as the form's fields: only what it states, the rest as an empty form has it. */
+const seeded = (seed: ProductSeed): Partial<Draft> => ({
+  name: seed.name,
+  ...(seed.abv != null && { abv: String(seed.abv).replace(".", ",") }),
+  ...(seed.volumeMl != null && { volumeMl: String(seed.volumeMl) }),
+  ...(seed.priceOre != null && { costPrice: sekToInput(oreToSEK(seed.priceOre)) }),
+  ...(seed.depositOre && { deposit: sekToInput(oreToSEK(seed.depositOre)) }),
+  ...(seed.systembolagetId && { systembolagetId: seed.systembolagetId }),
+});
+
 export function ProductDialog({
   product,
   name,
   ean,
+  seed,
   knownTags = [],
   onClose,
   onCreated,
@@ -119,6 +144,8 @@ export function ProductDialog({
   name?: string;
   /** A barcode to start from, for one invented by scanning an unknown code. */
   ean?: string;
+  /** A receipt line to start from. With an article number, the product is fetched from Systembolaget at once. */
+  seed?: ProductSeed;
   /** The tags other products already carry, offered in the picker. Handed in because every opening screen already holds the products. */
   knownTags?: string[];
   onClose: () => void;
@@ -132,7 +159,14 @@ export function ProductDialog({
   const { pending, mutate } = useMutation();
   const [scanning, setScanning] = useState(false);
   const [d, setD] = useState<Draft>(
-    product ? draftOf(product) : { ...emptyDraft(groups), name: name ?? "", ean: ean ?? "" },
+    product
+      ? draftOf(product)
+      : {
+          ...emptyDraft(groups),
+          name: name ?? "",
+          ean: ean ?? "",
+          ...(seed && seeded(seed)),
+        },
   );
   const set = <K extends keyof Draft>(k: K, v: Draft[K]) => setD((p) => ({ ...p, [k]: v }));
   // Asked before a product is taken as having no barcode (see the box under the barcode field).
@@ -149,8 +183,11 @@ export function ProductDialog({
 
   // A new product in the bar's stock starts with a choice: read it off Systembolaget's page, or type it in.
   const tRoot = useTranslations();
-  const [step, setStep] = useState<"source" | "form">(!product && reported ? "source" : "form");
-  const [link, setLink] = useState("");
+  // A seed without an article number has nothing to fetch: straight to the form with what the receipt said.
+  const [step, setStep] = useState<"source" | "form">(
+    !product && reported && (!seed || seed.systembolagetId) ? "source" : "form",
+  );
+  const [link, setLink] = useState(seed?.systembolagetId ?? "");
   const [fetching, setFetching] = useState(false);
   const [fetchError, setFetchError] = useState<string | null>(null);
   // Their category, kept where it names no one drink type of ours, so the field can say what to pick from.
@@ -190,6 +227,9 @@ export function ProductDialog({
               : "",
           deposit: sb.depositOre ? sekToInput(oreToSEK(sb.depositOre)) : "",
           systembolagetId: sb.systembolagetId,
+          // What was paid, from the receipt it came off, over the shelf price.
+          ...(seed?.priceOre != null && { costPrice: sekToInput(oreToSEK(seed.priceOre)) }),
+          ...(seed?.depositOre && { deposit: sekToInput(oreToSEK(seed.depositOre)) }),
         };
       });
       setSbCategory(sb.category ? null : sb.categoryText || null);
@@ -200,6 +240,16 @@ export function ProductDialog({
       setFetching(false);
     }
   }
+
+  // A receipt line with an article number is fetched as soon as the form opens: the person came for that product.
+  const autoFetched = useRef(false);
+  useEffect(() => {
+    if (autoFetched.current || step !== "source" || !seed?.systembolagetId) return;
+    autoFetched.current = true;
+    void fetchFromSystembolaget();
+    // Once, on opening.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const isVolume = traits.usesOpenLevels && d.kind === "VOLUME";
 
@@ -273,6 +323,8 @@ export function ProductDialog({
       systembolagetId: reported ? parseSystembolagetId(d.systembolagetId) : null,
       // Always sent, empty list included: on a PATCH that takes the last tag off.
       tags: d.tags,
+      // Made from a receipt line: its name, so the next receipt matches it (lib/stock/receipt.ts).
+      ...(!product && seed?.receiptName && { receiptNames: [seed.receiptName] }),
     };
     const saved = await mutate<{ id: string }>(
       product ? `/api/stock/products/${product.id}` : "/api/stock/products",

@@ -922,7 +922,6 @@ total, and always checked by a person.
       would likely help more than a larger model.
 - [ ] Returns: a till receipt marked `return` onto a multi-row supplier return.
 - [x] Link the read receipt to its utlägg (2026-12-06, below).
-- [ ] Unmatched lines can only be matched to an existing product. Creating one from a line is not offered.
 
 ### Photos, built
 
@@ -1037,4 +1036,8 @@ up are flagged, and the rest is typed by hand.
 
 - [ ] The café: its purchases are costs, so an utlägg made there would be konterad on the purchase cost account.
 - [ ] A receipt read in two parts (two receipts for one delivery) attaches only the last to the utlägg.
-- [ ] Creating a product from a waiting line.
+- [x] Creating a product from a waiting line (2026-12-06): **Ny produkt** beside each waiting line, or "Lägg upp" with
+      a typed name in its picker, opens the product form filled in from the line (name, strength and size read off
+      the name, price and pant, article number). With an article number it is fetched from Systembolaget at once,
+      keeping the receipt's price. The line's name is saved as a receipt name, and the line goes onto the new
+      product. The barcode is still for a person to scan.
