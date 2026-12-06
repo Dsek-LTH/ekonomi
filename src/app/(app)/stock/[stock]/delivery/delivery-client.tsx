@@ -820,70 +820,79 @@ export default function DeliveryClient({
       <div className="@container">
         <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
           <Card className="min-w-0 flex-1">
-            {/* Receipt lines with no product yet, above the rows: each needs one, or to be skipped, before Spara. */}
+            {/* Receipt lines with no product yet, above the rows: each needs one, or to be skipped, before Spara. Laid
+                out as the sheet under it is (the same head, cells and rules), with the line's colour on its left edge
+                as a row's. */}
             {waiting.length > 0 && (
-              <div className="space-y-2 border-b border-border bg-warning-soft/30 px-inset py-3">
-                <p className="text-sm font-medium">
-                  {t("receipt.unmatched", { count: waiting.length })}
-                </p>
-                <ul className="space-y-2">
+              <table className="w-full table-fixed border-collapse border-b border-border text-sm">
+                <thead>
+                  <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+                    <th className={cn(headerCell, "w-[44%] text-left")}>
+                      {t("receipt.waitingCol", { count: waiting.length })}
+                    </th>
+                    <th className={cn(headerCell, "text-left")}>{t("delivery.col.product")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-divider">
                   {waiting.map((i) => {
                     const line = receipt!.read.lines[i]!;
                     return (
-                      <li
+                      <tr
                         key={i}
-                        className="-ml-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-2"
                         data-mark={waitKey(i)}
-                        // Its colour on the receipt, as a bar on its left edge like a sheet row's.
-                        style={{
-                          boxShadow: `inset 3px 0 0 ${lineColour(i)}`,
-                          ...lit(waitKey(i), lineColour(i)),
-                        }}
+                        className="divide-x divide-border transition-colors"
+                        style={lit(waitKey(i), lineColour(i))}
                         onMouseEnter={() => setPointed(waitKey(i))}
                         onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
                       >
-                        <div className="min-w-0 flex-1">
-                          <div className="truncate text-sm">{line.name || t("receipt.noName")}</div>
+                        <td
+                          className="px-2 py-1.5 align-middle"
+                          style={{ boxShadow: `inset 3px 0 0 ${lineColour(i)}` }}
+                        >
+                          <div className="truncate">{line.name || t("receipt.noName")}</div>
                           <div className="text-xs tabular-nums text-muted">
                             {t("receipt.qtyAt", {
                               qty: line.qty,
                               price: formatOreKr(line.priceOre, { decimals: 2 }),
                             })}
                           </div>
-                        </div>
-                        <div className="flex w-full items-center gap-2 @md:w-auto">
-                          <div className="min-w-0 flex-1 @md:w-64 @md:flex-none">
-                            <Combobox
+                        </td>
+                        <td className="px-2 py-1.5 align-middle">
+                          <div className="flex items-center gap-2">
+                            <div className="min-w-0 flex-1">
+                              <Combobox
+                                size="sm"
+                                value=""
+                                onChange={(v) => choose(i, v)}
+                                options={[
+                                  { value: SKIP, label: t("receipt.skip") },
+                                  ...productOptions,
+                                ]}
+                                onCreate={(text) => createFor(i, text)}
+                                createLabel={(text) => t("delivery.newProduct", { name: text })}
+                                placeholder={t("receipt.pick")}
+                                searchPlaceholder={t("receipt.search")}
+                                aria-label={t("receipt.productFor", { name: line.name })}
+                              />
+                            </div>
+                            {/* The product is not in the stock yet: made from the line, with what the receipt says
+                                filled in. */}
+                            <Button
+                              variant="secondary"
                               size="sm"
-                              value=""
-                              onChange={(v) => choose(i, v)}
-                              options={[
-                                { value: SKIP, label: t("receipt.skip") },
-                                ...productOptions,
-                              ]}
-                              onCreate={(text) => createFor(i, text)}
-                              createLabel={(text) => t("delivery.newProduct", { name: text })}
-                              placeholder={t("receipt.pick")}
-                              searchPlaceholder={t("receipt.search")}
-                              aria-label={t("receipt.productFor", { name: line.name })}
-                            />
+                              onClick={() => createFor(i)}
+                              aria-label={t("receipt.createFor", { name: line.name })}
+                            >
+                              <IconPlus className="size-4" />
+                              <span className="hidden @2xl:inline">{t("receipt.create")}</span>
+                            </Button>
                           </div>
-                          {/* The product is not in the stock yet: made from the line, with what the receipt says filled in. */}
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            onClick={() => createFor(i)}
-                            aria-label={t("receipt.createFor", { name: line.name })}
-                          >
-                            <IconPlus className="size-4" />
-                            {t("receipt.create")}
-                          </Button>
-                        </div>
-                      </li>
+                        </td>
+                      </tr>
                     );
                   })}
-                </ul>
-              </div>
+                </tbody>
+              </table>
             )}
 
             {/* An empty sheet says how it fills: a drop zone for the receipt (the panel's own does the same on a wide
