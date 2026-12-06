@@ -5,12 +5,19 @@ import "server-only";
 
 import { normaliseImage } from "@/lib/server/images";
 import { parseReceipt, type Receipt } from "@/lib/stock/receipt";
+import type { PdfBox } from "@/lib/server/pdf-text";
 
 /** Where the lines came from: a PDF's text or the OCR's. */
 export type ReceiptSource = "pdf" | "ocr";
 
 export type PhotoRead =
-  { ok: true; receipt: Receipt } | { ok: false; reason: "off" | "notImage" | "down" };
+  | {
+      ok: true;
+      receipt: Receipt;
+      /** Where each line of the OCR's text is on the photo (page 0), as shares of it. Empty from an older service. */
+      boxes: PdfBox[];
+    }
+  | { ok: false; reason: "off" | "notImage" | "down" };
 
 export function ocrUrl(): string | undefined {
   return process.env.OCR_URL?.replace(/\/$/, "") || undefined;
@@ -52,8 +59,15 @@ export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
       console.warn(`[receipt-ocr] /read answered ${res.status}`);
       return { ok: false, reason: "down" };
     }
-    const { text } = (await res.json()) as { text: string };
-    return { ok: true, receipt: parseReceipt(text) };
+    const { text, boxes = [] } = (await res.json()) as {
+      text: string;
+      boxes?: [number, number, number, number][];
+    };
+    return {
+      ok: true,
+      receipt: parseReceipt(text),
+      boxes: boxes.map(([x0, y0, x1, y1]) => ({ page: 0, x0, y0, x1, y1 })),
+    };
   } catch (e) {
     console.warn(`[receipt-ocr] /read failed: ${failure(e)}`);
     return { ok: false, reason: "down" };

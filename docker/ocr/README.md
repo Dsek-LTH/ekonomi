@@ -4,7 +4,8 @@ Reads photographed Systembolaget receipts for the stock delivery sheet (`Läs kv
 No receipt goes to an outside service, because receipts carry names and card digits. `docs/stock.md`, section 12,
 has the measurements behind the choices here.
 
-- `POST /read` takes an image and answers `{"text": ...}` with the OCR's text: RapidOCR, which runs PaddleOCR's
+- `POST /read` takes an image and answers `{"text": ..., "boxes": [...]}` with the OCR's text, and where each of its
+  lines is on the image (shares of its width and height, for marking the lines on the delivery sheet): RapidOCR, which runs PaddleOCR's
   small PP-OCRv6 models on ONNX Runtime, in a second or two. ekonomi parses the text itself
   (`src/lib/stock/receipt.ts`).
 - `GET /healthz`.

@@ -30,6 +30,8 @@ export interface ReceiptLine {
   sumOre: number;
   /** qty * price is the printed sum. False is a misread (or a misprint) for a person to check. */
   consistent: boolean;
+  /** The lines of the text it was read from (numbered from 0, as the text has them), to mark it on the receipt. */
+  rows: number[];
 }
 
 export interface Receipt {
@@ -103,25 +105,35 @@ const TILL_NOISE = /^(Retur|\(Vanlig retur\)|Nr:\s*\S+)$/i;
  * The receipt in a PDF's or a photo's text. Lines are as the text has them; runs of spaces between columns are fine.
  */
 export function parseReceipt(text: string): Receipt {
+  // Each kept with the number of its line in the text, which the lines read from it carry (ReceiptLine.rows).
   const rows = text
     .split(/\r?\n/)
-    .map((l) =>
-      l
+    .map((l, at) => ({
+      at,
+      row: l
         .replace(/[\u2212\u2013]/g, "-")
         .replace(/\s+/g, " ")
         .trim(),
-    )
-    .filter(Boolean);
+    }))
+    .filter((r) => r.row);
 
   const lines: ReceiptLine[] = [];
   let date: string | undefined;
   let orderNumber: string | undefined;
   let totalOre: number | undefined;
   let refund = false;
-  // The last name-looking line on a till receipt, waiting for its numbers.
+  // The last name-looking line on a till receipt, waiting for its numbers, and where it was.
   let pendingName = "";
+  let pendingAt: number | undefined;
 
-  const push = (name: string, qty: number, price: number, sum: number, id?: string) => {
+  const push = (
+    name: string,
+    qty: number,
+    price: number,
+    sum: number,
+    from: number[],
+    id?: string,
+  ) => {
     lines.push({
       name: name.trim(),
       systembolagetId: id,
@@ -130,10 +142,13 @@ export function parseReceipt(text: string): Receipt {
       depositOre: 0,
       sumOre: sum,
       consistent: Math.abs(qty * price) === Math.abs(sum),
+      rows: from,
     });
   };
+  /** A till line's numbers, with the name above them when there was one. */
+  const tillRows = (at: number) => (pendingAt === undefined ? [at] : [pendingAt, at]);
 
-  for (const row of rows) {
+  for (const { row, at } of rows) {
     if (/^Återbetalningskvitto$/i.test(row)) refund = true;
 
     const delivered = /^Leveransdatum\s+(\d{4}-\d{2}-\d{2})/.exec(row);
@@ -154,33 +169,40 @@ export function parseReceipt(text: string): Receipt {
     if (m && lines.length > 0) {
       const last = lines[lines.length - 1]!;
       last.depositOre = oreOf(m[1]!);
+      last.rows.push(at);
       continue;
     }
     m = TILL_PANT.exec(row);
     if (m && lines.length > 0) {
       lines[lines.length - 1]!.depositOre = oreOf(m[2]!);
+      lines[lines.length - 1]!.rows.push(at);
       continue;
     }
     m = TILL_LINE.exec(row);
     if (m) {
-      push(pendingName, Number(m[2]), oreOf(m[3]!), oreOf(m[4]!), m[1]);
+      push(pendingName, Number(m[2]), oreOf(m[3]!), oreOf(m[4]!), tillRows(at), m[1]);
       pendingName = "";
+      pendingAt = undefined;
       continue;
     }
     m = TILL_ONE.exec(row);
     if (m) {
       const sum = oreOf(m[2]!);
-      push(pendingName, 1, Math.abs(sum), sum, m[1]);
+      push(pendingName, 1, Math.abs(sum), sum, tillRows(at), m[1]);
       pendingName = "";
+      pendingAt = undefined;
       continue;
     }
     const web = splitWebLine(row);
     // A name has letters. Without that, the VAT table's figures ("25,00 % 5 529,76 22 119,04 27 648,80") split into one.
     if (web && /\p{L}{2}/u.test(web.name) && !/^(Moms|Totalt|Betalt)/.test(web.name)) {
-      push(web.name, web.qty, web.price, web.sum);
+      push(web.name, web.qty, web.price, web.sum, [at]);
       continue;
     }
-    if (!TILL_NOISE.test(row)) pendingName = row;
+    if (!TILL_NOISE.test(row)) {
+      pendingName = row;
+      pendingAt = at;
+    }
   }
 
   return finish(lines, { date, orderNumber, totalOre, refund });

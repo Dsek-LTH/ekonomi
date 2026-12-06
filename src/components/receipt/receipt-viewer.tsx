@@ -6,7 +6,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
 import type { ReceiptViewerProps } from "./receipt-viewer-impl";
 
-export type { ViewerDocument } from "./receipt-viewer-impl";
+export type { ViewerDocument, ViewerMark } from "./receipt-viewer-impl";
 
 function ViewerLoading() {
   const t = useTranslations("common");

@@ -113,6 +113,16 @@ describe("parseReceipt", () => {
     expect(r.balanced).toBe(true);
   });
 
+  it("says which lines of the text each line was read from", () => {
+    // A till line is its name, its numbers and its pant (lines 6 to 8 of TILL, counted from 0).
+    expect(parseReceipt(TILL).lines.map((l) => l.rows)).toEqual([
+      [6, 7, 8],
+      [9, 10],
+    ]);
+    // A web line is one line and its pant under it, blank lines counted.
+    expect(parseReceipt(WEB).lines[0]!.rows).toEqual([8, 9]);
+  });
+
   it("tells a quantity from a price when a space could group thousands", () => {
     const r = parseReceipt("Fireball Cinnamon & Whisky 33% 500     10     199,00     1 990,00");
     expect(r.lines[0]).toMatchObject({
@@ -184,6 +194,7 @@ describe("matchLine", () => {
       depositOre: 0,
       sumOre: 0,
       consistent: true,
+      rows: [] as number[],
     }) as const;
 
   it("matches the article number first", () => {

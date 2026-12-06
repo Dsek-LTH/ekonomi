@@ -47,6 +47,8 @@ import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { formatOreKr } from "@/lib/ui/format";
+import { seriesColor } from "@/lib/ui/chart-colors";
+import type { ViewerMark } from "@/components/receipt/receipt-viewer";
 import type { ReadReceipt } from "@/app/api/stock/receipt/route";
 
 /** How the purchase was paid, and so which utlägg Spara opens. NONE: a supplier invoice, or an utlägg already made. */
@@ -720,12 +722,44 @@ export default function DeliveryClient({
       </Notice>
     );
 
+  // ── Which row is which line ──
+  // Each row with receipt lines gets a colour of its own, and its lines are boxed in that colour on the receipt, so
+  // the two can be read against each other. A line still waiting for a product is boxed dashed in the warning colour.
+  // Pointing at a row (or a waiting line) picks its boxes out. Lines skipped, and lines the reader could not place,
+  // are not boxed.
+  const coloured = rows.filter((id) => linesOn(id).length > 0);
+  const colourOf = (id: string): string | null => {
+    const at = coloured.indexOf(id);
+    return at < 0 ? null : seriesColor(at);
+  };
+  const [pointed, setPointed] = useState<string | null>(null);
+  const waitKey = (i: number) => `line:${i}`;
+  const marks: ViewerMark[] = receipt
+    ? receipt.read.lines.flatMap((_, i) => {
+        const box = receipt.read.boxes?.[i];
+        const id = receipt.chosen[i]!;
+        if (!box || id === SKIP) return [];
+        const colour = id === "" ? "var(--color-warning)" : colourOf(id);
+        if (!colour) return [];
+        return [
+          {
+            key: String(i),
+            ...box,
+            color: colour,
+            dashed: id === "",
+            strong: pointed !== null && pointed === (id === "" ? waitKey(i) : id),
+          },
+        ];
+      })
+    : [];
+
   const panelDocs = receipt
     ? [
         {
           src: receipt.url,
           mimeType: receipt.file.type || "image/jpeg",
           filename: receipt.file.name,
+          marks,
         },
       ]
     : [];
@@ -767,7 +801,12 @@ export default function DeliveryClient({
                   {waiting.map((i) => {
                     const line = receipt!.read.lines[i]!;
                     return (
-                      <li key={i} className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <li
+                        key={i}
+                        className="-ml-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-dashed border-warning pl-2"
+                        onMouseEnter={() => setPointed(waitKey(i))}
+                        onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
+                      >
                         <div className="min-w-0 flex-1">
                           <div className="truncate text-sm">{line.name || t("receipt.noName")}</div>
                           <div className="text-xs tabular-nums text-muted">
@@ -877,8 +916,19 @@ export default function DeliveryClient({
                   const price = unitPrice(id);
                   const repriced = price !== product.costPriceOre;
                   return (
-                    <tr key={id} className="divide-x divide-border">
-                      <td className="group px-2 py-1.5 align-middle">
+                    <tr
+                      key={id}
+                      className="divide-x divide-border"
+                      onMouseEnter={() => setPointed(id)}
+                      onMouseLeave={() => setPointed((p) => (p === id ? null : p))}
+                    >
+                      {/* The row's colour as a bar on its left edge: the same as its boxes on the receipt. */}
+                      <td
+                        className="group px-2 py-1.5 align-middle"
+                        style={
+                          colourOf(id) ? { boxShadow: `inset 3px 0 0 ${colourOf(id)}` } : undefined
+                        }
+                      >
                         <div className="flex items-center justify-between gap-2">
                           <span className="min-w-0 truncate">
                             <Link href={href(`/${id}`)} className="font-medium hover:underline">

@@ -6,7 +6,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { fail } from "@/lib/api/guard";
 import { gateStock } from "@/lib/api/stock-gate";
-import { pdfLines } from "@/lib/server/pdf-text";
+import { pdfRows, type PdfBox } from "@/lib/server/pdf-text";
 import { readReceiptPhoto, type ReceiptSource } from "@/lib/server/receipt-ocr";
 import { matchLine, parseReceipt, type Match, type Receipt } from "@/lib/stock/receipt";
 
@@ -16,7 +16,24 @@ const MAX_BYTES = 15 * 1024 * 1024;
 export interface ReadReceipt extends Receipt {
   /** One per line, in the same order. */
   matches: Match[];
+  /** Where each line is printed on the receipt, in the same order, to mark it there. Null where it is not known. */
+  boxes: (PdfBox | null)[];
   source: ReceiptSource;
+}
+
+/** The box around a line's rows of text, on the page its first row is on. */
+function boxOf(rows: number[], at: (PdfBox | undefined)[]): PdfBox | null {
+  const found = rows.flatMap((r) => (at[r] ? [at[r]] : []));
+  const page = found[0]?.page;
+  const same = found.filter((b) => b.page === page);
+  if (same.length === 0) return null;
+  return {
+    page: page!,
+    x0: Math.min(...same.map((b) => b.x0)),
+    y0: Math.min(...same.map((b) => b.y0)),
+    x1: Math.max(...same.map((b) => b.x1)),
+    y1: Math.max(...same.map((b) => b.y1)),
+  };
 }
 
 export async function POST(req: Request) {
@@ -41,8 +58,12 @@ export async function POST(req: Request) {
   // A PDF by its first bytes, not its claimed type. Anything else is tried as a photo.
   let receipt: Receipt;
   let source: ReceiptSource = "pdf";
+  // Where each line of the text is, by its number in the text (ReceiptLine.rows).
+  let at: (PdfBox | undefined)[] = [];
   if (bytes.subarray(0, 5).toString("latin1") === "%PDF-") {
-    receipt = parseReceipt((await pdfLines(new Uint8Array(bytes))).join("\n"));
+    const rows = await pdfRows(new Uint8Array(bytes));
+    receipt = parseReceipt(rows.map((r) => r.text).join("\n"));
+    at = rows.map((r) => r.box);
   } else {
     const read = await readReceiptPhoto(bytes);
     if (!read.ok) {
@@ -50,6 +71,7 @@ export async function POST(req: Request) {
       return fail(503, read.reason === "off" ? "stock.receiptPhotoOff" : "stock.receiptOcrDown");
     }
     receipt = read.receipt;
+    at = read.boxes;
     source = "ocr";
   }
 
@@ -76,6 +98,7 @@ export async function POST(req: Request) {
     ...receipt,
     source,
     matches: receipt.lines.map((l) => matchLine(l, matchable)),
+    boxes: receipt.lines.map((l) => boxOf(l.rows, at)),
   };
   return NextResponse.json(body);
 }

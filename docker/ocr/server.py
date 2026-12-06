@@ -1,6 +1,7 @@
 """Receipt OCR for ekonomi, on our own servers: no receipt goes to an outside service (docs/stock.md, "Receipts").
 
-    POST /read     an image -> {"text": "..."}: the OCR's text, one printed line per line, top to bottom
+    POST /read     an image -> {"text": "...", "boxes": [[x0, y0, x1, y1], ...]}: the OCR's text, one printed line per
+                   line, top to bottom, and where each line is on the image, as shares of its width and height
     GET  /healthz  200 once the OCR is loaded
 
 ekonomi parses the text itself and flags any line that does not add up, for a person to check.
@@ -55,29 +56,34 @@ def load():
 
 
 def to_lines(texts, quads):
-    """Quads (four corners) -> text lines: by each quad's centre, its height from its left and right edges, so a box on
-    a skewed photo is not as tall as its slant and two printed lines are not merged. A new line when the gap passes
-    half a height."""
+    """Quads (four corners) -> text lines, each with the box around it: by each quad's centre, its height from its left
+    and right edges, so a box on a skewed photo is not as tall as its slant and two printed lines are not merged. A
+    new line when the gap passes half a height."""
     items = []
     for t, q in zip(texts, quads):
         (x0, y0), (x1, y1), (x2, y2), (x3, y3) = q
-        items.append((t, min(x0, x3), (y0 + y1 + y2 + y3) / 4, ((y3 - y0) + (y2 - y1)) / 2))
+        items.append((t, min(x0, x3), (y0 + y1 + y2 + y3) / 4, ((y3 - y0) + (y2 - y1)) / 2, q))
     items.sort(key=lambda i: i[2])
     lines, cur, cy, h = [], [], None, None
-    for t, x, c, bh in items:
+    for t, x, c, bh, q in items:
         if cur and abs(c - cy) > max(h, bh) * 0.5:
             lines.append(cur)
             cur = []
         if not cur:
             cy, h = c, bh
-        cur.append((x, t))
+        cur.append((x, t, q))
     if cur:
         lines.append(cur)
-    return "\n".join(" ".join(t for _, t in sorted(line)) for line in lines)
+    out = []
+    for line in lines:
+        corners = [pt for _, _, q in line for pt in q]
+        xs, ys = [p[0] for p in corners], [p[1] for p in corners]
+        out.append((" ".join(t for _, t, _ in sorted(line, key=lambda i: i[0])), (min(xs), min(ys), max(xs), max(ys))))
+    return out
 
 
 def read(image_bytes):
-    """An image's text, or None when it is not one."""
+    """An image's text lines with their boxes (shares of the image), or None when it is not one."""
     import cv2
     import numpy as np
 
@@ -87,9 +93,13 @@ def read(image_bytes):
     with ocr_lock:
         res = ocr(image)
     if res.boxes is None:
-        return ""
+        return []
+    height, width = image.shape[:2]
     quads = [[tuple(map(float, pt)) for pt in box] for box in res.boxes]
-    return to_lines(list(res.txts), quads)
+    return [
+        (text, [round(x0 / width, 4), round(y0 / height, 4), round(x1 / width, 4), round(y1 / height, 4)])
+        for text, (x0, y0, x1, y1) in to_lines(list(res.txts), quads)
+    ]
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -116,10 +126,10 @@ class Handler(BaseHTTPRequestHandler):
         image = self.rfile.read(length)
         t = time.time()
         try:
-            text = read(image)
-            if text is None:
+            lines = read(image)
+            if lines is None:
                 return self.send(415, {"error": "not an image"})
-            self.send(200, {"text": text})
+            self.send(200, {"text": "\n".join(t for t, _ in lines), "boxes": [b for _, b in lines]})
         except Exception as e:  # noqa: BLE001
             # The error only: what failed, never what the receipt said.
             print(f"{self.path} failed: {type(e).__name__}: {e}", flush=True)

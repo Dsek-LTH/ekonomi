@@ -55,6 +55,55 @@ export interface ViewerDocument {
   /** The page drawn in the browser (components/typst), shown in place of `src` while it is set. Swapped in place on
    * every change, with the sheet kept, so the scroll and zoom stay where they were. */
   svg?: string;
+  /** Boxes drawn over the document, to show where something on it is (the delivery sheet's receipt lines). */
+  marks?: ViewerMark[];
+}
+
+/**
+ * A box over a page: its page (from 0) and its corners as shares of the page's width and height, from the top left of
+ * the page as it is printed. Drawn inside what is rotated, so it turns and zooms with the page.
+ */
+export interface ViewerMark {
+  key: string;
+  page: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  /** Any CSS colour. */
+  color: string;
+  /** Picked out: the others fade while one is. */
+  strong?: boolean;
+  /** Something not settled yet (a line with no product): drawn dashed. */
+  dashed?: boolean;
+}
+
+/** The marks on one page, laid over it. Not clickable, so the page is read and dragged as without them. */
+function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
+  const here = marks?.filter((m) => m.page === page) ?? [];
+  if (here.length === 0) return null;
+  const picked = here.some((m) => m.strong);
+  // A little room around the text, so the box frames it rather than cutting through its letters.
+  const pad = 0.004;
+  return (
+    <div aria-hidden className="pointer-events-none absolute inset-0">
+      {here.map((m) => (
+        <span
+          key={m.key}
+          className="absolute rounded-mark transition-opacity"
+          style={{
+            left: `${(m.x0 - pad) * 100}%`,
+            top: `${(m.y0 - pad) * 100}%`,
+            width: `${(m.x1 - m.x0 + 2 * pad) * 100}%`,
+            height: `${(m.y1 - m.y0 + 2 * pad) * 100}%`,
+            border: `${m.strong ? 2 : 1.5}px ${m.dashed ? "dashed" : "solid"} ${m.color}`,
+            background: `color-mix(in srgb, ${m.color} ${m.strong ? 28 : 14}%, transparent)`,
+            opacity: picked && !m.strong ? 0.35 : 1,
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 
 export interface ReceiptViewerProps {
@@ -544,22 +593,25 @@ function DocumentSheet({
           className="flex flex-col items-center gap-2"
         >
           {Array.from({ length: numPages }, (_, i) => (
-            <Page
-              key={i}
-              pageNumber={i + 1}
-              width={width}
-              rotate={pageRotation(i)}
-              onLoadSuccess={(page) =>
-                setOwnRotation((prev) =>
-                  prev[i] === page.rotate ? prev : { ...prev, [i]: page.rotate },
-                )
-              }
-              devicePixelRatio={pixelRatio}
-              renderTextLayer={selectable}
-              renderAnnotationLayer={false}
-              className="overflow-hidden rounded-mark shadow-[var(--shadow-card)] [&_.textLayer]:select-text"
-              loading=""
-            />
+            // Marks only on a page as printed: one turned by its own rotation would need them turned the same way.
+            <div key={i} className="relative">
+              <Page
+                pageNumber={i + 1}
+                width={width}
+                rotate={pageRotation(i)}
+                onLoadSuccess={(page) =>
+                  setOwnRotation((prev) =>
+                    prev[i] === page.rotate ? prev : { ...prev, [i]: page.rotate },
+                  )
+                }
+                devicePixelRatio={pixelRatio}
+                renderTextLayer={selectable}
+                renderAnnotationLayer={false}
+                className="overflow-hidden rounded-mark shadow-[var(--shadow-card)] [&_.textLayer]:select-text"
+                loading=""
+              />
+              {!pageRotation(i) && <Marks marks={doc.marks} page={i} />}
+            </div>
           ))}
         </Document>
       ) : failed ? (
@@ -569,36 +621,47 @@ function DocumentSheet({
           className="relative shrink-0"
           style={{ width: natural.h * fit, height: natural.w * fit }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={fileSrc}
-            alt={doc.filename ?? t("alt")}
-            draggable={false}
-            onError={() => setFailed(true)}
-            className="absolute left-1/2 top-1/2 max-w-none select-none rounded-mark shadow-[var(--shadow-card)]"
+          <div
+            className="absolute left-1/2 top-1/2"
             style={{
               width: natural.w * fit,
               height: natural.h * fit,
               transform: `translate(-50%, -50%) rotate(${turn}deg)`,
             }}
-          />
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={fileSrc}
+              alt={doc.filename ?? t("alt")}
+              draggable={false}
+              onError={() => setFailed(true)}
+              className="size-full max-w-none select-none rounded-mark shadow-[var(--shadow-card)]"
+            />
+            <Marks marks={doc.marks} page={0} />
+          </div>
         </div>
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={fileSrc}
-          alt={doc.filename ?? t("alt")}
-          draggable={false}
-          onLoad={(e) =>
-            setNatural({
-              w: e.currentTarget.naturalWidth,
-              h: e.currentTarget.naturalHeight,
-            })
-          }
-          onError={() => setFailed(true)}
-          className="max-w-full select-none rounded-mark shadow-[var(--shadow-card)]"
+        // The marks ride the same box as the photo, so a half turn takes them along.
+        <div
+          className="relative inline-block max-w-full"
           style={turn ? { transform: `rotate(${turn}deg)` } : undefined}
-        />
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={fileSrc}
+            alt={doc.filename ?? t("alt")}
+            draggable={false}
+            onLoad={(e) =>
+              setNatural({
+                w: e.currentTarget.naturalWidth,
+                h: e.currentTarget.naturalHeight,
+              })
+            }
+            onError={() => setFailed(true)}
+            className="block max-w-full select-none rounded-mark shadow-[var(--shadow-card)]"
+          />
+          <Marks marks={doc.marks} page={0} />
+        </div>
       )}
     </div>
   );
