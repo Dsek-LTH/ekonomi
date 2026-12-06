@@ -10,7 +10,7 @@
 // keeps its purchases on the stock accounts, Spara can also open the utlägg the purchase is paid back on, with the
 // receipt attached and the deliveries pointing at it (docs/stock.md, section 12).
 import { useStock } from "@/components/stock/stock-context";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -49,6 +49,7 @@ import { cn } from "@/lib/ui/utils";
 import { formatOreKr } from "@/lib/ui/format";
 import { seriesColor } from "@/lib/ui/chart-colors";
 import { displayableFile } from "@/lib/ui/heic";
+import { dropKeptFiles, keepFile, readKeptFiles } from "@/lib/ui/kept-file";
 import type { ViewerMark } from "@/components/receipt/receipt-viewer";
 import type { ReadReceipt } from "@/app/api/stock/receipt/route";
 
@@ -122,16 +123,14 @@ export default function DeliveryClient({
   const [saving, setSaving] = useState(false);
 
   const returning = direction === "return";
-  const [draft, setDraft, clearDraft] = useLocalDraft<Draft>(
-    returning ? returnDraftKey(stock) : deliveryDraftKey(stock),
-    {
-      rows: [],
-      typed: {},
-      occurredAt: today,
-      note: "",
-      paidWith: null,
-    },
-  );
+  const draftKey = returning ? returnDraftKey(stock) : deliveryDraftKey(stock);
+  const [draft, setDraft, clearDraft] = useLocalDraft<Draft>(draftKey, {
+    rows: [],
+    typed: {},
+    occurredAt: today,
+    note: "",
+    paidWith: null,
+  });
   const { rows, typed, occurredAt, note } = draft;
   // The cards shown. A return is refunded to the card it was bought on, so it has no Eget utlägg. The card is shown
   // muted to somebody without one, who cannot make a card utlägg.
@@ -196,9 +195,48 @@ export default function DeliveryClient({
   const [dropping, setDropping] = useState(false);
   const [receipt, setReceipt] = useState<HeldReceipt | null>(null);
 
+  // The receipt survives a reload, as the sheet's draft does: the file in IndexedDB (lib/ui/kept-file.ts, a photo is
+  // too big for localStorage), what was read and chosen in localStorage beside the draft. Kept for a day, then let go.
+  const keptKey = `${draftKey}:receipt`;
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current) return;
+    restored.current = true;
+    void (async () => {
+      let kept: { read: ReadReceipt; chosen: string[] } | null = null;
+      try {
+        kept = JSON.parse(localStorage.getItem(keptKey) ?? "null");
+      } catch {
+        kept = null;
+      }
+      if (!kept?.read || !Array.isArray(kept.chosen)) return;
+      const file = (await readKeptFiles(draftKey))[0]?.file;
+      if (!file) {
+        localStorage.removeItem(keptKey);
+        return;
+      }
+      const shown = await displayableFile(file);
+      setReceipt(
+        (now) =>
+          now ?? { read: kept.read, url: URL.createObjectURL(shown), file, chosen: kept.chosen },
+      );
+    })();
+  }, [draftKey, keptKey]);
+  // What was chosen changes line by line: written each time, so a reload comes back to the same choices.
+  useEffect(() => {
+    if (!receipt) return;
+    try {
+      localStorage.setItem(keptKey, JSON.stringify({ read: receipt.read, chosen: receipt.chosen }));
+    } catch {
+      // Full or refused: the cost is reading the receipt again after a reload.
+    }
+  }, [receipt, keptKey]);
+
   function forgetReceipt() {
     if (receipt) URL.revokeObjectURL(receipt.url);
     setReceipt(null);
+    localStorage.removeItem(keptKey);
+    void dropKeptFiles(draftKey);
   }
 
   /** A receipt line's count onto (or, negative, off) a product's row. A row brought to nothing leaves the sheet. */
@@ -252,6 +290,8 @@ export default function DeliveryClient({
       // utlägg gets: the server makes its own JPEG from it, at full size.
       const shown = await displayableFile(file);
       setReceipt({ read, url: URL.createObjectURL(shown), file, chosen });
+      // After the old one is let go (forgetReceipt above), so that clearing it cannot land after this is kept.
+      void dropKeptFiles(draftKey).then(() => keepFile(draftKey, "receipt", file));
       if (!way) return;
       read.lines.forEach((line, i) => {
         if (chosen[i] && byId.has(chosen[i]!)) addCount(chosen[i]!, line.qty);

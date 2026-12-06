@@ -1038,6 +1038,10 @@ up are flagged, and the rest is typed by hand.
   top and bottom edges), and the route gives each receipt line its rows' outlines (`ReceiptMark.rows`). The viewer
   draws each mark as a rectangle turned and sheared as the text lies on the page: one slant for the whole page, the
   median over its lines, so the frames are parallel and neighbours are kept apart along it. A PDF's frames are level.
+- **Kept across a reload** (2026-12-06): the receipt read onto a sheet comes back after a reload, as the draft does.
+  The file is kept in IndexedDB (`lib/ui/kept-file.ts`) under the draft's key, and what was read and chosen in
+  localStorage under `<draft key>:receipt`. Both go at Spara, Rensa or when another receipt is read, and the file
+  after a day.
 - **Resolution and HEIC** (2026-12-06): every uploaded photo is stored at up to 3000 px on its longest side and JPEG
   quality 90 (2400 and 82 before), the reader gets the same image, and the OCR service reads up to 3000 (RapidOCR's default is 2000). On a 5712 px iPhone photo
   this found 9 of 9 lines where 2000 found 7, for about a second more. 6000 gained nothing and took four times as
