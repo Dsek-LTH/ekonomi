@@ -141,6 +141,30 @@ describe("parseReceipt", () => {
     expect(garbled.missed).toEqual([10]);
   });
 
+  it("reads a till line the OCR got a little wrong", () => {
+    const r = parseReceipt(
+      [
+        "Krusovice Imperial 5%brk 500 ml",
+        "152812 4 * 19.90 79,60", // a point for the comma
+        "+ Pant 1.0 4 + 1,00 4.00", // a plus for the star
+        "Stiegl Trouble Sleep 12% brk 330",
+        "3342335 3  48,90 146,70", // no star at all
+        "Lindemans Kriek 3,5% 375 ml",
+        "169301 2 $ 67,90 135,80 福", // a stray mark after
+        "La Desiree Chardonnay 750 ml",
+        "业 632101 115,00", // a stray mark before
+        "Total 481,10 kr",
+      ].join("\n"),
+    );
+    expect(r.lines).toMatchObject([
+      { systembolagetId: "152812", qty: 4, priceOre: 1990, depositOre: 100, consistent: true },
+      { systembolagetId: "3342335", qty: 3, priceOre: 4890, consistent: true },
+      { systembolagetId: "169301", qty: 2, priceOre: 6790, consistent: true },
+      { systembolagetId: "632101", qty: 1, priceOre: 11500, consistent: true },
+    ]);
+    expect(r.balanced).toBe(true);
+  });
+
   it("tells a quantity from a price when a space could group thousands", () => {
     const r = parseReceipt("Fireball Cinnamon & Whisky 33% 500     10     199,00     1 990,00");
     expect(r.lines[0]).toMatchObject({

@@ -53,17 +53,24 @@ export interface Receipt {
   missed: number[];
 }
 
-/** An amount as Systembolaget prints it, "1 036,00" or "-2 163,00". OCR may put a space around the comma. */
-const AMOUNT = String.raw`-?\s?\d{1,3}(?:[ .]\d{3})*\s?,\s?\d{2}`;
+/**
+ * An amount as Systembolaget prints it, "1 036,00" or "-2 163,00". OCR may put a space around the comma, or read it
+ * as a point ("19.90"): the last two digits are always the öre.
+ */
+const AMOUNT = String.raw`-?\s?\d{1,3}(?:[ .]\d{3})*\s?[,.]\s?\d{2}`;
 
-/** Öre from a printed amount. */
+/** Öre from a printed amount: every digit, the last two the öre. */
 export function oreOf(text: string): number {
-  const clean = text
-    .replace(/[\s.]/g, "")
-    .replace(/[\u2212\u2013]/g, "-")
-    .replace(",", ".");
-  return Math.round(Number(clean) * 100);
+  const negative = /^[-\u2212\u2013]/.test(text.trim());
+  const ore = Number(text.replace(/\D/g, ""));
+  return negative ? -ore : ore;
 }
+
+/**
+ * Between a quantity and its price: "24 * 20,90". OCR reads the star as many things ("±", "+", "$", "x") or not at
+ * all. A quantity times a price that is not the sum is flagged (ReceiptLine.consistent), so a lenient read is safe.
+ */
+const TIMES = String.raw`(?:\s*[*x×±+$]\s*|\s+)`;
 
 const WHOLE_AMOUNT = new RegExp(String.raw`^${AMOUNT}$`);
 
@@ -94,13 +101,16 @@ function splitWebLine(
 }
 /** "Burk (330 ml), Pant   2,00   96,00": the pant per unit and for the line. */
 const WEB_PANT = new RegExp(String.raw`,\s*Pant\s+(${AMOUNT})\s+(${AMOUNT})$`);
+/** A stray mark OCR finds at a till line's start or end, one character beside the figures. */
+const STRAY_START = String.raw`(?:\S\s+)?`;
+const STRAY_END = String.raw`(?:\s+[^\d\s])?`;
 const TILL_LINE = new RegExp(
-  String.raw`^(\d{5,8})\s+(\d{1,5})\s*[*x×]\s*(${AMOUNT})\s+(${AMOUNT})$`,
+  String.raw`^${STRAY_START}(\d{5,8})\s+(\d{1,5})${TIMES}(${AMOUNT})\s+(${AMOUNT})${STRAY_END}$`,
 );
 /** One of it: no "qty *", the article number and the sum. */
-const TILL_ONE = new RegExp(String.raw`^(\d{5,8})\s+(${AMOUNT})$`);
+const TILL_ONE = new RegExp(String.raw`^${STRAY_START}(\d{5,8})\s+(${AMOUNT})${STRAY_END}$`);
 const TILL_PANT = new RegExp(
-  String.raw`Pant\s*[\d.,]*\s+(\d{1,5})\s*[*x×]\s*(${AMOUNT})\s+(${AMOUNT})$`,
+  String.raw`Pant\s*[\d.,]*\s+(\d{1,5})${TIMES}(${AMOUNT})\s+(${AMOUNT})$`,
 );
 
 /** Lines on a till receipt that sit between a name and its numbers and are not a name. */

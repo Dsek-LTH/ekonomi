@@ -55,30 +55,85 @@ def load():
     )
 
 
+def slope(quads):
+    """How much the printed lines climb or fall across the photo (dy per dx), from the boxes' own edges. The median of
+    the wide boxes' top and bottom edges: a short box's edge says little, and the median is not thrown by a stray one."""
+    found = []
+    for (x0, y0), (x1, y1), (x2, y2), (x3, y3) in quads:
+        width = ((x1 - x0) + (x2 - x3)) / 2
+        height = ((y3 - y0) + (y2 - y1)) / 2
+        if width > 3 * max(height, 1):
+            found.append(((y1 - y0) + (y2 - y3)) / 2 / width)
+    if not found:
+        return 0.0
+    found.sort()
+    return found[len(found) // 2]
+
+
 def to_lines(texts, quads):
-    """Quads (four corners) -> text lines, each with the box around it: by each quad's centre, its height from its left
-    and right edges, so a box on a skewed photo is not as tall as its slant and two printed lines are not merged. A
-    new line when the gap passes half a height."""
-    items = []
+    """Quads (four corners) -> text lines, each with the box around it.
+
+    A photographed receipt is rarely flat: it lies askew, and often curls, so its right column sits a line above or
+    below the names on the left. So a line is followed box by box from left to right. Each box takes as its next the
+    nearest box to its right whose centre lies on its own line carried forward (along the box's slant, or the slope
+    the boxes share when the box is too short to tell), and that holds the other way too. A box is taken by one box
+    only, the nearest. Each chain is a line. A box's height is from its left and right edges, so a box on a skewed
+    photo is not as tall as its slant. The lines are then ordered top to bottom, set straight by the shared slope."""
+    k = slope(quads)
+    boxes = []
     for t, q in zip(texts, quads):
         (x0, y0), (x1, y1), (x2, y2), (x3, y3) = q
-        items.append((t, min(x0, x3), (y0 + y1 + y2 + y3) / 4, ((y3 - y0) + (y2 - y1)) / 2, q))
-    items.sort(key=lambda i: i[2])
-    lines, cur, cy, h = [], [], None, None
-    for t, x, c, bh, q in items:
-        if cur and abs(c - cy) > max(h, bh) * 0.5:
-            lines.append(cur)
-            cur = []
-        if not cur:
-            cy, h = c, bh
-        cur.append((x, t, q))
-    if cur:
-        lines.append(cur)
+        width = ((x1 - x0) + (x2 - x3)) / 2
+        h = max(((y3 - y0) + (y2 - y1)) / 2, 1)
+        own = ((y1 - y0) + (y2 - y3)) / 2 / width if width > 3 * h else k
+        boxes.append({
+            "t": t, "q": q, "h": h, "k": own,
+            "cx": (x0 + x1 + x2 + x3) / 4, "cy": (y0 + y1 + y2 + y3) / 4,
+            "xl": min(x0, x3), "xr": max(x1, x2),
+        })
+
+    def on_line(a, b):
+        """b's centre is on a's line carried to it, and a's on b's."""
+        # Under half a height: measured on the test receipts, looser lets a line jump to the next.
+        tol = 0.45 * min(a["h"], b["h"])
+        ahead = abs(b["cy"] - (a["cy"] + a["k"] * (b["cx"] - a["cx"])))
+        back = abs(a["cy"] - (b["cy"] + b["k"] * (a["cx"] - b["cx"])))
+        return ahead < tol and back < tol
+
+    n = len(boxes)
+    best = [None] * n  # each box's next to the right, with the gap
+    for i, a in enumerate(boxes):
+        for j, b in enumerate(boxes):
+            if i == j or b["cx"] <= a["cx"] or b["xl"] < a["xl"]:
+                continue
+            if not on_line(a, b):
+                continue
+            gap = b["xl"] - a["xr"]
+            if best[i] is None or gap < best[i][1]:
+                best[i] = (j, gap)
+    taken = {}  # box -> the box that takes it, the nearest
+    for i, nxt in enumerate(best):
+        if nxt is None:
+            continue
+        j, gap = nxt
+        if j not in taken or gap < best[taken[j]][1]:
+            taken[j] = i
+    following = {i: j for j, i in taken.items()}
+    lines = []
+    for start in range(n):
+        if start in taken:
+            continue
+        chain, i = [start], start
+        while i in following:
+            i = following[i]
+            chain.append(i)
+        lines.append([boxes[i] for i in chain])
+    lines.sort(key=lambda line: sum(b["cy"] - k * b["cx"] for b in line) / len(line))
     out = []
     for line in lines:
-        corners = [pt for _, _, q in line for pt in q]
+        corners = [pt for b in line for pt in b["q"]]
         xs, ys = [p[0] for p in corners], [p[1] for p in corners]
-        out.append((" ".join(t for _, t, _ in sorted(line, key=lambda i: i[0])), (min(xs), min(ys), max(xs), max(ys))))
+        out.append((" ".join(b["t"] for b in line), (min(xs), min(ys), max(xs), max(ys))))
     return out
 
 

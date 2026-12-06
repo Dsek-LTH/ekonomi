@@ -1024,6 +1024,11 @@ up are flagged, and the rest is typed by hand.
   no boxes, and the sheet works without them. Lines among the products (after the header, before the total) that have
   an amount but were read as no product or pant (`Receipt.missed`) are boxed dashed grey, and the closing card says
   how many, so what the reader missed can be added by hand.
+- **Crooked photos** (2026-12-06): the OCR service follows each printed line box by box from left to right, along
+  each box's own slant (or the slope the boxes share), instead of grouping by height in the photo. A receipt that lies
+  askew or curls no longer has its prices joined to the line above. The parser takes a point for the decimal comma,
+  "±", "+", "$" or nothing for the star, and one stray mark before or after a till line. On the 15 test photos this
+  took the lines that add up from 40 to 67, the lines missed from 50 to 15, and the receipts that balance from 6 to 9.
 - **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): choice cards as in the utlägg
   wizard (`components/ui/option-card.ts`), Eget utlägg, Sektionskort (left out for somebody who holds none) or Inget
   utlägg. Spara then opens a draft utlägg of the person saving: titled
