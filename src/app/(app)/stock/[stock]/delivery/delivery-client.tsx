@@ -782,7 +782,11 @@ export default function DeliveryClient({
   };
   const [pointed, setPointed] = useState<string | null>(null);
   const waitKey = (i: number) => `line:${i}`;
-  /** Pointing at a line on the receipt picks out its row (scrolled to, if it is out of sight) and its marks. */
+  /**
+   * Pointing at a line on the receipt picks out its row (scrolled to, if it is out of sight) and its marks. The rows
+   * carry a scroll margin (`scroll-my-24`), so one scrolled to stops clear of the edge and of the bar stuck to the
+   * bottom, with its neighbours in sight.
+   */
   const hoverLine = (key: string) => (over: boolean) => {
     if (!over) return setPointed((p) => (p === key ? null : p));
     setPointed(key);
@@ -880,7 +884,7 @@ export default function DeliveryClient({
                       <tr
                         key={i}
                         data-mark={waitKey(i)}
-                        className="divide-x divide-border transition-colors"
+                        className="scroll-my-24 divide-x divide-border transition-colors"
                         style={lit(waitKey(i), lineColour(i))}
                         onMouseEnter={() => setPointed(waitKey(i))}
                         onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
@@ -1003,7 +1007,7 @@ export default function DeliveryClient({
                     <tr
                       key={id}
                       data-mark={id}
-                      className="divide-x divide-border transition-colors"
+                      className="scroll-my-24 divide-x divide-border transition-colors"
                       style={lit(id, colourOf(id))}
                       onMouseEnter={() => setPointed(id)}
                       onMouseLeave={() => setPointed((p) => (p === id ? null : p))}
