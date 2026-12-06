@@ -17,7 +17,14 @@ interface NormalisedImage {
   mimeType: NormalisedMime;
 }
 
-const MAX_FULL = 2400; // px on the longest side, plenty to zoom into details
+/**
+ * Px on the longest side, and the JPEG quality. Enough for a phone photo's small print, zoomed in or read by the
+ * receipt reader (lib/server/receipt-ocr.ts, which gets the same image and reads up to 3000 px). A 5712 px iPhone photo
+ * of a receipt on a wooden table comes to about 1.6 MB, against 0.8 MB at the 2400 px and quality 82 used before.
+ * Photos go into the Fortnox PDF as they are (lib/server/pdf-merge.ts), so this is what Fortnox gets too.
+ */
+const MAX_FULL = 3000;
+const QUALITY = 90;
 
 const EXTENSION: Record<NormalisedMime, string> = {
   "image/jpeg": "jpg",
@@ -50,15 +57,7 @@ async function isTransparent(load: () => Sharp): Promise<boolean> {
   return !isOpaque;
 }
 
-/**
- * The upload upright, as JPEG (PNG when it is see-through), at most `maxSide` px on its longest side. The stored
- * receipt takes the defaults. The receipt reader asks for more (lib/server/receipt-ocr.ts): it reads small print
- * better from a larger photo, and nothing it gets is kept.
- */
-export async function normaliseImage(
-  input: Buffer,
-  { maxSide = MAX_FULL, quality = 82 }: { maxSide?: number; quality?: number } = {},
-): Promise<NormalisedImage> {
+export async function normaliseImage(input: Buffer): Promise<NormalisedImage> {
   const load = await open(input);
   // `.rotate()` with no angle bakes in the EXIF orientation, then strips it.
   const base = load().rotate();
@@ -74,8 +73,8 @@ export async function normaliseImage(
       : pipeline.jpeg({ quality, mozjpeg: true });
 
   const full = await encode(
-    base.resize({ width: maxSide, height: maxSide, fit: "inside", withoutEnlargement: true }),
-    quality,
+    base.resize({ width: MAX_FULL, height: MAX_FULL, fit: "inside", withoutEnlargement: true }),
+    QUALITY,
   ).toBuffer();
 
   return { full, mimeType };

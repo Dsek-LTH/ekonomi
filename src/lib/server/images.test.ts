@@ -65,14 +65,14 @@ describe("normaliseImage", () => {
     expect(px[1]).toBeLessThan(80);
   });
 
-  it("caps the longest side at what is asked", async () => {
+  it("caps the longest side at 3000 px", async () => {
     const big = await sharp({
-      create: { width: 400, height: 200, channels: 3, background: { r: 255, g: 255, b: 255 } },
+      create: { width: 6000, height: 300, channels: 3, background: { r: 255, g: 255, b: 255 } },
     })
       .jpeg()
       .toBuffer();
-    const meta = await sharp((await normaliseImage(big, { maxSide: 100 })).full).metadata();
-    expect([meta.width, meta.height]).toEqual([100, 50]);
+    const meta = await sharp((await normaliseImage(big)).full).metadata();
+    expect([meta.width, meta.height]).toEqual([3000, 150]);
   });
 
   it("names the file after what was actually stored", () => {

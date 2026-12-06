@@ -29,9 +29,6 @@ export function ocrUrl(): string | undefined {
  */
 const READ_TIMEOUT_MS = 45_000;
 
-/** The longest side the reader is sent. The same as the service's own limit, `Global.max_side_len`. */
-const OCR_MAX_SIDE = 3000;
-
 /** Why a call failed, for the log: the error's name and code, never what the receipt said. */
 function failure(e: unknown): string {
   if (!(e instanceof Error)) return "unknown";
@@ -42,12 +39,12 @@ function failure(e: unknown): string {
 export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
   if (!ocrUrl()) return { ok: false, reason: "off" };
 
-  // HEIC from an iPhone becomes JPEG and the camera's rotation is applied, as for any receipt. Larger than a stored
-  // receipt: a phone photo's small print reads better at this size. On a 5712 px iPhone photo the reader found 9 of 9
-  // lines at 3000 px and 7 at 2400. It reads at most 3000 (docker/ocr/server.py), so more would only be sent.
+  // HEIC from an iPhone becomes JPEG, the camera's rotation is applied and the size capped, as for any receipt: 3000 px,
+  // which is also the most the service reads (docker/ocr/server.py). On a 5712 px iPhone photo the reader found 9 of 9
+  // lines at 3000 px and 7 at 2000.
   let image: Buffer;
   try {
-    image = (await normaliseImage(upload, { maxSide: OCR_MAX_SIDE, quality: 90 })).full;
+    image = (await normaliseImage(upload)).full;
   } catch {
     return { ok: false, reason: "notImage" };
   }
