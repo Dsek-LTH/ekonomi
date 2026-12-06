@@ -188,6 +188,53 @@ describe("parseReceipt", () => {
     expect(r.missed).toEqual([]);
   });
 
+  it("puts sums drifted a line up on a curled photo back, and pant lines on the product above", () => {
+    const r = parseReceipt(
+      [
+        "Datum: 2026-12-03",
+        "Jinyu Junmai Ginjo 300ml 560,00",
+        "244404 5* 112,00",
+        "Lustgård Cider Torr 37,20",
+        "184934 2*18,60 4,00",
+        "+ Pant 2.0",
+        "Beefeater London Dry Gin 40% 700 ml",
+        "260,00",
+        "3901",
+        "M Drink in the Snow non a alc brk 330",
+        "65,70",
+        "169735 3 *21.90 6,00",
+        "+ Pant 2.0 3*2,00",
+        "Tapdance Watermel Nn Alc brk 330ml",
+        "1192935 2* 14,90 29,80",
+        "+ Pant 2.0 2*2.00 4,0",
+        "Total 966,70 kr",
+      ].join("\n"),
+    );
+    expect(r.lines.map((l) => [l.name, l.qty, l.sumOre, l.depositOre, l.consistent])).toEqual([
+      ["Jinyu Junmai Ginjo 300ml", 5, 56000, 0, true],
+      ["Lustgård Cider Torr", 2, 3720, 200, true],
+      ["Beefeater London Dry Gin 40% 700 ml", 1, 26000, 0, true],
+      ["M Drink in the Snow non a alc brk 330", 3, 6570, 200, true],
+      ["Tapdance Watermel Nn Alc brk 330ml", 2, 2980, 200, true],
+    ]);
+    expect(r.lines[3]!.rows).toEqual([9, 10, 11, 12]);
+    expect(r.balanced).toBe(true);
+    expect(r.missed).toEqual([]);
+  });
+
+  it("moves no sum that its quantity times price does not come to", () => {
+    const r = parseReceipt(
+      [
+        "Datum: 2026-12-03",
+        "Lustgård Cider Torr 99,00",
+        "184934 2*18,60 4,00",
+        "Total 4,00 kr",
+      ].join("\n"),
+    );
+    expect(r.lines[0]!.sumOre).toBe(400);
+    expect(r.lines[0]!.consistent).toBe(false);
+  });
+
   it("reads a total printed with a capital Kr", () => {
     const r = parseReceipt(
       [

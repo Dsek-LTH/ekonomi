@@ -1039,6 +1039,11 @@ up are flagged, and the rest is typed by hand.
   top and bottom edges), and the route gives each receipt line its rows' outlines (`ReceiptMark.rows`). The viewer
   draws each mark as a rectangle turned and sheared as the text lies on the page: one slant for the whole page, the
   median over its lines, so the frames are parallel and neighbours are kept apart along it. A PDF's frames are level.
+- **Curled photos** (2026-12-06): a receipt that curls can carry its amounts a line up from the names, so a line's
+  sum sits on its name line (or alone under it) and its pant's sum on the article line. Such a sum is moved down only
+  where the line's quantity times price comes to exactly it, and what is left on the article line goes to the pant.
+  A line starting "+ Pant" is always the pant of the product above (Systembolaget prints it after the product), never
+  the name of the next one, however little of it was read.
 - **Kept across a reload** (2026-12-06): the receipt read onto a sheet comes back after a reload, as the draft does.
   The file is kept in IndexedDB (`lib/ui/kept-file.ts`) under the draft's key, and what was read and chosen in
   localStorage under `<draft key>:receipt`. Both go at Spara, Rensa or when another receipt is read, and the file

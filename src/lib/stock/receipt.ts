@@ -124,6 +124,25 @@ const PACKAGING = /^(?:[^\d].*)?\(\d+\s*ml\)$/i;
 const TILL_NOISE = /^(Retur|\(Vanlig retur\)|Nr:\s*\S+)$/i;
 
 /**
+ * Any pant line, "+ Pant 2.0", "+ Pant 2.0 3*2,00" or "+ Pant 2.0 2*2.00 4,0", however much of it was read. Systembolaget
+ * prints the pant under the product it is on, so it is never a name, even with its amounts lost or misread.
+ */
+const PANT_ANY = new RegExp(
+  String.raw`^\+?\s*Pant\b\s*(\d+[.,]\d)?(?:\s+\d{1,5}${TIMES}(${AMOUNT}))?`,
+);
+/** An article line with no sum: "244404 5* 112,00". */
+const TILL_NO_SUM = new RegExp(
+  String.raw`^${STRAY_START}(\d{5,8})\s+(\d{1,5})${TIMES}(${AMOUNT})${STRAY_END}$`,
+);
+/** An article number alone, cut short by the paper's edge: "3901". The one of it, its sum on a line above. */
+const TILL_ID_ALONE = /^\d{4,8}$/;
+/**
+ * A name line with an amount at its end, "Jinyu Junmai Ginjo 300ml 560,00", or only the end of a name, "330 28,80": a sum
+ * drifted up from the line under it. Not two amounts.
+ */
+const TRAILING_AMOUNT = new RegExp(String.raw`^(?!${AMOUNT}\s)(\S.*?)\s+(${AMOUNT})$`);
+
+/**
  * The receipt in a PDF's or a photo's text. Lines are as the text has them; runs of spaces between columns are fine.
  */
 export function parseReceipt(text: string): Receipt {
@@ -167,8 +186,27 @@ export function parseReceipt(text: string): Receipt {
       rows: from,
     });
   };
-  /** A till line's numbers, with the name above them when there was one. */
-  const tillRows = (at: number) => (pendingAt === undefined ? [at] : [pendingAt, at]);
+  /** A till line's numbers, with the name above them when there was one, and a sum taken from a line above. */
+  const tillRows = (at: number, from?: number) =>
+    [...new Set([pendingAt, from, at])]
+      .filter((r): r is number => r !== undefined)
+      .sort((a, b) => a - b);
+
+  // A photographed receipt that curls can carry its right column a line up from the names: the sum sits on the name
+  // line (or a line of its own) above the article line, and the pant's sum on the article line. Nothing is guessed:
+  // an amount is moved only where the line's own quantity times price comes to exactly it.
+  /** An amount left over above, on a name line or a line of its own, that may be the next article line's sum. */
+  let loose: { ore: number; at: number } | undefined;
+  /** An article line's own last amount, when its sum was found above instead: the pant's sum, for the line under it. */
+  let carried: number | undefined;
+  /** Takes `loose` as the sum when it is quantity times price. */
+  const sumAbove = (qty: number, price: number) =>
+    loose && loose.ore === qty * price ? loose : undefined;
+  const clearPending = () => {
+    pendingName = "";
+    pendingAt = undefined;
+    loose = undefined;
+  };
 
   // The line of text just before, to tell a packaging line straight under a product's.
   let prevAt = -1;
@@ -216,21 +254,63 @@ export function parseReceipt(text: string): Receipt {
     if (m && lines.length > 0) {
       lines[lines.length - 1]!.depositOre = oreOf(m[2]!);
       lines[lines.length - 1]!.rows.push(at);
+      carried = undefined;
+      continue;
+    }
+    m = PANT_ANY.exec(row);
+    if (m && lines.length > 0) {
+      // The pant per unit: from its "qty * price", else the unit after "Pant", else the sum carried from the line above.
+      const last = lines[lines.length - 1]!;
+      const unit = m[1] ? Math.round(Number(m[1].replace(",", ".")) * 100) : undefined;
+      const each =
+        (m[2] ? oreOf(m[2]) : undefined) ??
+        unit ??
+        (carried !== undefined && last.qty > 0 ? Math.round(carried / last.qty) : undefined);
+      if (each !== undefined) last.depositOre = each;
+      last.rows.push(at);
+      carried = undefined;
       continue;
     }
     m = TILL_LINE.exec(row);
     if (m) {
-      push(pendingName, Number(m[2]), oreOf(m[3]!), oreOf(m[4]!), tillRows(at), m[1]);
-      pendingName = "";
-      pendingAt = undefined;
+      const qty = Number(m[2]);
+      const price = oreOf(m[3]!);
+      let sum = oreOf(m[4]!);
+      const above = qty * price === Math.abs(sum) ? undefined : sumAbove(qty, price);
+      carried = undefined;
+      if (above) {
+        carried = sum;
+        sum = above.ore;
+      }
+      push(pendingName, qty, price, sum, tillRows(at, above?.at), m[1]);
+      clearPending();
       continue;
+    }
+    m = TILL_NO_SUM.exec(row);
+    if (m) {
+      const qty = Number(m[2]);
+      const price = oreOf(m[3]!);
+      const above = sumAbove(qty, price);
+      if (above) {
+        push(pendingName, qty, price, above.ore, tillRows(at, above.at), m[1]);
+        carried = undefined;
+        clearPending();
+        continue;
+      }
     }
     m = TILL_ONE.exec(row);
     if (m) {
       const sum = oreOf(m[2]!);
       push(pendingName, 1, Math.abs(sum), sum, tillRows(at), m[1]);
-      pendingName = "";
-      pendingAt = undefined;
+      carried = undefined;
+      clearPending();
+      continue;
+    }
+    if (TILL_ID_ALONE.test(row) && pendingName && loose && totalOre === undefined) {
+      const sum = loose.ore;
+      push(pendingName, 1, Math.abs(sum), sum, tillRows(at, loose.at));
+      carried = undefined;
+      clearPending();
       continue;
     }
     // One of it whose article number was misread ("1)2 118,00"), under a name and above the total. Without the
@@ -239,8 +319,8 @@ export function parseReceipt(text: string): Receipt {
     if (m && pendingName && totalOre === undefined) {
       const sum = oreOf(m[1]!);
       push(pendingName, 1, Math.abs(sum), sum, tillRows(at));
-      pendingName = "";
-      pendingAt = undefined;
+      carried = undefined;
+      clearPending();
       continue;
     }
     const web = splitWebLine(row);
@@ -254,9 +334,16 @@ export function parseReceipt(text: string): Receipt {
       last.rows.push(at);
       continue;
     }
+    // An amount alone on its line is a sum drifted up, not a name: the name above stays waiting.
+    if (WHOLE_AMOUNT.test(row) && pendingName && totalOre === undefined) {
+      loose = { ore: oreOf(row), at };
+      continue;
+    }
     if (!TILL_NOISE.test(row)) {
-      pendingName = row;
+      const trailing = totalOre === undefined ? TRAILING_AMOUNT.exec(row) : null;
+      pendingName = trailing ? trailing[1]! : row;
       pendingAt = at;
+      loose = trailing ? { ore: oreOf(trailing[2]!), at } : undefined;
     }
   }
 
