@@ -639,6 +639,6 @@
     "saleOnReturn": "Det här är ett försäljningskvitto. Läs in det under Registrera leverans.",
     "emptyLead": "Läs kvittot så fylls raderna i",
     "emptyLeadReturn": "Läs returkvittot så fylls raderna i",
-    "emptyOr": "eller skriv en produkt nedan"
+    "emptyHint": "Dra hit kvittot eller välj en fil. Du kan också skriva in produkterna nedan."
   }
 }

@@ -24,8 +24,8 @@ import {
   IconAlert,
   IconCheck,
   IconInvoice,
-  IconReceipt,
   IconScan,
+  IconUpload,
   IconX,
 } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
@@ -187,6 +187,8 @@ export default function DeliveryClient({
   // Matched lines are added to the sheet at once (a sum, so a count typed by hand keeps it). Prices and learnt names
   // are only written to the products at Spara, so a receipt read and thrown away changes nothing.
   const [reading, setReading] = useState(false);
+  /** A file is being dragged over the empty sheet's drop zone. */
+  const [dropping, setDropping] = useState(false);
   const [receipt, setReceipt] = useState<HeldReceipt | null>(null);
 
   function forgetReceipt() {
@@ -270,6 +272,9 @@ export default function DeliveryClient({
   /** The receipt's lines on a row. */
   const linesOn = (id: string): number[] =>
     receipt ? receipt.chosen.flatMap((c, i) => (c === id ? [i] : [])) : [];
+
+  /** Nothing on the sheet yet, and no receipt read: the sheet shows how it fills. */
+  const empty = rows.length === 0 && !receipt;
 
   const waiting = receipt ? receipt.chosen.flatMap((c, i) => (c === "" ? [i] : [])) : [];
 
@@ -764,8 +769,48 @@ export default function DeliveryClient({
               </div>
             )}
 
+            {/* An empty sheet says how it fills: a drop zone for the receipt (the panel's own does the same on a wide
+                page, this one is the way in on a phone), then the add row under it. No column headings over nothing. */}
+            {empty && (
+              <div className="p-inset">
+                <div
+                  onDragOver={(e) => {
+                    if (!e.dataTransfer.types.includes("Files")) return;
+                    e.preventDefault();
+                    setDropping(true);
+                  }}
+                  onDragLeave={() => setDropping(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDropping(false);
+                    const file = e.dataTransfer.files[0];
+                    if (file) void readReceipt(file);
+                  }}
+                  className={cn(
+                    "flex flex-col items-center rounded-control border border-dashed border-border px-6 py-6 text-center transition-colors",
+                    dropping && "border-action-from/50 bg-accent-soft/40",
+                  )}
+                >
+                  <p className="text-sm font-medium">
+                    {returning ? t("receipt.emptyLeadReturn") : t("receipt.emptyLead")}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">{t("receipt.emptyHint")}</p>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    className="mt-3"
+                    loading={reading}
+                    onClick={pickReceipt}
+                  >
+                    <IconUpload className="size-4" />
+                    {t("receipt.read")}
+                  </Button>
+                </div>
+              </div>
+            )}
+
             <table className="w-full table-fixed border-collapse text-sm">
-              <thead>
+              <thead className={cn(empty && "hidden")}>
                 <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
                   <th className={cn(headerCell, "w-[44%] text-left")}>
                     {t("delivery.col.product")}
@@ -836,35 +881,9 @@ export default function DeliveryClient({
                 })}
               </tbody>
 
-              {/* An empty sheet says how it fills: from the receipt, or typed below. Gone once there is a row or a
-                  receipt, which the panel then holds. */}
-              {rows.length === 0 && !receipt && (
-                <tbody>
-                  <tr>
-                    <td colSpan={4} className="px-inset py-8 text-center">
-                      <span className="mx-auto flex size-10 items-center justify-center rounded-control bg-accent-soft text-accent">
-                        <IconReceipt className="size-5" />
-                      </span>
-                      <p className="mt-3 text-sm font-medium">
-                        {returning ? t("receipt.emptyLeadReturn") : t("receipt.emptyLead")}
-                      </p>
-                      <Button
-                        variant="secondary"
-                        className="mt-3"
-                        loading={reading}
-                        onClick={pickReceipt}
-                      >
-                        {t("receipt.read")}
-                      </Button>
-                      <p className="mt-2 text-xs text-muted">{t("receipt.emptyOr")}</p>
-                    </td>
-                  </tr>
-                </tbody>
-              )}
-
               {/* The only way onto an empty sheet, so never hidden. */}
-              <tbody className="border-t border-border">
-                <tr className="divide-x divide-border">
+              <tbody className={cn(!empty && "border-t border-border")}>
+                <tr className={cn("divide-x divide-border", empty && "border-t border-border")}>
                   <td colSpan={4} className="p-0 align-middle">
                     {/* Scanning a code already on the sheet jumps to its row instead of adding a second one. */}
                     <div className="flex items-center gap-1 pr-1">

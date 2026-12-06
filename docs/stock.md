@@ -1012,7 +1012,7 @@ up are flagged, and the rest is typed by hand.
 - The page is laid out in the order the work is done (2026-12-06): the rows first, then a closing card with
   Inköpt till, the date, the utlägg cards and the receipt check, then Spara. Where there is room the closing card is
   beside the rows (sticky) with the total and Spara at its foot. Otherwise it is under them, and the total and Spara
-  ride a bar stuck to the bottom. An empty sheet says how it fills, with its own Läs kvitto.
+  ride a bar stuck to the bottom. An empty sheet has no column headings, only a drop zone for the receipt (its own Läs kvitto) above the add row.
 - The closing card compares the receipt's total with the sheet's and says by how much they differ.
 - **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): choice cards as in the utlägg
   wizard (`components/ui/option-card.ts`), Eget utlägg, Sektionskort (left out for somebody who holds none) or Inget

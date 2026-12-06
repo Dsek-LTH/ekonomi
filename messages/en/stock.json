@@ -639,6 +639,6 @@
     "saleOnReturn": "This is a sales receipt. Read it under Record a delivery.",
     "emptyLead": "Read the receipt and the rows fill in",
     "emptyLeadReturn": "Read the return receipt and the rows fill in",
-    "emptyOr": "or type a product below"
+    "emptyHint": "Drop the receipt here or choose a file. You can also type the products below."
   }
 }
