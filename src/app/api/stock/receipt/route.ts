@@ -18,6 +18,8 @@ export interface ReadReceipt extends Receipt {
   matches: Match[];
   /** Where each line is printed on the receipt, in the same order, to mark it there. Null where it is not known. */
   boxes: (PdfBox | null)[];
+  /** Where the lines among the products that were not read as one are (Receipt.missed), those it is known for. */
+  missedBoxes: PdfBox[];
   source: ReceiptSource;
 }
 
@@ -99,6 +101,7 @@ export async function POST(req: Request) {
     source,
     matches: receipt.lines.map((l) => matchLine(l, matchable)),
     boxes: receipt.lines.map((l) => boxOf(l.rows, at)),
+    missedBoxes: receipt.missed.flatMap((r) => (at[r] ? [at[r]] : [])),
   };
   return NextResponse.json(body);
 }

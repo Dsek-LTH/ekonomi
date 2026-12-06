@@ -130,6 +130,17 @@ describe("parseReceipt", () => {
     ]);
   });
 
+  it("points out amounts among the products that were not read as one", () => {
+    expect(parseReceipt(TILL).missed).toEqual([]);
+    expect(parseReceipt(WEB).missed).toEqual([]);
+    // A till line whose article number was misread: its numbers are not a product line, so they are pointed out.
+    const garbled = parseReceipt(
+      TILL.replace("173102 24 * 23,90 573,60", "17E1O2 24 * 23,90 573,60"),
+    );
+    expect(garbled.lines).toHaveLength(1);
+    expect(garbled.missed).toEqual([10]);
+  });
+
   it("tells a quantity from a price when a space could group thousands", () => {
     const r = parseReceipt("Fireball Cinnamon & Whisky 33% 500     10     199,00     1 990,00");
     expect(r.lines[0]).toMatchObject({

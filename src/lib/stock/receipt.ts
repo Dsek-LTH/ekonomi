@@ -46,6 +46,11 @@ export interface Receipt {
   totalOre?: number;
   /** Lines with their pant add up to the printed total. */
   balanced: boolean;
+  /**
+   * Lines of the text among the products (after the header, before the total) that have an amount but were not read
+   * as a product or its pant: a product line the reader could not make out, for a person to add by hand.
+   */
+  missed: number[];
 }
 
 /** An amount as Systembolaget prints it, "1 036,00" or "-2 163,00". OCR may put a space around the comma. */
@@ -153,9 +158,13 @@ export function parseReceipt(text: string): Receipt {
 
   // The line of text just before, to tell a packaging line straight under a product's.
   let prevAt = -1;
+  // Where the products start (after the web header or the till's date line) and end (the total).
+  let startAt = -1;
+  let totalAt = Infinity;
   for (const { row, at } of rows) {
     const after = prevAt;
     prevAt = at;
+    if (/^Vara\b.*\bAntal\b/i.test(row) || /Datum:\s*\d{4}-/.test(row)) startAt = at;
     if (/^Återbetalningskvitto$/i.test(row)) refund = true;
 
     const delivered = /^Leveransdatum\s+(\d{4}-\d{2}-\d{2})/.exec(row);
@@ -169,6 +178,7 @@ export function parseReceipt(text: string): Receipt {
     const total = new RegExp(String.raw`^(?:Totalsumma|Total)\s+(${AMOUNT})(?:\s*kr)?$`).exec(row);
     if (total) {
       totalOre = oreOf(total[1]!);
+      totalAt = Math.min(totalAt, at);
       continue;
     }
 
@@ -217,13 +227,32 @@ export function parseReceipt(text: string): Receipt {
     }
   }
 
-  return finish(lines, { date, orderNumber, totalOre, refund });
+  const used = new Set(lines.flatMap((l) => l.rows));
+  const anyAmount = new RegExp(AMOUNT);
+  const missed = rows
+    .filter(
+      ({ row, at }) =>
+        at > startAt &&
+        at < totalAt &&
+        !used.has(at) &&
+        anyAmount.test(row) &&
+        !/^(Antal varor|Moms|Totalt|Netto|Brutto|Avgift)\b/i.test(row),
+    )
+    .map((r) => r.at);
+
+  return finish(lines, { date, orderNumber, totalOre, refund, missed });
 }
 
 /** The kind and the balance, from the lines and the printed total. */
 function finish(
   lines: ReceiptLine[],
-  meta: { date?: string; orderNumber?: string; totalOre?: number; refund?: boolean },
+  meta: {
+    date?: string;
+    orderNumber?: string;
+    totalOre?: number;
+    refund?: boolean;
+    missed?: number[];
+  },
 ): Receipt {
   const back = lines.some((l) => l.sumOre < 0);
   const kind = lines.length === 0 || meta.refund ? "none" : back ? "return" : "sale";
@@ -236,6 +265,7 @@ function finish(
     lines: kind === "none" ? [] : lines,
     totalOre,
     balanced: totalOre !== undefined && lines.length > 0 && added === Math.abs(totalOre),
+    missed: kind === "none" ? [] : (meta.missed ?? []),
   };
 }
 

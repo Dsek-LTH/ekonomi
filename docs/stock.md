@@ -1021,7 +1021,9 @@ up are flagged, and the rest is typed by hand.
   service answers `boxes` beside its text, `ReceiptLine.rows` says which lines of the text a receipt line came from,
   and the route sends `ReadReceipt.boxes`. The viewer draws `ViewerDocument.marks` inside what it rotates, so they
   turn and zoom with the page (not on a PDF page turned by its own rotation). An OCR service from before this sends
-  no boxes, and the sheet works without them.
+  no boxes, and the sheet works without them. Lines among the products (after the header, before the total) that have
+  an amount but were read as no product or pant (`Receipt.missed`) are boxed dashed grey, and the closing card says
+  how many, so what the reader missed can be added by hand.
 - **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): choice cards as in the utlägg
   wizard (`components/ui/option-card.ts`), Eget utlägg, Sektionskort (left out for somebody who holds none) or Inget
   utlägg. Spara then opens a draft utlägg of the person saving: titled

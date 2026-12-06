@@ -752,6 +752,17 @@ export default function DeliveryClient({
         ];
       })
     : [];
+  // Lines among the products with an amount that the reader could not make out as one: boxed grey, so what is
+  // missing from the sheet can be found and added by hand.
+  const missed = receipt?.read.missedBoxes ?? [];
+  marks.push(
+    ...missed.map((box, i) => ({
+      key: `missed:${i}`,
+      ...box,
+      color: "var(--color-muted)",
+      dashed: true,
+    })),
+  );
 
   const panelDocs = receipt
     ? [
@@ -1035,6 +1046,11 @@ export default function DeliveryClient({
               </div>
               {paySection}
               {receiptCheck}
+              {missed.length > 0 && (
+                <p className="text-sm text-muted">
+                  {t("receipt.missed", { count: missed.length })}
+                </p>
+              )}
             </div>
             <div className="hidden border-t border-border px-inset py-4 @4xl:block">{saveBar}</div>
           </Card>
