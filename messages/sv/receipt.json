@@ -24,7 +24,7 @@
   "dropzoneMany": "Dra hit ett eller flera kvitton, eller välj filer",
   "pickReceiptLeadMany": "Lägg till kvitton",
   "pickReceipts": "Välj kvitton",
-  "fileTypes": "PDF, JPG eller PNG",
+  "fileTypes": "PDF, JPG, PNG eller HEIC",
   "uploading": "Laddar upp kvitto…",
   "uploadingHint": "Sparar bilden i kvittoarkivet.",
   "expand": "Visa kvittot",

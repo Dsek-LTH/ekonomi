@@ -1031,6 +1031,12 @@ up are flagged, and the rest is typed by hand.
   took the lines that add up from 40 to 67, the lines missed from 50 to 15, and the receipts that balance from 6 to 9. Boxes
   wholly beside the receipt (marks OCR finds in what it lies on) are dropped first, so they do not join a line and
   stretch its box off the paper.
+- **Resolution and HEIC** (2026-12-06): the reader is sent the photo at up to 3000 px on its longest side (a stored
+  receipt is 2400), and the OCR service reads up to 3000 (RapidOCR's default is 2000). On a 5712 px iPhone photo
+  this found 9 of 9 lines where 2000 found 7, for about a second more. 6000 gained nothing and took four times as
+  long. A HEIC can be read on the sheet: the panel shows it as a JPEG made in the browser (`lib/ui/heic.ts`), while
+  the original is what is read and what the utlägg gets. The parser also takes a one-off pant ("+ Pant 2.0 2,00"), a
+  single item whose article number was misread, and "Datum" or "Total" with a letter lost or misread.
 - **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): choice cards as in the utlägg
   wizard (`components/ui/option-card.ts`), Eget utlägg, Sektionskort (left out for somebody who holds none) or Inget
   utlägg. Spara then opens a draft utlägg of the person saving: titled

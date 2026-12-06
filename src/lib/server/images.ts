@@ -50,7 +50,15 @@ async function isTransparent(load: () => Sharp): Promise<boolean> {
   return !isOpaque;
 }
 
-export async function normaliseImage(input: Buffer): Promise<NormalisedImage> {
+/**
+ * The upload upright, as JPEG (PNG when it is see-through), at most `maxSide` px on its longest side. The stored
+ * receipt takes the defaults. The receipt reader asks for more (lib/server/receipt-ocr.ts): it reads small print
+ * better from a larger photo, and nothing it gets is kept.
+ */
+export async function normaliseImage(
+  input: Buffer,
+  { maxSide = MAX_FULL, quality = 82 }: { maxSide?: number; quality?: number } = {},
+): Promise<NormalisedImage> {
   const load = await open(input);
   // `.rotate()` with no angle bakes in the EXIF orientation, then strips it.
   const base = load().rotate();
@@ -66,8 +74,8 @@ export async function normaliseImage(input: Buffer): Promise<NormalisedImage> {
       : pipeline.jpeg({ quality, mozjpeg: true });
 
   const full = await encode(
-    base.resize({ width: MAX_FULL, height: MAX_FULL, fit: "inside", withoutEnlargement: true }),
-    82,
+    base.resize({ width: maxSide, height: maxSide, fit: "inside", withoutEnlargement: true }),
+    quality,
   ).toBuffer();
 
   return { full, mimeType };

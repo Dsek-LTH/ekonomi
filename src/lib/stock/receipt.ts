@@ -109,6 +109,10 @@ const TILL_LINE = new RegExp(
 );
 /** One of it: no "qty *", the article number and the sum. */
 const TILL_ONE = new RegExp(String.raw`^${STRAY_START}(\d{5,8})\s+(${AMOUNT})${STRAY_END}$`);
+/** "+ Pant 2.0   2,00": the pant on one of it, no "qty *". */
+const TILL_PANT_ONE = new RegExp(String.raw`^\+?\s*Pant\s*[\d.,]*\s+(${AMOUNT})$`);
+/** TILL_ONE with its number misread: a short token with a digit in it, then the sum. */
+const TILL_ONE_GARBLED = new RegExp(String.raw`^(?=\S*\d)\S{1,8}\s+(${AMOUNT})$`);
 const TILL_PANT = new RegExp(
   String.raw`Pant\s*[\d.,]*\s+(\d{1,5})${TIMES}(${AMOUNT})\s+(${AMOUNT})$`,
 );
@@ -174,18 +178,19 @@ export function parseReceipt(text: string): Receipt {
   for (const { row, at } of rows) {
     const after = prevAt;
     prevAt = at;
-    if (/^Vara\b.*\bAntal\b/i.test(row) || /Datum:\s*\d{4}-/.test(row)) startAt = at;
+    if (/^Vara\b.*\bAntal\b/i.test(row) || /[DCO0]atum:\s*\d{4}-/.test(row)) startAt = at;
     if (/^Återbetalningskvitto$/i.test(row)) refund = true;
 
     const delivered = /^Leveransdatum\s+(\d{4}-\d{2}-\d{2})/.exec(row);
     if (delivered) date = delivered[1];
-    const tillDate = /Datum:\s*(\d{4}-\d{2}-\d{2})/.exec(row);
+    const tillDate = /[DCO0]atum:\s*(\d{4}-\d{2}-\d{2})/.exec(row);
     if (tillDate && !date) date = tillDate[1];
     const order = /^Beställningsnummer\s+(\S+)/.exec(row);
     if (order) orderNumber = order[1];
 
     // The web total, "Totalsumma 27 648,80", or a till's "Total 3 250,00 kr". Not "Totalt" in the VAT table.
-    const total = new RegExp(String.raw`^(?:Totalsumma|Total)\s+(${AMOUNT})(?:\s*kr)?$`).exec(row);
+    // The T can be lost at the paper's edge on a photo: "otal 425,90 kr".
+    const total = new RegExp(String.raw`^(?:Totalsumma|T?otal)\s+(${AMOUNT})(?:\s*kr)?$`).exec(row);
     if (total) {
       totalOre = oreOf(total[1]!);
       totalAt = Math.min(totalAt, at);
@@ -197,6 +202,12 @@ export function parseReceipt(text: string): Receipt {
       const last = lines[lines.length - 1]!;
       last.depositOre = oreOf(m[1]!);
       last.rows.push(at);
+      continue;
+    }
+    m = TILL_PANT_ONE.exec(row);
+    if (m && lines.length > 0) {
+      lines[lines.length - 1]!.depositOre = oreOf(m[1]!);
+      lines[lines.length - 1]!.rows.push(at);
       continue;
     }
     m = TILL_PANT.exec(row);
@@ -216,6 +227,16 @@ export function parseReceipt(text: string): Receipt {
     if (m) {
       const sum = oreOf(m[2]!);
       push(pendingName, 1, Math.abs(sum), sum, tillRows(at), m[1]);
+      pendingName = "";
+      pendingAt = undefined;
+      continue;
+    }
+    // One of it whose article number was misread ("1)2 118,00"), under a name and above the total. Without the
+    // number it is matched by its name.
+    m = TILL_ONE_GARBLED.exec(row);
+    if (m && pendingName && totalOre === undefined) {
+      const sum = oreOf(m[1]!);
+      push(pendingName, 1, Math.abs(sum), sum, tillRows(at));
       pendingName = "";
       pendingAt = undefined;
       continue;

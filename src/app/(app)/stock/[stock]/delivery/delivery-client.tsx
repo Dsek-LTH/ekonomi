@@ -48,6 +48,7 @@ import type { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { formatOreKr } from "@/lib/ui/format";
 import { seriesColor } from "@/lib/ui/chart-colors";
+import { displayableFile } from "@/lib/ui/heic";
 import type { ViewerMark } from "@/components/receipt/receipt-viewer";
 import type { ReadReceipt } from "@/app/api/stock/receipt/route";
 
@@ -247,7 +248,10 @@ export default function DeliveryClient({
       }
       forgetReceipt();
       const chosen = read.matches.map((m) => (way ? (m.productId ?? "") : SKIP));
-      setReceipt({ read, url: URL.createObjectURL(file), file, chosen });
+      // Shown as a JPEG when it is an iPhone HEIC, which only Safari draws. The original is what is read and what the
+      // utlägg gets: the server makes its own JPEG from it, at full size.
+      const shown = await displayableFile(file);
+      setReceipt({ read, url: URL.createObjectURL(shown), file, chosen });
       if (!way) return;
       read.lines.forEach((line, i) => {
         if (chosen[i] && byId.has(chosen[i]!)) addCount(chosen[i]!, line.qty);

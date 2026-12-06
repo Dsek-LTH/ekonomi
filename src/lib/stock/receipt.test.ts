@@ -165,6 +165,29 @@ describe("parseReceipt", () => {
     expect(r.balanced).toBe(true);
   });
 
+  it("reads one of a thing with its pant, a misread number and a total cut at the edge", () => {
+    const r = parseReceipt(
+      [
+        "Catum: 2026-07-11 Tid: 14:17", // the D read as a C
+        "Fernet 37,5% 350 ml",
+        "1)2 118,00",
+        "All About Paloma 6,5% 250ml",
+        "1334735 28,00",
+        "+ Pant 2.0 2,00",
+        "Antal varor 2 st",
+        "otal 148,00 kr",
+      ].join("\n"),
+    );
+    expect(r.lines).toMatchObject([
+      { name: "Fernet 37,5% 350 ml", systembolagetId: undefined, qty: 1, priceOre: 11800 },
+      { systembolagetId: "1334735", qty: 1, priceOre: 2800, depositOre: 200, rows: [3, 4, 5] },
+    ]);
+    expect(r.date).toBe("2026-07-11");
+    expect(r.totalOre).toBe(14800);
+    expect(r.balanced).toBe(true);
+    expect(r.missed).toEqual([]);
+  });
+
   it("tells a quantity from a price when a space could group thousands", () => {
     const r = parseReceipt("Fireball Cinnamon & Whisky 33% 500     10     199,00     1 990,00");
     expect(r.lines[0]).toMatchObject({

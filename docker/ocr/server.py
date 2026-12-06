@@ -42,6 +42,10 @@ def load():
             "Global.log_level": "error",
             "Global.text_score": 0.0,
             "Global.use_cls": False,
+            # The longest side read, 2000 by default. A phone photo's small print reads better larger: on a 5712 px
+            # photo 3000 found 9 of 9 lines where 2000 found 7, for about a second more. Beyond it nothing was gained,
+            # and 6000 took four times as long. ekonomi sends at most this (lib/server/receipt-ocr.ts).
+            "Global.max_side_len": 3000,
             # PP-OCRv6 has one multilingual model per size, Swedish included: "en" picks it.
             "Det.lang_type": LangDet.EN,
             "Det.model_type": ModelType.SMALL,

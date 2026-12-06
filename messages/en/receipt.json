@@ -24,7 +24,7 @@
   "dropzoneMany": "Drag one or more receipts here, or pick files",
   "pickReceiptLeadMany": "Add receipts",
   "pickReceipts": "Pick receipts",
-  "fileTypes": "PDF, JPG or PNG",
+  "fileTypes": "PDF, JPG, PNG or HEIC",
   "uploading": "Uploading receipt…",
   "uploadingHint": "Saving the image to the receipt archive.",
   "expand": "Show the receipt",
