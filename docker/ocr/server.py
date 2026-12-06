@@ -114,6 +114,9 @@ SCHEMA = {
     "properties": {
         "lines": {
             "type": "array",
+            # A bound the model cannot write past, so one stuck repeating a line ends its list instead of running on
+            # until the token cap cuts its answer off mid-JSON. Fifteen products with their pant lines is 30.
+            "maxItems": 40,
             "items": {
                 "type": "object",
                 "properties": {

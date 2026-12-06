@@ -16,18 +16,19 @@ import {
 /** Where the lines came from: a PDF's text, the OCR's text, or the vision model. */
 export type ReceiptSource = "pdf" | "ocr" | "vision";
 
-export type PhotoRead =
-  | { ok: true; receipt: Receipt; source: Exclude<ReceiptSource, "pdf"> }
-  | { ok: false; reason: "off" | "notImage" | "down" };
+/** A photo's text read and parsed, with the normalised image kept for the vision model. */
+export type PhotoText =
+  { ok: true; image: Buffer; read: Receipt } | { ok: false; reason: "off" | "notImage" | "down" };
 
 export function ocrUrl(): string | undefined {
   return process.env.OCR_URL?.replace(/\/$/, "") || undefined;
 }
 
 /** The OCR takes a receipt a second or two on the cluster, the vision model about 45 s, and longer while it loads
- * or while another receipt is ahead in the queue. Together under the Route's timeout (dumbo-m, 8 minutes). */
+ * or while another receipt is ahead in the queue. A long receipt took 95 s. Past 150 s the OCR's reading is shown.
+ * Together under the Route's timeout (dumbo-m, 8 minutes). */
 const READ_TIMEOUT_MS = 180_000;
-const VISION_TIMEOUT_MS = 240_000;
+const VISION_TIMEOUT_MS = 150_000;
 
 async function post(path: string, image: Buffer, timeoutMs: number): Promise<Response> {
   return fetch(`${ocrUrl()}${path}`, {
@@ -45,7 +46,8 @@ function failure(e: unknown): string {
   return code ? `${e.name} (${code})` : e.name;
 }
 
-export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
+/** The OCR's reading of a photo. Fast (a second or two), and where every failure a person should hear of happens. */
+export async function readPhotoText(upload: Buffer): Promise<PhotoText> {
   if (!ocrUrl()) return { ok: false, reason: "off" };
 
   // HEIC from an iPhone becomes JPEG, the camera's rotation is applied and the size capped, as for any receipt.
@@ -56,7 +58,6 @@ export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
     return { ok: false, reason: "notImage" };
   }
 
-  let text: string;
   try {
     const res = await post("/read", image, READ_TIMEOUT_MS);
     if (res.status === 415) return { ok: false, reason: "notImage" };
@@ -64,27 +65,32 @@ export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
       console.warn(`[receipt-ocr] /read answered ${res.status}`);
       return { ok: false, reason: "down" };
     }
-    text = ((await res.json()) as { text: string }).text;
+    const { text } = (await res.json()) as { text: string };
+    return { ok: true, image, read: parseReceipt(text) };
   } catch (e) {
     console.warn(`[receipt-ocr] /read failed: ${failure(e)}`);
     return { ok: false, reason: "down" };
   }
-  const read = parseReceipt(text);
-  if (read.balanced) return { ok: true, receipt: read, source: "ocr" };
+}
 
-  // The vision model, for a receipt the text did not settle. Any failure here leaves the text's reading, which a
-  // person then checks line by line.
+/**
+ * The vision model's reading of a photo the OCR did not settle, taken only if it balances. Never fails: down, busy,
+ * too slow or unbalanced, the OCR's reading stands, for a person to check line by line. Slow (most of a minute).
+ */
+export async function visionOrRead(
+  image: Buffer,
+  read: Receipt,
+): Promise<{ receipt: Receipt; source: Exclude<ReceiptSource, "pdf"> }> {
   try {
     const res = await post("/vision", image, VISION_TIMEOUT_MS);
     if (res.ok) {
       const seen = receiptFromVision((await res.json()) as VisionAnswer, read.date);
-      if (seen.balanced) return { ok: true, receipt: seen, source: "vision" };
+      if (seen.balanced) return { receipt: seen, source: "vision" };
     } else {
       console.warn(`[receipt-ocr] /vision answered ${res.status}`);
     }
   } catch (e) {
-    // Down, busy or too slow: the text's reading stands.
     console.warn(`[receipt-ocr] /vision failed: ${failure(e)}`);
   }
-  return { ok: true, receipt: read, source: "ocr" };
+  return { receipt: read, source: "ocr" };
 }
