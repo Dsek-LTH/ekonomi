@@ -1,12 +1,15 @@
 """Receipt OCR for ekonomi, on our own servers: no receipt goes to an outside service (docs/stock.md, "Receipts").
 
-    POST /read     an image -> {"text": "..."}: PaddleOCR's text, one printed line per line, top to bottom
+    POST /read     an image -> {"text": "..."}: the OCR's text, one printed line per line, top to bottom
     POST /vision   an image -> {"lines": [{nr, name, qty, price, sum}], "total": n | null}: Qwen3-VL's reading
-    GET  /healthz  200 once PaddleOCR is loaded
+    GET  /healthz  200 once the OCR is loaded
 
 ekonomi asks /read first and parses the text itself. It asks /vision only for a receipt whose read lines do not add up
 to its printed total, and takes that answer only if its lines do: a vision model can invent a line that looks right
 (4 x 170 for 30 x 139 on a real receipt), and only the printed total shows it.
+
+The OCR is RapidOCR: PaddleOCR's PP-OCRv6 models run by ONNX Runtime, not PaddlePaddle. The small models read the same
+receipts as PaddleOCR's medium ones in 1.6 s instead of 29 on the cluster (docs/stock.md, section 12).
 
 The vision model runs in Ollama at OLLAMA_URL, in the same pod on the cluster, never the shared public one. /vision
 answers 503 until the model is pulled, or when VISION_MODEL is empty. Images are held in memory only: never written
@@ -14,110 +17,96 @@ to disk and never logged.
 """
 import base64
 import json
-import multiprocessing
 import os
 import threading
 import time
 import urllib.request
-from concurrent.futures import ProcessPoolExecutor
-from concurrent.futures.process import BrokenProcessPool
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-
-os.environ.setdefault("PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK", "True")
 
 PORT = int(os.environ.get("PORT", "8080"))
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 VISION_MODEL = os.environ.get("VISION_MODEL", "qwen3-vl:8b-instruct")
 # A pod sees every core of its node but may use only its limit, so the threads are set, not counted. Measured on the
-# cluster (docs/stock.md, section 12): PaddleOCR gains little past 8 threads, the vision model wants every physical
-# core and nothing from hyperthreads.
-PADDLE_THREADS = int(os.environ.get("PADDLE_THREADS", "8"))
+# cluster: the OCR scales with its threads, the vision model wants every physical core and nothing from hyperthreads.
+OCR_THREADS = int(os.environ.get("OCR_THREADS", "8"))
 VISION_THREADS = int(os.environ.get("VISION_THREADS", os.cpu_count() or 8))
-# The longest side PaddleOCR detects text on. Larger photos are scaled down for detection only, and lines are still
-# read at full size: 1280 read the same receipts as no limit, about a quarter faster.
-PADDLE_DET_LIMIT = int(os.environ.get("PADDLE_DET_LIMIT", "1280"))
 # The longest side of what the vision model is shown. Its tokens grow with the photo, so 1280 halves the time of a
 # full-size photo and read the same receipts. Less gains nothing: the model scales up to about the same.
 VISION_MAX_SIDE = int(os.environ.get("VISION_MAX_SIDE", "1280"))
 MAX_BYTES = 15 * 1024 * 1024
 
-# PaddleOCR runs in a process of its own: it holds Python's lock for a whole receipt, and in this process that left
-# the server unable to accept a connection, so the cluster's probes failed and the container was restarted mid-read.
-# One worker, so one receipt at a time: it already uses every thread it is given.
 ocr = None
-pool = None
-pool_lock = threading.Lock()
+# One receipt at a time per engine: each already uses every thread it is given. ONNX Runtime lets go of Python's lock
+# while it runs, so the server keeps answering meanwhile (PaddlePaddle did not, and the probes failed).
+ocr_lock = threading.Lock()
 vision_lock = threading.Lock()
 vision_ready = threading.Event()
 
 
 def load():
-    """In the worker: PaddleOCR and its models. oneDNN off, since on the cluster's CPUs it fails
-    ("ConvertPirAttribute2RuntimeAttribute not support")."""
+    """RapidOCR with the small PP-OCRv6 models, downloaded into its package the first time (at build, in the image).
+    Every result kept, however unsure (text_score 0): a line read wrong does not add up and is flagged in ekonomi, a
+    line dropped is just missing. No text line orientation: ekonomi has already turned the photo upright."""
     global ocr
-    from paddleocr import PaddleOCR
+    import onnxruntime
+    from rapidocr import LangDet, LangRec, ModelType, OCRVersion, RapidOCR
 
-    ocr = PaddleOCR(
-        lang="sv",
-        use_doc_orientation_classify=True,
-        use_doc_unwarping=False,
-        use_textline_orientation=False,
-        enable_mkldnn=False,
-        cpu_threads=PADDLE_THREADS,
-        text_det_limit_side_len=PADDLE_DET_LIMIT,
-        text_det_limit_type="max",
+    # ONNX Runtime reports usage events to Microsoft. Nothing from here goes out.
+    onnxruntime.disable_telemetry_events()
+    ocr = RapidOCR(
+        params={
+            "Global.log_level": "error",
+            "Global.text_score": 0.0,
+            "Global.use_cls": False,
+            # PP-OCRv6 has one multilingual model per size, Swedish included: "en" picks it.
+            "Det.lang_type": LangDet.EN,
+            "Det.model_type": ModelType.SMALL,
+            "Det.ocr_version": OCRVersion.PPOCRV6,
+            "Rec.lang_type": LangRec.EN,
+            "Rec.model_type": ModelType.SMALL,
+            "Rec.ocr_version": OCRVersion.PPOCRV6,
+            "EngineConfig.onnxruntime.intra_op_num_threads": OCR_THREADS,
+            "EngineConfig.onnxruntime.inter_op_num_threads": 1,
+        }
     )
 
 
-def to_lines(texts, boxes):
-    """Boxes [x1,y1,x2,y2] -> text lines: sorted by centre y, a new line when the gap passes half a box height."""
-    items = sorted(zip(texts, boxes), key=lambda tb: (tb[1][1] + tb[1][3]) / 2)
+def to_lines(texts, quads):
+    """Quads (four corners) -> text lines: by each quad's centre, its height from its left and right edges, so a box on
+    a skewed photo is not as tall as its slant and two printed lines are not merged. A new line when the gap passes
+    half a height."""
+    items = []
+    for t, q in zip(texts, quads):
+        (x0, y0), (x1, y1), (x2, y2), (x3, y3) = q
+        items.append((t, min(x0, x3), (y0 + y1 + y2 + y3) / 4, ((y3 - y0) + (y2 - y1)) / 2))
+    items.sort(key=lambda i: i[2])
     lines, cur, cy, h = [], [], None, None
-    for t, b in items:
-        c = (b[1] + b[3]) / 2
-        bh = b[3] - b[1]
+    for t, x, c, bh in items:
         if cur and abs(c - cy) > max(h, bh) * 0.5:
             lines.append(cur)
             cur = []
         if not cur:
             cy, h = c, bh
-        cur.append((b[0], t))
+        cur.append((x, t))
     if cur:
         lines.append(cur)
     return "\n".join(" ".join(t for _, t in sorted(line)) for line in lines)
 
 
-def predict(image_bytes):
-    """In the worker: an image's text, or None when it is not one."""
+def read(image_bytes):
+    """An image's text, or None when it is not one."""
     import cv2
     import numpy as np
 
     image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return None
-    res = ocr.predict(image)[0]
-    return to_lines(res["rec_texts"], [list(map(float, b)) for b in res["rec_boxes"]])
-
-
-def ready():
-    """In the worker: true once load() has run, so the server listens only when PaddleOCR can read."""
-    return ocr is not None
-
-
-def new_pool():
-    global pool
-    pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"), initializer=load)
-    pool.submit(ready).result()
-
-
-def read(image_bytes):
-    try:
-        return pool.submit(predict, image_bytes).result()
-    except BrokenProcessPool:
-        # The worker died (out of memory, a crash in PaddlePaddle). A new one for the next receipt.
-        with pool_lock:
-            new_pool()
-        raise
+    with ocr_lock:
+        res = ocr(image)
+    if res.boxes is None:
+        return ""
+    quads = [[tuple(map(float, pt)) for pt in box] for box in res.boxes]
+    return to_lines(list(res.txts), quads)
 
 
 SCHEMA = {
@@ -259,7 +248,7 @@ class Server(ThreadingHTTPServer):
 
 
 if __name__ == "__main__":
-    new_pool()
+    load()
     threading.Thread(target=pull_vision_model, daemon=True).start()
     print(f"listening on {PORT}", flush=True)
     Server(("0.0.0.0", PORT), Handler).serve_forever()

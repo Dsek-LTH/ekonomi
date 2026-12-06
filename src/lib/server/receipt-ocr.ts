@@ -1,7 +1,8 @@
 // A photographed receipt read by our own OCR service (docker/ocr, run beside ekonomi on the cluster at OCR_URL). No
-// receipt goes to an outside service. PaddleOCR reads the text, which is parsed here like a PDF's. Only a receipt
-// whose lines do not meet its printed total goes on to the vision model, and its answer is taken only if its lines
-// do: a vision model can invent a line that looks right, and the printed total is what shows it.
+// receipt goes to an outside service. The OCR (PaddleOCR's models on ONNX Runtime) reads the text, which is parsed
+// here like a PDF's. Only a receipt whose lines do not meet its printed total goes on to the vision model, and its
+// answer is taken only if its lines do: a vision model can invent a line that looks right, and the printed total is
+// what shows it.
 import "server-only";
 
 import { normaliseImage } from "@/lib/server/images";
@@ -12,7 +13,7 @@ import {
   type VisionAnswer,
 } from "@/lib/stock/receipt";
 
-/** Where the lines came from: a PDF's text, PaddleOCR's text, or the vision model. */
+/** Where the lines came from: a PDF's text, the OCR's text, or the vision model. */
 export type ReceiptSource = "pdf" | "ocr" | "vision";
 
 export type PhotoRead =
@@ -23,8 +24,8 @@ export function ocrUrl(): string | undefined {
   return process.env.OCR_URL?.replace(/\/$/, "") || undefined;
 }
 
-/** PaddleOCR takes a receipt about 24 s on the cluster, the vision model about 75 s, and longer while it loads or
- * while another receipt is ahead in the queue. Together under the Route's timeout (dumbo-m, 8 minutes). */
+/** The OCR takes a receipt a second or two on the cluster, the vision model about 45 s, and longer while it loads
+ * or while another receipt is ahead in the queue. Together under the Route's timeout (dumbo-m, 8 minutes). */
 const READ_TIMEOUT_MS = 180_000;
 const VISION_TIMEOUT_MS = 240_000;
 

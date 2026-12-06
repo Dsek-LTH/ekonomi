@@ -359,7 +359,7 @@ export default function DeliveryClient({
               <IconReceipt className="size-4" />
               {t("receipt.read")}
             </Button>
-            {/* A photo goes through OCR, and maybe the vision model after it: a minute or two on the cluster's CPUs. */}
+            {/* A photo goes through OCR in seconds, and through the vision model after it in about a minute. */}
             {reading === "photo" && (
               <p className="mt-2 text-xs text-muted">{t("receipt.readingPhoto")}</p>
             )}

@@ -970,3 +970,22 @@ Qwen3-VL 8B on two photos PaddleOCR cannot settle, then on all 15:
 - Set: PaddleOCR 8 threads with detection at 1280 px (an 8 CPU limit), the vision model 32 threads on the photo at
   1280 px (a 32 CPU limit). A receipt PaddleOCR settles takes about half a minute, one that goes on to the vision
   model about a minute and a half.
+
+### RapidOCR instead of PaddlePaddle (2026-12-06)
+
+Apple's Live Text reads a photo at once, which said ours (half a minute) was far from what the hardware allows.
+RapidOCR runs PaddleOCR's own PP-OCRv6 models on ONNX Runtime, without PaddlePaddle, and scales with its threads where
+PaddlePaddle did not. On the cluster, 8 threads, all 15 photos:
+
+| OCR                                    | Per receipt | Whole receipts |
+| -------------------------------------- | ----------- | -------------- |
+| PaddleOCR, PP-OCRv6 medium (until now) | 29 s        | 6              |
+| RapidOCR, PP-OCRv6 medium              | 22 s        | 6 (on the Mac) |
+| RapidOCR, PP-OCRv6 small               | 1.6 s       | 6, the same ones |
+
+- Through the built service (amd64, read-only, an arbitrary user): 7 of 15 whole, 56 of 58 lines adding up.
+- Its boxes are four corners, so lines are grouped by each box's centre and the height of its edges: the bounding
+  box of a slanted word is as tall as its slant, which merged two printed lines on a skewed photo.
+- Every result is kept (text score 0). A line read wrong does not add up and is flagged, a line dropped is missing.
+- ONNX Runtime's usage reporting to Microsoft is switched off.
+- The image is 205 MB instead of 2.7 GB.

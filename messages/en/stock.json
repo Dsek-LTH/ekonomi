@@ -588,7 +588,7 @@
   "receipt": {
     "read": "Read receipt",
     "failed": "Could not read the receipt",
-    "readingPhoto": "A photo takes a minute or two to read.",
+    "readingPhoto": "A photo takes a few seconds, or up to a minute when it is hard to read.",
     "saveFailed": "Could not save the product's price",
     "pricesUpdated": "{count, plural, one {Price updated on one product} other {Price updated on # products}}",
     "title": "Systembolaget receipt",
