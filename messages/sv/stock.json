@@ -240,8 +240,6 @@
     "failed": "Raden kunde inte bokföras.",
     "save": "Spara leverans",
     "saved": "{count, plural, =1 {1 rad bokfördes} other {# rader bokfördes}}",
-    "unsaved": "{count, plural, =1 {1 rad väntar på att sparas} other {# rader väntar på att sparas}}",
-    "nothingToSave": "Inget att spara ännu.",
     "discard": "Rensa",
     "discardTitle": "Rensa leveransen?",
     "discardMessage": "{count, plural, =1 {1 ifylld rad} other {# ifyllda rader}} tas bort. Inget är bokfört, så det går inte att få tillbaka.",
@@ -264,8 +262,9 @@
       "CARD": "Köpt med sektionens kort.",
       "NONE": "Betalt med faktura, eller så finns utlägget redan.",
       "return": "Pengarna går tillbaka till kortet. Utlägget matchas mot återbetalningen.",
-      "noCard": "Du har inget sektionskort."
-    }
+      "returnNoCard": "Returen sparas utan utlägg, eftersom du inte har något sektionskort."
+    },
+    "rowCount": "{count, plural, =1 {1 rad} other {# rader}}"
   },
   "supplierReturnSheet": {
     "open": "Registrera retur",
@@ -637,6 +636,9 @@
     "matchesSheet": "Leveransen stämmer med kvittots summa, {total}.",
     "differsFromSheet": "Kvittots summa är {total}. Leveransen skiljer sig med {diff}. Jämför raderna med kvittot.",
     "returnOnDelivery": "Det här är ett returkvitto. Läs in det under Registrera retur.",
-    "saleOnReturn": "Det här är ett försäljningskvitto. Läs in det under Registrera leverans."
+    "saleOnReturn": "Det här är ett försäljningskvitto. Läs in det under Registrera leverans.",
+    "emptyLead": "Läs kvittot så fylls raderna i",
+    "emptyLeadReturn": "Läs returkvittot så fylls raderna i",
+    "emptyOr": "eller skriv en produkt nedan"
   }
 }

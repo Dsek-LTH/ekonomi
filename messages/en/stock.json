@@ -240,8 +240,6 @@
     "failed": "That row could not be booked.",
     "save": "Save delivery",
     "saved": "{count, plural, =1 {1 row booked} other {# rows booked}}",
-    "unsaved": "{count, plural, =1 {1 row waiting to be saved} other {# rows waiting to be saved}}",
-    "nothingToSave": "Nothing to save yet.",
     "discard": "Clear",
     "discardTitle": "Clear the delivery?",
     "discardMessage": "{count, plural, =1 {1 filled-in row} other {# filled-in rows}} will be removed. Nothing has been booked, so there is no getting it back.",
@@ -264,8 +262,9 @@
       "CARD": "Bought with the section's card.",
       "NONE": "Paid by invoice, or the claim already exists.",
       "return": "The money goes back to the card. The claim is matched against the refund.",
-      "noCard": "You hold no section card."
-    }
+      "returnNoCard": "The return is saved without a claim, since you hold no section card."
+    },
+    "rowCount": "{count, plural, =1 {1 row} other {# rows}}"
   },
   "supplierReturnSheet": {
     "open": "Record a return",
@@ -637,6 +636,9 @@
     "matchesSheet": "The delivery matches the receipt total, {total}.",
     "differsFromSheet": "The receipt total is {total}. The delivery differs by {diff}. Compare the lines with the receipt.",
     "returnOnDelivery": "This is a return receipt. Read it under Record a return.",
-    "saleOnReturn": "This is a sales receipt. Read it under Record a delivery."
+    "saleOnReturn": "This is a sales receipt. Read it under Record a delivery.",
+    "emptyLead": "Read the receipt and the rows fill in",
+    "emptyLeadReturn": "Read the return receipt and the rows fill in",
+    "emptyOr": "or type a product below"
   }
 }

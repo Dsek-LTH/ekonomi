@@ -14,7 +14,6 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { CardFooterBar } from "@/components/action-bar";
 import { PageShell } from "@/components/page-shell";
 import { Button, PlainButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -590,34 +589,85 @@ export default function DeliveryClient({
     [products],
   );
 
-  // The buttons that book or discard, drawn in the summary card on a wide page and the sheet's footer otherwise (only one on screen).
+  // One status beside the total: why Spara waits, or how many rows it books.
   const saveStatus =
     waiting.length > 0
       ? t("receipt.unmatched", { count: waiting.length })
-      : pending_rows.length === 0
-        ? t("delivery.nothingToSave")
-        : t("delivery.unsaved", { count: pending_rows.length });
-  const saveButtons = (
-    <div className="flex items-center gap-2">
-      {pending_rows.length > 0 && (
-        <Button variant="secondary" onClick={discard} disabled={saving}>
-          {t("delivery.discard")}
+      : pending_rows.length > 0
+        ? t("delivery.rowCount", { count: pending_rows.length })
+        : null;
+  const saveLabel =
+    paidWith === "NONE"
+      ? returning
+        ? t("delivery.saveReturn")
+        : t("delivery.save")
+      : t("delivery.saveWithExpense");
+  /** The total, the status and the buttons: the closing card's foot on a wide page, a sticky bar under the sheet otherwise. */
+  const saveBar = (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div className="min-w-0">
+        <span className="flex items-baseline gap-2">
+          <span className="text-xs text-muted">{t("delivery.total")}</span>
+          <span className="text-lg font-semibold tabular-nums">
+            {formatOreKr(totalOre, { decimals: 2 })}
+          </span>
+        </span>
+        {saveStatus && <div className="text-xs text-muted">{saveStatus}</div>}
+      </div>
+      <div className="flex items-center gap-2">
+        {pending_rows.length > 0 && (
+          <Button variant="secondary" onClick={discard} disabled={saving}>
+            {t("delivery.discard")}
+          </Button>
+        )}
+        <Button
+          onClick={save}
+          disabled={pending_rows.length === 0 || waiting.length > 0}
+          loading={saving}
+        >
+          {saveLabel}
         </Button>
-      )}
-      <Button
-        onClick={save}
-        disabled={pending_rows.length === 0 || waiting.length > 0}
-        loading={saving}
-        className="flex-1"
-      >
-        {paidWith === "NONE"
-          ? returning
-            ? t("delivery.saveReturn")
-            : t("delivery.save")
-          : t("delivery.saveWithExpense")}
-      </Button>
+      </div>
     </div>
   );
+
+  // The cards that can be chosen. A card is not offered to somebody who holds none (as in the utlägg wizard). A
+  // return by such a person has only Inget utlägg left, said in a line rather than a card with nothing beside it.
+  const payCards = payChoices.filter(payable);
+  const paySection =
+    payCards.length > 1 ? (
+      // Cards as in the utlägg wizard (expenses/new): the same marks, so the utlägg it makes reads as the same thing.
+      <FieldGroup label={t("delivery.paidWith")}>
+        <div className="@container">
+          <div className="grid gap-2 @xl:auto-cols-fr @xl:grid-flow-col">
+            {payCards.map((p) => (
+              <PlainButton
+                key={p}
+                onClick={() => setDraft((d) => ({ ...d, paidWith: p }))}
+                className={optionCard(paidWith === p)}
+                aria-pressed={paidWith === p}
+              >
+                <span className="flex items-start gap-2">
+                  {p === "NONE" ? (
+                    <IconInvoice className="mt-0.5 size-4 shrink-0 text-muted" />
+                  ) : (
+                    <PaymentIcon type={p} className="mt-0.5 size-4 shrink-0" />
+                  )}
+                  <span className="min-w-0 text-sm font-medium">
+                    {p === "NONE" ? t("delivery.paidNone") : tPay(`${p}.label`)}
+                  </span>
+                </span>
+                <span className="mt-0.5 block text-xs text-muted">
+                  {t(`delivery.payHint.${returning && p === "CARD" ? "return" : p}`)}
+                </span>
+              </PlainButton>
+            ))}
+          </div>
+        </div>
+      </FieldGroup>
+    ) : returning && makesExpense && !holdsCard ? (
+      <Notice tone="info">{t("delivery.payHint.returnNoCard")}</Notice>
+    ) : null;
 
   // The receipt's total beside the sheet's: the check that every line made it, at the right price.
   const receiptCheck =
@@ -669,109 +719,13 @@ export default function DeliveryClient({
         }}
       />
 
-      {/* A container, not the viewport: the receipt panel takes its share of the width beside the page. Summary
-          beside the sheet where there is room (sticky); otherwise above it, with the total and Spara in the sheet's sticky footer. */}
+      {/* A container, not the viewport: the receipt panel takes its share of the width beside the page. In the order
+          the work is done: the rows, then what they were bought for and how they were paid, then Spara. Where there is
+          room the closing card is beside the rows (sticky). Otherwise it is under them, and the total and Spara ride a
+          bar stuck to the bottom while the rows scroll. */}
       <div className="@container">
         <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
-          <Card className="w-full shrink-0 @4xl:sticky @4xl:top-14 @4xl:order-2 @4xl:w-72">
-            {!receipt && (
-              <div className="border-b border-border px-inset py-4">
-                <Button
-                  variant="secondary"
-                  className="w-full"
-                  loading={reading}
-                  onClick={pickReceipt}
-                >
-                  <IconReceipt className="size-4" />
-                  {t("receipt.read")}
-                </Button>
-              </div>
-            )}
-            <div className="grid gap-3 px-inset py-4 @lg:grid-cols-2 @4xl:grid-cols-1">
-              <Field
-                label={returning ? t("delivery.returnForLabel") : t("delivery.forLabel")}
-                requirement="optional"
-              >
-                <Input
-                  size="sm"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  placeholder={t("delivery.forPlaceholder")}
-                />
-              </Field>
-              <Field label={t("field.date")} requirement="required">
-                <DateInput
-                  size="sm"
-                  value={occurredAt}
-                  onChange={(e) => setOccurredAt(e.target.value)}
-                />
-              </Field>
-              {/* Not drawn when there is nothing to choose (a return, by somebody with no card). */}
-              {/* Cards as in the utlägg wizard (expenses/new): the same marks, so the utlägg it makes reads as the same thing. */}
-              {payChoices.length > 0 && (
-                <FieldGroup
-                  label={t("delivery.paidWith")}
-                  className="@lg:col-span-2 @4xl:col-span-1"
-                >
-                  <div className="@container">
-                    <div className="grid gap-2 @xl:grid-cols-3">
-                      {payChoices.map((p) => {
-                        const locked = !payable(p);
-                        const content = (
-                          <>
-                            <span className="flex items-start gap-2">
-                              {p === "NONE" ? (
-                                <IconInvoice className="mt-0.5 size-4 shrink-0 text-muted" />
-                              ) : (
-                                <PaymentIcon type={p} className="mt-0.5 size-4 shrink-0" />
-                              )}
-                              <span className="min-w-0 text-sm font-medium">
-                                {p === "NONE" ? t("delivery.paidNone") : tPay(`${p}.label`)}
-                              </span>
-                            </span>
-                            <span className="mt-0.5 block text-xs text-muted">
-                              {locked
-                                ? t("delivery.payHint.noCard")
-                                : t(`delivery.payHint.${returning && p === "CARD" ? "return" : p}`)}
-                            </span>
-                          </>
-                        );
-                        return locked || payChoices.length === 1 ? (
-                          <div key={p} className={optionCard(paidWith === p, locked)}>
-                            {content}
-                          </div>
-                        ) : (
-                          <PlainButton
-                            key={p}
-                            onClick={() => setDraft((d) => ({ ...d, paidWith: p }))}
-                            className={optionCard(paidWith === p)}
-                            aria-pressed={paidWith === p}
-                          >
-                            {content}
-                          </PlainButton>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </FieldGroup>
-              )}
-            </div>
-            {receiptCheck && (
-              <div className="border-t border-border px-inset py-4">{receiptCheck}</div>
-            )}
-            <div className="hidden space-y-3 border-t border-border px-inset py-4 @4xl:block">
-              <div>
-                <div className="text-xs text-muted">{t("delivery.total")}</div>
-                <div className="mt-1 text-2xl font-semibold tabular-nums">
-                  {formatOreKr(totalOre, { decimals: 2 })}
-                </div>
-                <div className="mt-1 text-sm text-muted">{saveStatus}</div>
-              </div>
-              {saveButtons}
-            </div>
-          </Card>
-
-          <Card className="min-w-0 flex-1 @4xl:order-1">
+          <Card className="min-w-0 flex-1">
             {/* Receipt lines with no product yet, above the rows: each needs one, or to be skipped, before Spara. */}
             {waiting.length > 0 && (
               <div className="space-y-2 border-b border-border bg-warning-soft/30 px-inset py-3">
@@ -882,6 +836,32 @@ export default function DeliveryClient({
                 })}
               </tbody>
 
+              {/* An empty sheet says how it fills: from the receipt, or typed below. Gone once there is a row or a
+                  receipt, which the panel then holds. */}
+              {rows.length === 0 && !receipt && (
+                <tbody>
+                  <tr>
+                    <td colSpan={4} className="px-inset py-8 text-center">
+                      <span className="mx-auto flex size-10 items-center justify-center rounded-control bg-accent-soft text-accent">
+                        <IconReceipt className="size-5" />
+                      </span>
+                      <p className="mt-3 text-sm font-medium">
+                        {returning ? t("receipt.emptyLeadReturn") : t("receipt.emptyLead")}
+                      </p>
+                      <Button
+                        variant="secondary"
+                        className="mt-3"
+                        loading={reading}
+                        onClick={pickReceipt}
+                      >
+                        {t("receipt.read")}
+                      </Button>
+                      <p className="mt-2 text-xs text-muted">{t("receipt.emptyOr")}</p>
+                    </td>
+                  </tr>
+                </tbody>
+              )}
+
               {/* The only way onto an empty sheet, so never hidden. */}
               <tbody className="border-t border-border">
                 <tr className="divide-x divide-border">
@@ -914,21 +894,38 @@ export default function DeliveryClient({
                 </tr>
               </tbody>
             </table>
-
-            {/* Where the summary is above the sheet: the total and Spara stay with the rows, sticky. */}
-            <CardFooterBar className="@4xl:hidden">
-              <span className="text-sm text-muted">{saveStatus}</span>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                <span className="flex items-baseline gap-2">
-                  <span className="text-xs text-muted">{t("delivery.total")}</span>
-                  <span className="text-lg font-semibold tabular-nums">
-                    {formatOreKr(totalOre, { decimals: 2 })}
-                  </span>
-                </span>
-                {saveButtons}
-              </div>
-            </CardFooterBar>
           </Card>
+
+          <Card className="w-full shrink-0 @4xl:sticky @4xl:top-14 @4xl:w-80">
+            <div className="space-y-4 px-inset py-4">
+              <div className="grid gap-3 @lg:grid-cols-[1fr_auto] @4xl:grid-cols-1">
+                <Field
+                  label={returning ? t("delivery.returnForLabel") : t("delivery.forLabel")}
+                  requirement="optional"
+                >
+                  <Input
+                    size="sm"
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    placeholder={t("delivery.forPlaceholder")}
+                  />
+                </Field>
+                <Field label={t("field.date")} requirement="required">
+                  <DateInput
+                    size="sm"
+                    value={occurredAt}
+                    onChange={(e) => setOccurredAt(e.target.value)}
+                  />
+                </Field>
+              </div>
+              {paySection}
+              {receiptCheck}
+            </div>
+            <div className="hidden border-t border-border px-inset py-4 @4xl:block">{saveBar}</div>
+          </Card>
+
+          {/* Last in the column, so it stays stuck to the bottom while anything above it is on screen. */}
+          <Card className="sticky bottom-0 z-10 px-inset py-3 @4xl:hidden">{saveBar}</Card>
         </div>
       </div>
 

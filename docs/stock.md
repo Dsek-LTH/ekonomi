@@ -1009,9 +1009,13 @@ up are flagged, and the rest is typed by hand.
 - A row is priced at the receipt's price with pant where a line that adds up has one, the product's own price
   struck through beside it. Prices and learnt names are written to the products only at Spara, before the rows (a
   row captures its product's price), so a receipt read and thrown away changes nothing.
-- The side card compares the receipt's total with the sheet's and says by how much they differ.
+- The page is laid out in the order the work is done (2026-12-06): the rows first, then a closing card with
+  Inköpt till, the date, the utlägg cards and the receipt check, then Spara. Where there is room the closing card is
+  beside the rows (sticky) with the total and Spara at its foot. Otherwise it is under them, and the total and Spara
+  ride a bar stuck to the bottom. An empty sheet says how it fills, with its own Läs kvitto.
+- The closing card compares the receipt's total with the sheet's and says by how much they differ.
 - **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): choice cards as in the utlägg
-  wizard (`components/ui/option-card.ts`), Eget utlägg, Sektionskort (muted for somebody who holds none) or Inget
+  wizard (`components/ui/option-card.ts`), Eget utlägg, Sektionskort (left out for somebody who holds none) or Inget
   utlägg. Spara then opens a draft utlägg of the person saving: titled
   `Systembolaget - <Inköpt till>`, the receipt attached, the delivery day as its date and the receipt's total (else
   the sheet's) as its amount, and every delivery row pointing at it (`StockEntry.expenseId`). The person is taken to
@@ -1025,7 +1029,7 @@ up are flagged, and the rest is typed by hand.
   receipt on the return sheet, is not applied, and the message links to the right sheet. A return books
   `SUPPLIER_RETURN` rows, taken off the shelf at the product's purchase price (`supplierReturnOre`), so its receipt
   re-prices nothing, though names are still learnt. Its cards are Sektionskort and Inget utlägg (2026-12-06, the user's call): no Eget utlägg, since a
-  return is refunded to the card it was bought on. The card is muted for somebody who holds none. It makes a card
+  return is refunded to the card it was bought on. Without a card only Inget utlägg is left, said in a line. It makes a card
   utlägg titled
   `Systembolaget, retur`, with a negative amount (the receipt's total, else the sheet's), matched against the refund
   coming into the bank. The
