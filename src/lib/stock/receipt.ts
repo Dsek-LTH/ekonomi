@@ -189,8 +189,10 @@ export function parseReceipt(text: string): Receipt {
     if (order) orderNumber = order[1];
 
     // The web total, "Totalsumma 27 648,80", or a till's "Total 3 250,00 kr". Not "Totalt" in the VAT table.
-    // The T can be lost at the paper's edge on a photo: "otal 425,90 kr".
-    const total = new RegExp(String.raw`^(?:Totalsumma|T?otal)\s+(${AMOUNT})(?:\s*kr)?$`).exec(row);
+    // The T can be lost at the paper's edge on a photo ("otal 425,90 kr"), and some tills print "Kr".
+    const total = new RegExp(
+      String.raw`^(?:Totalsumma|T?otal)\s+(${AMOUNT})(?:\s*[kK][rR])?$`,
+    ).exec(row);
     if (total) {
       totalOre = oreOf(total[1]!);
       totalAt = Math.min(totalAt, at);

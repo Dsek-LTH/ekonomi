@@ -188,6 +188,24 @@ describe("parseReceipt", () => {
     expect(r.missed).toEqual([]);
   });
 
+  it("reads a total printed with a capital Kr", () => {
+    const r = parseReceipt(
+      [
+        "Datum: 2024-01-24 Tid: 11:24",
+        "Bonterra Chardonnay 750 ml",
+        "1663201 12 * 151,00 1 812,00",
+        "Antal varor 12 st",
+        "Total 1 812,00 Kr",
+        "Moms% Moms Netto Totalt",
+        "25,00 362,40 1449,60 1812,00",
+      ].join("\n"),
+    );
+    expect(r.totalOre).toBe(181200);
+    expect(r.balanced).toBe(true);
+    // The VAT table is under the total, so not among the products.
+    expect(r.missed).toEqual([]);
+  });
+
   it("tells a quantity from a price when a space could group thousands", () => {
     const r = parseReceipt("Fireball Cinnamon & Whisky 33% 500     10     199,00     1 990,00");
     expect(r.lines[0]).toMatchObject({
