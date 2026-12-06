@@ -727,14 +727,18 @@ export default function DeliveryClient({
     );
 
   // ── Which row is which line ──
-  // Each row with receipt lines gets a colour of its own, and its lines are boxed in that colour on the receipt, so
-  // the two can be read against each other. A line still waiting for a product is marked in the warning colour.
-  // Pointing at a row (or a waiting line) picks its boxes out. Lines skipped, and lines the reader could not place,
-  // are not boxed.
-  const coloured = rows.filter((id) => linesOn(id).length > 0);
+  // Each receipt line gets a colour by its place on the receipt, so two lines one after the other never share one. A
+  // sheet row takes the colour of its first line (a product on several lines is one colour), and a waiting line shows
+  // its own beside it. The lines are marked in their colour on the receipt, so the two can be read against each
+  // other. Pointing at a row (or a waiting line) picks its marks out. Lines skipped, and lines the reader could not
+  // place, are not marked.
+  const lineColour = (i: number): string => {
+    const id = receipt?.chosen[i];
+    return seriesColor(id && id !== SKIP ? receipt!.chosen.indexOf(id) : i);
+  };
   const colourOf = (id: string): string | null => {
-    const at = coloured.indexOf(id);
-    return at < 0 ? null : seriesColor(at);
+    const first = receipt ? receipt.chosen.indexOf(id) : -1;
+    return first < 0 ? null : seriesColor(first);
   };
   const [pointed, setPointed] = useState<string | null>(null);
   const waitKey = (i: number) => `line:${i}`;
@@ -743,13 +747,11 @@ export default function DeliveryClient({
         const box = receipt.read.boxes?.[i];
         const id = receipt.chosen[i]!;
         if (!box || id === SKIP) return [];
-        const colour = id === "" ? "var(--color-warning)" : colourOf(id);
-        if (!colour) return [];
         return [
           {
             key: String(i),
             ...box,
-            color: colour,
+            color: lineColour(i),
             strong: pointed !== null && pointed === (id === "" ? waitKey(i) : id),
           },
         ];
@@ -816,7 +818,9 @@ export default function DeliveryClient({
                     return (
                       <li
                         key={i}
-                        className="-ml-2 flex flex-wrap items-center gap-x-3 gap-y-1 border-l-2 border-dashed border-warning pl-2"
+                        className="-ml-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-2"
+                        // Its colour on the receipt, as a bar on its left edge like a sheet row's.
+                        style={{ boxShadow: `inset 3px 0 0 ${lineColour(i)}` }}
                         onMouseEnter={() => setPointed(waitKey(i))}
                         onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
                       >
