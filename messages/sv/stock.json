@@ -264,7 +264,7 @@
       "CARD": "Köpt med sektionens kort.",
       "NONE": "Betalt med faktura, eller så finns utlägget redan.",
       "return": "Pengarna går tillbaka till kortet. Utlägget matchas mot återbetalningen.",
-      "noCard": "Du har inget sektionskort, så det sparas utan utlägg."
+      "noCard": "Du har inget sektionskort."
     }
   },
   "supplierReturnSheet": {

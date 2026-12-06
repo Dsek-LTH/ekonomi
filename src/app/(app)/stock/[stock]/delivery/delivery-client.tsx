@@ -129,12 +129,12 @@ export default function DeliveryClient({
     },
   );
   const { rows, typed, occurredAt, note } = draft;
-  // The cards shown. A return is refunded to the card it was bought on, so the card is its only one. Shown muted to
-  // somebody without a card, who cannot make a card utlägg: their return is saved without one.
+  // The cards shown. A return is refunded to the card it was bought on, so it has no Eget utlägg. The card is shown
+  // muted to somebody without one, who cannot make a card utlägg.
   const payChoices: PaidWith[] = !makesExpense
     ? []
     : returning
-      ? ["CARD"]
+      ? ["CARD", "NONE"]
       : ["REIMBURSEMENT", "CARD", "NONE"];
   const payable = (p: PaidWith) => p !== "CARD" || holdsCard;
   // What was chosen, if it can be, else the first that can. NONE when nothing can.
@@ -732,7 +732,7 @@ export default function DeliveryClient({
                             <span className="mt-0.5 block text-xs text-muted">
                               {locked
                                 ? t("delivery.payHint.noCard")
-                                : t(`delivery.payHint.${returning ? "return" : p}`)}
+                                : t(`delivery.payHint.${returning && p === "CARD" ? "return" : p}`)}
                             </span>
                           </>
                         );

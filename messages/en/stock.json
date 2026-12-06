@@ -264,7 +264,7 @@
       "CARD": "Bought with the section's card.",
       "NONE": "Paid by invoice, or the claim already exists.",
       "return": "The money goes back to the card. The claim is matched against the refund.",
-      "noCard": "You hold no section card, so it is saved without a claim."
+      "noCard": "You hold no section card."
     }
   },
   "supplierReturnSheet": {

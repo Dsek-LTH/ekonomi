@@ -1024,8 +1024,9 @@ up are flagged, and the rest is typed by hand.
   the same sheet the other way round, with its own draft. A return receipt read on the delivery sheet, or a sales
   receipt on the return sheet, is not applied, and the message links to the right sheet. A return books
   `SUPPLIER_RETURN` rows, taken off the shelf at the product's purchase price (`supplierReturnOre`), so its receipt
-  re-prices nothing, though names are still learnt. Its only card is Sektionskort (2026-12-06, the user's call), so a return is always refunded to the card.
-  Somebody without a card sees it muted and saves the return without an utlägg. It makes a card utlägg titled
+  re-prices nothing, though names are still learnt. Its cards are Sektionskort and Inget utlägg (2026-12-06, the user's call): no Eget utlägg, since a
+  return is refunded to the card it was bought on. The card is muted for somebody who holds none. It makes a card
+  utlägg titled
   `Systembolaget, retur`, with a negative amount (the receipt's total, else the sheet's), matched against the refund
   coming into the bank. The
   kontering's suggestion credits the stock accounts.
