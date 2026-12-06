@@ -1016,13 +1016,13 @@ up are flagged, and the rest is typed by hand.
 - The closing card compares the receipt's total with the sheet's and says by how much they differ.
 - **Which row is which line** (2026-12-06): each row with receipt lines gets a colour of the shared chart palette,
   as a bar on its left edge, and its lines are boxed in that colour on the receipt in the panel. A line waiting for a
-  product is boxed dashed in the warning colour. Pointing at a row picks its boxes out and fades the rest. The boxes
+  product is marked in the warning colour. The marks are a wash of colour with no border. Pointing at a row picks its boxes out and fades the rest. The boxes
   come from where the text was read: `pdfRows` (`lib/server/pdf-text.ts`) gives each PDF line's box, the OCR
   service answers `boxes` beside its text, `ReceiptLine.rows` says which lines of the text a receipt line came from,
   and the route sends `ReadReceipt.boxes`. The viewer draws `ViewerDocument.marks` inside what it rotates, so they
   turn and zoom with the page (not on a PDF page turned by its own rotation). An OCR service from before this sends
   no boxes, and the sheet works without them. Lines among the products (after the header, before the total) that have
-  an amount but were read as no product or pant (`Receipt.missed`) are boxed dashed grey, and the closing card says
+  an amount but were read as no product or pant (`Receipt.missed`) are marked grey, and the closing card says
   how many, so what the reader missed can be added by hand.
 - **Crooked photos** (2026-12-06): the OCR service follows each printed line box by box from left to right, along
   each box's own slant (or the slope the boxes share), instead of grouping by height in the photo. A receipt that lies

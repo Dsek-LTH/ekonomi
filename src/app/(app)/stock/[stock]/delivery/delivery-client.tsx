@@ -728,7 +728,7 @@ export default function DeliveryClient({
 
   // ── Which row is which line ──
   // Each row with receipt lines gets a colour of its own, and its lines are boxed in that colour on the receipt, so
-  // the two can be read against each other. A line still waiting for a product is boxed dashed in the warning colour.
+  // the two can be read against each other. A line still waiting for a product is marked in the warning colour.
   // Pointing at a row (or a waiting line) picks its boxes out. Lines skipped, and lines the reader could not place,
   // are not boxed.
   const coloured = rows.filter((id) => linesOn(id).length > 0);
@@ -750,13 +750,12 @@ export default function DeliveryClient({
             key: String(i),
             ...box,
             color: colour,
-            dashed: id === "",
             strong: pointed !== null && pointed === (id === "" ? waitKey(i) : id),
           },
         ];
       })
     : [];
-  // Lines among the products with an amount that the reader could not make out as one: boxed grey, so what is
+  // Lines among the products with an amount that the reader could not make out as one: marked grey, so what is
   // missing from the sheet can be found and added by hand.
   const missed = receipt?.read.missedBoxes ?? [];
   marks.push(
@@ -764,7 +763,6 @@ export default function DeliveryClient({
       key: `missed:${i}`,
       ...box,
       color: "var(--color-muted)",
-      dashed: true,
     })),
   );
 

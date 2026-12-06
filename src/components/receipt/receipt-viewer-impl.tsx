@@ -74,8 +74,6 @@ export interface ViewerMark {
   color: string;
   /** Picked out: the others fade while one is. */
   strong?: boolean;
-  /** Something not settled yet (a line with no product): drawn dashed. */
-  dashed?: boolean;
   /**
    * The outline of each printed line it covers, top to bottom: the top and bottom edges of its words, left to right,
    * in the same shares. The mark is turned and sheared to lie as they do. Without them it is the box.
@@ -202,14 +200,9 @@ function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
             .map(([x, y]) => `${x},${y}`)
             .join(" ")}
           className="transition-opacity"
-          // The stroke is in screen pixels whatever the zoom.
-          vectorEffect="non-scaling-stroke"
-          strokeLinejoin="round"
+          // A wash of colour with no edge, like a highlighter, so the text under it reads as before.
           style={{
-            fill: `color-mix(in srgb, ${f.color} ${f.strong ? 28 : 14}%, transparent)`,
-            stroke: f.color,
-            strokeWidth: f.strong ? 2 : 1.5,
-            strokeDasharray: f.dashed ? "5 3" : undefined,
+            fill: `color-mix(in srgb, ${f.color} ${f.strong ? 45 : 25}%, transparent)`,
             opacity: picked && !f.strong ? 0.35 : 1,
           }}
         />

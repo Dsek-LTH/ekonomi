@@ -645,6 +645,6 @@
     "create": "New product",
     "createFor": "Add {name} as a new product",
     "from": "Receipt: {name}",
-    "missed": "{count, plural, one {One line on the receipt} other {# lines on the receipt}} could not be read as a product. {count, plural, one {It is} other {They are}} boxed in grey. Add what is missing by hand."
+    "missed": "{count, plural, one {One line on the receipt} other {# lines on the receipt}} could not be read as a product. {count, plural, one {It is} other {They are}} marked in grey. Add what is missing by hand."
   }
 }

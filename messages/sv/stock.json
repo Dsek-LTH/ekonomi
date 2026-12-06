@@ -645,6 +645,6 @@
     "create": "Ny produkt",
     "createFor": "Lägg upp {name} som ny produkt",
     "from": "Kvitto: {name}",
-    "missed": "{count, plural, one {En rad på kvittot} other {# rader på kvittot}} kunde inte läsas som en vara. {count, plural, one {Den är inramad} other {De är inramade}} i grått. Lägg till det som saknas för hand."
+    "missed": "{count, plural, one {En rad på kvittot} other {# rader på kvittot}} kunde inte läsas som en vara. {count, plural, one {Den är markerad} other {De är markerade}} i grått. Lägg till det som saknas för hand."
   }
 }
