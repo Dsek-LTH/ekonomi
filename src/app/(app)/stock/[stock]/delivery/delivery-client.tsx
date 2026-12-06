@@ -19,11 +19,19 @@ import { PageShell } from "@/components/page-shell";
 import { Button, PlainButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
-import { DateInput, Field, Input } from "@/components/ui/field";
+import { DateInput, Field, FieldGroup, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconAlert, IconCheck, IconReceipt, IconScan, IconX } from "@/components/ui/icons";
+import {
+  IconAlert,
+  IconCheck,
+  IconInvoice,
+  IconReceipt,
+  IconScan,
+  IconX,
+} from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
-import { SegmentedControl } from "@/components/ui/segmented-control";
+import { optionCard } from "@/components/ui/option-card";
+import { PaymentIcon } from "@/components/ui/payment-tag";
 import { ReceiptPanelSource, usePickReceipt } from "@/components/receipt/receipt-panel";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
@@ -121,17 +129,19 @@ export default function DeliveryClient({
     },
   );
   const { rows, typed, occurredAt, note } = draft;
-  /** What can be chosen: a card only by somebody who holds one, and a return only on the card. */
+  // The cards shown. A return is refunded to the card it was bought on, so the card is its only one. Shown muted to
+  // somebody without a card, who cannot make a card utlägg: their return is saved without one.
   const payChoices: PaidWith[] = !makesExpense
-    ? ["NONE"]
-    : [
-        ...(returning ? [] : (["REIMBURSEMENT"] as const)),
-        ...(holdsCard ? (["CARD"] as const) : []),
-        "NONE" as const,
-      ];
-  // What was chosen, if it is still a choice, else the first. A return defaults to the card.
+    ? []
+    : returning
+      ? ["CARD"]
+      : ["REIMBURSEMENT", "CARD", "NONE"];
+  const payable = (p: PaidWith) => p !== "CARD" || holdsCard;
+  // What was chosen, if it can be, else the first that can. NONE when nothing can.
   const paidWith: PaidWith =
-    draft.paidWith && payChoices.includes(draft.paidWith) ? draft.paidWith : payChoices[0]!;
+    draft.paidWith && payChoices.includes(draft.paidWith) && payable(draft.paidWith)
+      ? draft.paidWith
+      : (payChoices.find(payable) ?? "NONE");
   const setRows = (next: (prev: string[]) => string[]) =>
     setDraft((d) => ({ ...d, rows: next(d.rows) }));
   const setTyped = (next: (prev: Record<string, string>) => Record<string, string>) =>
@@ -697,18 +707,53 @@ export default function DeliveryClient({
                 />
               </Field>
               {/* Not drawn when there is nothing to choose (a return, by somebody with no card). */}
-              {payChoices.length > 1 && (
-                <Field label={t("delivery.paidWith")} className="@lg:col-span-2 @4xl:col-span-1">
-                  <SegmentedControl<PaidWith>
-                    size="sm"
-                    value={paidWith}
-                    onChange={(v) => setDraft((d) => ({ ...d, paidWith: v }))}
-                    options={payChoices.map((value) => ({
-                      value,
-                      label: value === "NONE" ? t("delivery.paidNone") : tPay(`${value}.label`),
-                    }))}
-                  />
-                </Field>
+              {/* Cards as in the utlägg wizard (expenses/new): the same marks, so the utlägg it makes reads as the same thing. */}
+              {payChoices.length > 0 && (
+                <FieldGroup
+                  label={t("delivery.paidWith")}
+                  className="@lg:col-span-2 @4xl:col-span-1"
+                >
+                  <div className="@container">
+                    <div className="grid gap-2 @xl:grid-cols-3">
+                      {payChoices.map((p) => {
+                        const locked = !payable(p);
+                        const content = (
+                          <>
+                            <span className="flex items-start gap-2">
+                              {p === "NONE" ? (
+                                <IconInvoice className="mt-0.5 size-4 shrink-0 text-muted" />
+                              ) : (
+                                <PaymentIcon type={p} className="mt-0.5 size-4 shrink-0" />
+                              )}
+                              <span className="min-w-0 text-sm font-medium">
+                                {p === "NONE" ? t("delivery.paidNone") : tPay(`${p}.label`)}
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block text-xs text-muted">
+                              {locked
+                                ? t("delivery.payHint.noCard")
+                                : t(`delivery.payHint.${returning ? "return" : p}`)}
+                            </span>
+                          </>
+                        );
+                        return locked || payChoices.length === 1 ? (
+                          <div key={p} className={optionCard(paidWith === p, locked)}>
+                            {content}
+                          </div>
+                        ) : (
+                          <PlainButton
+                            key={p}
+                            onClick={() => setDraft((d) => ({ ...d, paidWith: p }))}
+                            className={optionCard(paidWith === p)}
+                            aria-pressed={paidWith === p}
+                          >
+                            {content}
+                          </PlainButton>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </FieldGroup>
               )}
             </div>
             {receiptCheck && (

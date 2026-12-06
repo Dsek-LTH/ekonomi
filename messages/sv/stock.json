@@ -258,7 +258,14 @@
     "savedWithExpense": "{count, plural, =1 {1 rad bokfördes} other {# rader bokfördes}}. Välj kostnadsställe och skicka utlägget på attest.",
     "returnForLabel": "Gäller",
     "saveReturn": "Spara retur",
-    "expenseTitleReturn": "Systembolaget, retur"
+    "expenseTitleReturn": "Systembolaget, retur",
+    "payHint": {
+      "REIMBURSEMENT": "Du betalade själv och får tillbaka pengarna.",
+      "CARD": "Köpt med sektionens kort.",
+      "NONE": "Betalt med faktura, eller så finns utlägget redan.",
+      "return": "Pengarna går tillbaka till kortet. Utlägget matchas mot återbetalningen.",
+      "noCard": "Du har inget sektionskort, så det sparas utan utlägg."
+    }
   },
   "supplierReturnSheet": {
     "open": "Registrera retur",

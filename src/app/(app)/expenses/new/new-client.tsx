@@ -45,8 +45,9 @@ import { Card, CardBody } from "@/components/ui/card";
 import { ActionBar } from "@/components/action-bar";
 import { dropKeptFile, dropKeptFiles, keepFile, readKeptFiles } from "@/lib/ui/kept-file";
 import { displayableFile } from "@/lib/ui/heic";
-import { cn, uid } from "@/lib/ui/utils";
-import { SOFT_FILL, PlainButton } from "@/components/ui/button";
+import { uid } from "@/lib/ui/utils";
+import { PlainButton } from "@/components/ui/button";
+import { optionCard } from "@/components/ui/option-card";
 import { underlagCaption } from "@/lib/expense/document-url";
 import { useFormat } from "@/lib/ui/use-format";
 import { useSelectOnce } from "@/lib/ui/use-select-once";
@@ -57,17 +58,6 @@ import type { AllocationRow } from "@/components/allocation-editor";
 /** Which way the money goes. A question of its own because a phone's number pad has no minus key (components/ui/amount-input.tsx).
  * Every figure in the form is a magnitude. */
 type Direction = "out" | "return";
-
-/** A choice card for how the purchase was paid. Locked cards are shown muted. */
-const optionCard = (selected: boolean, locked = false) =>
-  cn(
-    "w-full rounded-control border px-4 py-3 text-left transition-colors",
-    selected
-      ? cn("border-action-from/50", SOFT_FILL)
-      : locked
-        ? "border-border opacity-50"
-        : "border-border hover:bg-hover",
-  );
 
 /** What the wizard is holding: every field it fills in, and nothing derived. */
 type WizardDraft = {

@@ -1010,8 +1010,9 @@ up are flagged, and the rest is typed by hand.
   struck through beside it. Prices and learnt names are written to the products only at Spara, before the rows (a
   row captures its product's price), so a receipt read and thrown away changes nothing.
 - The side card compares the receipt's total with the sheet's and says by how much they differ.
-- **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): Eget utlägg, Sektionskort (for
-  somebody who holds one) or Inget utlägg. Spara then opens a draft utlägg of the person saving: titled
+- **Utlägg** (only a stock whose purchases are `CAPITALISED`, so the alcohol stock): choice cards as in the utlägg
+  wizard (`components/ui/option-card.ts`), Eget utlägg, Sektionskort (muted for somebody who holds none) or Inget
+  utlägg. Spara then opens a draft utlägg of the person saving: titled
   `Systembolaget - <Inköpt till>`, the receipt attached, the delivery day as its date and the receipt's total (else
   the sheet's) as its amount, and every delivery row pointing at it (`StockEntry.expenseId`). The person is taken to
   the draft, to choose the cost centre and send it for attest. A draft, so a misread never goes into attest by itself.
@@ -1023,13 +1024,12 @@ up are flagged, and the rest is typed by hand.
   the same sheet the other way round, with its own draft. A return receipt read on the delivery sheet, or a sales
   receipt on the return sheet, is not applied, and the message links to the right sheet. A return books
   `SUPPLIER_RETURN` rows, taken off the shelf at the product's purchase price (`supplierReturnOre`), so its receipt
-  re-prices nothing, though names are still learnt. Its utlägg is Sektionskort or none: a card utlägg titled
+  re-prices nothing, though names are still learnt. Its only card is Sektionskort (2026-12-06, the user's call), so a return is always refunded to the card.
+  Somebody without a card sees it muted and saves the return without an utlägg. It makes a card utlägg titled
   `Systembolaget, retur`, with a negative amount (the receipt's total, else the sheet's), matched against the refund
-  coming into the bank. A refund to a member's own card is not offered, since there is nothing to claim. The
+  coming into the bank. The
   kontering's suggestion credits the stock accounts.
 
-- [ ] Returns as a choice on Eget utlägg, if a refund to a member's own card for goods the section paid for turns
-      out to happen.
 - [ ] The café: its purchases are costs, so an utlägg made there would be konterad on the purchase cost account.
 - [ ] A receipt read in two parts (two receipts for one delivery) attaches only the last to the utlägg.
 - [ ] Creating a product from a waiting line.
