@@ -80,7 +80,8 @@
     "eanInvalid": "Det här är ingen giltig streckkod. Kontrollera siffrorna eller skanna koden",
     "internalCodeTyped": "Koder som börjar på 2 delas ut av appen. Markera att produkten saknar streckkod i stället",
     "supplierReturnSealed": "En retur till leverantören är oöppnad",
-    "returnNothing": "Skriv hur många som går tillbaka"
+    "returnNothing": "Skriv hur många som går tillbaka",
+    "alcoholFree": "Alkoholfria drycker (högst 2,25 %) lagerförs inte."
   },
   "log": {
     "empty": "Inga rörelser i det här urvalet.",
@@ -123,7 +124,8 @@
       "linkPlaceholder": "systembolaget.se/produkt/… eller 141215",
       "fetch": "Hämta",
       "manual": "Fyll i själv",
-      "pickCategory": "Systembolaget: {category}. Välj vilket dryckesslag den är."
+      "pickCategory": "Systembolaget: {category}. Välj vilket dryckesslag den är.",
+      "alcoholFree": "Produkten är alkoholfri (högst 2,25 %). Alkoholfritt lagerförs inte, så den läggs inte upp."
     },
     "new": "Ny produkt",
     "actions": "Mer om {name}",
@@ -277,7 +279,8 @@
       "search": "Sök kostnadsställe…",
       "costCenterFor": "Kostnadsställe för {group}",
       "commentFor": "Kommentar för {group}",
-      "unpicked": "{count, plural, one {En rad saknar kostnadsställe.} other {# rader saknar kostnadsställe.}}"
+      "unpicked": "{count, plural, one {En rad saknar kostnadsställe.} other {# rader saknar kostnadsställe.}}",
+      "alcoholFree": "Alkoholfritt"
     }
   },
   "supplierReturnSheet": {
@@ -658,6 +661,10 @@
     "createFor": "Lägg upp {name} som ny produkt",
     "from": "Kvitto: {name}",
     "missed": "{count, plural, one {En rad på kvittot} other {# rader på kvittot}} kunde inte läsas som en vara. {count, plural, one {Den är markerad} other {De är markerade}} i grått. Lägg till det som saknas för hand.",
-    "waitingCol": "Saknar produkt ({count})"
+    "waitingCol": "Saknar produkt ({count})",
+    "alcoholFree": "Alkoholfritt, gå vidare",
+    "alcoholFreeCol": "Alkoholfritt ({count})",
+    "notAlcoholFree": "Inte alkoholfri",
+    "notAlcoholFreeFor": "{name} är inte alkoholfri"
   }
 }

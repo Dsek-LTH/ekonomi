@@ -20,6 +20,7 @@ import {
   systembolagetName,
   type SystembolagetProduct,
 } from "@/lib/stock/systembolaget";
+import { isAlcoholFreeAbv } from "@/lib/stock/alcohol-free";
 import { resolveApiError } from "@/lib/ui/api-error";
 import { MAX_TAG, MAX_TAGS, cleanTags, hasTag } from "@/lib/stock/tags";
 import { isInternalCode, validGtin } from "@/lib/stock/barcode";
@@ -208,6 +209,11 @@ export function ProductDialog({
         return;
       }
       const sb = data as SystembolagetProduct;
+      // Alcohol-free is not stocked (lib/stock/alcohol-free.ts): said here, before anything is filled in.
+      if (reported && isAlcoholFreeAbv(sb.abv)) {
+        setFetchError(t("products.systembolaget.alcoholFree"));
+        return;
+      }
       setD((p) => {
         const category = sb.category ?? p.category;
         const volume = sb.volumeMl?.toString() ?? "";
@@ -285,13 +291,15 @@ export function ProductDialog({
             ? "internalCodeTyped"
             : reported && num(d.abv) == null
               ? "abvRequired"
-              : isVolume && !int(d.volumeMl)
-                ? "calibrationNoVolume"
-                : reported && !isVolume && !int(d.volumeMl)
-                  ? "sizeRequired"
-                  : num(d.costPrice) == null
-                    ? "costRequired"
-                    : null;
+              : reported && isAlcoholFreeAbv(num(d.abv))
+                ? "alcoholFree"
+                : isVolume && !int(d.volumeMl)
+                  ? "calibrationNoVolume"
+                  : reported && !isVolume && !int(d.volumeMl)
+                    ? "sizeRequired"
+                    : num(d.costPrice) == null
+                      ? "costRequired"
+                      : null;
 
   /** Why the save button is dead, in one sentence, or null. Shown for every product kind so an empty box is never unexplained. */
   const blocker = blockerFault

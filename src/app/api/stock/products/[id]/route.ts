@@ -2,6 +2,7 @@
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
+import { isAlcoholFreeAbv } from "@/lib/stock/alcohol-free";
 import { fail, orNotFound } from "@/lib/api/guard";
 import { gateProduct } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
@@ -56,6 +57,13 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const traits = STOCKS[g.stock];
   if (traits.filesRestaurangrapport && (!after.category || after.abv == null)) {
     return fail(422, "stock.categoryRequired");
+  }
+  // Alcohol-free is not stocked (lib/stock/alcohol-free.ts).
+  if (
+    traits.filesRestaurangrapport &&
+    isAlcoholFreeAbv(after.abv == null ? null : Number(after.abv))
+  ) {
+    return fail(422, "stock.alcoholFree");
   }
   if (!traits.usesOpenLevels && after.kind === "VOLUME") return fail(422, "stock.unitOnly");
   // Another group moves the product's value between two stock accounts, so it has to be this stock's. Where the

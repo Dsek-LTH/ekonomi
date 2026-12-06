@@ -375,7 +375,8 @@
     "moveReturnedSince": "En del av det som flyttades har lämnats tillbaka sedan dess. Ångra återlämningen först.",
     "placeNameTaken": "Lagret har redan en plats med det namnet.",
     "placeInUse": "Det har flyttats till eller från platsen, så den finns kvar i historiken. Arkivera den i stället.",
-    "supplierReturnSealed": "En retur till leverantören är oöppnad."
+    "supplierReturnSealed": "En retur till leverantören är oöppnad.",
+    "alcoholFree": "Alkoholfria drycker (högst 2,25 %) lagerförs inte och kan inte läggas upp i alkohollagret."
   },
   "mileage": {
     "noReadings": "Milersättningen saknar mätarställning före eller efter resan.",

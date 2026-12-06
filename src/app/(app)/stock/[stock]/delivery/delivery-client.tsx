@@ -41,6 +41,7 @@ import { useProductScan } from "@/components/stock/use-product-scan";
 import { tagsInUse } from "@/lib/stock/tags";
 import { isExpression, isQuantityInput, quantity } from "@/lib/stock/quantity";
 import { abvOf, foldName, volumeOf } from "@/lib/stock/receipt";
+import { looksAlcoholFree } from "@/lib/stock/alcohol-free";
 import { ProductDialog, type ProductSeed } from "../product-dialog";
 import { useGridFocus, useSeekFocus } from "@/lib/ui/use-grid-focus";
 import type { StockLevelDto } from "@/lib/data/stock";
@@ -82,7 +83,8 @@ type Draft = {
 /**
  * The utlägg's rows. Alcohol is accounted for apart by its group (öl, övrig jästdryck, vin, spritdryck,
  * alkoholdrycksliknande preparat), so the utlägg has one row per group bought, each with its own cost centre and
- * comment. OTHER is what has no group (the café's wares). In the order the restaurangrapport lists them.
+ * comment. ALCOHOL_FREE is the receipt's alcohol-free lines, which are not on the stock. OTHER is what has no group
+ * (the café's wares). In the order the restaurangrapport lists them.
  */
 const SPLIT_KEYS = [
   "OL",
@@ -90,6 +92,7 @@ const SPLIT_KEYS = [
   "VIN",
   "SPRITDRYCK",
   "ALKOHOLDRYCKSLIKNANDE",
+  "ALCOHOL_FREE",
   "OTHER",
 ] as const;
 type SplitKey = (typeof SPLIT_KEYS)[number];
@@ -103,12 +106,20 @@ type HeldReceipt = {
   /** The file as an object URL, for the panel. */
   url: string;
   file: File;
-  /** Per line: the product it went onto the sheet as, "" while it waits for one, SKIP when left out. */
+  /**
+   * Per line: the product it went onto the sheet as, "" while it waits for one, SKIP when left out, ALCOHOL_FREE when
+   * it is not stocked but is on the utlägg.
+   */
   chosen: string[];
 };
 
 /** A line left off the sheet: an option of its own, so "no product" is a choice and not a forgotten one. */
 const SKIP = "skip";
+/**
+ * A line of something alcohol-free (lib/stock/alcohol-free.ts): not stocked, so never a product, but paid for on the
+ * receipt, so on the utlägg as a row of its own. Marked as read where the name says so, and by hand.
+ */
+const ALCOHOL_FREE = "alcoholFree";
 
 /**
  * Each line's product as read, at most one line per product: a product is one row on the sheet and one receipt line
@@ -330,7 +341,13 @@ export default function DeliveryClient({
         return;
       }
       forgetReceipt();
-      const chosen = way ? onePerProduct(read.matches) : read.matches.map(() => SKIP);
+      const chosen = way
+        ? onePerProduct(
+            read.matches.map((m, i) =>
+              looksAlcoholFree(read.lines[i]!.name) ? { productId: null, by: null } : m,
+            ),
+          ).map((c, i) => (looksAlcoholFree(read.lines[i]!.name) ? ALCOHOL_FREE : c))
+        : read.matches.map(() => SKIP);
       // Shown as a JPEG when it is an iPhone HEIC, which only Safari draws. The original is what is read and what the
       // utlägg gets: the server makes its own JPEG from it, at full size.
       const shown = await displayableFile(file);
@@ -436,20 +453,37 @@ export default function DeliveryClient({
     splitMemoryKey(stock),
     {},
   );
+  /** The receipt's alcohol-free lines, and what they come to with their pant: on the utlägg, not on the stock. */
+  const freeLines = receipt
+    ? receipt.chosen.flatMap((c, i) => (c === ALCOHOL_FREE ? [i] : []))
+    : [];
+  const lineOre = (i: number) => {
+    const l = receipt!.read.lines[i]!;
+    return Math.abs(l.sumOre) + l.qty * l.depositOre;
+  };
+  const freeOre = freeLines.reduce((sum, i) => sum + lineOre(i), 0);
   const groups = SPLIT_KEYS.map((key) => {
-    const amount = pending_rows
-      .filter((r) => (byId.get(r.id)?.category ?? "OTHER") === key)
-      .reduce((sum, r) => sum + (unitPrice(r.id) ?? 0) * r.qty, 0);
+    const onSheet = pending_rows.filter((r) => (byId.get(r.id)?.category ?? "OTHER") === key);
+    const amount =
+      key === "ALCOHOL_FREE"
+        ? freeOre
+        : onSheet.reduce((sum, r) => sum + (unitPrice(r.id) ?? 0) * r.qty, 0);
     const chosen = draft.split?.[key];
     return {
       key,
       amount,
-      count: pending_rows.filter((r) => (byId.get(r.id)?.category ?? "OTHER") === key).length,
+      count: key === "ALCOHOL_FREE" ? freeLines.length : onSheet.length,
       code: chosen?.code ?? remembered[key] ?? "",
       comment: chosen?.comment ?? "",
     };
   }).filter((g) => g.count > 0);
   const makingExpense = paidWith !== "NONE";
+  const splitLabel = (key: SplitKey) =>
+    key === "OTHER"
+      ? t("delivery.split.other")
+      : key === "ALCOHOL_FREE"
+        ? t("delivery.split.alcoholFree")
+        : t(`category.${key}`);
   const splitUnpicked = makingExpense ? groups.filter((g) => !g.code).length : 0;
   /** A group's cost centre. Picking one also fills the groups still without, the usual case being one for all. */
   function pickCostCenter(key: SplitKey, code: string) {
@@ -549,7 +583,7 @@ export default function DeliveryClient({
         grossAmount: (returning ? -1 : 1) * (receiptTotal ?? totalOre),
         // One row per drink group, named in its comment so the utlägg and its attest show what was bought of each.
         allocations: groups.map((g) => {
-          const label = g.key === "OTHER" ? t("delivery.split.other") : t(`category.${g.key}`);
+          const label = splitLabel(g.key);
           return {
             costCenterCode: g.code,
             amount: (returning ? -1 : 1) * g.amount,
@@ -868,8 +902,7 @@ export default function DeliveryClient({
             </thead>
             <tbody className="divide-y divide-divider">
               {groups.map((g) => {
-                const label =
-                  g.key === "OTHER" ? t("delivery.split.other") : t(`category.${g.key}`);
+                const label = splitLabel(g.key);
                 return (
                   <tr key={g.key} className="divide-x divide-border">
                     <td className="truncate px-2 py-1.5 align-middle">{label}</td>
@@ -912,7 +945,7 @@ export default function DeliveryClient({
       <Notice tone="warning">{t("receipt.noLines")}</Notice>
     ) : receiptTotal === undefined ? (
       <Notice tone="warning">{t("receipt.noTotal")}</Notice>
-    ) : receiptTotal === totalOre ? (
+    ) : receiptTotal === totalOre + freeOre ? (
       <p className="flex items-center gap-1.5 text-sm text-success">
         <IconCheck className="size-4 shrink-0" />
         {t("receipt.matchesSheet", { total: formatOreKr(receiptTotal, { decimals: 2 }) })}
@@ -921,7 +954,7 @@ export default function DeliveryClient({
       <Notice tone="warning">
         {t("receipt.differsFromSheet", {
           total: formatOreKr(receiptTotal, { decimals: 2 }),
-          diff: formatOreKr(Math.abs(receiptTotal - totalOre), { decimals: 2 }),
+          diff: formatOreKr(Math.abs(receiptTotal - totalOre - freeOre), { decimals: 2 }),
         })}
       </Notice>
     );
@@ -934,7 +967,7 @@ export default function DeliveryClient({
   // place, are not marked.
   const lineColour = (i: number): string => {
     const id = receipt?.chosen[i];
-    return seriesColor(id && id !== SKIP ? receipt!.chosen.indexOf(id) : i);
+    return seriesColor(id && id !== SKIP && id !== ALCOHOL_FREE ? receipt!.chosen.indexOf(id) : i);
   };
   const colourOf = (id: string): string | null => {
     const first = receipt ? receipt.chosen.indexOf(id) : -1;
@@ -969,8 +1002,9 @@ export default function DeliveryClient({
             key: String(i),
             ...box,
             color: lineColour(i),
-            strong: pointed !== null && pointed === (id === "" ? waitKey(i) : id),
-            onHover: hoverLine(id === "" ? waitKey(i) : id),
+            strong:
+              pointed !== null && pointed === (id === "" || id === ALCOHOL_FREE ? waitKey(i) : id),
+            onHover: hoverLine(id === "" || id === ALCOHOL_FREE ? waitKey(i) : id),
           },
         ];
       })
@@ -1071,6 +1105,7 @@ export default function DeliveryClient({
                                 // Not a product another line is on already: one line per product.
                                 options={[
                                   { value: SKIP, label: t("receipt.skip") },
+                                  { value: ALCOHOL_FREE, label: t("receipt.alcoholFree") },
                                   ...productOptions.filter(
                                     (o) => !receipt!.chosen.includes(o.value),
                                   ),
@@ -1092,6 +1127,64 @@ export default function DeliveryClient({
                             >
                               <IconPlus className="size-4" />
                               <span className="hidden @2xl:inline">{t("receipt.create")}</span>
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+
+            {/* The receipt's alcohol-free lines: not stocked, so not rows, but on the utlägg as Alkoholfritt. Laid out as
+                the waiting lines are. Each can be taken back to waiting, for a line marked so by mistake. */}
+            {freeLines.length > 0 && (
+              <table className="w-full table-fixed border-collapse border-b border-border text-sm">
+                <thead>
+                  <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+                    <th className={cn(headerCell, "w-[44%] text-left")}>
+                      {t("receipt.alcoholFreeCol", { count: freeLines.length })}
+                    </th>
+                    <th className={cn(headerCell, "text-right")}>{t("delivery.col.sum")}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-divider">
+                  {freeLines.map((i) => {
+                    const line = receipt!.read.lines[i]!;
+                    return (
+                      <tr
+                        key={i}
+                        data-mark={waitKey(i)}
+                        className="scroll-my-24 divide-x divide-border transition-colors"
+                        style={lit(waitKey(i), lineColour(i))}
+                        onMouseEnter={() => setPointed(waitKey(i))}
+                        onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
+                      >
+                        <td
+                          className="px-2 py-1.5 align-middle"
+                          style={{ boxShadow: `inset 3px 0 0 ${lineColour(i)}` }}
+                        >
+                          <div className="truncate">{line.name || t("receipt.noName")}</div>
+                          <div className="text-xs tabular-nums text-muted">
+                            {t("receipt.qtyAt", {
+                              qty: line.qty,
+                              price: formatOreKr(line.priceOre, { decimals: 2 }),
+                            })}
+                          </div>
+                        </td>
+                        <td className="px-2 py-1.5 align-middle">
+                          <div className="flex items-center justify-end gap-3">
+                            <span className="tabular-nums">
+                              {formatOreKr(lineOre(i), { decimals: 2 })}
+                            </span>
+                            <Button
+                              variant="ghost"
+                              size="xs"
+                              onClick={() => choose(i, "")}
+                              aria-label={t("receipt.notAlcoholFreeFor", { name: line.name })}
+                            >
+                              {t("receipt.notAlcoholFree")}
                             </Button>
                           </div>
                         </td>

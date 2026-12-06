@@ -80,7 +80,8 @@
     "eanInvalid": "This is not a valid barcode. Check the digits or scan the code",
     "internalCodeTyped": "Codes starting with 2 are given out by the app. Mark the product as having none instead",
     "supplierReturnSealed": "A return to the supplier is sealed",
-    "returnNothing": "Say how many go back"
+    "returnNothing": "Say how many go back",
+    "alcoholFree": "Alcohol-free drinks (2.25 % or less) are not stocked."
   },
   "log": {
     "empty": "No movements in this selection.",
@@ -123,7 +124,8 @@
       "linkPlaceholder": "systembolaget.se/produkt/… or 141215",
       "fetch": "Fetch",
       "manual": "Fill in yourself",
-      "pickCategory": "Systembolaget: {category}. Pick which drink type it is."
+      "pickCategory": "Systembolaget: {category}. Pick which drink type it is.",
+      "alcoholFree": "This product is alcohol-free (2.25 % or less). Alcohol-free drinks are not stocked, so it is not added."
     },
     "new": "New product",
     "actions": "More about {name}",
@@ -277,7 +279,8 @@
       "search": "Search cost centres…",
       "costCenterFor": "Cost centre for {group}",
       "commentFor": "Comment for {group}",
-      "unpicked": "{count, plural, one {One row has no cost centre.} other {# rows have no cost centre.}}"
+      "unpicked": "{count, plural, one {One row has no cost centre.} other {# rows have no cost centre.}}",
+      "alcoholFree": "Alcohol-free"
     }
   },
   "supplierReturnSheet": {
@@ -658,6 +661,10 @@
     "createFor": "Add {name} as a new product",
     "from": "Receipt: {name}",
     "missed": "{count, plural, one {One line on the receipt} other {# lines on the receipt}} could not be read as a product. {count, plural, one {It is} other {They are}} marked in grey. Add what is missing by hand.",
-    "waitingCol": "No product yet ({count})"
+    "waitingCol": "No product yet ({count})",
+    "alcoholFree": "Alcohol-free, move on",
+    "alcoholFreeCol": "Alcohol-free ({count})",
+    "notAlcoholFree": "Not alcohol-free",
+    "notAlcoholFreeFor": "{name} is not alcohol-free"
   }
 }

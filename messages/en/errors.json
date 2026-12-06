@@ -375,7 +375,8 @@
     "moveReturnedSince": "Some of what was moved has been brought back since. Undo the return first.",
     "placeNameTaken": "The stock already has a place with that name.",
     "placeInUse": "Stock has been moved to or from the place, so the history names it. Archive it instead.",
-    "supplierReturnSealed": "A return to the supplier is sealed."
+    "supplierReturnSealed": "A return to the supplier is sealed.",
+    "alcoholFree": "Alcohol-free drinks (2.25 % or less) are not stocked and cannot be added to the alcohol stock."
   },
   "mileage": {
     "noReadings": "The mileage claim is missing an odometer reading before or after the journey.",

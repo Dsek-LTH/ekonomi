@@ -1,6 +1,7 @@
 // The products the bar keeps a stock of.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
+import { isAlcoholFreeAbv } from "@/lib/stock/alcohol-free";
 import { fail } from "@/lib/api/guard";
 import { gateStock } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
@@ -35,6 +36,10 @@ export async function POST(req: Request) {
   // The restaurangrapport needs a drink type and a strength for everything it is filed from.
   if (traits.filesRestaurangrapport && (!body.category || body.abv == null)) {
     return fail(422, "stock.categoryRequired");
+  }
+  // Alcohol-free is not stocked (lib/stock/alcohol-free.ts).
+  if (traits.filesRestaurangrapport && isAlcoholFreeAbv(body.abv)) {
+    return fail(422, "stock.alcoholFree");
   }
   // The ladder is the bar's: elsewhere everything is counted whole.
   if (!traits.usesOpenLevels && body.kind === "VOLUME") return fail(422, "stock.unitOnly");

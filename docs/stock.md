@@ -1017,6 +1017,15 @@ up are flagged, and the rest is typed by hand.
 - **One line per product** (2026-12-06): a product takes at most one receipt line. As read, the surest matches
   claim their product first (article number, then a name learnt before, then a guess by name), and a line whose
   product is taken waits. A waiting line's picker leaves out products another line is on.
+- **Alcohol-free** (2026-12-06): drinks of at most 2.25 % (the law's limit for an alkoholdryck, lättöl included,
+  `lib/stock/alcohol-free.ts`) are not stocked. No product in the alcohol stock may have a strength at or under it:
+  the product routes refuse it (`stock.alcoholFree`), the product form will not save it, and fetching one from
+  Systembolaget's page stops with a message before anything is filled in. On a receipt, a line whose name says so
+  ("Alkoholfri", "Alkfri", "Non Alc" as OCR reads it, "0,0%", or a strength at or under the limit) is marked
+  Alkoholfritt as read, and a waiting line can be given "Alkoholfritt, gå vidare". Such lines are listed under the
+  waiting ones, each with Inte alkoholfri to take it back. They are not rows, but the utlägg has them as one row,
+  Alkoholfritt, their sum with pant, with its own cost centre and comment. The receipt check counts them with the
+  sheet.
 - **The utlägg's rows per drink group** (2026-12-06): alcohol is accounted for apart by its group (öl, övrig
   jästdryck, vin, spritdryck, alkoholdrycksliknande preparat, the product's `category`). When Spara makes an utlägg,
   the closing card has a Fördelning table with one row per group on the sheet: its amount (what the group's rows come
