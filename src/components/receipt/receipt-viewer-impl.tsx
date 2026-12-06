@@ -74,8 +74,7 @@ export interface ViewerMark {
   color: string;
   /** Picked out: the others fade while one is. */
   strong?: boolean;
-  /** Called as the pointer goes onto the mark and off it, to pick out what it stands for. A mark without it lets the
-   * pointer through to the page. */
+  /** Called as the pointer goes onto the mark and off it, to pick out what it stands for. */
   onHover?: (over: boolean) => void;
   /**
    * The outline of each printed line it covers, top to bottom: the top and bottom edges of its words, left to right,
@@ -154,16 +153,59 @@ function axesOf(marks: ViewerMark[]): { along: Pt; across: Pt } {
   return { along, across };
 }
 
+/** Whether `p` is inside the four-cornered `q` (corners in order round it): on the same side of every edge. */
+function inside(p: Pt, q: Pt[]): boolean {
+  let sign = 0;
+  for (let i = 0; i < q.length; i++) {
+    const [x0, y0] = q[i]!;
+    const [x1, y1] = q[(i + 1) % q.length]!;
+    const cross = (x1 - x0) * (p[1] - y0) - (y1 - y0) * (p[0] - x0);
+    if (cross === 0) continue;
+    if (sign === 0) sign = Math.sign(cross);
+    else if (Math.sign(cross) !== sign) return false;
+  }
+  return true;
+}
+
+/**
+ * Where a pointer is on a page, as shares of it from its top left as printed: the page's box on screen holds the zoom
+ * (a transform on an ancestor) and the turn, and both are taken back out. `turn` is the page's own CSS rotation.
+ */
+function onPage(el: HTMLElement, turn: number, clientX: number, clientY: number): Pt {
+  const rect = el.getBoundingClientRect();
+  const w = el.offsetWidth;
+  const h = el.offsetHeight;
+  const scale = rect.width / (turn % 180 === 0 ? w : h);
+  const dx = (clientX - (rect.left + rect.width / 2)) / scale;
+  const dy = (clientY - (rect.top + rect.height / 2)) / scale;
+  const rad = (-turn * Math.PI) / 180;
+  const x = dx * Math.cos(rad) - dy * Math.sin(rad);
+  const y = dx * Math.sin(rad) + dy * Math.cos(rad);
+  return [(x + w / 2) / w, (y + h / 2) / h];
+}
+
 /**
  * The marks on one page, each drawn as a rectangle turned and sheared as the text lies (`axesOf`), so on a photo taken
  * askew the frames run along the printed lines. Each frame holds every corner of its words. Frames that overlap a
  * neighbour across the lines are cut halfway through the overlap (`apart`, in the frames' own terms), so each stands
- * apart. Not clickable, so the page is dragged as without them. One with `onHover` answers the pointer.
+ * apart.
+ *
+ * The frames take no pointer themselves, so the page is read, selected and dragged as without them. Which one the
+ * pointer is over is worked out here instead: the pointer's place on the page (`onPage`) against the very corners
+ * drawn. A browser's own hit test of shapes over a PDF's text layer, inside the zoom's transform, need not agree with
+ * what it draws.
  */
-function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
+function Marks({ marks, page, turn = 0 }: { marks?: ViewerMark[]; page: number; turn?: number }) {
   const here = marks?.filter((m) => m.page === page) ?? [];
-  if (here.length === 0) return null;
-  const { along, across } = axesOf(here);
+  const svgRef = useRef<SVGSVGElement>(null);
+  // The frames as last drawn and the one under the pointer, for the listener, which outlives a render.
+  const drawn = useRef<{ mark: ViewerMark; corners: Pt[] }[]>([]);
+  const over = useRef<ViewerMark | null>(null);
+  const turnRef = useRef(turn);
+
+  const { along, across } = here.length
+    ? axesOf(here)
+    : { along: [1, 0] as Pt, across: [0, 1] as Pt };
   const det = along[0] * across[1] - along[1] * across[0];
   // A point in the frames' terms (how far along the lines, how far across them) and back.
   const into = ([x, y]: Pt): Pt => [
@@ -187,31 +229,59 @@ function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
         y1: Math.max(...coords.map((c) => c[1])) + PAD_ACROSS,
       };
     }),
-  );
+  ).map((f) => ({
+    frame: f,
+    corners: [back(f.x0, f.y0), back(f.x1, f.y0), back(f.x1, f.y1), back(f.x0, f.y1)],
+  }));
+
+  useEffect(() => {
+    drawn.current = frames.map((f) => ({ mark: f.frame, corners: f.corners }));
+    turnRef.current = turn;
+  });
+
+  const hovers = here.some((m) => m.onHover);
+  useEffect(() => {
+    const el = svgRef.current?.parentElement;
+    if (!el || !hovers) return;
+    const set = (next: ViewerMark | null) => {
+      if (next?.key === over.current?.key) return;
+      over.current?.onHover?.(false);
+      over.current = next;
+      next?.onHover?.(true);
+    };
+    const move = (e: PointerEvent) => {
+      const p = onPage(el, turnRef.current, e.clientX, e.clientY);
+      set(drawn.current.find((f) => f.mark.onHover && inside(p, f.corners))?.mark ?? null);
+    };
+    const leave = () => set(null);
+    el.addEventListener("pointermove", move);
+    el.addEventListener("pointerleave", leave);
+    return () => {
+      el.removeEventListener("pointermove", move);
+      el.removeEventListener("pointerleave", leave);
+      set(null);
+    };
+  }, [hovers]);
+
+  if (here.length === 0) return null;
   const picked = here.some((m) => m.strong);
   return (
     <svg
+      ref={svgRef}
       aria-hidden
-      // Over the PDF's text layer, which pdf.js lifts above the page: a mark answering the pointer must be on top.
-      className="pointer-events-none absolute inset-0 z-10 size-full overflow-visible"
+      className="pointer-events-none absolute inset-0 size-full overflow-visible"
       viewBox="0 0 1 1"
       preserveAspectRatio="none"
     >
-      {frames.map((f) => (
+      {frames.map(({ frame: f, corners }) => (
         <polygon
           key={f.key}
-          points={[back(f.x0, f.y0), back(f.x1, f.y0), back(f.x1, f.y1), back(f.x0, f.y1)]
-            .map(([x, y]) => `${x},${y}`)
-            .join(" ")}
+          points={corners.map(([x, y]) => `${x},${y}`).join(" ")}
           className="transition-opacity"
-          onPointerEnter={f.onHover && (() => f.onHover!(true))}
-          onPointerLeave={f.onHover && (() => f.onHover!(false))}
-          // A wash of colour with no edge, like a highlighter, so the text under it reads as before. One that answers
-          // the pointer takes it (the page is still dragged through it), the rest let it through.
+          // A wash of colour with no edge, like a highlighter, so the text under it reads as before.
           style={{
             fill: `color-mix(in srgb, ${f.color} ${f.strong ? 45 : 25}%, transparent)`,
             opacity: picked && !f.strong ? 0.35 : 1,
-            pointerEvents: f.onHover ? "visiblePainted" : "none",
           }}
         />
       ))}
@@ -750,7 +820,7 @@ function DocumentSheet({
               onError={() => setFailed(true)}
               className="size-full max-w-none select-none rounded-mark shadow-[var(--shadow-card)]"
             />
-            <Marks marks={doc.marks} page={0} />
+            <Marks marks={doc.marks} page={0} turn={turn} />
           </div>
         </div>
       ) : (
@@ -773,7 +843,7 @@ function DocumentSheet({
             onError={() => setFailed(true)}
             className="block max-w-full select-none rounded-mark shadow-[var(--shadow-card)]"
           />
-          <Marks marks={doc.marks} page={0} />
+          <Marks marks={doc.marks} page={0} turn={turn} />
         </div>
       )}
     </div>
