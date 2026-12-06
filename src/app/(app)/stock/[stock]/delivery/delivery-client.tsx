@@ -557,7 +557,7 @@ export default function DeliveryClient({
         ref={register(id)}
         inputMode="numeric"
         className={cn(
-          "block h-10 w-full bg-transparent px-2 text-center text-sm tabular-nums placeholder:text-muted focus-inset",
+          "absolute inset-0 block size-full bg-transparent px-2 text-center text-sm tabular-nums placeholder:text-muted focus-inset",
           changed ? "bg-warning-soft/60 font-medium" : working && "bg-accent-soft/40",
         )}
         value={display(id)}
@@ -1013,7 +1013,9 @@ export default function DeliveryClient({
                           </span>
                         )}
                       </td>
-                      <td className="p-0 align-middle">{cellFor(product)}</td>
+                      {/* The input fills the cell however tall the row grows (a receipt note under the name makes it
+                          taller): laid over the cell, which keeps the input's height as its least. */}
+                      <td className="relative h-10 p-0">{cellFor(product)}</td>
                       {/* The line as the receipt prints it (price times count), blank until there is a count. */}
                       <td className="px-2 py-1.5 text-right text-sm tabular-nums">
                         {qty > 0 && price != null ? formatOreKr(price * qty, { decimals: 2 }) : ""}
