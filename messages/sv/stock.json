@@ -253,7 +253,7 @@
     "expenseFieldsFailed": "Datum och belopp kunde inte fyllas i på utlägget. Fyll i dem på utlägget.",
     "expenseWithoutRows": "Utlägget skapades som utkast, men leveransen bokfördes inte.",
     "openExpense": "Öppna utlägget",
-    "savedWithExpense": "{count, plural, =1 {1 rad bokfördes} other {# rader bokfördes}}. Välj kostnadsställe och skicka utlägget på attest.",
+    "savedWithExpense": "{count, plural, =1 {1 rad bokfördes} other {# rader bokfördes}}. Skicka utlägget på attest.",
     "returnForLabel": "Gäller",
     "saveReturn": "Spara retur",
     "expenseTitleReturn": "Systembolaget, retur",
@@ -266,7 +266,19 @@
     },
     "rowCount": "{count, plural, =1 {1 rad} other {# rader}}",
     "wasPrice": "förut {price}",
-    "wasUnpriced": "förut utan pris"
+    "wasUnpriced": "förut utan pris",
+    "split": {
+      "title": "Fördelning",
+      "group": "Dryckesslag",
+      "costCenter": "Kostnadsställe",
+      "comment": "Kommentar",
+      "other": "Övrigt",
+      "pick": "Välj kostnadsställe",
+      "search": "Sök kostnadsställe…",
+      "costCenterFor": "Kostnadsställe för {group}",
+      "commentFor": "Kommentar för {group}",
+      "unpicked": "{count, plural, one {En rad saknar kostnadsställe.} other {# rader saknar kostnadsställe.}}"
+    }
   },
   "supplierReturnSheet": {
     "open": "Registrera retur",

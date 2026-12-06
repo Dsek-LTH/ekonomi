@@ -4,6 +4,7 @@ import { requireStockPage } from "@/lib/server/stock-page";
 import { prisma } from "@/lib/server/db";
 import { getStockLevels } from "@/lib/data/stock";
 import { userHoldsCard } from "@/lib/data/users";
+import { getCostCenters } from "@/lib/data/cost-centers";
 import { today } from "@/lib/domain/date";
 import DeliveryClient, { type Direction } from "./delivery-client";
 
@@ -16,10 +17,11 @@ export async function StockSheetPage({
   direction: Direction;
 }) {
   const { user, stock } = await requireStockPage(params, "manage");
-  const [products, row, holdsCard] = await Promise.all([
+  const [products, row, holdsCard, costCenters] = await Promise.all([
     getStockLevels(stock),
     prisma.stock.findUnique({ where: { id: stock }, select: { purchaseMode: true } }),
     userHoldsCard(user.id),
+    getCostCenters(),
   ]);
   return (
     <DeliveryClient
@@ -31,6 +33,8 @@ export async function StockSheetPage({
       // the sheet can make the utlägg too. The café's purchases are costs, konterade as any other.
       makesExpense={row?.purchaseMode === "CAPITALISED"}
       holdsCard={holdsCard}
+      // What the utlägg's rows can be charged to: the active ones, as in the utlägg wizard.
+      costCenters={costCenters.filter((c) => c.active).map((c) => ({ code: c.code, name: c.name }))}
     />
   );
 }

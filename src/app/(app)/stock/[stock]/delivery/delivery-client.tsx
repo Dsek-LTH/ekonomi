@@ -75,7 +75,27 @@ type Draft = {
   note: string;
   /** Null until chosen: then the stock's default (`makesExpense`). */
   paidWith: PaidWith | null;
+  /** The utlägg's rows, one per drink group (`splitOf`): the cost centre and comment chosen for each. */
+  split?: Partial<Record<SplitKey, { code: string; comment: string }>>;
 };
+
+/**
+ * The utlägg's rows. Alcohol is accounted for apart by its group (öl, övrig jästdryck, vin, spritdryck,
+ * alkoholdrycksliknande preparat), so the utlägg has one row per group bought, each with its own cost centre and
+ * comment. OTHER is what has no group (the café's wares). In the order the restaurangrapport lists them.
+ */
+const SPLIT_KEYS = [
+  "OL",
+  "OVRIG_JASTDRYCK",
+  "VIN",
+  "SPRITDRYCK",
+  "ALKOHOLDRYCKSLIKNANDE",
+  "OTHER",
+] as const;
+type SplitKey = (typeof SPLIT_KEYS)[number];
+
+/** The cost centre last chosen for each group, kept per stock so the next delivery starts with them. */
+const splitMemoryKey = (stock: string) => `stock:split:${stock}`;
 
 /** A read receipt, held in memory only (a file does not fit in the draft): a reload keeps the rows and loses this. */
 type HeldReceipt = {
@@ -102,6 +122,7 @@ export default function DeliveryClient({
   today,
   makesExpense,
   holdsCard,
+  costCenters,
 }: {
   direction: Direction;
   products: StockLevelDto[];
@@ -111,6 +132,8 @@ export default function DeliveryClient({
   makesExpense: boolean;
   /** Whether a purchase on the section's card can be chosen: only by somebody who holds one. */
   holdsCard: boolean;
+  /** The active cost centres, for the utlägg's rows. */
+  costCenters: { code: string; name: string }[];
 }) {
   const t = useTranslations("stock");
   const tPay = useTranslations("common.payment");
@@ -382,6 +405,48 @@ export default function DeliveryClient({
     .map((id) => ({ id, qty: number(id) }))
     .filter((r) => r.qty > 0 && byId.has(r.id));
 
+  // ── The utlägg's rows ──
+  // One per drink group on the sheet, its amount what the group's rows come to (pant included, as in the prices).
+  // Each needs a cost centre before Spara makes the utlägg: a row without one would be dropped from the utlägg, and
+  // with it the group's amount. The last choice per group is remembered for the next delivery.
+  // Kept as a draft is (lib/ui/use-local-draft.ts), and never cleared: it is the next delivery's start.
+  const [remembered, setRemembered] = useLocalDraft<Partial<Record<SplitKey, string>>>(
+    splitMemoryKey(stock),
+    {},
+  );
+  const groups = SPLIT_KEYS.map((key) => {
+    const amount = pending_rows
+      .filter((r) => (byId.get(r.id)?.category ?? "OTHER") === key)
+      .reduce((sum, r) => sum + (unitPrice(r.id) ?? 0) * r.qty, 0);
+    const chosen = draft.split?.[key];
+    return {
+      key,
+      amount,
+      count: pending_rows.filter((r) => (byId.get(r.id)?.category ?? "OTHER") === key).length,
+      code: chosen?.code ?? remembered[key] ?? "",
+      comment: chosen?.comment ?? "",
+    };
+  }).filter((g) => g.count > 0);
+  const makingExpense = paidWith !== "NONE";
+  const splitUnpicked = makingExpense ? groups.filter((g) => !g.code).length : 0;
+  /** A group's cost centre. Picking one also fills the groups still without, the usual case being one for all. */
+  function pickCostCenter(key: SplitKey, code: string) {
+    setDraft((d) => {
+      const split = { ...d.split };
+      for (const g of groups) {
+        if (g.key === key) split[g.key] = { code, comment: g.comment };
+        else if (!g.code) split[g.key] = { code, comment: g.comment };
+      }
+      return { ...d, split };
+    });
+  }
+  function setSplitComment(key: SplitKey, comment: string) {
+    setDraft((d) => {
+      const g = groups.find((x) => x.key === key);
+      return { ...d, split: { ...d.split, [key]: { code: g?.code ?? "", comment } } };
+    });
+  }
+
   /**
    * The receipt's prices and names onto the products about to be booked, before their rows: a row captures its
    * product's price as it is written. False when a write failed (`mutate` has said what).
@@ -460,6 +525,15 @@ export default function DeliveryClient({
       body: {
         purchaseDate: occurredAt,
         grossAmount: (returning ? -1 : 1) * (receiptTotal ?? totalOre),
+        // One row per drink group, named in its comment so the utlägg and its attest show what was bought of each.
+        allocations: groups.map((g) => {
+          const label = g.key === "OTHER" ? t("delivery.split.other") : t(`category.${g.key}`);
+          return {
+            costCenterCode: g.code,
+            amount: (returning ? -1 : 1) * g.amount,
+            comment: g.comment.trim() ? `${label} - ${g.comment.trim()}` : label,
+          };
+        }),
       },
       refresh: false,
       error: t("delivery.expenseFieldsFailed"),
@@ -473,7 +547,7 @@ export default function DeliveryClient({
    * (`replayProduct`). Rows the server refuses stay in the draft, booked ones are removed.
    */
   async function save() {
-    if (pending_rows.length === 0 || saving || waiting.length > 0) return;
+    if (pending_rows.length === 0 || saving || waiting.length > 0 || splitUnpicked > 0) return;
     setSaving(true);
     const written: string[] = [];
     let expenseId: string | null = null;
@@ -482,6 +556,7 @@ export default function DeliveryClient({
       if (paidWith !== "NONE") {
         expenseId = await openExpense();
         if (!expenseId) return;
+        setRemembered((r) => ({ ...r, ...Object.fromEntries(groups.map((g) => [g.key, g.code])) }));
       }
       for (const row of pending_rows) {
         const body: CreateStockEntry = {
@@ -670,9 +745,11 @@ export default function DeliveryClient({
   const saveStatus =
     waiting.length > 0
       ? t("receipt.unmatched", { count: waiting.length })
-      : pending_rows.length > 0
-        ? t("delivery.rowCount", { count: pending_rows.length })
-        : null;
+      : splitUnpicked > 0
+        ? t("delivery.split.unpicked", { count: splitUnpicked })
+        : pending_rows.length > 0
+          ? t("delivery.rowCount", { count: pending_rows.length })
+          : null;
   const saveLabel =
     paidWith === "NONE"
       ? returning
@@ -699,7 +776,7 @@ export default function DeliveryClient({
         )}
         <Button
           onClick={save}
-          disabled={pending_rows.length === 0 || waiting.length > 0}
+          disabled={pending_rows.length === 0 || waiting.length > 0 || splitUnpicked > 0}
           loading={saving}
         >
           {saveLabel}
@@ -744,6 +821,67 @@ export default function DeliveryClient({
       </FieldGroup>
     ) : returning && makesExpense && !holdsCard ? (
       <Notice tone="info">{t("delivery.payHint.returnNoCard")}</Notice>
+    ) : null;
+
+  const ccOptions = costCenters.map((c) => ({
+    value: c.code,
+    label: `${c.code} - ${c.name}`,
+    short: c.code,
+  }));
+  // The utlägg's rows, laid out as the sheet's tables are. Only when Spara makes an utlägg.
+  const splitSection =
+    makingExpense && groups.length > 0 ? (
+      <FieldGroup label={t("delivery.split.title")}>
+        <div className="overflow-hidden rounded-control border border-border">
+          <table className="w-full table-fixed border-collapse text-sm">
+            <thead>
+              <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+                <th className={cn(headerCell, "w-[26%] text-left")}>{t("delivery.split.group")}</th>
+                <th className={cn(headerCell, "w-[18%] text-right")}>{t("delivery.col.sum")}</th>
+                <th className={cn(headerCell, "w-[28%] text-left")}>
+                  {t("delivery.split.costCenter")}
+                </th>
+                <th className={cn(headerCell, "text-left")}>{t("delivery.split.comment")}</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-divider">
+              {groups.map((g) => {
+                const label =
+                  g.key === "OTHER" ? t("delivery.split.other") : t(`category.${g.key}`);
+                return (
+                  <tr key={g.key} className="divide-x divide-border">
+                    <td className="truncate px-2 py-1.5 align-middle">{label}</td>
+                    <td className="px-2 py-1.5 text-right align-middle tabular-nums">
+                      {formatOreKr(g.amount, { decimals: 2 })}
+                    </td>
+                    <td className="p-0 align-middle">
+                      <Combobox
+                        size="sm"
+                        variant="cell"
+                        options={ccOptions}
+                        value={g.code}
+                        onChange={(v) => pickCostCenter(g.key, v)}
+                        placeholder={t("delivery.split.pick")}
+                        searchPlaceholder={t("delivery.split.search")}
+                        aria-label={t("delivery.split.costCenterFor", { group: label })}
+                      />
+                    </td>
+                    <td className="p-0 align-middle">
+                      <input
+                        type="text"
+                        value={g.comment}
+                        onChange={(e) => setSplitComment(g.key, e.target.value)}
+                        aria-label={t("delivery.split.commentFor", { group: label })}
+                        className="block h-9 w-full bg-transparent px-2 text-sm focus-inset"
+                      />
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </FieldGroup>
     ) : null;
 
   // The receipt's total beside the sheet's: the check that every line made it, at the right price.
@@ -1126,6 +1264,7 @@ export default function DeliveryClient({
                 </Field>
               </div>
               {paySection}
+              {splitSection}
               {receiptCheck}
               {missed.length > 0 && (
                 <p className="text-sm text-muted">

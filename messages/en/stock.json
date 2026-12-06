@@ -253,7 +253,7 @@
     "expenseFieldsFailed": "The date and amount could not be filled in on the claim. Fill them in on the claim.",
     "expenseWithoutRows": "The claim was created as a draft, but the delivery was not booked.",
     "openExpense": "Open the claim",
-    "savedWithExpense": "{count, plural, =1 {1 row booked} other {# rows booked}}. Choose a cost centre and send the claim for approval.",
+    "savedWithExpense": "{count, plural, =1 {1 row booked} other {# rows booked}}. Send the claim for approval.",
     "returnForLabel": "Concerns",
     "saveReturn": "Save return",
     "expenseTitleReturn": "Systembolaget, return",
@@ -266,7 +266,19 @@
     },
     "rowCount": "{count, plural, =1 {1 row} other {# rows}}",
     "wasPrice": "was {price}",
-    "wasUnpriced": "had no price"
+    "wasUnpriced": "had no price",
+    "split": {
+      "title": "Distribution",
+      "group": "Drink type",
+      "costCenter": "Cost centre",
+      "comment": "Comment",
+      "other": "Other",
+      "pick": "Pick a cost centre",
+      "search": "Search cost centres…",
+      "costCenterFor": "Cost centre for {group}",
+      "commentFor": "Comment for {group}",
+      "unpicked": "{count, plural, one {One row has no cost centre.} other {# rows have no cost centre.}}"
+    }
   },
   "supplierReturnSheet": {
     "open": "Record a return",

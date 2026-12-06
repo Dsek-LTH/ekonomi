@@ -1014,6 +1014,15 @@ up are flagged, and the rest is typed by hand.
   beside the rows (sticky) with the total and Spara at its foot. Otherwise it is under them, and the total and Spara
   ride a bar stuck to the bottom. An empty sheet has no column headings, only a drop zone for the receipt (its own Läs kvitto) above the add row.
 - The closing card compares the receipt's total with the sheet's and says by how much they differ.
+- **The utlägg's rows per drink group** (2026-12-06): alcohol is accounted for apart by its group (öl, övrig
+  jästdryck, vin, spritdryck, alkoholdrycksliknande preparat, the product's `category`). When Spara makes an utlägg,
+  the closing card has a Fördelning table with one row per group on the sheet: its amount (what the group's rows come
+  to, pant included), a cost centre and a comment. They become the utlägg's allocations, the group named in the
+  comment ("Öl - Höstsittningen"), so the utlägg and its attest show each group. Products without a group (the café)
+  are one row, Övrigt. Every row needs a cost centre before Spara, since the expense route drops a row without one
+  and the group's amount with it. Picking one fills the rows still without, and the last choice per group is kept per
+  stock (`stock:split:<stock>` in localStorage) for the next delivery. The gross is still the receipt's total where
+  there is one, so when it differs from the sheet the utlägg shows the difference to settle there.
 - **Which row is which line** (2026-12-06): each row with receipt lines gets a colour of the shared chart palette,
   as a bar on its left edge, and its lines are boxed in that colour on the receipt in the panel. A line waiting for a
   product is marked in the warning colour. The marks are a wash of colour with no border. Since 2026-12-06 every receipt line has a colour by its place on the
