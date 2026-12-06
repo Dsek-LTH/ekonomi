@@ -264,7 +264,9 @@
       "return": "The money goes back to the card. The claim is matched against the refund.",
       "returnNoCard": "The return is saved without a claim, since you hold no section card."
     },
-    "rowCount": "{count, plural, =1 {1 row} other {# rows}}"
+    "rowCount": "{count, plural, =1 {1 row} other {# rows}}",
+    "wasPrice": "was {price}",
+    "wasUnpriced": "had no price"
   },
   "supplierReturnSheet": {
     "open": "Record a return",
@@ -641,6 +643,7 @@
     "emptyLeadReturn": "Read the return receipt and the rows fill in",
     "emptyHint": "Drop the receipt here or choose a file. You can also type the products below.",
     "create": "New product",
-    "createFor": "Add {name} as a new product"
+    "createFor": "Add {name} as a new product",
+    "from": "Receipt: {name}"
   }
 }

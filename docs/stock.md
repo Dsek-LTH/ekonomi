@@ -1006,7 +1006,8 @@ up are flagged, and the rest is typed by hand.
   which takes the line off the row and back to waiting. Lines with no product wait above the rows, each to be given
   one or skipped, and Spara waits for them.
 - A row is priced at the receipt's price with pant where a line that adds up has one, the product's own price
-  struck through beside it. Prices and learnt names are written to the products only at Spara, before the rows (a
+  under it as "förut". Under the row's name, "Kvitto: <name>" (the count and price only on a line that does not add
+  up). Prices and learnt names are written to the products only at Spara, before the rows (a
   row captures its product's price), so a receipt read and thrown away changes nothing.
 - The page is laid out in the order the work is done (2026-12-06): the rows first, then a closing card with
   Inköpt till, the date, the utlägg cards and the receipt check, then Spara. Where there is room the closing card is

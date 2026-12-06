@@ -264,7 +264,9 @@
       "return": "Pengarna går tillbaka till kortet. Utlägget matchas mot återbetalningen.",
       "returnNoCard": "Returen sparas utan utlägg, eftersom du inte har något sektionskort."
     },
-    "rowCount": "{count, plural, =1 {1 rad} other {# rader}}"
+    "rowCount": "{count, plural, =1 {1 rad} other {# rader}}",
+    "wasPrice": "förut {price}",
+    "wasUnpriced": "förut utan pris"
   },
   "supplierReturnSheet": {
     "open": "Registrera retur",
@@ -641,6 +643,7 @@
     "emptyLeadReturn": "Läs returkvittot så fylls raderna i",
     "emptyHint": "Dra hit kvittot eller välj en fil. Du kan också skriva in produkterna nedan.",
     "create": "Ny produkt",
-    "createFor": "Lägg upp {name} som ny produkt"
+    "createFor": "Lägg upp {name} som ny produkt",
+    "from": "Kvitto: {name}"
   }
 }

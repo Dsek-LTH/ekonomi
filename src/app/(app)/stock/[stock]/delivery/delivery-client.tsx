@@ -589,13 +589,15 @@ export default function DeliveryClient({
                   <span className="sr-only">{t("receipt.inconsistent")}</span>
                 </span>
               )}
+              {/* The name only: the count and the price are in the row's own columns. A line that does not add up
+                  shows its figures too, since those are what to check against the receipt. */}
               <span className="min-w-0 truncate">
-                {line.name || t("receipt.noName")}
-                {", "}
-                {t("receipt.qtyAt", {
-                  qty: line.qty,
-                  price: formatOreKr(line.priceOre, { decimals: 2 }),
-                })}
+                {t("receipt.from", { name: line.name || t("receipt.noName") })}
+                {!line.consistent &&
+                  `, ${t("receipt.qtyAt", {
+                    qty: line.qty,
+                    price: formatOreKr(line.priceOre, { decimals: 2 }),
+                  })}`}
               </span>
               {guess && <span className="shrink-0 text-warning">{t("receipt.guessShort")}</span>}
               <PlainButton
@@ -894,21 +896,24 @@ export default function DeliveryClient({
                         </div>
                         {receiptNotes(id)}
                       </td>
-                      {/* Text, not a box: the product's own figure, or the receipt's, which Spara saves on the product. */}
+                      {/* Text, not a box: the product's own figure, muted, or the receipt's, which Spara saves on the
+                          product, in full colour with what it was under it. The same size as the sum beside it. */}
                       <td
                         className={cn(
-                          "px-2 py-1.5 text-right text-xs tabular-nums",
-                          price == null ? "text-warning" : "text-muted",
+                          "px-2 py-1.5 text-right text-sm tabular-nums",
+                          price == null ? "text-warning" : !repriced && "text-muted",
                         )}
                       >
                         {price == null
                           ? t("delivery.unpriced")
                           : formatOreKr(price, { decimals: 2 })}
                         {repriced && price != null && (
-                          <span className="block text-muted line-through">
+                          <span className="block text-xs text-muted">
                             {product.costPriceOre == null
-                              ? null
-                              : formatOreKr(product.costPriceOre, { decimals: 2 })}
+                              ? t("delivery.wasUnpriced")
+                              : t("delivery.wasPrice", {
+                                  price: formatOreKr(product.costPriceOre, { decimals: 2 }),
+                                })}
                           </span>
                         )}
                       </td>
