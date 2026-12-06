@@ -85,7 +85,7 @@ export async function pdfRows(bytes: Uint8Array): Promise<{ text: string; box: P
             x1: Math.max(...parts.map((q) => q.x + q.w)) / pw,
             y0: (ph - r.y - h) / ph,
             // A little under the baseline, for the letters that hang below it.
-            y1: (ph - r.y + h * 0.25) / ph,
+            y1: (ph - r.y + h * 0.35) / ph,
           },
         });
       }

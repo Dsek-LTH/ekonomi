@@ -78,13 +78,34 @@ export interface ViewerMark {
   dashed?: boolean;
 }
 
+/**
+ * Boxes that overlap a neighbour above or below (lines printed close, or a box a little generous) are cut where they
+ * meet, halfway through the overlap, so each line's box stands apart. A small gap is kept between them.
+ */
+function apart(marks: ViewerMark[]): ViewerMark[] {
+  const out = marks.map((m) => ({ ...m })).sort((a, b) => a.y0 - b.y0);
+  const gap = 0.0015;
+  for (let i = 0; i < out.length; i++) {
+    for (let j = i + 1; j < out.length; j++) {
+      const a = out[i]!;
+      const b = out[j]!;
+      const sideBySide = a.x1 <= b.x0 || b.x1 <= a.x0;
+      if (sideBySide || b.y0 >= a.y1) continue;
+      const mid = (b.y0 + Math.min(a.y1, b.y1)) / 2;
+      a.y1 = Math.max(a.y0, mid - gap / 2);
+      b.y0 = Math.min(b.y1, mid + gap / 2);
+    }
+  }
+  return out;
+}
+
 /** The marks on one page, laid over it. Not clickable, so the page is read and dragged as without them. */
 function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
-  const here = marks?.filter((m) => m.page === page) ?? [];
+  const here = apart(marks?.filter((m) => m.page === page) ?? []);
   if (here.length === 0) return null;
   const picked = here.some((m) => m.strong);
-  // A little room around the text, so the box frames it rather than cutting through its letters.
-  const pad = 0.004;
+  // A little room either side of the text, so the box frames it. None above or below, where the next line is.
+  const pad = 0.006;
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0">
       {here.map((m) => (
@@ -93,9 +114,9 @@ function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
           className="absolute rounded-mark transition-opacity"
           style={{
             left: `${(m.x0 - pad) * 100}%`,
-            top: `${(m.y0 - pad) * 100}%`,
+            top: `${m.y0 * 100}%`,
             width: `${(m.x1 - m.x0 + 2 * pad) * 100}%`,
-            height: `${(m.y1 - m.y0 + 2 * pad) * 100}%`,
+            height: `${(m.y1 - m.y0) * 100}%`,
             border: `${m.strong ? 2 : 1.5}px ${m.dashed ? "dashed" : "solid"} ${m.color}`,
             background: `color-mix(in srgb, ${m.color} ${m.strong ? 28 : 14}%, transparent)`,
             opacity: picked && !m.strong ? 0.35 : 1,

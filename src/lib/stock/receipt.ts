@@ -99,6 +99,9 @@ const TILL_PANT = new RegExp(
 );
 
 /** Lines on a till receipt that sit between a name and its numbers and are not a name. */
+/** A web receipt's packaging line under a product, "Flaska (500 ml)" or "Tomback, 15-buteljs (0 ml)": part of it. */
+const PACKAGING = /^(?:[^\d].*)?\(\d+\s*ml\)$/i;
+
 const TILL_NOISE = /^(Retur|\(Vanlig retur\)|Nr:\s*\S+)$/i;
 
 /**
@@ -148,7 +151,11 @@ export function parseReceipt(text: string): Receipt {
   /** A till line's numbers, with the name above them when there was one. */
   const tillRows = (at: number) => (pendingAt === undefined ? [at] : [pendingAt, at]);
 
+  // The line of text just before, to tell a packaging line straight under a product's.
+  let prevAt = -1;
   for (const { row, at } of rows) {
+    const after = prevAt;
+    prevAt = at;
     if (/^Återbetalningskvitto$/i.test(row)) refund = true;
 
     const delivered = /^Leveransdatum\s+(\d{4}-\d{2}-\d{2})/.exec(row);
@@ -197,6 +204,11 @@ export function parseReceipt(text: string): Receipt {
     // A name has letters. Without that, the VAT table's figures ("25,00 % 5 529,76 22 119,04 27 648,80") split into one.
     if (web && /\p{L}{2}/u.test(web.name) && !/^(Moms|Totalt|Betalt)/.test(web.name)) {
       push(web.name, web.qty, web.price, web.sum, [at]);
+      continue;
+    }
+    const last = lines[lines.length - 1];
+    if (last && PACKAGING.test(row) && last.rows[last.rows.length - 1] === after) {
+      last.rows.push(at);
       continue;
     }
     if (!TILL_NOISE.test(row)) {

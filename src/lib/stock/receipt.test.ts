@@ -119,8 +119,15 @@ describe("parseReceipt", () => {
       [6, 7, 8],
       [9, 10],
     ]);
-    // A web line is one line and its pant under it, blank lines counted.
-    expect(parseReceipt(WEB).lines[0]!.rows).toEqual([8, 9]);
+    // A web line is one line and its pant or packaging under it, blank lines counted.
+    expect(
+      parseReceipt(WEB)
+        .lines.slice(0, 2)
+        .map((l) => l.rows),
+    ).toEqual([
+      [8, 9],
+      [10, 11],
+    ]);
   });
 
   it("tells a quantity from a price when a space could group thousands", () => {
