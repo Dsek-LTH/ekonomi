@@ -1,6 +1,6 @@
 // A Systembolaget receipt read into lines, and each line matched to a product. Pure: the text comes from a PDF's text
-// layer (a web order) or from our own OCR service (a photographed till receipt), whose vision model may instead
-// answer with lines of its own (receiptFromVision). Nothing here leaves the machine it runs on.
+// layer (a web order) or from our own OCR service (a photographed till receipt). Nothing here leaves the machine it
+// runs on.
 //
 // Two layouts, both seen on real receipts:
 //
@@ -203,45 +203,6 @@ function finish(
     totalOre,
     balanced: totalOre !== undefined && lines.length > 0 && added === Math.abs(totalOre),
   };
-}
-
-/** What the OCR service's vision model answers: kronor as numbers, pant as a line of its own with nr "pant". */
-export interface VisionAnswer {
-  lines: { nr: string; name?: string; qty: number; price: number; sum: number }[];
-  total: number | null;
-}
-
-/**
- * A vision model's reading as a receipt. It reads no date, so the date comes from the OCR text's reading of the
- * same photo. Its lines are checked as the parsed ones are: a line whose quantity times price is not its sum is
- * flagged, and the receipt is balanced only when everything meets the printed total.
- */
-export function receiptFromVision(answer: VisionAnswer, date?: string): Receipt {
-  const ore = (kr: number) => Math.round(kr * 100);
-  const lines: ReceiptLine[] = [];
-  for (const v of answer.lines ?? []) {
-    if (!Number.isFinite(v.qty) || !Number.isFinite(v.price) || !Number.isFinite(v.sum)) continue;
-    if (/pant/i.test(v.nr)) {
-      const last = lines[lines.length - 1];
-      if (last) last.depositOre = Math.abs(ore(v.price));
-      continue;
-    }
-    const nr = String(v.nr).replace(/\D/g, "");
-    const qty = Math.abs(Math.round(v.qty));
-    const priceOre = Math.abs(ore(v.price));
-    const sumOre = ore(v.sum);
-    lines.push({
-      name: (v.name ?? "").trim(),
-      systembolagetId: /^\d{5,8}$/.test(nr) ? nr : undefined,
-      qty,
-      priceOre,
-      depositOre: 0,
-      sumOre,
-      consistent: qty > 0 && qty * priceOre === Math.abs(sumOre),
-    });
-  }
-  const total = answer.total;
-  return finish(lines, { date, totalOre: typeof total === "number" ? ore(total) : undefined });
 }
 
 // ── Matching ──

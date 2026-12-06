@@ -1,5 +1,4 @@
-# The receipt OCR service (server.py), built on the cluster from this folder (dumbo-m: okd/ekonomi/ocr). The vision
-# model runs in Ollama's own image beside it.
+# The receipt OCR service (server.py), built on the cluster from this folder (dumbo-m: okd/ekonomi/ocr).
 #
 # cv2 is OpenCV's headless build laid over the regular one RapidOCR asks for, which needs libGL.
 FROM python:3.12-slim

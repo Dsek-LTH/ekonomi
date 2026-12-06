@@ -989,3 +989,12 @@ PaddlePaddle did not. On the cluster, 8 threads, all 15 photos:
 - Every result is kept (text score 0). A line read wrong does not add up and is flagged, a line dropped is missing.
 - ONNX Runtime's usage reporting to Microsoft is switched off.
 - The image is 205 MB instead of 2.7 GB.
+
+### The vision model removed (2026-12-06)
+
+Qwen3-VL 8B read no more receipts whole than the OCR (6 of 15 against 6 or 7), and only two the OCR could not. It
+took 45 s to over two minutes a photo, got stuck repeating lines on three photos (one of them in use, which outlasted
+the edge proxy's minute and came back as a network error), and needed 32 CPUs and 32 GB. It also invented lines, and
+the guard against that was weaker than it looked: its lines were checked against its own reading of the total, which
+on one receipt it had invented to match. Photos are read by the OCR alone, in a second or two. Lines that do not add
+up are flagged, and the rest is typed by hand.

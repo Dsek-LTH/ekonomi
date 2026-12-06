@@ -588,12 +588,10 @@
   "receipt": {
     "read": "Read receipt",
     "failed": "Could not read the receipt",
-    "readingPhoto": "A photo takes a few seconds, or up to a minute when it is hard to read.",
     "saveFailed": "Could not save the product's price",
     "pricesUpdated": "{count, plural, one {Price updated on one product} other {Price updated on # products}}",
     "title": "Systembolaget receipt",
     "showFile": "Show the receipt",
-    "byVision": "The photo was hard to read, so an AI model read the lines. They meet the receipt's total, but compare quantities and prices with the receipt before adding them.",
     "noLines": "The receipt has no items. Advance and refund receipts have no lines to read.",
     "isReturn": "This is a return receipt. Returns cannot be read yet.",
     "balanced": "The lines match the receipt's total, {total}.",

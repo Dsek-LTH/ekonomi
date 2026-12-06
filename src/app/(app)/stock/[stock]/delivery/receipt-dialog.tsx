@@ -114,8 +114,6 @@ export function ReceiptDialog({
         ) : (
           <>
             {/* Whether the lines add up to what the receipt says it cost: the check that nothing was misread or missed. */}
-            {/* The vision model's lines meet the total, or they would not be here, but it reads a photo, not text. */}
-            {receipt.source === "vision" && <Notice tone="warning">{t("byVision")}</Notice>}
             {receipt.balanced ? (
               <p className="flex items-center gap-2 text-sm text-success">
                 <IconCheck className="size-4" />

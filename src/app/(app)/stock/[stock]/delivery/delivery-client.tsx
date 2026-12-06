@@ -204,7 +204,7 @@ export default function DeliveryClient({
   // saved until the person applies the dialog, and nothing is booked until Spara. The file stays in the browser as
   // an object URL, so the dialog can show the receipt beside its lines.
   const receiptInput = useRef<HTMLInputElement>(null);
-  const [reading, setReading] = useState<"pdf" | "photo" | null>(null);
+  const [reading, setReading] = useState(false);
   const [receipt, setReceipt] = useState<{ read: ReadReceipt; url: string } | null>(null);
 
   function closeReceipt() {
@@ -215,7 +215,7 @@ export default function DeliveryClient({
   async function readReceipt(file: File) {
     const form = new FormData();
     form.append("file", file);
-    setReading(file.type === "application/pdf" ? "pdf" : "photo");
+    setReading(true);
     try {
       const read = await mutate<ReadReceipt>(`/api/stock/receipt?stock=${stock}`, {
         key: "receipt",
@@ -226,7 +226,7 @@ export default function DeliveryClient({
       });
       if (read) setReceipt({ read, url: URL.createObjectURL(file) });
     } finally {
-      setReading(null);
+      setReading(false);
     }
   }
 
@@ -353,16 +353,12 @@ export default function DeliveryClient({
             <Button
               variant="secondary"
               className="w-full"
-              loading={reading !== null}
+              loading={reading}
               onClick={() => receiptInput.current?.click()}
             >
               <IconReceipt className="size-4" />
               {t("receipt.read")}
             </Button>
-            {/* A photo goes through OCR in seconds, and through the vision model after it in about a minute. */}
-            {reading === "photo" && (
-              <p className="mt-2 text-xs text-muted">{t("receipt.readingPhoto")}</p>
-            )}
             <input
               ref={receiptInput}
               type="file"

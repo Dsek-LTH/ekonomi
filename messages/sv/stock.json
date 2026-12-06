@@ -588,12 +588,10 @@
   "receipt": {
     "read": "Läs kvitto",
     "failed": "Kunde inte läsa kvittot",
-    "readingPhoto": "Ett foto tar några sekunder, eller upp till en minut om det är svårläst.",
     "saveFailed": "Kunde inte spara produktens pris",
     "pricesUpdated": "{count, plural, one {Priset uppdaterat på en produkt} other {Priset uppdaterat på # produkter}}",
     "title": "Kvitto från Systembolaget",
     "showFile": "Visa kvittot",
-    "byVision": "Fotot var svårläst, så raderna lästes av en AI-modell. De stämmer med kvittots summa, men jämför antal och pris med kvittot innan du lägger till.",
     "noLines": "Kvittot har inga varor. Förskotts- och återbetalningskvitton har inga rader att läsa.",
     "isReturn": "Det här är ett returkvitto. Returer kan inte läsas in än.",
     "balanced": "Raderna stämmer med kvittots summa, {total}.",

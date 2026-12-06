@@ -1,12 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  foldName,
-  matchLine,
-  oreOf,
-  parseReceipt,
-  receiptFromVision,
-  type MatchableProduct,
-} from "./receipt";
+import { foldName, matchLine, oreOf, parseReceipt, type MatchableProduct } from "./receipt";
 
 // Shaped on real receipts, with the order numbers made up and no card or payment lines.
 const WEB = `Försäljningskvitto
@@ -153,49 +146,6 @@ describe("parseReceipt", () => {
 
   it("finds nothing in text that is not a receipt", () => {
     expect(parseReceipt("Hej\nDetta är ett brev").kind).toBe("none");
-  });
-});
-
-describe("receiptFromVision", () => {
-  it("reads lines, pant onto the line above, and the balance", () => {
-    const r = receiptFromVision(
-      {
-        lines: [
-          { nr: "107035", name: "Local Trop Hard Selt", qty: 24, price: 20.9, sum: 501.6 },
-          { nr: "pant", qty: 24, price: 2, sum: 48 },
-          { nr: "173102", name: "Smirnoff Ice 4% 275ml", qty: 24, price: 23.9, sum: 573.6 },
-        ],
-        total: 1123.2,
-      },
-      "2026-09-17",
-    );
-    expect(r).toMatchObject({ kind: "sale", date: "2026-09-17", totalOre: 112320, balanced: true });
-    expect(r.lines.map((l) => [l.systembolagetId, l.qty, l.priceOre, l.depositOre])).toEqual([
-      ["107035", 24, 2090, 200],
-      ["173102", 24, 2390, 0],
-    ]);
-  });
-
-  it("does not balance an invented line against a total it does not meet", () => {
-    const r = receiptFromVision({
-      lines: [{ nr: "773701", name: "Cremant", qty: 4, price: 170, sum: 680 }],
-      total: 4170,
-    });
-    expect(r.lines[0]!.consistent).toBe(true);
-    expect(r.balanced).toBe(false);
-  });
-
-  it("flags a line whose quantity times price is not its sum, and drops one with no figures", () => {
-    const r = receiptFromVision({
-      lines: [
-        { nr: "x78902", qty: 5, price: 219, sum: 1000 },
-        { nr: "1", qty: Number.NaN, price: 1, sum: 1 },
-      ],
-      total: null,
-    });
-    expect(r.lines).toHaveLength(1);
-    expect(r.lines[0]).toMatchObject({ systembolagetId: "78902", consistent: false });
-    expect(r.balanced).toBe(false);
   });
 });
 
