@@ -28,6 +28,7 @@
     "stock": "Produkter",
     "product": "Produkt",
     "stockDelivery": "Leverans",
+    "stockReturn": "Retur",
     "stockEvents": "Tillfällen",
     "stockEvent": "Tillfälle",
     "stockHistory": "Lagerhistorik",

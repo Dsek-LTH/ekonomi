@@ -44,11 +44,12 @@ import type { ReadReceipt } from "@/app/api/stock/receipt/route";
 type PaidWith = "REIMBURSEMENT" | "CARD" | "NONE";
 
 /**
- * Which way the goods go: in from the seller (PURCHASE), or back to it for a refund (SUPPLIER_RETURN). A return's
- * utlägg is a card utlägg with a negative amount, matched against the refund coming into the bank. A refund to a
- * member's own card is not offered: the money went back to them, so there is nothing for the section to claim.
+ * Which sheet this is: a delivery in from the seller (PURCHASE, /delivery), or goods back to it for a refund
+ * (SUPPLIER_RETURN, /return). A return's utlägg is a card utlägg with a negative amount, matched against the refund
+ * coming into the bank. A refund to a member's own card is not offered: the money went back to them, so there is
+ * nothing for the section to claim.
  */
-type Direction = "in" | "return";
+export type Direction = "in" | "return";
 
 /** The sheet as it stands, unsent, stored as one object in localStorage (lib/ui/use-local-draft.ts). Quantities are the typed text (`24*10+30`), not resolved numbers. */
 type Draft = {
@@ -61,7 +62,6 @@ type Draft = {
   note: string;
   /** Null until chosen: then the stock's default (`makesExpense`). */
   paidWith: PaidWith | null;
-  direction: Direction;
 };
 
 /** A read receipt, held in memory only (a file does not fit in the draft): a reload keeps the rows and loses this. */
@@ -80,13 +80,17 @@ const SKIP = "skip";
 /** Its own key, so a draft cannot be read back onto a different screen. */
 /** Per stock: a draft holds product ids, and the two stocks share none. */
 export const deliveryDraftKey = (stock: string) => `stock:delivery:draft:${stock}`;
+/** A return's draft, apart from the delivery's: the same products, the other way. */
+const returnDraftKey = (stock: string) => `stock:return:draft:${stock}`;
 
 export default function DeliveryClient({
+  direction,
   products,
   today,
   makesExpense,
   holdsCard,
 }: {
+  direction: Direction;
   products: StockLevelDto[];
   /** Today in Stockholm, decided by the server. See the page. */
   today: string;
@@ -105,16 +109,18 @@ export default function DeliveryClient({
   const { mutate } = useMutation();
   const [saving, setSaving] = useState(false);
 
-  const [draft, setDraft, clearDraft] = useLocalDraft<Draft>(deliveryDraftKey(stock), {
-    rows: [],
-    typed: {},
-    occurredAt: today,
-    note: "",
-    paidWith: null,
-    direction: "in",
-  });
-  const { rows, typed, occurredAt, note, direction } = draft;
   const returning = direction === "return";
+  const [draft, setDraft, clearDraft] = useLocalDraft<Draft>(
+    returning ? returnDraftKey(stock) : deliveryDraftKey(stock),
+    {
+      rows: [],
+      typed: {},
+      occurredAt: today,
+      note: "",
+      paidWith: null,
+    },
+  );
+  const { rows, typed, occurredAt, note } = draft;
   /** What can be chosen: a card only by somebody who holds one, and a return only on the card. */
   const payChoices: PaidWith[] = !makesExpense
     ? ["NONE"]
@@ -211,19 +217,23 @@ export default function DeliveryClient({
         error: t("receipt.failed"),
       });
       if (!read) return;
-      // A sale goes onto a delivery, a return onto a return. The sheet turns to the receipt's way while it is empty,
-      // and refuses it while it holds rows the other way, which would be booked as the wrong kind.
+      // A sale goes onto a delivery, a return onto a return. One the other way is sent to its own sheet, since it
+      // would be booked as the wrong kind here.
       const way: Direction | null =
         read.kind === "sale" ? "in" : read.kind === "return" ? "return" : null;
-      if (way && way !== direction && rows.length > 0) {
-        notify.error(way === "return" ? t("receipt.returnOnDelivery") : t("receipt.saleOnReturn"));
+      if (way && way !== direction) {
+        notify.error(way === "return" ? t("receipt.returnOnDelivery") : t("receipt.saleOnReturn"), {
+          action: {
+            label: way === "return" ? t("supplierReturnSheet.open") : t("delivery.open"),
+            href: href(way === "return" ? "/return" : "/delivery"),
+          },
+        });
         return;
       }
       forgetReceipt();
       const chosen = read.matches.map((m) => (way ? (m.productId ?? "") : SKIP));
       setReceipt({ read, url: URL.createObjectURL(file), file, chosen });
       if (!way) return;
-      if (way !== direction) setDraft((d) => ({ ...d, direction: way }));
       read.lines.forEach((line, i) => {
         if (chosen[i] && byId.has(chosen[i]!)) addCount(chosen[i]!, line.qty);
       });
@@ -631,7 +641,7 @@ export default function DeliveryClient({
 
   return (
     <PageShell
-      title={returning ? t("delivery.titleReturn") : t("delivery.title")}
+      title={returning ? t("supplierReturnSheet.title") : t("delivery.title")}
       back={href()}
       width="wide"
     >
@@ -668,17 +678,6 @@ export default function DeliveryClient({
               </div>
             )}
             <div className="grid gap-3 px-inset py-4 @lg:grid-cols-2 @4xl:grid-cols-1">
-              <Field label={t("delivery.direction")} className="@lg:col-span-2 @4xl:col-span-1">
-                <SegmentedControl<Direction>
-                  size="sm"
-                  value={direction}
-                  onChange={(v) => setDraft((d) => ({ ...d, direction: v }))}
-                  options={[
-                    { value: "in", label: t("delivery.directionIn") },
-                    { value: "return", label: t("delivery.directionReturn") },
-                  ]}
-                />
-              </Field>
               <Field
                 label={returning ? t("delivery.returnForLabel") : t("delivery.forLabel")}
                 requirement="optional"
@@ -697,7 +696,8 @@ export default function DeliveryClient({
                   onChange={(e) => setOccurredAt(e.target.value)}
                 />
               </Field>
-              {makesExpense && (
+              {/* Not drawn when there is nothing to choose (a return, by somebody with no card). */}
+              {payChoices.length > 1 && (
                 <Field label={t("delivery.paidWith")} className="@lg:col-span-2 @4xl:col-span-1">
                   <SegmentedControl<PaidWith>
                     size="sm"

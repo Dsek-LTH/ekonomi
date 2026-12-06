@@ -28,6 +28,7 @@
     "stock": "Products",
     "product": "Product",
     "stockDelivery": "Delivery",
+    "stockReturn": "Return",
     "stockEvents": "Occasions",
     "stockEvent": "Occasion",
     "stockHistory": "Stock history",

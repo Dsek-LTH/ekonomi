@@ -14,7 +14,7 @@ import { Card } from "@/components/ui/card";
 import { ClientDataTable, type ClientSelectFilter } from "@/components/ui/client-data-table";
 import type { Column } from "@/components/ui/data-table";
 import { DateInput } from "@/components/ui/field";
-import { IconBox, IconList, IconPlus, IconSync } from "@/components/ui/icons";
+import { IconBox, IconList, IconPlus, IconSync, IconUndo } from "@/components/ui/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useNotify } from "@/components/shell/notifications";
@@ -422,6 +422,10 @@ export default function StockClient({
                   <MenuItem onClick={() => router.push(href("/delivery"))}>
                     <IconBox className="size-4" />
                     {t("delivery.open")}
+                  </MenuItem>
+                  <MenuItem onClick={() => router.push(href("/return"))}>
+                    <IconUndo className="size-4" />
+                    {t("supplierReturnSheet.open")}
                   </MenuItem>
                   <MenuItem onClick={() => router.push(href("/stocktake"))}>
                     <IconList className="size-4" />

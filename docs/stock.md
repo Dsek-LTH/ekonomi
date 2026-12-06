@@ -1019,8 +1019,9 @@ up are flagged, and the rest is typed by hand.
   type's stock account, at what the deliveries took in (`Expense.stockPurchase`, `lib/data/expenses.ts`). Whatever
   else the receipt held is left for the bookkeeper.
 
-- **Returns** (the same day): the sheet's **Typ** is Leverans or Retur till säljaren, and a return receipt turns it to
-  Retur while it is empty (one the other way is refused while the sheet holds rows). A return books
+- **Returns** (the same day): **Registrera retur** (`/stock/[stock]/return`, under Registrera beside the delivery) is
+  the same sheet the other way round, with its own draft. A return receipt read on the delivery sheet, or a sales
+  receipt on the return sheet, is not applied, and the message links to the right sheet. A return books
   `SUPPLIER_RETURN` rows, taken off the shelf at the product's purchase price (`supplierReturnOre`), so its receipt
   re-prices nothing, though names are still learnt. Its utlägg is Sektionskort or none: a card utlägg titled
   `Systembolaget, retur`, with a negative amount (the receipt's total, else the sheet's), matched against the refund
