@@ -137,6 +137,25 @@ def to_lines(texts, quads):
     return out
 
 
+def on_paper(texts, quads):
+    """The boxes on the receipt, not beside it. A photo shows what the receipt lies on too, and OCR finds a mark or
+    two in a table's grain or a radiator's ribs, which would join a line and stretch its box off the paper. Most boxes
+    are the receipt's, so its sides are where most boxes start and end (the 10th and 90th percentiles of their left and
+    right edges). A box wholly outside them, by more than a fifth of the receipt's width, is dropped."""
+    if len(quads) < 10:
+        return texts, quads
+    lefts = sorted(min(p[0] for p in q) for q in quads)
+    rights = sorted(max(p[0] for p in q) for q in quads)
+    left, right = lefts[len(lefts) // 10], rights[len(rights) * 9 // 10]
+    margin = (right - left) * 0.2
+    kept = [
+        (t, q)
+        for t, q in zip(texts, quads)
+        if max(p[0] for p in q) >= left - margin and min(p[0] for p in q) <= right + margin
+    ]
+    return [t for t, _ in kept], [q for _, q in kept]
+
+
 def read(image_bytes):
     """An image's text lines with their boxes (shares of the image), or None when it is not one."""
     import cv2
@@ -151,9 +170,10 @@ def read(image_bytes):
         return []
     height, width = image.shape[:2]
     quads = [[tuple(map(float, pt)) for pt in box] for box in res.boxes]
+    texts, quads = on_paper(list(res.txts), quads)
     return [
         (text, [round(x0 / width, 4), round(y0 / height, 4), round(x1 / width, 4), round(y1 / height, 4)])
-        for text, (x0, y0, x1, y1) in to_lines(list(res.txts), quads)
+        for text, (x0, y0, x1, y1) in to_lines(texts, quads)
     ]
 
 
