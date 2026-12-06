@@ -76,6 +76,11 @@ export interface ViewerMark {
   strong?: boolean;
   /** Something not settled yet (a line with no product): drawn dashed. */
   dashed?: boolean;
+  /**
+   * The outline of each printed line it covers, top to bottom: the top and bottom edges of its words, left to right,
+   * in the same shares. The mark is turned and sheared to lie as they do. Without them it is the box.
+   */
+  rows?: { top: [number, number][]; bottom: [number, number][] }[];
 }
 
 /**
@@ -99,31 +104,117 @@ function apart(marks: ViewerMark[]): ViewerMark[] {
   return out;
 }
 
-/** The marks on one page, laid over it. Not clickable, so the page is read and dragged as without them. */
+// A little room round the text, so the frame does not cut through its letters. In shares of the page: more along the
+// line, where there is room, than across it, where the next line is.
+const PAD_ALONG = 0.006;
+const PAD_ACROSS = 0.003;
+
+type Pt = [number, number];
+
+/** A mark's printed lines, or its box as one line when it has none (a PDF's, whose lines are straight). */
+function rowsOf(m: ViewerMark): NonNullable<ViewerMark["rows"]> {
+  return m.rows?.length
+    ? m.rows
+    : [
+        {
+          top: [
+            [m.x0, m.y0],
+            [m.x1, m.y0],
+          ],
+          bottom: [
+            [m.x0, m.y1],
+            [m.x1, m.y1],
+          ],
+        },
+      ];
+}
+
+function median(xs: number[]): number {
+  const sorted = [...xs].sort((p, q) => p - q);
+  return sorted[Math.floor(sorted.length / 2)] ?? 0;
+}
+
+/**
+ * The way the text lies on the page: the direction of its lines (each line's first word to its last) and of its
+ * letters' upright (each word's left edge, top to bottom). The median over every line of every mark, so one odd line
+ * does not tilt them. Level and upright on a PDF.
+ */
+function axesOf(marks: ViewerMark[]): { along: Pt; across: Pt } {
+  const rows = marks.flatMap(rowsOf);
+  const angle = (from: Pt, to: Pt) => Math.atan2(to[1] - from[1], to[0] - from[0]);
+  const alongAngle = median(rows.map((r) => angle(r.top[0]!, r.top[r.top.length - 1]!)));
+  const acrossAngle = median(rows.flatMap((r) => r.top.map((t, i) => angle(t, r.bottom[i]!))));
+  const along: Pt = [Math.cos(alongAngle), Math.sin(alongAngle)];
+  const across: Pt = [Math.cos(acrossAngle), Math.sin(acrossAngle)];
+  // Two directions near parallel are a misread: level and upright.
+  if (Math.abs(along[0] * across[1] - along[1] * across[0]) < 0.2) {
+    return { along: [1, 0], across: [0, 1] };
+  }
+  return { along, across };
+}
+
+/**
+ * The marks on one page, each drawn as a rectangle turned and sheared as the text lies (`axesOf`), so on a photo taken
+ * askew the frames run along the printed lines. Each frame holds every corner of its words. Frames that overlap a
+ * neighbour across the lines are cut halfway through the overlap (`apart`, in the frames' own terms), so each stands
+ * apart. Not clickable, so the page is read and dragged as without them.
+ */
 function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
-  const here = apart(marks?.filter((m) => m.page === page) ?? []);
+  const here = marks?.filter((m) => m.page === page) ?? [];
   if (here.length === 0) return null;
+  const { along, across } = axesOf(here);
+  const det = along[0] * across[1] - along[1] * across[0];
+  // A point in the frames' terms (how far along the lines, how far across them) and back.
+  const into = ([x, y]: Pt): Pt => [
+    (x * across[1] - y * across[0]) / det,
+    (y * along[0] - x * along[1]) / det,
+  ];
+  const back = (a: number, b: number): Pt => [
+    a * along[0] + b * across[0],
+    a * along[1] + b * across[1],
+  ];
+  const frames = apart(
+    here.map((m) => {
+      const coords = rowsOf(m)
+        .flatMap((r) => [...r.top, ...r.bottom])
+        .map(into);
+      return {
+        ...m,
+        x0: Math.min(...coords.map((c) => c[0])) - PAD_ALONG,
+        x1: Math.max(...coords.map((c) => c[0])) + PAD_ALONG,
+        y0: Math.min(...coords.map((c) => c[1])) - PAD_ACROSS,
+        y1: Math.max(...coords.map((c) => c[1])) + PAD_ACROSS,
+      };
+    }),
+  );
   const picked = here.some((m) => m.strong);
-  // A little room either side of the text, so the box frames it. None above or below, where the next line is.
-  const pad = 0.006;
   return (
-    <div aria-hidden className="pointer-events-none absolute inset-0">
-      {here.map((m) => (
-        <span
-          key={m.key}
-          className="absolute rounded-mark transition-opacity"
+    <svg
+      aria-hidden
+      className="pointer-events-none absolute inset-0 size-full overflow-visible"
+      viewBox="0 0 1 1"
+      preserveAspectRatio="none"
+    >
+      {frames.map((f) => (
+        <polygon
+          key={f.key}
+          points={[back(f.x0, f.y0), back(f.x1, f.y0), back(f.x1, f.y1), back(f.x0, f.y1)]
+            .map(([x, y]) => `${x},${y}`)
+            .join(" ")}
+          className="transition-opacity"
+          // The stroke is in screen pixels whatever the zoom.
+          vectorEffect="non-scaling-stroke"
+          strokeLinejoin="round"
           style={{
-            left: `${(m.x0 - pad) * 100}%`,
-            top: `${m.y0 * 100}%`,
-            width: `${(m.x1 - m.x0 + 2 * pad) * 100}%`,
-            height: `${(m.y1 - m.y0) * 100}%`,
-            border: `${m.strong ? 2 : 1.5}px ${m.dashed ? "dashed" : "solid"} ${m.color}`,
-            background: `color-mix(in srgb, ${m.color} ${m.strong ? 28 : 14}%, transparent)`,
-            opacity: picked && !m.strong ? 0.35 : 1,
+            fill: `color-mix(in srgb, ${f.color} ${f.strong ? 28 : 14}%, transparent)`,
+            stroke: f.color,
+            strokeWidth: f.strong ? 2 : 1.5,
+            strokeDasharray: f.dashed ? "5 3" : undefined,
+            opacity: picked && !f.strong ? 0.35 : 1,
           }}
         />
       ))}
-    </div>
+    </svg>
   );
 }
 

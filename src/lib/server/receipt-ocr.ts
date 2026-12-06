@@ -61,14 +61,26 @@ export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
       console.warn(`[receipt-ocr] /read answered ${res.status}`);
       return { ok: false, reason: "down" };
     }
-    const { text, boxes = [] } = (await res.json()) as {
+    const {
+      text,
+      boxes = [],
+      outlines = [],
+    } = (await res.json()) as {
       text: string;
       boxes?: [number, number, number, number][];
+      outlines?: { top: [number, number][]; bottom: [number, number][] }[];
     };
     return {
       ok: true,
       receipt: parseReceipt(text),
-      boxes: boxes.map(([x0, y0, x1, y1]) => ({ page: 0, x0, y0, x1, y1 })),
+      boxes: boxes.map(([x0, y0, x1, y1], i) => ({
+        page: 0,
+        x0,
+        y0,
+        x1,
+        y1,
+        outline: outlines[i],
+      })),
     };
   } catch (e) {
     console.warn(`[receipt-ocr] /read failed: ${failure(e)}`);

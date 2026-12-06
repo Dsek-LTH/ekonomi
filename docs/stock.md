@@ -1031,6 +1031,10 @@ up are flagged, and the rest is typed by hand.
   took the lines that add up from 40 to 67, the lines missed from 50 to 15, and the receipts that balance from 6 to 9. Boxes
   wholly beside the receipt (marks OCR finds in what it lies on) are dropped first, so they do not join a line and
   stretch its box off the paper.
+- **Frames along the text** (2026-12-06): the OCR service answers `outlines` beside its boxes (each line's words'
+  top and bottom edges), and the route gives each receipt line its rows' outlines (`ReceiptMark.rows`). The viewer
+  draws each mark as a rectangle turned and sheared as the text lies on the page: one slant for the whole page, the
+  median over its lines, so the frames are parallel and neighbours are kept apart along it. A PDF's frames are level.
 - **Resolution and HEIC** (2026-12-06): every uploaded photo is stored at up to 3000 px on its longest side and JPEG
   quality 90 (2400 and 82 before), the reader gets the same image, and the OCR service reads up to 3000 (RapidOCR's default is 2000). On a 5712 px iPhone photo
   this found 9 of 9 lines where 2000 found 7, for about a second more. 6000 gained nothing and took four times as

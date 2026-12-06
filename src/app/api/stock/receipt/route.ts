@@ -17,14 +17,46 @@ export interface ReadReceipt extends Receipt {
   /** One per line, in the same order. */
   matches: Match[];
   /** Where each line is printed on the receipt, in the same order, to mark it there. Null where it is not known. */
-  boxes: (PdfBox | null)[];
+  boxes: (ReceiptMark | null)[];
   /** Where the lines among the products that were not read as one are (Receipt.missed), those it is known for. */
-  missedBoxes: PdfBox[];
+  missedBoxes: ReceiptMark[];
   source: ReceiptSource;
 }
 
-/** The box around a line's rows of text, on the page its first row is on. */
-function boxOf(rows: number[], at: (PdfBox | undefined)[]): PdfBox | null {
+/** One printed line's outline: the top and bottom edges of its words, left to right, as shares of the page. */
+export interface MarkRow {
+  top: [number, number][];
+  bottom: [number, number][];
+}
+
+/** Where a receipt line is: the box around it, and the outline of each of its printed lines, top to bottom. */
+export interface ReceiptMark {
+  page: number;
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  rows: MarkRow[];
+}
+
+/** A printed line's outline, or its box's when it has none (a PDF's lines are straight). */
+function rowOf(b: PdfBox): MarkRow {
+  return (
+    b.outline ?? {
+      top: [
+        [b.x0, b.y0],
+        [b.x1, b.y0],
+      ],
+      bottom: [
+        [b.x0, b.y1],
+        [b.x1, b.y1],
+      ],
+    }
+  );
+}
+
+/** The mark for a line's rows of text, on the page its first row is on. */
+function markOf(rows: number[], at: (PdfBox | undefined)[]): ReceiptMark | null {
   const found = rows.flatMap((r) => (at[r] ? [at[r]] : []));
   const page = found[0]?.page;
   const same = found.filter((b) => b.page === page);
@@ -35,6 +67,7 @@ function boxOf(rows: number[], at: (PdfBox | undefined)[]): PdfBox | null {
     y0: Math.min(...same.map((b) => b.y0)),
     x1: Math.max(...same.map((b) => b.x1)),
     y1: Math.max(...same.map((b) => b.y1)),
+    rows: same.map(rowOf),
   };
 }
 
@@ -100,8 +133,8 @@ export async function POST(req: Request) {
     ...receipt,
     source,
     matches: receipt.lines.map((l) => matchLine(l, matchable)),
-    boxes: receipt.lines.map((l) => boxOf(l.rows, at)),
-    missedBoxes: receipt.missed.flatMap((r) => (at[r] ? [at[r]] : [])),
+    boxes: receipt.lines.map((l) => markOf(l.rows, at)),
+    missedBoxes: receipt.missed.flatMap((r) => markOf([r], at) ?? []),
   };
   return NextResponse.json(body);
 }

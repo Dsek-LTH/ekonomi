@@ -34,6 +34,11 @@ export interface PdfBox {
   y0: number;
   x1: number;
   y1: number;
+  /**
+   * The top and bottom edges of its words, left to right, in the same shares, where they are not the box's own (a
+   * line on a crooked photo). A PDF's lines are straight and have none.
+   */
+  outline?: { top: [number, number][]; bottom: [number, number][] };
 }
 
 /** The text of the first pages, one string per printed line, top to bottom (items grouped by baseline). */

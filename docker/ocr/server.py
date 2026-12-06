@@ -1,7 +1,9 @@
 """Receipt OCR for ekonomi, on our own servers: no receipt goes to an outside service (docs/stock.md, "Receipts").
 
-    POST /read     an image -> {"text": "...", "boxes": [[x0, y0, x1, y1], ...]}: the OCR's text, one printed line per
-                   line, top to bottom, and where each line is on the image, as shares of its width and height
+    POST /read     an image -> {"text": "...", "boxes": [[x0, y0, x1, y1], ...], "outlines": [{"top": [[x, y], ...],
+                   "bottom": [...]}, ...]}: the OCR's text, one printed line per line, top to bottom, where each line
+                   is on the image (the box around it), and its outline (the top and bottom edges of its words, left
+                   to right), all as shares of the image's width and height
     GET  /healthz  200 once the OCR is loaded
 
 ekonomi parses the text itself and flags any line that does not add up, for a person to check.
@@ -137,7 +139,10 @@ def to_lines(texts, quads):
     for line in lines:
         corners = [pt for b in line for pt in b["q"]]
         xs, ys = [p[0] for p in corners], [p[1] for p in corners]
-        out.append((" ".join(b["t"] for b in line), (min(xs), min(ys), max(xs), max(ys))))
+        # The words' own corners, left to right: the line's outline follows a slant or a curl, where its box cannot.
+        top = [pt for b in line for pt in (b["q"][0], b["q"][1])]
+        bottom = [pt for b in line for pt in (b["q"][3], b["q"][2])]
+        out.append((" ".join(b["t"] for b in line), (min(xs), min(ys), max(xs), max(ys)), (top, bottom)))
     return out
 
 
@@ -161,7 +166,7 @@ def on_paper(texts, quads):
 
 
 def read(image_bytes):
-    """An image's text lines with their boxes (shares of the image), or None when it is not one."""
+    """An image's text lines with their boxes and outlines (shares of the image), or None when it is not one."""
     import cv2
     import numpy as np
 
@@ -175,9 +180,16 @@ def read(image_bytes):
     height, width = image.shape[:2]
     quads = [[tuple(map(float, pt)) for pt in box] for box in res.boxes]
     texts, quads = on_paper(list(res.txts), quads)
+    def share(pts):
+        return [[round(x / width, 4), round(y / height, 4)] for x, y in pts]
+
     return [
-        (text, [round(x0 / width, 4), round(y0 / height, 4), round(x1 / width, 4), round(y1 / height, 4)])
-        for text, (x0, y0, x1, y1) in to_lines(texts, quads)
+        (
+            text,
+            [round(x0 / width, 4), round(y0 / height, 4), round(x1 / width, 4), round(y1 / height, 4)],
+            {"top": share(top), "bottom": share(bottom)},
+        )
+        for text, (x0, y0, x1, y1), (top, bottom) in to_lines(texts, quads)
     ]
 
 
@@ -208,7 +220,14 @@ class Handler(BaseHTTPRequestHandler):
             lines = read(image)
             if lines is None:
                 return self.send(415, {"error": "not an image"})
-            self.send(200, {"text": "\n".join(t for t, _ in lines), "boxes": [b for _, b in lines]})
+            self.send(
+                200,
+                {
+                    "text": "\n".join(t for t, _, _ in lines),
+                    "boxes": [b for _, b, _ in lines],
+                    "outlines": [o for _, _, o in lines],
+                },
+            )
         except Exception as e:  # noqa: BLE001
             # The error only: what failed, never what the receipt said.
             print(f"{self.path} failed: {type(e).__name__}: {e}", flush=True)
