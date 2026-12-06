@@ -226,7 +226,8 @@
       "product": "Produkt",
       "price": "Pris/st",
       "in": "In",
-      "sum": "Summa"
+      "sum": "Summa",
+      "out": "Ut"
     },
     "unpriced": "utan pris",
     "forLabel": "Inköpt till",
@@ -254,7 +255,14 @@
     "expenseFieldsFailed": "Datum och belopp kunde inte fyllas i på utlägget. Fyll i dem på utlägget.",
     "expenseWithoutRows": "Utlägget skapades som utkast, men leveransen bokfördes inte.",
     "openExpense": "Öppna utlägget",
-    "savedWithExpense": "{count, plural, =1 {1 rad bokfördes} other {# rader bokfördes}}. Välj kostnadsställe och skicka utlägget på attest."
+    "savedWithExpense": "{count, plural, =1 {1 rad bokfördes} other {# rader bokfördes}}. Välj kostnadsställe och skicka utlägget på attest.",
+    "titleReturn": "Registrera retur",
+    "direction": "Typ",
+    "directionIn": "Leverans",
+    "directionReturn": "Retur till säljaren",
+    "returnForLabel": "Gäller",
+    "saveReturn": "Spara retur",
+    "expenseTitleReturn": "Systembolaget, retur"
   },
   "stocktake": {
     "title": "Inventera",
@@ -602,7 +610,6 @@
     "saveFailed": "Kunde inte spara produktens pris",
     "pricesUpdated": "{count, plural, one {Priset uppdaterat på en produkt} other {Priset uppdaterat på # produkter}}",
     "noLines": "Kvittot har inga varor. Förskotts- och återbetalningskvitton har inga rader att läsa.",
-    "isReturn": "Det här är ett returkvitto. Returer kan inte läsas in än.",
     "noName": "Namn saknas",
     "inconsistent": "Antal gånger pris blir inte radens summa. Kontrollera raden.",
     "qtyAt": "{qty} st à {price}",
@@ -621,6 +628,8 @@
     "wrongProductFor": "Fel produkt för {name}",
     "noTotal": "Kvittots summa gick inte att läsa. Jämför raderna med kvittot.",
     "matchesSheet": "Leveransen stämmer med kvittots summa, {total}.",
-    "differsFromSheet": "Kvittots summa är {total}. Leveransen skiljer sig med {diff}. Jämför raderna med kvittot."
+    "differsFromSheet": "Kvittots summa är {total}. Leveransen skiljer sig med {diff}. Jämför raderna med kvittot.",
+    "returnOnDelivery": "Det här är ett returkvitto, men leveransen har rader. Spara eller rensa dem först.",
+    "saleOnReturn": "Det här är ett försäljningskvitto, men returen har rader. Spara eller rensa dem först."
   }
 }

@@ -69,16 +69,17 @@ function defaultDebitRows(expense: Expense | undefined, costCenters: CostCenter[
   const isReturn = gross < 0;
   const amount = gross ? sekToInput(Math.abs(gross)) : "";
   // Bought into a stock that keeps its purchases on the stock accounts: one row per product type, at what the
-  // deliveries took in. Whatever else the receipt held (a bag, a rounding) is left for the bookkeeper to place.
-  if (expense.stockPurchase && !isReturn) {
+  // deliveries took in (debit), or for a return what went back (credit). Whatever else the receipt held (a bag, a
+  // rounding) is left for the bookkeeper to place.
+  if (expense.stockPurchase) {
     return expense.stockPurchase.map((p) => ({
       id: uid(),
       account: p.account ?? "",
       description: p.group,
       costCenterCode: "",
       project: "",
-      debit: sekToInput(p.amount),
-      credit: "",
+      debit: p.amount > 0 ? sekToInput(p.amount) : "",
+      credit: p.amount < 0 ? sekToInput(-p.amount) : "",
     }));
   }
   if (expense.allocations.length > 0) {

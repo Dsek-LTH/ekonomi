@@ -489,9 +489,10 @@ export async function getExpense(id: string, viewer?: Viewer): Promise<Expense |
           lines: { orderBy: { sortOrder: "asc" }, include: { costCenter: true } },
         },
       },
-      // The deliveries bought on it, for the kontering's suggestion (stockPurchaseOf).
+      // The deliveries bought on it, or the goods sent back for its refund, for the kontering's suggestion
+      // (stockPurchaseOf).
       stockEntries: {
-        where: { kind: "PURCHASE" },
+        where: { kind: { in: ["PURCHASE", "SUPPLIER_RETURN"] } },
         select: {
           valueDeltaOre: true,
           product: {
@@ -549,7 +550,8 @@ export async function getExpense(id: string, viewer?: Viewer): Promise<Expense |
 }
 
 /**
- * What the deliveries on an utlägg took into stock, summed per product type, in the types' own order. Only a stock
+ * What the deliveries on an utlägg took into stock, summed per product type, in the types' own order. Negative for
+ * a return to the seller, which an utlägg with a negative amount is refunded for. Only a stock
  * that books its purchases on the stock accounts (CAPITALISED): there the utlägg's kontering is those accounts. A
  * café purchase is a cost, konterad as any other.
  */

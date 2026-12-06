@@ -43,6 +43,13 @@ import type { ReadReceipt } from "@/app/api/stock/receipt/route";
 /** How the purchase was paid, and so which utlägg Spara opens. NONE: a supplier invoice, or an utlägg already made. */
 type PaidWith = "REIMBURSEMENT" | "CARD" | "NONE";
 
+/**
+ * Which way the goods go: in from the seller (PURCHASE), or back to it for a refund (SUPPLIER_RETURN). A return's
+ * utlägg is a card utlägg with a negative amount, matched against the refund coming into the bank. A refund to a
+ * member's own card is not offered: the money went back to them, so there is nothing for the section to claim.
+ */
+type Direction = "in" | "return";
+
 /** The sheet as it stands, unsent, stored as one object in localStorage (lib/ui/use-local-draft.ts). Quantities are the typed text (`24*10+30`), not resolved numbers. */
 type Draft = {
   /** The products on the sheet, in the order they were put there. */
@@ -54,6 +61,7 @@ type Draft = {
   note: string;
   /** Null until chosen: then the stock's default (`makesExpense`). */
   paidWith: PaidWith | null;
+  direction: Direction;
 };
 
 /** A read receipt, held in memory only (a file does not fit in the draft): a reload keeps the rows and loses this. */
@@ -103,14 +111,21 @@ export default function DeliveryClient({
     occurredAt: today,
     note: "",
     paidWith: null,
+    direction: "in",
   });
-  const { rows, typed, occurredAt, note } = draft;
-  // A card chosen once is not offered to somebody who no longer holds one.
-  const paidWith: PaidWith = !makesExpense
-    ? "NONE"
-    : draft.paidWith === "CARD" && !holdsCard
-      ? "REIMBURSEMENT"
-      : (draft.paidWith ?? "REIMBURSEMENT");
+  const { rows, typed, occurredAt, note, direction } = draft;
+  const returning = direction === "return";
+  /** What can be chosen: a card only by somebody who holds one, and a return only on the card. */
+  const payChoices: PaidWith[] = !makesExpense
+    ? ["NONE"]
+    : [
+        ...(returning ? [] : (["REIMBURSEMENT"] as const)),
+        ...(holdsCard ? (["CARD"] as const) : []),
+        "NONE" as const,
+      ];
+  // What was chosen, if it is still a choice, else the first. A return defaults to the card.
+  const paidWith: PaidWith =
+    draft.paidWith && payChoices.includes(draft.paidWith) ? draft.paidWith : payChoices[0]!;
   const setRows = (next: (prev: string[]) => string[]) =>
     setDraft((d) => ({ ...d, rows: next(d.rows) }));
   const setTyped = (next: (prev: Record<string, string>) => Record<string, string>) =>
@@ -196,12 +211,19 @@ export default function DeliveryClient({
         error: t("receipt.failed"),
       });
       if (!read) return;
+      // A sale goes onto a delivery, a return onto a return. The sheet turns to the receipt's way while it is empty,
+      // and refuses it while it holds rows the other way, which would be booked as the wrong kind.
+      const way: Direction | null =
+        read.kind === "sale" ? "in" : read.kind === "return" ? "return" : null;
+      if (way && way !== direction && rows.length > 0) {
+        notify.error(way === "return" ? t("receipt.returnOnDelivery") : t("receipt.saleOnReturn"));
+        return;
+      }
       forgetReceipt();
-      // Only a sale goes onto the sheet. A return or an empty receipt is shown and says why.
-      const sale = read.kind === "sale";
-      const chosen = read.matches.map((m) => (sale ? (m.productId ?? "") : SKIP));
+      const chosen = read.matches.map((m) => (way ? (m.productId ?? "") : SKIP));
       setReceipt({ read, url: URL.createObjectURL(file), file, chosen });
-      if (!sale) return;
+      if (!way) return;
+      if (way !== direction) setDraft((d) => ({ ...d, direction: way }));
       read.lines.forEach((line, i) => {
         if (chosen[i] && byId.has(chosen[i]!)) addCount(chosen[i]!, line.qty);
       });
@@ -242,15 +264,22 @@ export default function DeliveryClient({
       : null;
   };
 
-  /** What a row is priced at: the receipt's figure where it has one, else the product's. */
+  /**
+   * What a row is priced at: the receipt's figure where it has one, else the product's. A return leaves at the
+   * product's purchase price (lib/stock/value.ts, supplierReturnOre), so its receipt does not re-price anything.
+   */
   const unitPrice = (id: string): number | null =>
-    receiptPrice(id)?.costPriceOre ?? byId.get(id)?.costPriceOre ?? null;
+    (returning ? null : receiptPrice(id)?.costPriceOre) ?? byId.get(id)?.costPriceOre ?? null;
 
   // ── What the pallet comes to ──
   // Priced as the route will value it (lib/stock/value.ts): the receipt's prices are on the products before a row is written.
   const totalOre = rows.reduce((sum, id) => sum + (unitPrice(id) ?? 0) * number(id), 0);
   const unpriced = rows.filter((id) => unitPrice(id) == null);
-  const receiptTotal = receipt?.read.kind === "sale" ? receipt.read.totalOre : undefined;
+  /** The receipt's total, as a magnitude like the sheet's (a return prints it negative). */
+  const receiptTotal =
+    receipt && receipt.read.kind !== "none" && receipt.read.totalOre !== undefined
+      ? Math.abs(receipt.read.totalOre)
+      : undefined;
 
   // ── Booking ──
 
@@ -269,7 +298,7 @@ export default function DeliveryClient({
     let priced = 0;
     for (const { id } of pending_rows) {
       const product = byId.get(id)!;
-      const price = receiptPrice(id);
+      const price = returning ? null : receiptPrice(id);
       if (price && price.costPriceOre !== product.costPriceOre) {
         patches.set(id, { ...price });
         priced++;
@@ -304,7 +333,11 @@ export default function DeliveryClient({
    * (the receipt's total, else the sheet's). Its cost centre and the sending for attest are theirs, on the utlägg.
    */
   async function openExpense(): Promise<string | null> {
-    const base = receipt ? t("delivery.expenseTitleReceipt") : t("delivery.expenseTitle");
+    const base = returning
+      ? t("delivery.expenseTitleReturn")
+      : receipt
+        ? t("delivery.expenseTitleReceipt")
+        : t("delivery.expenseTitle");
     const title = note.trim() ? `${base} - ${note.trim()}` : base;
     const made = await mutate<{ id: string }>("/api/expenses", {
       key: "expense",
@@ -329,7 +362,11 @@ export default function DeliveryClient({
     await mutate(`/api/expenses/${made.id}`, {
       key: "expense-fields",
       method: "PATCH",
-      body: { purchaseDate: occurredAt, grossAmount: receiptTotal ?? totalOre },
+      // Negative for a return: money back to the card (lib/domain/matching.ts matches it to the incoming row).
+      body: {
+        purchaseDate: occurredAt,
+        grossAmount: (returning ? -1 : 1) * (receiptTotal ?? totalOre),
+      },
       refresh: false,
       error: t("delivery.expenseFieldsFailed"),
     });
@@ -355,9 +392,10 @@ export default function DeliveryClient({
       for (const row of pending_rows) {
         const body: CreateStockEntry = {
           productId: row.id,
-          kind: "PURCHASE",
+          kind: returning ? "SUPPLIER_RETURN" : "PURCHASE",
           occurredAt,
-          units: row.qty,
+          // A return is taken off the shelf, so negative. The route refuses more than is there.
+          units: returning ? -row.qty : row.qty,
           expenseId,
           note: note.trim() || undefined,
         };
@@ -481,7 +519,7 @@ export default function DeliveryClient({
         onChange={(e) => type(id, e.target.value)}
         onBlur={() => setFocusKey((k) => (k === id ? null : k))}
         onKeyDown={(e) => onCellKey(e, id)}
-        aria-label={`${product.name} - ${t("delivery.col.in")}`}
+        aria-label={`${product.name} - ${t(returning ? "delivery.col.out" : "delivery.col.in")}`}
       />
     );
   }
@@ -552,7 +590,11 @@ export default function DeliveryClient({
         loading={saving}
         className="flex-1"
       >
-        {paidWith === "NONE" ? t("delivery.save") : t("delivery.saveWithExpense")}
+        {paidWith === "NONE"
+          ? returning
+            ? t("delivery.saveReturn")
+            : t("delivery.save")
+          : t("delivery.saveWithExpense")}
       </Button>
     </div>
   );
@@ -561,8 +603,6 @@ export default function DeliveryClient({
   const receiptCheck =
     receipt === null ? null : receipt.read.kind === "none" ? (
       <Notice tone="warning">{t("receipt.noLines")}</Notice>
-    ) : receipt.read.kind === "return" ? (
-      <Notice tone="warning">{t("receipt.isReturn")}</Notice>
     ) : receiptTotal === undefined ? (
       <Notice tone="warning">{t("receipt.noTotal")}</Notice>
     ) : receiptTotal === totalOre ? (
@@ -590,7 +630,11 @@ export default function DeliveryClient({
     : [];
 
   return (
-    <PageShell title={t("delivery.title")} back={href()} width="wide">
+    <PageShell
+      title={returning ? t("delivery.titleReturn") : t("delivery.title")}
+      back={href()}
+      width="wide"
+    >
       <ReceiptPanelSource
         documents={panelDocs}
         onFile={(file) => void readReceipt(file)}
@@ -624,7 +668,21 @@ export default function DeliveryClient({
               </div>
             )}
             <div className="grid gap-3 px-inset py-4 @lg:grid-cols-2 @4xl:grid-cols-1">
-              <Field label={t("delivery.forLabel")} requirement="optional">
+              <Field label={t("delivery.direction")} className="@lg:col-span-2 @4xl:col-span-1">
+                <SegmentedControl<Direction>
+                  size="sm"
+                  value={direction}
+                  onChange={(v) => setDraft((d) => ({ ...d, direction: v }))}
+                  options={[
+                    { value: "in", label: t("delivery.directionIn") },
+                    { value: "return", label: t("delivery.directionReturn") },
+                  ]}
+                />
+              </Field>
+              <Field
+                label={returning ? t("delivery.returnForLabel") : t("delivery.forLabel")}
+                requirement="optional"
+              >
                 <Input
                   size="sm"
                   value={note}
@@ -645,11 +703,10 @@ export default function DeliveryClient({
                     size="sm"
                     value={paidWith}
                     onChange={(v) => setDraft((d) => ({ ...d, paidWith: v }))}
-                    options={[
-                      { value: "REIMBURSEMENT", label: tPay("REIMBURSEMENT.label") },
-                      ...(holdsCard ? [{ value: "CARD" as const, label: tPay("CARD.label") }] : []),
-                      { value: "NONE", label: t("delivery.paidNone") },
-                    ]}
+                    options={payChoices.map((value) => ({
+                      value,
+                      label: value === "NONE" ? t("delivery.paidNone") : tPay(`${value}.label`),
+                    }))}
                   />
                 </Field>
               )}
@@ -718,7 +775,9 @@ export default function DeliveryClient({
                   <th className={cn(headerCell, "w-[18%] text-right")}>
                     {t("delivery.col.price")}
                   </th>
-                  <th className={cn(headerCell, "w-[15%]")}>{t("delivery.col.in")}</th>
+                  <th className={cn(headerCell, "w-[15%]")}>
+                    {t(returning ? "delivery.col.out" : "delivery.col.in")}
+                  </th>
                   <th className={cn(headerCell, "w-[23%] text-right")}>{t("delivery.col.sum")}</th>
                 </tr>
               </thead>

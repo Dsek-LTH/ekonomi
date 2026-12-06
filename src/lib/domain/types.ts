@@ -258,7 +258,7 @@ export interface StockPurchaseLine {
   group: string;
   /** Its stock account, or null while the stock's settings have none. */
   account: string | null;
-  amount: number; // SEK
+  amount: number; // SEK, negative for goods sent back
 }
 
 interface DeadlineWaiver {

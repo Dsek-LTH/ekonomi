@@ -226,7 +226,8 @@
       "product": "Product",
       "price": "Unit price",
       "in": "In",
-      "sum": "Amount"
+      "sum": "Amount",
+      "out": "Out"
     },
     "unpriced": "no price",
     "forLabel": "Bought for",
@@ -254,7 +255,14 @@
     "expenseFieldsFailed": "The date and amount could not be filled in on the claim. Fill them in on the claim.",
     "expenseWithoutRows": "The claim was created as a draft, but the delivery was not booked.",
     "openExpense": "Open the claim",
-    "savedWithExpense": "{count, plural, =1 {1 row booked} other {# rows booked}}. Choose a cost centre and send the claim for approval."
+    "savedWithExpense": "{count, plural, =1 {1 row booked} other {# rows booked}}. Choose a cost centre and send the claim for approval.",
+    "titleReturn": "Record a return",
+    "direction": "Type",
+    "directionIn": "Delivery",
+    "directionReturn": "Return to the seller",
+    "returnForLabel": "Concerns",
+    "saveReturn": "Save return",
+    "expenseTitleReturn": "Systembolaget, return"
   },
   "stocktake": {
     "title": "Stocktake",
@@ -602,7 +610,6 @@
     "saveFailed": "Could not save the product's price",
     "pricesUpdated": "{count, plural, one {Price updated on one product} other {Price updated on # products}}",
     "noLines": "The receipt has no items. Advance and refund receipts have no lines to read.",
-    "isReturn": "This is a return receipt. Returns cannot be read yet.",
     "noName": "No name",
     "inconsistent": "Quantity times price is not the line's sum. Check the line.",
     "qtyAt": "{qty} at {price}",
@@ -621,6 +628,8 @@
     "wrongProductFor": "Wrong product for {name}",
     "noTotal": "The receipt total could not be read. Compare the lines with the receipt.",
     "matchesSheet": "The delivery matches the receipt total, {total}.",
-    "differsFromSheet": "The receipt total is {total}. The delivery differs by {diff}. Compare the lines with the receipt."
+    "differsFromSheet": "The receipt total is {total}. The delivery differs by {diff}. Compare the lines with the receipt.",
+    "returnOnDelivery": "This is a return receipt, but the delivery has rows. Save or clear them first.",
+    "saleOnReturn": "This is a sales receipt, but the return has rows. Save or clear them first."
   }
 }

@@ -1019,6 +1019,16 @@ up are flagged, and the rest is typed by hand.
   type's stock account, at what the deliveries took in (`Expense.stockPurchase`, `lib/data/expenses.ts`). Whatever
   else the receipt held is left for the bookkeeper.
 
+- **Returns** (the same day): the sheet's **Typ** is Leverans or Retur till säljaren, and a return receipt turns it to
+  Retur while it is empty (one the other way is refused while the sheet holds rows). A return books
+  `SUPPLIER_RETURN` rows, taken off the shelf at the product's purchase price (`supplierReturnOre`), so its receipt
+  re-prices nothing, though names are still learnt. Its utlägg is Sektionskort or none: a card utlägg titled
+  `Systembolaget, retur`, with a negative amount (the receipt's total, else the sheet's), matched against the refund
+  coming into the bank. A refund to a member's own card is not offered, since there is nothing to claim. The
+  kontering's suggestion credits the stock accounts.
+
+- [ ] Returns as a choice on Eget utlägg, if a refund to a member's own card for goods the section paid for turns
+      out to happen.
 - [ ] The café: its purchases are costs, so an utlägg made there would be konterad on the purchase cost account.
 - [ ] A receipt read in two parts (two receipts for one delivery) attaches only the last to the utlägg.
 - [ ] Creating a product from a waiting line.
