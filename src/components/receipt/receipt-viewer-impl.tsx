@@ -3,7 +3,15 @@
 // Loaded client-only (via the dynamic wrapper in receipt-viewer.tsx) because pdf.js
 // touches browser globals such as DOMMatrix at import time and can't be evaluated
 // during SSR.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -111,6 +119,9 @@ const PAD_ACROSS = 0.003;
 
 type Pt = [number, number];
 
+/** Pans the viewer to show an element that is out of sight, as a document jump does. Given by the viewer to its marks. */
+const RevealContext = createContext<((el: Element) => void) | null>(null);
+
 /** A mark's printed lines, or its box as one line when it has none (a PDF's, whose lines are straight). */
 function rowsOf(m: ViewerMark): NonNullable<ViewerMark["rows"]> {
   return m.rows?.length
@@ -202,6 +213,11 @@ function Marks({ marks, page, turn = 0 }: { marks?: ViewerMark[]; page: number; 
   const drawn = useRef<{ mark: ViewerMark; corners: Pt[] }[]>([]);
   const over = useRef<ViewerMark | null>(null);
   const turnRef = useRef(turn);
+  // The latest, for the effect below, which runs only when the picked mark changes: the viewer gives a new function
+  // on every render, and one pan started again and again would never arrive.
+  const revealNow = useContext(RevealContext);
+  const reveal = useRef(revealNow);
+  const shapes = useRef(new Map<string, SVGPolygonElement>());
 
   const { along, across } = here.length
     ? axesOf(here)
@@ -237,6 +253,7 @@ function Marks({ marks, page, turn = 0 }: { marks?: ViewerMark[]; page: number; 
   useEffect(() => {
     drawn.current = frames.map((f) => ({ mark: f.frame, corners: f.corners }));
     turnRef.current = turn;
+    reveal.current = revealNow;
   });
 
   const hovers = here.some((m) => m.onHover);
@@ -263,6 +280,15 @@ function Marks({ marks, page, turn = 0 }: { marks?: ViewerMark[]; page: number; 
     };
   }, [hovers]);
 
+  // A mark picked out from elsewhere (its row on the sheet pointed at) is brought into sight. One picked out by the
+  // pointer on the receipt is in sight already, and moving the page under the pointer would pick another.
+  const strongKey = here.find((m) => m.strong)?.key;
+  useEffect(() => {
+    if (!strongKey || over.current?.key === strongKey) return;
+    const el = shapes.current.get(strongKey);
+    if (el) reveal.current?.(el);
+  }, [strongKey]);
+
   if (here.length === 0) return null;
   const picked = here.some((m) => m.strong);
   return (
@@ -276,6 +302,10 @@ function Marks({ marks, page, turn = 0 }: { marks?: ViewerMark[]; page: number; 
       {frames.map(({ frame: f, corners }) => (
         <polygon
           key={f.key}
+          ref={(el) => {
+            if (el) shapes.current.set(f.key, el);
+            else shapes.current.delete(f.key);
+          }}
           points={corners.map(([x, y]) => `${x},${y}`).join(" ")}
           className="transition-opacity"
           // A wash of colour with no edge, like a highlighter, so the text under it reads as before.
@@ -464,6 +494,36 @@ export default function ReceiptViewerImpl({
     ctl.setTransform(state.positionX, y, state.scale, JUMP_MS, "easeOut");
   };
 
+  /**
+   * Bring `el` into sight if it is not: panned so it sits in the middle, up and down, and across too when zoomed in
+   * (when the page fits the width there is nothing to the side). Left alone when it is in sight already.
+   */
+  const reveal = (ctl: ReactZoomPanPinchContentRef, el: Element) => {
+    const { wrapperComponent: wrapper, contentComponent: content, state } = ctl.instance;
+    if (!wrapper || !content) return;
+    const box = el.getBoundingClientRect();
+    const view = wrapper.getBoundingClientRect();
+    // Clear of the toolbar over the top of the page.
+    const top = view.top + JUMP_TOP;
+    const inSight =
+      box.top >= top &&
+      box.bottom <= view.bottom &&
+      box.left >= view.left &&
+      box.right <= view.right;
+    if (inSight) return;
+    const dy = box.top + box.height / 2 - (top + view.bottom) / 2;
+    const lowest = Math.min(0, wrapper.clientHeight - content.offsetHeight * state.scale);
+    const y = Math.min(0, Math.max(lowest, state.positionY - dy));
+    let x = state.positionX;
+    if (zoom > 1) {
+      const dx = box.left + box.width / 2 - (view.left + view.right) / 2;
+      const leftmost = Math.min(0, wrapper.clientWidth - content.offsetWidth * state.scale);
+      x = Math.min(0, Math.max(leftmost, state.positionX - dx));
+    }
+    jumpQuiet.current = Date.now() + JUMP_MS + 100;
+    ctl.setTransform(x, y, state.scale, JUMP_MS, "easeOut");
+  };
+
   const docName = (d: ViewerDocument, i: number) =>
     d.label ?? d.filename ?? t("documentN", { n: i + 1 });
 
@@ -610,61 +670,63 @@ export default function ReceiptViewerImpl({
             />
           )}
 
-          <TransformComponent
-            wrapperStyle={{ width: "100%", height: "100%" }}
-            contentStyle={{
-              width: "100%",
-              minHeight: "100%",
-              alignItems: "center",
-              justifyContent: "center",
-              padding: "0.5rem",
-              willChange: "transform",
-            }}
-          >
-            <div
-              ref={stackRef}
-              className={cn(
-                "flex w-full flex-col items-center gap-10",
-                documents.length > 1 && "pb-14 pt-10",
-              )}
+          <RevealContext.Provider value={(el) => reveal(ctl, el)}>
+            <TransformComponent
+              wrapperStyle={{ width: "100%", height: "100%" }}
+              contentStyle={{
+                width: "100%",
+                minHeight: "100%",
+                alignItems: "center",
+                justifyContent: "center",
+                padding: "0.5rem",
+                willChange: "transform",
+              }}
             >
-              {documents.map((d, i) => (
-                <div
-                  key={d.src}
-                  ref={(el) => {
-                    sheetRefs.current[i] = el;
-                  }}
-                  data-sheet={i}
-                  className="w-full"
-                >
-                  <DocumentSheet
-                    doc={d}
-                    position={
-                      documents.length > 1
-                        ? {
-                            index: i,
-                            total: documents.length,
-                            name: docName(d, i),
-                          }
-                        : undefined
-                    }
-                    actions={
-                      <DocumentActions
-                        name={docName(d, i)}
-                        onRotate={() => rotate(d)}
-                        onDownload={() => download(d)}
-                      />
-                    }
-                    width={pdfWidth}
-                    pixelRatio={pixelRatio}
-                    turn={turns[d.src] ?? 0}
-                    selectable={!coarse}
-                    onPages={reportPages}
-                  />
-                </div>
-              ))}
-            </div>
-          </TransformComponent>
+              <div
+                ref={stackRef}
+                className={cn(
+                  "flex w-full flex-col items-center gap-10",
+                  documents.length > 1 && "pb-14 pt-10",
+                )}
+              >
+                {documents.map((d, i) => (
+                  <div
+                    key={d.src}
+                    ref={(el) => {
+                      sheetRefs.current[i] = el;
+                    }}
+                    data-sheet={i}
+                    className="w-full"
+                  >
+                    <DocumentSheet
+                      doc={d}
+                      position={
+                        documents.length > 1
+                          ? {
+                              index: i,
+                              total: documents.length,
+                              name: docName(d, i),
+                            }
+                          : undefined
+                      }
+                      actions={
+                        <DocumentActions
+                          name={docName(d, i)}
+                          onRotate={() => rotate(d)}
+                          onDownload={() => download(d)}
+                        />
+                      }
+                      width={pdfWidth}
+                      pixelRatio={pixelRatio}
+                      turn={turns[d.src] ?? 0}
+                      selectable={!coarse}
+                      onPages={reportPages}
+                    />
+                  </div>
+                ))}
+              </div>
+            </TransformComponent>
+          </RevealContext.Provider>
         </>
       )}
     </TransformWrapper>
