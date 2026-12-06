@@ -110,6 +110,28 @@ type HeldReceipt = {
 /** A line left off the sheet: an option of its own, so "no product" is a choice and not a forgotten one. */
 const SKIP = "skip";
 
+/**
+ * Each line's product as read, at most one line per product: a product is one row on the sheet and one receipt line
+ * beside it. The surest claims go first (an article number, then a name learnt before, then a guess by name), and a
+ * line whose product is already taken waits for a person.
+ */
+function onePerProduct(
+  matches: { productId: string | null; by: "id" | "known" | "name" | null }[],
+): string[] {
+  const rank = { id: 0, known: 1, name: 2 } as const;
+  const order = matches
+    .map((m, i) => ({ m, i }))
+    .sort((a, b) => (a.m.by ? rank[a.m.by] : 3) - (b.m.by ? rank[b.m.by] : 3) || a.i - b.i);
+  const chosen = matches.map(() => "");
+  const taken = new Set<string>();
+  for (const { m, i } of order) {
+    if (!m.productId || taken.has(m.productId)) continue;
+    taken.add(m.productId);
+    chosen[i] = m.productId;
+  }
+  return chosen;
+}
+
 /** Its own key, so a draft cannot be read back onto a different screen. */
 /** Per stock: a draft holds product ids, and the two stocks share none. */
 export const deliveryDraftKey = (stock: string) => `stock:delivery:draft:${stock}`;
@@ -308,7 +330,7 @@ export default function DeliveryClient({
         return;
       }
       forgetReceipt();
-      const chosen = read.matches.map((m) => (way ? (m.productId ?? "") : SKIP));
+      const chosen = way ? onePerProduct(read.matches) : read.matches.map(() => SKIP);
       // Shown as a JPEG when it is an iPhone HEIC, which only Safari draws. The original is what is read and what the
       // utlägg gets: the server makes its own JPEG from it, at full size.
       const shown = await displayableFile(file);
@@ -1046,9 +1068,12 @@ export default function DeliveryClient({
                                 size="sm"
                                 value=""
                                 onChange={(v) => choose(i, v)}
+                                // Not a product another line is on already: one line per product.
                                 options={[
                                   { value: SKIP, label: t("receipt.skip") },
-                                  ...productOptions,
+                                  ...productOptions.filter(
+                                    (o) => !receipt!.chosen.includes(o.value),
+                                  ),
                                 ]}
                                 onCreate={(text) => createFor(i, text)}
                                 createLabel={(text) => t("delivery.newProduct", { name: text })}

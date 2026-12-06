@@ -1014,6 +1014,9 @@ up are flagged, and the rest is typed by hand.
   beside the rows (sticky) with the total and Spara at its foot. Otherwise it is under them, and the total and Spara
   ride a bar stuck to the bottom. An empty sheet has no column headings, only a drop zone for the receipt (its own Läs kvitto) above the add row.
 - The closing card compares the receipt's total with the sheet's and says by how much they differ.
+- **One line per product** (2026-12-06): a product takes at most one receipt line. As read, the surest matches
+  claim their product first (article number, then a name learnt before, then a guess by name), and a line whose
+  product is taken waits. A waiting line's picker leaves out products another line is on.
 - **The utlägg's rows per drink group** (2026-12-06): alcohol is accounted for apart by its group (öl, övrig
   jästdryck, vin, spritdryck, alkoholdrycksliknande preparat, the product's `category`). When Spara makes an utlägg,
   the closing card has a Fördelning table with one row per group on the sheet: its amount (what the group's rows come
