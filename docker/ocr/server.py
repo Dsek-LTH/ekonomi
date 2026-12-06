@@ -48,6 +48,10 @@ def load():
             # photo 3000 found 9 of 9 lines where 2000 found 7, for about a second more. Beyond it nothing was gained,
             # and 6000 took four times as long. ekonomi sends at most this (lib/server/receipt-ocr.ts).
             "Global.max_side_len": 3000,
+            # How sure the detector must be that a box is text, 0.5 by default. On a small, soft phone photo a whole name
+            # line fell under it ("Leffe Blonde Non Alcoholic brk 330", printed plainly) and only its last word was read.
+            # At 0.3 it is found, and over the test receipts two lines more were read and none less well.
+            "Det.box_thresh": 0.3,
             # PP-OCRv6 has one multilingual model per size, Swedish included: "en" picks it.
             "Det.lang_type": LangDet.EN,
             "Det.model_type": ModelType.SMALL,

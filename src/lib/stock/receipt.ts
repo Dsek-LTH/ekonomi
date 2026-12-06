@@ -67,10 +67,11 @@ export function oreOf(text: string): number {
 }
 
 /**
- * Between a quantity and its price: "24 * 20,90". OCR reads the star as many things ("±", "+", "$", "x") or not at
- * all. A quantity times a price that is not the sum is flagged (ReceiptLine.consistent), so a lenient read is safe.
+ * Between a quantity and its price: "24 * 20,90". OCR reads the star as many things ("±", "+", "$", "x", "≠") or not
+ * at all, so any one mark that is not a digit is taken. A quantity times a price that is not the sum is flagged
+ * (ReceiptLine.consistent), so a lenient read is safe.
  */
-const TIMES = String.raw`(?:\s*[*x×±+$]\s*|\s+)`;
+const TIMES = String.raw`(?:\s*[^\d\s,.]\s*|\s+)`;
 
 const WHOLE_AMOUNT = new RegExp(String.raw`^${AMOUNT}$`);
 

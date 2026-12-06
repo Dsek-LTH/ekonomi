@@ -1044,6 +1044,10 @@ up are flagged, and the rest is typed by hand.
   where the line's quantity times price comes to exactly it, and what is left on the article line goes to the pant.
   A line starting "+ Pant" is always the pant of the product above (Systembolaget prints it after the product), never
   the name of the next one, however little of it was read.
+  The mark between quantity and price is taken as any one character, since OCR reads the star as "≠" and others.
+- **Detector threshold** (2026-12-06): the OCR's `Det.box_thresh` is 0.3, not 0.5. On a small phone photo a plainly
+  printed name line fell under 0.5 and only its last word was read. Over the test receipts 0.3 read two lines more and
+  none less well, in the same time.
 - **Kept across a reload** (2026-12-06): the receipt read onto a sheet comes back after a reload, as the draft does.
   The file is kept in IndexedDB (`lib/ui/kept-file.ts`) under the draft's key, and what was read and chosen in
   localStorage under `<draft key>:receipt`. Both go at Spara, Rensa or when another receipt is read, and the file
