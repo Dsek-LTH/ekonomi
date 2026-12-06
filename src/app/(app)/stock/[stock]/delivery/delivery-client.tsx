@@ -742,6 +742,19 @@ export default function DeliveryClient({
   };
   const [pointed, setPointed] = useState<string | null>(null);
   const waitKey = (i: number) => `line:${i}`;
+  /** Pointing at a line on the receipt picks out its row (scrolled to, if it is out of sight) and its marks. */
+  const hoverLine = (key: string) => (over: boolean) => {
+    if (!over) return setPointed((p) => (p === key ? null : p));
+    setPointed(key);
+    document
+      .querySelector(`[data-mark="${key}"]`)
+      ?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  };
+  /** A row's own background while it or its lines are pointed at: a wash of its colour, as its marks have. */
+  const lit = (key: string, colour: string | null): React.CSSProperties | undefined =>
+    pointed === key && colour
+      ? { background: `color-mix(in srgb, ${colour} 14%, transparent)` }
+      : undefined;
   const marks: ViewerMark[] = receipt
     ? receipt.read.lines.flatMap((_, i) => {
         const box = receipt.read.boxes?.[i];
@@ -753,6 +766,7 @@ export default function DeliveryClient({
             ...box,
             color: lineColour(i),
             strong: pointed !== null && pointed === (id === "" ? waitKey(i) : id),
+            onHover: hoverLine(id === "" ? waitKey(i) : id),
           },
         ];
       })
@@ -819,8 +833,12 @@ export default function DeliveryClient({
                       <li
                         key={i}
                         className="-ml-2 flex flex-wrap items-center gap-x-3 gap-y-1 pl-2"
+                        data-mark={waitKey(i)}
                         // Its colour on the receipt, as a bar on its left edge like a sheet row's.
-                        style={{ boxShadow: `inset 3px 0 0 ${lineColour(i)}` }}
+                        style={{
+                          boxShadow: `inset 3px 0 0 ${lineColour(i)}`,
+                          ...lit(waitKey(i), lineColour(i)),
+                        }}
                         onMouseEnter={() => setPointed(waitKey(i))}
                         onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
                       >
@@ -935,7 +953,9 @@ export default function DeliveryClient({
                   return (
                     <tr
                       key={id}
-                      className="divide-x divide-border"
+                      data-mark={id}
+                      className="divide-x divide-border transition-colors"
+                      style={lit(id, colourOf(id))}
                       onMouseEnter={() => setPointed(id)}
                       onMouseLeave={() => setPointed((p) => (p === id ? null : p))}
                     >

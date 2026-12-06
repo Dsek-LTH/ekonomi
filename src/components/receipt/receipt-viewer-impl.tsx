@@ -74,6 +74,9 @@ export interface ViewerMark {
   color: string;
   /** Picked out: the others fade while one is. */
   strong?: boolean;
+  /** Called as the pointer goes onto the mark and off it, to pick out what it stands for. A mark without it lets the
+   * pointer through to the page. */
+  onHover?: (over: boolean) => void;
   /**
    * The outline of each printed line it covers, top to bottom: the top and bottom edges of its words, left to right,
    * in the same shares. The mark is turned and sheared to lie as they do. Without them it is the box.
@@ -155,7 +158,7 @@ function axesOf(marks: ViewerMark[]): { along: Pt; across: Pt } {
  * The marks on one page, each drawn as a rectangle turned and sheared as the text lies (`axesOf`), so on a photo taken
  * askew the frames run along the printed lines. Each frame holds every corner of its words. Frames that overlap a
  * neighbour across the lines are cut halfway through the overlap (`apart`, in the frames' own terms), so each stands
- * apart. Not clickable, so the page is read and dragged as without them.
+ * apart. Not clickable, so the page is dragged as without them. One with `onHover` answers the pointer.
  */
 function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
   const here = marks?.filter((m) => m.page === page) ?? [];
@@ -189,7 +192,8 @@ function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
   return (
     <svg
       aria-hidden
-      className="pointer-events-none absolute inset-0 size-full overflow-visible"
+      // Over the PDF's text layer, which pdf.js lifts above the page: a mark answering the pointer must be on top.
+      className="pointer-events-none absolute inset-0 z-10 size-full overflow-visible"
       viewBox="0 0 1 1"
       preserveAspectRatio="none"
     >
@@ -200,10 +204,14 @@ function Marks({ marks, page }: { marks?: ViewerMark[]; page: number }) {
             .map(([x, y]) => `${x},${y}`)
             .join(" ")}
           className="transition-opacity"
-          // A wash of colour with no edge, like a highlighter, so the text under it reads as before.
+          onPointerEnter={f.onHover && (() => f.onHover!(true))}
+          onPointerLeave={f.onHover && (() => f.onHover!(false))}
+          // A wash of colour with no edge, like a highlighter, so the text under it reads as before. One that answers
+          // the pointer takes it (the page is still dragged through it), the rest let it through.
           style={{
             fill: `color-mix(in srgb, ${f.color} ${f.strong ? 45 : 25}%, transparent)`,
             opacity: picked && !f.strong ? 0.35 : 1,
+            pointerEvents: f.onHover ? "visiblePainted" : "none",
           }}
         />
       ))}

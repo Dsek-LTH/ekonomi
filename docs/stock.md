@@ -1018,7 +1018,8 @@ up are flagged, and the rest is typed by hand.
   as a bar on its left edge, and its lines are boxed in that colour on the receipt in the panel. A line waiting for a
   product is marked in the warning colour. The marks are a wash of colour with no border. Since 2026-12-06 every receipt line has a colour by its place on the
   receipt, so neighbours always differ, waiting lines included (as a bar beside them in the list). A sheet row takes
-  its first line's colour. Pointing at a row picks its boxes out and fades the rest. The boxes
+  its first line's colour. Pointing at a line on the receipt lights its row (or waiting line) in its colour and scrolls it into
+  sight, as pointing at a row picks out its marks. The marks sit over the PDF's text layer for it. Pointing at a row picks its boxes out and fades the rest. The boxes
   come from where the text was read: `pdfRows` (`lib/server/pdf-text.ts`) gives each PDF line's box, the OCR
   service answers `boxes` beside its text, `ReceiptLine.rows` says which lines of the text a receipt line came from,
   and the route sends `ReadReceipt.boxes`. The viewer draws `ViewerDocument.marks` inside what it rotates, so they
