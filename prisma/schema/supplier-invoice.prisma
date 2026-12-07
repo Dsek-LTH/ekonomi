@@ -299,11 +299,14 @@ model SupplierInvoiceDocument {
   mimeType  String
   byteSize  Int?
 
-  /// What the PDF's text layer says (lib/domain/invoice-text.ts), read once
-  /// when its unit opens the fördelning and kept, so it is never read twice.
-  /// Nothing is read on arrival: the Inkorg shows the file, who sent it and
-  /// when, and nothing interpreted. An InvoiceTextFields, `{}` when nothing was
-  /// found (a scan, a photo). Null until read.
+  /// What the document says (lib/domain/invoice-text.ts), read once when its
+  /// unit opens the fördelning (or the bokföring) and kept, so it is never read
+  /// twice. By its text layer, or for a scan or a photo by our own OCR service
+  /// (docker/ocr). Nothing is read on arrival: the Inkorg shows the file, who
+  /// sent it and when, and nothing interpreted. An InvoiceScan
+  /// (lib/server/invoice-prefill.ts): `{ v: 2, fields, where }`, the fields and
+  /// where each is printed, to mark it in the viewer. One without `v` was kept
+  /// before that and is read again. Null until read.
   scan      Json?
   scannedAt DateTime?
 

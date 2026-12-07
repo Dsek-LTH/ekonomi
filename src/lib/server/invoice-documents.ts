@@ -1,13 +1,14 @@
-// A document moving between the Inkorg and an invoice, and what its PDF says. The document is claimed out of
+// A document moving between the Inkorg and an invoice, and what it says (read by its text layer or our OCR). The document is claimed out of
 // the Inkorg (still being there is part of the condition) and goes last among the invoice's documents.
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { getObjectBuffer } from "@/lib/server/storage";
-import { readInvoicePdf } from "@/lib/server/invoice-prefill";
+import { readInvoiceDocument, SCAN_VERSION, type InvoiceScan } from "@/lib/server/invoice-prefill";
 import { supplierMatcher, type KnownSupplier } from "@/lib/server/supplier-register";
 import type { InvoiceTextFields } from "@/lib/domain/invoice-text";
 import type { TxClient } from "@/lib/server/tx";
+import type { Prisma } from "@/lib/generated/prisma/client";
 
 export class DocumentTaken extends Error {}
 
@@ -26,11 +27,18 @@ export interface DocumentReading {
   supplier: KnownSupplier | null;
 }
 
-/** What the PDF's text layer says, as kept on the document, or read now. */
-export async function scanOf(doc: LooseDocument): Promise<InvoiceTextFields> {
-  if (doc.scannedAt) return (doc.scan ?? {}) as InvoiceTextFields;
+/** A scan as kept on a document, or null when there is none of this shape (never read, or read before it). */
+export function keptScan(stored: unknown): InvoiceScan | null {
+  const s = stored as Partial<InvoiceScan> | null;
+  return s && s.v === SCAN_VERSION && s.fields ? (s as InvoiceScan) : null;
+}
+
+/** What the document says, as kept on it, or read now. */
+export async function scanOf(doc: LooseDocument): Promise<InvoiceScan> {
+  const kept = doc.scannedAt ? keptScan(doc.scan) : null;
+  if (kept) return kept;
   const { bytes } = await getObjectBuffer(doc.objectKey);
-  return readInvoicePdf(bytes, doc.mimeType);
+  return readInvoiceDocument(bytes, doc.mimeType);
 }
 
 /** What an invoice's documents say, read now for any not read before. The first document to say a thing is believed. Best effort. */
@@ -42,16 +50,19 @@ async function readScan(where: { invoiceId: string }): Promise<DocumentReading> 
     orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     select: { id: true, objectKey: true, mimeType: true, scan: true, scannedAt: true },
   });
+  // Read now: one never read, and one read before the scan kept where its fields are (and before photos and scanned
+  // PDFs were read at all), so it gets both.
   const scans = await Promise.all(
-    docs.map(async (d) => {
-      if (d.scannedAt) return (d.scan ?? {}) as InvoiceTextFields;
+    docs.map(async (d): Promise<InvoiceTextFields> => {
+      const kept = d.scannedAt ? keptScan(d.scan) : null;
+      if (kept) return kept.fields;
       try {
-        const scan = await scanOf(d);
+        const scan = await scanOf({ ...d, scannedAt: null });
         await prisma.supplierInvoiceDocument.update({
           where: { id: d.id },
-          data: { scan: { ...scan }, scannedAt: new Date() },
+          data: { scan: scan as unknown as Prisma.InputJsonValue, scannedAt: new Date() },
         });
-        return scan;
+        return scan.fields;
       } catch (err) {
         console.warn("[supplier-invoices] could not read document", d.id, err);
         return {};

@@ -6,7 +6,7 @@ vi.mock("@/lib/server/storage", () => ({
 vi.mock("@/lib/server/supplier-register", () => ({
   supplierMatcher: vi.fn(async () => () => null),
 }));
-vi.mock("@/lib/server/invoice-prefill", () => ({ readInvoicePdf: vi.fn() }));
+vi.mock("@/lib/server/invoice-prefill", () => ({ readInvoiceDocument: vi.fn(), SCAN_VERSION: 2 }));
 vi.mock("@/lib/server/db", () => ({
   prisma: { supplierInvoiceDocument: { findMany: vi.fn(), update: vi.fn() } },
 }));
@@ -61,7 +61,8 @@ describe("attachDocument", () => {
 
 describe("scanOf", () => {
   it("uses the scan already kept, without fetching it", async () => {
-    expect(await scanOf({ ...doc, scan: { amount: 100 } })).toEqual({ amount: 100 });
+    const kept = { v: 2, fields: { amount: 100 }, where: {} };
+    expect(await scanOf({ ...doc, scan: kept })).toEqual(kept);
     expect(storage.getObjectBuffer).not.toHaveBeenCalled();
   });
 });
@@ -70,12 +71,15 @@ describe("readInvoiceScan", () => {
   it("reads what was not read before, keeps it, and believes the first document", async () => {
     vi.mocked(prisma.supplierInvoiceDocument.findMany).mockResolvedValue([
       { ...doc, id: "d1", scan: null, scannedAt: null },
-      { ...doc, id: "d2", scan: { amount: 999, ocr: "123" }, scannedAt: new Date() },
+      {
+        ...doc,
+        id: "d2",
+        scan: { v: 2, fields: { amount: 999, ocr: "123" }, where: {} },
+        scannedAt: new Date(),
+      },
     ] as never);
-    vi.mocked(prefill.readInvoicePdf).mockResolvedValue({
-      amount: 125000,
-      invoiceNumber: "20417",
-    });
+    const read = { v: 2 as const, fields: { amount: 125000, invoiceNumber: "20417" }, where: {} };
+    vi.mocked(prefill.readInvoiceDocument).mockResolvedValue(read);
 
     const reading = await readInvoiceScan("inv1");
 
@@ -83,7 +87,22 @@ describe("readInvoiceScan", () => {
     expect(prisma.supplierInvoiceDocument.update).toHaveBeenCalledTimes(1);
     expect(prisma.supplierInvoiceDocument.update).toHaveBeenCalledWith({
       where: { id: "d1" },
-      data: { scan: { amount: 125000, invoiceNumber: "20417" }, scannedAt: expect.any(Date) },
+      data: { scan: read, scannedAt: expect.any(Date) },
+    });
+  });
+
+  it("reads again a scan kept before where its fields are was kept", async () => {
+    vi.mocked(prisma.supplierInvoiceDocument.update).mockClear();
+    vi.mocked(prisma.supplierInvoiceDocument.findMany).mockResolvedValue([
+      { ...doc, id: "d1", scan: { amount: 999 }, scannedAt: new Date() },
+    ] as never);
+    const read = { v: 2 as const, fields: { amount: 125000 }, where: {} };
+    vi.mocked(prefill.readInvoiceDocument).mockResolvedValue(read);
+
+    expect((await readInvoiceScan("inv1")).fields).toEqual({ amount: 125000 });
+    expect(prisma.supplierInvoiceDocument.update).toHaveBeenCalledWith({
+      where: { id: "d1" },
+      data: { scan: read, scannedAt: expect.any(Date) },
     });
   });
 });

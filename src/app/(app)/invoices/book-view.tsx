@@ -48,6 +48,7 @@ import { withCostCenterTag } from "@/lib/domain/cost-center-tag";
 import type { InvoiceLine, PatchSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
 import type { SupplierInvoiceView } from "@/lib/data/supplier-invoices";
 import { useInvoicePanelDocuments, useTransition, type WorkspaceProps } from "./invoice-shared";
+import { useScanMarks, type ScanField } from "./scan-marks";
 
 const toOre = (sek: number | null) => (sek == null ? null : sekToOre(sek));
 
@@ -364,7 +365,14 @@ export function BookPanel({
       )
     : null;
   const svg = useTypstSvg("invoiceCover", coverData);
-  const documents = useInvoicePanelDocuments(invoice, cover ? { svg } : undefined);
+  // Where the fields read off the documents are printed: pointing at a field picks out its place, and the other way.
+  const scan = useScanMarks(invoice);
+  const documents = useInvoicePanelDocuments(invoice, cover ? { svg } : undefined, scan);
+  /** A field's wrapper, as `scan.target`, holding the field's place in the grid. */
+  const at = (f: ScanField, span?: string) => {
+    const t = scan.target(f);
+    return { ...t, className: cn("min-w-0", span, t.className) };
+  };
 
   const supplierChanged = supplierNo !== (invoice.fortnoxSupplierNumber ?? "");
   // A supplier matched automatically is not something the reader typed, so only a pick counts.
@@ -494,75 +502,87 @@ export function BookPanel({
         {/* Three rows from 36rem, two columns under it: the head is checked against the PDF beside it, not read. */}
         <div className="@container space-y-3 px-inset py-4">
           <div className="grid grid-cols-2 gap-x-3 gap-y-3 @xl:grid-cols-4">
-            <FieldGroup label={t("supplier")} className="col-span-2" requirement="required">
-              <Combobox
-                size="sm"
-                options={supplierOptions}
-                value={supplierNo}
-                onChange={(v) => setPicked((p) => ({ ...p, supplier: v }))}
-                placeholder={suppliers.loading ? t("loadingSuppliers") : t("pickSupplier")}
-                searchPlaceholder={t("searchSupplier")}
-                aria-label={t("supplier")}
-              />
-              {/* Suppliers are added in Fortnox, not here. */}
-              {!supplier && !suppliers.loading && invoice.supplierName && (
-                <p className="mt-1 truncate text-xs text-muted" title={invoice.supplierName}>
-                  {t("supplierNotInRegister", { name: invoice.supplierName })}
-                </p>
-              )}
-              {/* Money to an account the register does not know: said on the supplier it is about, and again at send. */}
-              {mismatch && (
-                <Issue tone="danger" className="mt-1">
-                  {t("giroWarning", {
-                    field: tFields(mismatch.field).toLowerCase(),
-                    invoice: mismatch.invoice,
-                    register: mismatch.register ?? t("giroNone"),
-                  })}{" "}
-                  {tBook("giroAtSend")}
-                </Issue>
-              )}
-            </FieldGroup>
-            <Field label={tBook("total")} requirement="required">
-              <HeadInput amount {...field("amount")} />
-            </Field>
+            <div {...at("supplierOrgNo", "col-span-2")}>
+              <FieldGroup label={t("supplier")} requirement="required">
+                <Combobox
+                  size="sm"
+                  options={supplierOptions}
+                  value={supplierNo}
+                  onChange={(v) => setPicked((p) => ({ ...p, supplier: v }))}
+                  placeholder={suppliers.loading ? t("loadingSuppliers") : t("pickSupplier")}
+                  searchPlaceholder={t("searchSupplier")}
+                  aria-label={t("supplier")}
+                />
+                {/* Suppliers are added in Fortnox, not here. */}
+                {!supplier && !suppliers.loading && invoice.supplierName && (
+                  <p className="mt-1 truncate text-xs text-muted" title={invoice.supplierName}>
+                    {t("supplierNotInRegister", { name: invoice.supplierName })}
+                  </p>
+                )}
+                {/* Money to an account the register does not know: said on the supplier it is about, and again at send. */}
+                {mismatch && (
+                  <Issue tone="danger" className="mt-1">
+                    {t("giroWarning", {
+                      field: tFields(mismatch.field).toLowerCase(),
+                      invoice: mismatch.invoice,
+                      register: mismatch.register ?? t("giroNone"),
+                    })}{" "}
+                    {tBook("giroAtSend")}
+                  </Issue>
+                )}
+              </FieldGroup>
+            </div>
+            <div {...at("amount")}>
+              <Field label={tBook("total")} requirement="required">
+                <HeadInput amount {...field("amount")} />
+              </Field>
+            </div>
             <Field label={tBook("rounding")} requirement="optional">
               <HeadInput {...field("rounding")} align="right" />
             </Field>
-            <Field label={tFields("invoiceDate")} requirement="required">
-              <HeadInput type="date" {...field("invoiceDate")} />
-            </Field>
-            <Field label={tFields("dueDate")} requirement="required">
-              <HeadInput type="date" {...field("dueDate")} />
-            </Field>
-            <Field label={tFields("invoiceNumber")} requirement="required">
-              {text("invoiceNumber")}
-              {copy?.local ? (
-                <Issue tone="danger" className="mt-1">
-                  <span>
-                    {tBook("duplicateLocal")}{" "}
-                    <Link href={`/invoices/${copy.local.id}`} className="link">
-                      {copy.local.reference ?? tBook("duplicateOpen")}
-                    </Link>
-                  </span>
-                </Issue>
-              ) : copy?.fortnox ? (
-                <Issue tone="danger" className="mt-1">
-                  {tBook("duplicateFortnox", { number: copy.fortnox })}
-                </Issue>
-              ) : (
-                copy &&
-                !copy.fortnoxChecked && (
-                  <Issue className="mt-1">{tBook("duplicateUnchecked")}</Issue>
-                )
-              )}
-            </Field>
-            <Field
-              label={tFields("ocr")}
-              requirement="optional"
-              error={badOcr ? tErr("supplierInvoice.badOcr") : undefined}
-            >
-              {text("ocr")}
-            </Field>
+            <div {...at("invoiceDate")}>
+              <Field label={tFields("invoiceDate")} requirement="required">
+                <HeadInput type="date" {...field("invoiceDate")} />
+              </Field>
+            </div>
+            <div {...at("dueDate")}>
+              <Field label={tFields("dueDate")} requirement="required">
+                <HeadInput type="date" {...field("dueDate")} />
+              </Field>
+            </div>
+            <div {...at("invoiceNumber")}>
+              <Field label={tFields("invoiceNumber")} requirement="required">
+                {text("invoiceNumber")}
+                {copy?.local ? (
+                  <Issue tone="danger" className="mt-1">
+                    <span>
+                      {tBook("duplicateLocal")}{" "}
+                      <Link href={`/invoices/${copy.local.id}`} className="link">
+                        {copy.local.reference ?? tBook("duplicateOpen")}
+                      </Link>
+                    </span>
+                  </Issue>
+                ) : copy?.fortnox ? (
+                  <Issue tone="danger" className="mt-1">
+                    {tBook("duplicateFortnox", { number: copy.fortnox })}
+                  </Issue>
+                ) : (
+                  copy &&
+                  !copy.fortnoxChecked && (
+                    <Issue className="mt-1">{tBook("duplicateUnchecked")}</Issue>
+                  )
+                )}
+              </Field>
+            </div>
+            <div {...at("ocr")}>
+              <Field
+                label={tFields("ocr")}
+                requirement="optional"
+                error={badOcr ? tErr("supplierInvoice.badOcr") : undefined}
+              >
+                {text("ocr")}
+              </Field>
+            </div>
             <FieldGroup
               label={tVoucher("allCostCenter")}
               className="col-span-2"
@@ -582,11 +602,17 @@ export function BookPanel({
               <Field label={tBook("ourRef")} requirement="optional">
                 {text("ourReference")}
               </Field>
-              <Field label={tBook("supplierRef")} requirement="optional">
-                {text("yourReference")}
-              </Field>
-              <Field label={tFields("bankgiro")}>{ofSupplier("bankgiro")}</Field>
-              <Field label={tFields("plusgiro")}>{ofSupplier("plusgiro")}</Field>
+              <div {...at("reference")}>
+                <Field label={tBook("supplierRef")} requirement="optional">
+                  {text("yourReference")}
+                </Field>
+              </div>
+              <div {...at("bankgiro")}>
+                <Field label={tFields("bankgiro")}>{ofSupplier("bankgiro")}</Field>
+              </div>
+              <div {...at("plusgiro")}>
+                <Field label={tFields("plusgiro")}>{ofSupplier("plusgiro")}</Field>
+              </div>
             </div>
           </details>
         </div>

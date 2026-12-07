@@ -39,6 +39,12 @@ export interface PdfBox {
    * line on a crooked photo). A PDF's lines are straight and have none.
    */
   outline?: { top: [number, number][]; bottom: [number, number][] };
+  /**
+   * Where each piece of a PDF line's text is across the page: the characters it holds in the line's text (`start` to
+   * `end`) and its left and right edges, in the same shares. A row joins every column on its baseline, so this is how
+   * one part of it (a label and its value) is told from the rest (lib/document-marks.ts, `narrowed`).
+   */
+  spans?: { start: number; end: number; x0: number; x1: number }[];
 }
 
 /** The text of the first pages, one string per printed line, top to bottom (items grouped by baseline). */
@@ -77,14 +83,26 @@ export async function pdfRows(bytes: Uint8Array): Promise<{ text: string; box: P
       for (const r of rows) {
         const parts = r.parts.sort((a, b) => a.x - b.x);
         const h = Math.max(...parts.map((q) => q.h));
+        const text = parts
+          .map((part) => part.s)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+        // Each part found in the joined text in turn, as it was put there (spaces collapsed the same way).
+        const spans: NonNullable<PdfBox["spans"]> = [];
+        let from = 0;
+        for (const q of parts) {
+          const piece = q.s.replace(/\s+/g, " ").trim();
+          const start = piece ? text.indexOf(piece, from) : -1;
+          if (start < 0) continue;
+          from = start + piece.length;
+          spans.push({ start, end: from, x0: q.x / pw, x1: (q.x + q.w) / pw });
+        }
         // PDF space counts up from the bottom. The box counts down from the top, as the page is drawn.
         out.push({
-          text: parts
-            .map((part) => part.s)
-            .join(" ")
-            .replace(/\s+/g, " ")
-            .trim(),
+          text,
           box: {
+            spans,
             page: p - 1,
             x0: Math.min(...parts.map((q) => q.x)) / pw,
             x1: Math.max(...parts.map((q) => q.x + q.w)) / pw,

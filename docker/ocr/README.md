@@ -1,23 +1,25 @@
-# Receipt OCR
+# Receipt and invoice OCR
 
-Reads photographed Systembolaget receipts for the stock delivery sheet (`Läs kvitto`). It runs on our own servers.
-No receipt goes to an outside service, because receipts carry names and card digits. `docs/stock.md`, section 12,
+Reads photographed Systembolaget receipts for the stock delivery sheet (`Läs kvitto`), and photographed or scanned
+levfakturor (`src/lib/server/invoice-prefill.ts`). It runs on our own servers. No document goes to an outside service,
+because receipts carry names and card digits and invoices carry account numbers. `docs/stock.md`, section 12,
 has the measurements behind the choices here.
 
-- `POST /read` takes an image and answers `{"text": ..., "boxes": [...]}` with the OCR's text, and where each of its
-  lines is on the image (shares of its width and height, for marking the lines on the delivery sheet): RapidOCR, which runs PaddleOCR's
-  small PP-OCRv6 models on ONNX Runtime, in a second or two. ekonomi parses the text itself
-  (`src/lib/stock/receipt.ts`).
+- `POST /read` takes an image or a PDF and answers `{"text": ..., "boxes": [...], "outlines": [...], "pages": [...]}`
+  with the OCR's text, where each of its lines is on its page (shares of its width and height, for marking it in the
+  viewer) and which page that is: RapidOCR, which runs PaddleOCR's small PP-OCRv6 models on ONNX Runtime, in a second
+  or two a page. A PDF is a scanned one: each page, at most five, is drawn as an image by pypdfium2 (PDFium) and read
+  as a photo is. ekonomi parses the text itself (`src/lib/stock/receipt.ts`, `src/lib/domain/invoice-text.ts`).
 - `GET /healthz`.
 
-ekonomi finds it at `OCR_URL`. Without that variable, only PDF receipts can be read.
+ekonomi finds it at `OCR_URL`. Without that variable, only PDFs with a text layer can be read.
 
 ## Locally
 
 ```sh
 cd docker/ocr
 python3.12 -m venv .venv
-.venv/bin/pip install "rapidocr>=3.10,<4" "onnxruntime>=1.32,<2"
+.venv/bin/pip install "rapidocr>=3.10,<4" "onnxruntime>=1.32,<2" "pypdfium2>=5,<6"
 PORT=8866 .venv/bin/python server.py
 ```
 

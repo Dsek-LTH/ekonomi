@@ -28,6 +28,7 @@ import {
   useTransition,
 } from "../../invoice-shared";
 import type { WorkspaceData } from "../../load";
+import { useScanMarks, type ScanMarks } from "../../scan-marks";
 
 export function InvoiceAllocateClient({
   data,
@@ -51,6 +52,7 @@ export function InvoiceAllocateClient({
   const back = useReturnToInbox(invoice.id, () => goUp("/invoices"));
 
   const backLabel = can.canMove ? tAction("return") : tAction("decline");
+  const scan = useScanMarks(invoice);
 
   async function uploadDocument(file: File) {
     const form = new FormData();
@@ -72,7 +74,7 @@ export function InvoiceAllocateClient({
       back={record}
       panel={
         <ReceiptPanelSource
-          documents={invoiceDocuments(invoice)}
+          documents={invoiceDocuments(invoice, scan)}
           onFile={can.canEditDocuments ? (f) => void uploadDocument(f) : undefined}
           uploading={docs.pending === "upload"}
           multiple={can.canEditDocuments}
@@ -101,6 +103,7 @@ export function InvoiceAllocateClient({
       }
       defaults={defaults}
       fromScan={fromScan}
+      scan={scan}
       costCenters={costCenters}
       reach={reach}
       documentCount={invoice.documents.length}
@@ -142,6 +145,7 @@ export function AllocateForm({
   initialRows,
   defaults,
   fromScan,
+  scan,
   costCenters,
   reach,
   documentCount,
@@ -159,6 +163,8 @@ export function AllocateForm({
   initialRows: AllocationRow[];
   defaults: AllocateDefaults;
   fromScan: { amount: boolean; dueDate: boolean };
+  /** Where the fields read off the documents are printed, to point at one from the other. */
+  scan?: ScanMarks;
   costCenters: CostCenter[];
   reach: AttestReach;
   documentCount: number;
@@ -259,28 +265,32 @@ export function AllocateForm({
                 onChange={(e) => setDescription(e.target.value)}
               />
             </Field>
-            <Field
-              label={tField("dueDate")}
-              hint={fromScan.dueDate ? t("fromScan") : undefined}
-              requirement="required"
-            >
-              <DateInput value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-            </Field>
+            <div {...scan?.target("dueDate")}>
+              <Field
+                label={tField("dueDate")}
+                hint={fromScan.dueDate ? t("fromScan") : undefined}
+                requirement="required"
+              >
+                <DateInput value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+              </Field>
+            </div>
           </div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-[12rem_9rem]">
-            <Field
-              label={tField("amount")}
-              hint={fromScan.amount ? t("fromScan") : undefined}
-              requirement="required"
-            >
-              <AmountInput
-                width="full"
-                suffix="kr"
-                value={totalInput}
-                onChange={setTotalInput}
-                inputClassName="text-right"
-              />
-            </Field>
+            <div {...scan?.target("amount")}>
+              <Field
+                label={tField("amount")}
+                hint={fromScan.amount ? t("fromScan") : undefined}
+                requirement="required"
+              >
+                <AmountInput
+                  width="full"
+                  suffix="kr"
+                  value={totalInput}
+                  onChange={setTotalInput}
+                  inputClassName="text-right"
+                />
+              </Field>
+            </div>
             <Field label={tField("rounding")} hint={t("roundingHint")} requirement="optional">
               <Input
                 value={roundingInput}

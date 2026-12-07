@@ -1,6 +1,7 @@
-// A photographed receipt read by our own OCR service (docker/ocr, run beside ekonomi on the cluster at OCR_URL). No
-// receipt goes to an outside service. The OCR (PaddleOCR's models on ONNX Runtime) reads the text, which is parsed
-// here like a PDF's. A line that does not add up is flagged for a person, never guessed at.
+// A photographed receipt, or a scanned or photographed levfaktura (lib/server/invoice-prefill.ts), read by our own
+// OCR service (docker/ocr, run beside ekonomi on the cluster at OCR_URL). No document goes to an outside service. The
+// OCR (PaddleOCR's models on ONNX Runtime) reads the text, which is parsed here like a PDF's. A line that does not add
+// up is flagged for a person, never guessed at.
 import "server-only";
 
 import { normaliseImage } from "@/lib/server/images";
@@ -36,6 +37,61 @@ function failure(e: unknown): string {
   return code ? `${e.name} (${code})` : e.name;
 }
 
+/** What the OCR service read: its text lines, top to bottom and page by page, and where each is. */
+export type OcrRead =
+  | { ok: true; lines: string[]; boxes: PdfBox[] }
+  | { ok: false; reason: "off" | "notImage" | "down" };
+
+/**
+ * A document through the OCR service: a JPEG made by `normaliseImage`, or a scanned PDF, which the service draws page
+ * by page (docker/ocr/server.py). Never anywhere else.
+ */
+export async function ocrDocument(
+  body: Uint8Array,
+  contentType: "image/jpeg" | "application/pdf",
+): Promise<OcrRead> {
+  if (!ocrUrl()) return { ok: false, reason: "off" };
+  try {
+    const res = await fetch(`${ocrUrl()}/read`, {
+      method: "POST",
+      headers: { "Content-Type": contentType },
+      body: new Uint8Array(body),
+      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
+    });
+    if (res.status === 415) return { ok: false, reason: "notImage" };
+    if (!res.ok) {
+      console.warn(`[receipt-ocr] /read answered ${res.status}`);
+      return { ok: false, reason: "down" };
+    }
+    const {
+      text,
+      boxes = [],
+      outlines = [],
+      pages = [],
+    } = (await res.json()) as {
+      text: string;
+      boxes?: [number, number, number, number][];
+      outlines?: { top: [number, number][]; bottom: [number, number][] }[];
+      pages?: number[];
+    };
+    return {
+      ok: true,
+      lines: text === "" ? [] : text.split("\n"),
+      boxes: boxes.map(([x0, y0, x1, y1], i) => ({
+        page: pages[i] ?? 0,
+        x0,
+        y0,
+        x1,
+        y1,
+        outline: outlines[i],
+      })),
+    };
+  } catch (e) {
+    console.warn(`[receipt-ocr] /read failed: ${failure(e)}`);
+    return { ok: false, reason: "down" };
+  }
+}
+
 export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
   if (!ocrUrl()) return { ok: false, reason: "off" };
 
@@ -48,42 +104,7 @@ export async function readReceiptPhoto(upload: Buffer): Promise<PhotoRead> {
   } catch {
     return { ok: false, reason: "notImage" };
   }
-
-  try {
-    const res = await fetch(`${ocrUrl()}/read`, {
-      method: "POST",
-      headers: { "Content-Type": "image/jpeg" },
-      body: new Uint8Array(image),
-      signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-    });
-    if (res.status === 415) return { ok: false, reason: "notImage" };
-    if (!res.ok) {
-      console.warn(`[receipt-ocr] /read answered ${res.status}`);
-      return { ok: false, reason: "down" };
-    }
-    const {
-      text,
-      boxes = [],
-      outlines = [],
-    } = (await res.json()) as {
-      text: string;
-      boxes?: [number, number, number, number][];
-      outlines?: { top: [number, number][]; bottom: [number, number][] }[];
-    };
-    return {
-      ok: true,
-      receipt: parseReceipt(text),
-      boxes: boxes.map(([x0, y0, x1, y1], i) => ({
-        page: 0,
-        x0,
-        y0,
-        x1,
-        y1,
-        outline: outlines[i],
-      })),
-    };
-  } catch (e) {
-    console.warn(`[receipt-ocr] /read failed: ${failure(e)}`);
-    return { ok: false, reason: "down" };
-  }
+  const read = await ocrDocument(image, "image/jpeg");
+  if (!read.ok) return read;
+  return { ok: true, receipt: parseReceipt(read.lines.join("\n")), boxes: read.boxes };
 }

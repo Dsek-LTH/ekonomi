@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { pdfLines } from "./pdf-text";
-import { prefillData, readInvoicePdf } from "./invoice-prefill";
+import { prefillData, readInvoiceDocument } from "./invoice-prefill";
 
 // The whole path of a real invoice: a PDF with a text layer (drawn here with pdf-lib, labels left and values
 // far right) read by pdfjs, parsed, and turned into the write that fills the invoice.
@@ -17,6 +17,8 @@ async function invoicePdf(): Promise<Uint8Array> {
   at("20417", 480, 760);
   at("Fakturadatum", 350, 745);
   at("2026-10-20", 480, 745);
+  // Another column on the same baseline, as an invoice's customer box beside its dates.
+  at("Leveransadress", 50, 745);
   at("Förfallodatum", 350, 730);
   at("2026-11-10", 480, 730);
   at("Kund: D-sektionen inom TLTH, org.nr 845003-2878", 50, 700);
@@ -37,7 +39,15 @@ describe("reading an invoice PDF", () => {
   });
 
   it("finds the fields", async () => {
-    const fields = await readInvoicePdf(await invoicePdf(), "application/pdf");
+    const { fields, where } = await readInvoiceDocument(await invoicePdf(), "application/pdf");
+    // Each where it is printed: the amount on the line "Att betala 1 250,00", low on the page.
+    expect(where.amount?.page).toBe(0);
+    expect(where.amount!.y0).toBeGreaterThan(0.45);
+    expect(where.amount!.y1).toBeLessThan(0.6);
+    expect(Object.keys(where).sort()).toEqual(Object.keys(fields).sort());
+    // The invoice date's mark is its label and value, from x 350 of 595, not the column at 50 on the same line.
+    expect(where.invoiceDate!.x0).toBeGreaterThan(0.55);
+    expect(where.invoiceDate!.x1).toBeGreaterThan(0.85);
     expect(fields).toEqual({
       amount: 125000,
       dueDate: "2026-11-10",
@@ -51,10 +61,12 @@ describe("reading an invoice PDF", () => {
   });
 
   it("reads nothing from something that is not a PDF, and does not throw", async () => {
-    expect(await readInvoicePdf(new TextEncoder().encode("not a pdf"), "application/pdf")).toEqual(
-      {},
-    );
-    expect(await readInvoicePdf(new Uint8Array([1, 2, 3]), "image/jpeg")).toEqual({});
+    // No OCR service here (OCR_URL unset), so neither a broken PDF nor a photo gives anything.
+    const nothing = { v: 2, fields: {}, where: {} };
+    expect(
+      await readInvoiceDocument(new TextEncoder().encode("not a pdf"), "application/pdf"),
+    ).toEqual(nothing);
+    expect(await readInvoiceDocument(new Uint8Array([1, 2, 3]), "image/jpeg")).toEqual(nothing);
   });
 });
 

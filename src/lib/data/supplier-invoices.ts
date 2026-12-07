@@ -35,7 +35,8 @@ import type {
 } from "@/lib/domain/types";
 import type { AutoRule } from "@/lib/domain/inbound-mail";
 import { gmailConfig } from "@/lib/server/gmail";
-import type { DocumentReading } from "@/lib/server/invoice-documents";
+import { keptScan, type DocumentReading } from "@/lib/server/invoice-documents";
+import type { InvoiceScan } from "@/lib/server/invoice-prefill";
 import type { Viewer } from "./expense-scope";
 import { isoDate } from "./shared";
 import { pageBounds, type ListQuery, type RowPage, type SortDir } from "./list-query";
@@ -406,7 +407,13 @@ export interface SupplierInvoiceView {
   suggestedCostCenter: string | null;
   allocations: SupplierInvoiceAllocationView[];
   lines: SupplierInvoiceLineView[];
-  documents: { id: string; filename: string; mimeType: string }[];
+  documents: {
+    id: string;
+    filename: string;
+    mimeType: string;
+    /** Where each field read off it is printed, to mark it in the viewer. Empty until it is read. */
+    where: InvoiceScan["where"];
+  }[];
   events: SupplierInvoiceEventView[];
   updatedAt: string;
 }
@@ -536,7 +543,7 @@ export async function getInvoice(
       lines: { orderBy: [{ position: "asc" }, { id: "asc" }] },
       documents: {
         orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
-        select: { id: true, filename: true, mimeType: true },
+        select: { id: true, filename: true, mimeType: true, scan: true, scannedAt: true },
       },
       events: {
         orderBy: [{ createdAt: "asc" }, { id: "asc" }],
@@ -642,7 +649,12 @@ export async function getInvoice(
         debit: ore(l.debit),
         credit: ore(l.credit),
       })),
-      documents: inv.documents,
+      documents: inv.documents.map((d) => ({
+        id: d.id,
+        filename: d.filename,
+        mimeType: d.mimeType,
+        where: (d.scannedAt ? keptScan(d.scan)?.where : undefined) ?? {},
+      })),
       events: inv.events.map((e) => ({
         id: e.id,
         type: e.type,

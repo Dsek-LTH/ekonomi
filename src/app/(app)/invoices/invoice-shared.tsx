@@ -18,13 +18,15 @@ import type { AttestReach, SupplierInvoiceView } from "@/lib/data/supplier-invoi
 import { PersonName } from "@/components/ui/avatar";
 import { LABEL } from "@/components/record-card";
 import { underlagCaption } from "@/lib/expense/document-url";
+import type { ScanMarks } from "./scan-marks";
 
-export const invoiceDocuments = (invoice: SupplierInvoiceView) =>
+export const invoiceDocuments = (invoice: SupplierInvoiceView, scan?: ScanMarks) =>
   invoice.documents.map((d) => ({
     src: `/api/supplier-invoice-documents/${d.id}`,
     mimeType: d.mimeType,
     filename: d.filename,
     label: invoice.documents.length > 1 ? d.filename : undefined,
+    marks: scan?.marksFor(d.where),
   }));
 
 /** The attest page, then the documents, in the order they are stapled for Fortnox. Not on the fördelning. */
@@ -36,6 +38,7 @@ export const invoiceDocuments = (invoice: SupplierInvoiceView) =>
 export function useInvoicePanelDocuments(
   invoice: SupplierInvoiceView,
   live?: { svg: string | null },
+  scan?: ScanMarks,
 ) {
   const t = useTranslations("receipt");
   if (invoice.documents.length === 0) return [];
@@ -57,6 +60,7 @@ export function useInvoicePanelDocuments(
       mimeType: d.mimeType,
       filename: d.filename,
       label: underlagCaption(t("invoiceLabel"), i, invoice.documents.length, d.filename),
+      marks: scan?.marksFor(d.where),
     })),
   ];
 }

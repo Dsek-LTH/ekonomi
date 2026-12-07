@@ -1,9 +1,12 @@
-"""Receipt OCR for ekonomi, on our own servers: no receipt goes to an outside service (docs/stock.md, "Receipts").
+"""Receipt and invoice OCR for ekonomi, on our own servers: no document goes to an outside service (docs/stock.md,
+"Receipts").
 
-    POST /read     an image -> {"text": "...", "boxes": [[x0, y0, x1, y1], ...], "outlines": [{"top": [[x, y], ...],
-                   "bottom": [...]}, ...]}: the OCR's text, one printed line per line, top to bottom, where each line
-                   is on the image (the box around it), and its outline (the top and bottom edges of its words, left
-                   to right), all as shares of the image's width and height
+    POST /read     an image or a PDF -> {"text": "...", "boxes": [[x0, y0, x1, y1], ...], "outlines": [{"top": [[x, y],
+                   ...], "bottom": [...]}, ...], "pages": [0, ...]}: the OCR's text, one printed line per line, top to
+                   bottom and page by page, where each line is on its page (the box around it), its outline (the top
+                   and bottom edges of its words, left to right), all as shares of the page's width and height, and
+                   which page it is on (from 0). A PDF is a scanned one, with no text of its own: each page is drawn
+                   as an image (pypdfium2, PDFium) and read as a photo is.
     GET  /healthz  200 once the OCR is loaded
 
 ekonomi parses the text itself and flags any line that does not add up, for a person to check.
@@ -22,6 +25,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 # A pod sees every core of its node but may use only its limit, so the threads are set, not counted.
 OCR_THREADS = int(os.environ.get("OCR_THREADS", "8"))
 MAX_BYTES = 15 * 1024 * 1024
+# A scanned invoice is a page or two. More is read no further, as ekonomi's PDF text reading (lib/server/pdf-text.ts).
+MAX_PAGES = 5
+# A page drawn at most this long on its longest side, as large as a photo is read (Global.max_side_len): about 250 dpi
+# on an A4 page.
+PAGE_SIDE = 3000
 
 ocr = None
 # One receipt at a time: it already uses every thread it is given. ONNX Runtime lets go of Python's lock while it
@@ -169,21 +177,54 @@ def on_paper(texts, quads):
     return [t for t, _ in kept], [q for _, q in kept]
 
 
-def read(image_bytes):
-    """An image's text lines with their boxes and outlines (shares of the image), or None when it is not one."""
+def read(data):
+    """A document's text lines with their boxes, outlines (shares of the page) and pages, or None when it is neither an
+    image nor a PDF."""
+    if data[:5] == b"%PDF-":
+        return read_pdf(data)
     import cv2
     import numpy as np
 
-    image = cv2.imdecode(np.frombuffer(image_bytes, np.uint8), cv2.IMREAD_COLOR)
+    image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return None
+    return [line + (0,) for line in read_image(image)]
+
+
+def read_pdf(data):
+    """Each page drawn as an image and read, at most MAX_PAGES. None when it cannot be opened."""
+    import cv2
+    import numpy as np
+    import pypdfium2
+
+    try:
+        pdf = pypdfium2.PdfDocument(data)
+    except pypdfium2.PdfiumError:
+        return None
+    out = []
+    try:
+        for n in range(min(len(pdf), MAX_PAGES)):
+            page = pdf[n]
+            width, height = page.get_size()
+            bitmap = page.render(scale=PAGE_SIDE / max(width, height, 1))
+            image = cv2.cvtColor(np.asarray(bitmap.to_pil().convert("RGB")), cv2.COLOR_RGB2BGR)
+            # A scanned page is all paper: nothing beside it to drop.
+            out += [line + (n,) for line in read_image(image, paper=False)]
+    finally:
+        pdf.close()
+    return out
+
+
+def read_image(image, paper=True):
+    """An image's text lines, each with its box and outline as shares of the image. `paper`: a photo, which shows what
+    the document lies on too (on_paper)."""
     with ocr_lock:
         res = ocr(image)
     if res.boxes is None:
         return []
     height, width = image.shape[:2]
     quads = [[tuple(map(float, pt)) for pt in box] for box in res.boxes]
-    texts, quads = on_paper(list(res.txts), quads)
+    texts, quads = on_paper(list(res.txts), quads) if paper else (list(res.txts), quads)
     def share(pts):
         return [[round(x / width, 4), round(y / height, 4)] for x, y in pts]
 
@@ -223,13 +264,14 @@ class Handler(BaseHTTPRequestHandler):
         try:
             lines = read(image)
             if lines is None:
-                return self.send(415, {"error": "not an image"})
+                return self.send(415, {"error": "not an image or a PDF"})
             self.send(
                 200,
                 {
-                    "text": "\n".join(t for t, _, _ in lines),
-                    "boxes": [b for _, b, _ in lines],
-                    "outlines": [o for _, _, o in lines],
+                    "text": "\n".join(t for t, _, _, _ in lines),
+                    "boxes": [b for _, b, _, _ in lines],
+                    "outlines": [o for _, _, o, _ in lines],
+                    "pages": [p for _, _, _, p in lines],
                 },
             )
         except Exception as e:  # noqa: BLE001
