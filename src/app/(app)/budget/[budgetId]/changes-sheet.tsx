@@ -4,10 +4,10 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
-import { Card, CardHeader, InsetPanel } from "@/components/ui/card";
+import { Card, CardHeader } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
-import { Field, FieldGroup, Input, Textarea } from "@/components/ui/field";
+import { Field, FieldGroup, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
 import { IconPlus, IconX } from "@/components/ui/icons";
 import { SegmentedControl } from "@/components/ui/segmented-control";
@@ -38,6 +38,9 @@ interface DraftRow {
   accountCode: string;
   amount: string;
 }
+
+// An avsteg changes one post, a förflyttning moves between at least two.
+const minRows = (kind: ChangeKind) => (kind === "FORFLYTTNING" ? 2 : 1);
 
 const emptyRow = (costCenterId = ""): DraftRow => ({
   key: Math.random().toString(36).slice(2),
@@ -71,7 +74,7 @@ export function ChangesSheet({
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<ChangeKind>("AVSTEG");
   const [reason, setReason] = useState("");
-  const [rows, setRows] = useState<DraftRow[]>([emptyRow(), emptyRow()]);
+  const [rows, setRows] = useState<DraftRow[]>([emptyRow()]);
   const [saving, setSaving] = useState(false);
 
   const sheets = budget.costCenters;
@@ -119,7 +122,20 @@ export function ChangesSheet({
     setOpen(false);
     setKind("AVSTEG");
     setReason("");
-    setRows([emptyRow(), emptyRow()]);
+    setRows([emptyRow()]);
+  }
+
+  // A förflyttning gets its second post; back to an avsteg, rows nobody started go again.
+  function changeKind(next: ChangeKind) {
+    setKind(next);
+    setRows((rs) => {
+      const kept =
+        next === "AVSTEG" ? rs.filter((r) => r.costCenterId || r.accountCode || r.amount) : rs;
+      const out = kept.length ? [...kept] : [];
+      while (out.length < minRows(next))
+        out.push(emptyRow(out[out.length - 1]?.costCenterId ?? ""));
+      return out;
+    });
   }
 
   async function save() {
@@ -165,10 +181,12 @@ export function ChangesSheet({
     <div className="space-y-4">
       <Card>
         <CardHeader
+          // Closed, the header is the whole card: as much room under it as over it.
+          className={open ? undefined : "pb-4!"}
           title={t("title")}
           subtitle={
             active.length === 0
-              ? t("unchanged")
+              ? undefined
               : t("summary", {
                   count: active.length,
                   effect:
@@ -186,17 +204,10 @@ export function ChangesSheet({
           }
         />
 
-        <div className="px-inset py-4 text-sm text-muted">
-          <p>
-            {t.rich("explainer", {
-              strong: (chunks) => <strong className="font-medium text-foreground">{chunks}</strong>,
-            })}
-          </p>
-        </div>
-
         {open && (
-          <div className="border-t border-border px-inset py-4">
-            <div className="space-y-3">
+          <div className="mt-3 space-y-4 border-t border-border px-inset py-4">
+            {/* The kind and the reason share a line where there is room: two short answers. */}
+            <div className="flex flex-col gap-3 md:flex-row md:items-end">
               <FieldGroup label={t("kindLabel")} requirement="required">
                 <SegmentedControl<ChangeKind>
                   options={[
@@ -204,104 +215,121 @@ export function ChangesSheet({
                     { value: "FORFLYTTNING", label: t("kind.FORFLYTTNING") },
                   ]}
                   value={kind}
-                  onChange={setKind}
+                  onChange={changeKind}
+                  // On a phone the two kinds share the row, as halves.
+                  className="max-md:[&>*]:flex-1 max-md:[&>*]:justify-center"
                 />
-                <p className="mt-1.5 text-xs text-muted">
-                  {t(kind === "AVSTEG" ? "kindHint.AVSTEG" : "kindHint.FORFLYTTNING")}
-                </p>
               </FieldGroup>
-
-              <Field label={t("reason")} hint={t("reasonHint")} requirement="required">
-                <Textarea
+              <Field label={t("reason")} requirement="required" className="md:flex-1">
+                <Input
+                  size="sm"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder={t("reasonPlaceholder")}
                 />
               </Field>
+            </div>
 
-              <FieldGroup label={t("entries")} requirement="required">
-                <div className="space-y-2">
-                  {rows.map((row) => {
-                    const sheet = sheetById.get(row.costCenterId);
-                    const known = sheet?.accounts.some((a) => a.accountCode === row.accountCode);
-                    return (
-                      <div key={row.key} className="flex flex-wrap items-start gap-2">
-                        <div className="min-w-0 flex-1 basis-56">
-                          <Combobox
-                            options={sheetOptions}
-                            value={row.costCenterId}
-                            // The account code belongs to its sheet, so changing the sheet clears it.
-                            onChange={(v) =>
-                              setRow(row.key, {
-                                costCenterId: v,
-                                accountCode: "",
-                              })
-                            }
-                            placeholder={t("costCenterPlaceholder")}
-                            searchPlaceholder={tAlloc("search")}
-                            emptyText={t("noSheets")}
-                            aria-label={tAlloc("costCenter")}
+            <FieldGroup label={t("entries")} requirement="required">
+              <div className="space-y-3 md:space-y-2">
+                {rows.map((row) => {
+                  const sheet = sheetById.get(row.costCenterId);
+                  const known = sheet?.accounts.some((a) => a.accountCode === row.accountCode);
+                  // A sum typed in shows what it comes to, as a formula cell in the sheet does.
+                  const value = parseAmount(row.amount);
+                  const worked = /[*/×·÷()x]|\d\s*[+-]/i.test(row.amount.replace(/^[+-]/, ""));
+                  return (
+                    // One line from md: kostnadsställe, kontopost, belopp, remove. On a phone the two pickers
+                    // share a line with the remove, the belopp under them.
+                    <div
+                      key={row.key}
+                      className="grid grid-cols-2 items-start gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_13rem]"
+                    >
+                      <Combobox
+                        size="sm"
+                        options={sheetOptions}
+                        value={row.costCenterId}
+                        // The account code belongs to its sheet, so changing the sheet clears it.
+                        onChange={(v) => setRow(row.key, { costCenterId: v, accountCode: "" })}
+                        placeholder={t("costCenterPlaceholder")}
+                        searchPlaceholder={tAlloc("search")}
+                        emptyText={t("noSheets")}
+                        aria-label={tAlloc("costCenter")}
+                      />
+
+                      <div className="min-w-0">
+                        <Combobox
+                          size="sm"
+                          options={accountOptions(sheet, chart, t("notOnSheet"))}
+                          value={row.accountCode}
+                          onChange={(v) => setRow(row.key, { accountCode: v })}
+                          placeholder={t("entryPlaceholder")}
+                          searchPlaceholder={tBook("accountSearch")}
+                          emptyText={chart.length ? t("noAccounts") : tSheet("emptyChart")}
+                          aria-label={t("entry")}
+                        />
+                        {row.accountCode && sheet && !known && (
+                          <p className="mt-1 text-xs text-warning">
+                            {t("willBeAdded", { sheet: sheetName(sheet, tSheet("unnamed")) })}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* The belopp and its remove together: on a phone their own line under the pickers. */}
+                      <div className="col-span-2 flex min-w-0 items-start gap-1 md:col-span-1">
+                        <div className="min-w-0 flex-1">
+                          <Input
+                            size="sm"
+                            value={row.amount}
+                            onChange={(e) => setRow(row.key, { amount: e.target.value })}
+                            placeholder={t("amountPlaceholder")}
+                            inputMode="text"
+                            // The figures in mono so a sum reads as one; the hint in the page's own type.
+                            className="w-full text-right font-mono placeholder:font-sans"
+                            aria-label={tAlloc("amountPlaceholder")}
                           />
-                        </div>
-
-                        <div className="min-w-0 flex-1 basis-56">
-                          <Combobox
-                            options={accountOptions(sheet, chart, t("notOnSheet"))}
-                            value={row.accountCode}
-                            onChange={(v) => setRow(row.key, { accountCode: v })}
-                            placeholder={t("entryPlaceholder")}
-                            searchPlaceholder={tBook("accountSearch")}
-                            emptyText={chart.length ? t("noAccounts") : tSheet("emptyChart")}
-                            aria-label={t("entry")}
-                          />
-
-                          {row.accountCode && sheet && !known && (
-                            <p className="mt-1 text-xs text-warning">
-                              {t("willBeAdded", {
-                                sheet: sheetName(sheet, tSheet("unnamed")),
-                              })}
+                          {worked && row.amount.trim() !== "" && (
+                            <p
+                              className={cn(
+                                "mt-1 text-right text-xs tabular-nums",
+                                Number.isFinite(value) ? "text-muted" : "text-danger",
+                              )}
+                            >
+                              {Number.isFinite(value)
+                                ? `= ${fmtSigned(value)} kr`
+                                : t("badFormula")}
                             </p>
                           )}
                         </div>
-
-                        <Input
-                          size="sm"
-                          value={row.amount}
-                          onChange={(e) => setRow(row.key, { amount: e.target.value })}
-                          placeholder={t("amountPlaceholder")}
-                          inputMode="text"
-                          className="w-32 shrink-0 text-right font-mono"
-                          aria-label={tAlloc("amountPlaceholder")}
-                        />
-
                         <IconButton
                           tone="danger"
                           label={tAlloc("removeRow")}
-                          onClick={() =>
-                            setRows((rs) =>
-                              rs.length > 1 ? rs.filter((r) => r.key !== row.key) : rs,
-                            )
-                          }
+                          disabled={rows.length <= minRows(kind)}
+                          onClick={() => setRows((rs) => rs.filter((r) => r.key !== row.key))}
+                          className="size-9 sm:size-8"
                         >
                           <IconX className="size-4" />
                         </IconButton>
                       </div>
-                    );
-                  })}
-                </div>
-                <Button
-                  size="sm"
-                  variant="secondary"
-                  className="mt-2"
-                  onClick={() =>
-                    setRows((rs) => [...rs, emptyRow(rs[rs.length - 1]?.costCenterId ?? "")])
-                  }
-                >
-                  <IconPlus className="size-4" /> {t("addEntry")}
-                </Button>
-              </FieldGroup>
+                    </div>
+                  );
+                })}
+              </div>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="mt-2"
+                onClick={() =>
+                  setRows((rs) => [...rs, emptyRow(rs[rs.length - 1]?.costCenterId ?? "")])
+                }
+              >
+                <IconPlus className="size-4" /> {t("addEntry")}
+              </Button>
+            </FieldGroup>
 
-              <InsetPanel className="px-4 py-3 text-sm">
+            {/* What it does, and why it cannot be saved yet, beside the buttons that save it. */}
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
+              <div className="min-w-0 text-sm">
                 <p>
                   {t("effectOnFrame")}{" "}
                   <span
@@ -314,19 +342,18 @@ export function ChangesSheet({
                   </span>
                 </p>
                 {!check.ok && resolved.length > 0 && (
-                  <p className="mt-1 text-xs text-danger">{tError(check.error, check.values)}</p>
+                  <p className="mt-0.5 text-xs text-danger">{tError(check.error, check.values)}</p>
                 )}
                 {check.ok && reason.trim() === "" && (
-                  <p className="mt-1 text-xs text-muted">{t("reasonRequired")}</p>
+                  <p className="mt-0.5 text-xs text-muted">{t("reasonRequired")}</p>
                 )}
-              </InsetPanel>
-
-              <div className="flex flex-wrap gap-2">
-                <Button onClick={save} loading={saving} disabled={!canSave}>
-                  {t("save")}
-                </Button>
+              </div>
+              <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
                 <Button variant="secondary" onClick={reset}>
                   {tCommon("cancel")}
+                </Button>
+                <Button onClick={save} loading={saving} disabled={!canSave}>
+                  {t("save")}
                 </Button>
               </div>
             </div>

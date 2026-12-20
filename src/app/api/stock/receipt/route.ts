@@ -21,6 +21,8 @@ export interface ReadReceipt extends Receipt {
   boxes: (ReceiptMark | null)[];
   /** Where the lines among the products that were not read as one are (Receipt.missed), those it is known for. */
   missedBoxes: ReceiptMark[];
+  /** Where the date is printed (Receipt.dateRow), or null where that is not known. */
+  dateBox: ReceiptMark | null;
   source: ReceiptSource;
 }
 
@@ -91,6 +93,7 @@ export async function POST(req: Request) {
     matches: receipt.lines.map((l) => matchLine(l, matchable)),
     boxes: receipt.lines.map((l) => markOf(l.rows, at)),
     missedBoxes: receipt.missed.flatMap((r) => markOf([r], at) ?? []),
+    dateBox: receipt.dateRow === undefined ? null : markOf([receipt.dateRow], at),
   };
   return NextResponse.json(body);
 }

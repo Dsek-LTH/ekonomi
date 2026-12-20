@@ -4,9 +4,11 @@
   "new": "New",
   "newDescription": "No score yet. It shows once any part has at least {min} things to go on.",
   "basedOn": "{count, plural, one {Based on # part score over the last year.} other {Average of # part scores over the last year.}}",
+  "basedOnShort": "{count, plural, one {From # part score} other {Average of # part scores}}",
   "waitingTitle": "Waiting to be submitted",
   "waitingOwn": "The score goes up when these are submitted.",
   "waitingOther": "Purchases not filed yet.",
+  "nothingWaiting": "Nothing is waiting on you. What you submit and attest from now on counts here.",
   "waitedDays": "{days, plural, one {Waited # day} other {Waited # days}}",
   "tookDays": "{days, plural, =0 {Same day} one {# day} other {# days}}",
   "kind": {
@@ -20,6 +22,7 @@
   "slowestTitle": "Slowest first",
   "nothingCounted": "No purchase counts yet.",
   "howTitle": "How the score works",
+  "historyTitle": "What has been counted",
   "how": "The score is the average of up to four part scores, each from 0 to 100. Submits on time: each purchase gets points for how many days it took to submit, 100 within a week and then down to 0 after four months. Purchases not submitted yet count by how long they have waited, after the first week, and for a card purchase the count starts when its bank row is in the app. Approved first time: how many of your utlägg went through without being sent back or having their date corrected at booking. Attested correctly: how many of your attests the treasury did not have to send back or correct the date on. Attests on time: 100 within three days of something reaching you and then down to 0 after two months, utlägg and supplier invoices alike, and what is waiting on you counts too. A part score only counts once it has at least three things to go on, so someone who does not attest is scored on what they submit alone. The last six months weigh double. The score has no consequences, it is only there for you.",
   "list": {
     "search": "Search member",
@@ -58,5 +61,6 @@
     "ownScore": "Your score",
     "ownNone": "You have no score yet. It comes once you have reported a few purchases.",
     "empty": "Nobody has a score yet."
-  }
+  },
+  "overall": "Overall"
 }

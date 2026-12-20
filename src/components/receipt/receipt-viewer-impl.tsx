@@ -4,6 +4,7 @@
 // touches browser globals such as DOMMatrix at import time and can't be evaluated
 // during SSR.
 import {
+  Fragment,
   createContext,
   useCallback,
   useContext,
@@ -25,15 +26,18 @@ import {
   IconChevronDown,
   IconChevronLeft,
   IconChevronRight,
+  IconDots,
   IconDownload,
   IconMinus,
   IconPlus,
 } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { useFocusTrap } from "@/lib/ui/focus-trap";
-import { useMediaQuery } from "@/lib/ui/media";
+import { useMediaQuery, usePhone } from "@/lib/ui/media";
 import { cn } from "@/lib/ui/utils";
 import { Button, PlainButton } from "@/components/ui/button";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
+import { ViewerBar } from "./viewer-bar";
 
 // The worker is resolved through the bundler so it always matches the installed pdfjs-dist.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
@@ -337,6 +341,9 @@ export default function ReceiptViewerImpl({
   const t = useTranslations("receipt");
 
   const coarse = useMediaQuery("(pointer: coarse)");
+  // On a phone the tools are gestures (pinch, double tap) and one ⋯ menu; the documents scroll with no jump bar.
+  const phone = usePhone();
+  const bar = useContext(ViewerBar);
 
   const [fullscreen, setFullscreen] = useState(false);
 
@@ -602,7 +609,8 @@ export default function ReceiptViewerImpl({
       // wider than the panel and both ways open up.
       // "button": a caption's own buttons are pressed, not grabbed.
       panning={{ excluded: [TEXT_EXCLUDE, "button"], lockAxisX: zoom <= 1 }}
-      doubleClick={{ mode: "zoomIn", excluded: [TEXT_EXCLUDE, "button"] }}
+      // A double tap on a phone goes in and back out, as a photo does; a double click keeps zooming in.
+      doubleClick={{ mode: coarse ? "toggle" : "zoomIn", excluded: [TEXT_EXCLUDE, "button"] }}
       wheel={{ step: 0.005, wheelDisabled: true }}
       trackPadPanning={{ disabled: false, lockAxisX: zoom <= 1 }}
       // Pan on the compositor (translate3d). The library defaults to 2D because 3D blurs SVG on Safari.
@@ -624,45 +632,57 @@ export default function ReceiptViewerImpl({
     >
       {(ctl) => (
         <>
-          {/* 32px tall, as the panel's own buttons at its top left (FLOATING in receipt-panel.tsx), so the two line up. */}
-          <div className="absolute right-2 top-2 z-10 flex h-8 items-center gap-0.5 rounded-control border border-border bg-background/90 px-0.5 shadow-sm backdrop-blur">
-            <ToolBtn label={t("zoomOut")} onClick={() => ctl.zoomOut()}>
-              <IconMinus className="size-4" />
-            </ToolBtn>
-            <ToolBtn label={t("zoomIn")} onClick={() => ctl.zoomIn()}>
-              <IconPlus className="size-4" />
-            </ToolBtn>
-            <ToolBtn label={t("reset")} onClick={() => ctl.resetTransform()}>
-              <ResetIcon />
-            </ToolBtn>
-            {/* A lone document has no caption to carry them, and nothing else they could be about. */}
-            {documents.length === 1 && (
-              <DocumentActions
-                name={docName(documents[0], 0)}
-                onRotate={() => rotate(documents[0])}
-                onDownload={() => download(documents[0])}
-              />
-            )}
-            <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-            <ToolBtn
-              label={fullscreen ? t("exitFullscreen") : t("fullscreen")}
-              title={fullscreen ? t("exitFullscreenKey") : t("fullscreenKey")}
-              onClick={() => setFullscreen((v) => !v)}
-              wide={!fullscreen}
-            >
-              {fullscreen ? (
-                <CloseIcon />
-              ) : (
-                <>
-                  <ExpandIcon />
-                  <span className="hidden text-xs font-medium sm:inline">{t("fullscreen")}</span>
-                </>
+          {phone ? (
+            <PhoneMenu
+              bar={bar}
+              documents={documents}
+              docName={docName}
+              zoomed={zoom !== 1}
+              onRotate={rotate}
+              onDownload={download}
+              onReset={() => ctl.resetTransform()}
+            />
+          ) : (
+            /* 32px tall, as the panel's own buttons at its top left (FLOATING in receipt-panel.tsx), so the two line up. */
+            <div className="absolute right-2 top-2 z-10 flex h-8 items-center gap-0.5 rounded-control border border-border bg-background/90 px-0.5 shadow-sm backdrop-blur">
+              <ToolBtn label={t("zoomOut")} onClick={() => ctl.zoomOut()}>
+                <IconMinus className="size-4" />
+              </ToolBtn>
+              <ToolBtn label={t("zoomIn")} onClick={() => ctl.zoomIn()}>
+                <IconPlus className="size-4" />
+              </ToolBtn>
+              <ToolBtn label={t("reset")} onClick={() => ctl.resetTransform()}>
+                <ResetIcon />
+              </ToolBtn>
+              {/* A lone document has no caption to carry them, and nothing else they could be about. */}
+              {documents.length === 1 && (
+                <DocumentActions
+                  name={docName(documents[0], 0)}
+                  onRotate={() => rotate(documents[0])}
+                  onDownload={() => download(documents[0])}
+                />
               )}
-            </ToolBtn>
-          </div>
+              <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+              <ToolBtn
+                label={fullscreen ? t("exitFullscreen") : t("fullscreen")}
+                title={fullscreen ? t("exitFullscreenKey") : t("fullscreenKey")}
+                onClick={() => setFullscreen((v) => !v)}
+                wide={!fullscreen}
+              >
+                {fullscreen ? (
+                  <CloseIcon />
+                ) : (
+                  <>
+                    <ExpandIcon />
+                    <span className="hidden text-xs font-medium sm:inline">{t("fullscreen")}</span>
+                  </>
+                )}
+              </ToolBtn>
+            </div>
+          )}
 
           {navigation && <JumpOnRequest request={navigation.jumpTo} onJump={(i) => jump(ctl, i)} />}
-          {documents.length > 1 && !navigation && (
+          {documents.length > 1 && !navigation && !phone && (
             <JumpBar
               items={documents.map((d, i) => ({ key: d.src, name: docName(d, i) }))}
               onJump={(i) => jump(ctl, i)}
@@ -686,7 +706,8 @@ export default function ReceiptViewerImpl({
                 ref={stackRef}
                 className={cn(
                   "flex w-full flex-col items-center gap-10",
-                  documents.length > 1 && "pb-14 pt-10",
+                  documents.length > 1 &&
+                    (phone ? (bar?.slot ? "pb-4 pt-2" : "pb-4 pt-10") : "pb-14 pt-10"),
                 )}
               >
                 {documents.map((d, i) => (
@@ -710,11 +731,13 @@ export default function ReceiptViewerImpl({
                           : undefined
                       }
                       actions={
-                        <DocumentActions
-                          name={docName(d, i)}
-                          onRotate={() => rotate(d)}
-                          onDownload={() => download(d)}
-                        />
+                        phone ? undefined : (
+                          <DocumentActions
+                            name={docName(d, i)}
+                            onRotate={() => rotate(d)}
+                            onDownload={() => download(d)}
+                          />
+                        )
                       }
                       width={pdfWidth}
                       pixelRatio={pixelRatio}
@@ -998,6 +1021,78 @@ function JumpBar({
 }
 
 /** Rotate and download for one document, its name in the labels so a screen reader and a tooltip both say which. */
+// The phone's tools: per document rotate and download, the zoom back to fit once zoomed, and what the host adds. In the
+// host's bar when it gives one (ViewerBar), otherwise floating at the top right.
+function PhoneMenu({
+  bar,
+  documents,
+  docName,
+  zoomed,
+  onRotate,
+  onDownload,
+  onReset,
+}: {
+  bar: React.ContextType<typeof ViewerBar>;
+  documents: ViewerDocument[];
+  docName: (d: ViewerDocument, i: number) => string;
+  zoomed: boolean;
+  onRotate: (d: ViewerDocument) => void;
+  onDownload: (d: ViewerDocument) => void;
+  onReset: () => void;
+}) {
+  const t = useTranslations("receipt");
+  const menu = (
+    <Menu
+      label={t("more")}
+      align="end"
+      trigger={<IconDots className="size-4" />}
+      triggerClassName={cn(
+        "flex size-9 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground",
+        !bar?.slot && "border border-border bg-background/90 shadow-sm backdrop-blur",
+      )}
+    >
+      {documents.map((d, i) => (
+        <Fragment key={d.src}>
+          {documents.length > 1 && (
+            <>
+              {i > 0 && <MenuSeparator />}
+              <MenuLabel>{docName(d, i)}</MenuLabel>
+            </>
+          )}
+          <MenuItem onClick={() => onRotate(d)}>
+            <RotateIcon />
+            {t("rotate")}
+          </MenuItem>
+          <MenuItem onClick={() => onDownload(d)}>
+            <IconDownload className="size-4" />
+            {t("download")}
+          </MenuItem>
+        </Fragment>
+      ))}
+      {zoomed && (
+        <>
+          <MenuSeparator />
+          <MenuItem onClick={onReset}>
+            <ResetIcon />
+            {t("resetZoom")}
+          </MenuItem>
+        </>
+      )}
+      {bar?.items && (
+        <>
+          <MenuSeparator />
+          {bar.items}
+        </>
+      )}
+    </Menu>
+  );
+  return bar?.slot ? (
+    createPortal(menu, bar.slot)
+  ) : (
+    <div className="absolute right-2 top-2 z-10">{menu}</div>
+  );
+}
+
 function DocumentActions({
   name,
   onRotate,

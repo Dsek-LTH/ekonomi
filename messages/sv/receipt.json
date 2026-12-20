@@ -44,5 +44,9 @@
   "removeDocumentN": "Ta bort dokument {n}",
   "stripHint": "Dra för att ändra ordning. Ordningen är den som skickas till Fortnox.",
   "show": "Visa",
-  "count": "{count} dokument"
+  "count": "{count} dokument",
+  "more": "Fler val",
+  "rotate": "Rotera",
+  "download": "Ladda ned",
+  "resetZoom": "Återställ zoom"
 }

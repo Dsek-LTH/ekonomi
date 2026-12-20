@@ -182,7 +182,9 @@
       "subject": "Subject",
       "received": "Received",
       "notKept": "The mail's text was not kept, since it arrived before the inbox started keeping it. Only what the sender wrote at the top is here."
-    }
+    },
+    "showDetails": "Show details",
+    "hideDetails": "Hide details"
   },
   "attest": {
     "signersTitle": "Who attests",

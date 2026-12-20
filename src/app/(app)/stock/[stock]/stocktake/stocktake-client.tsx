@@ -141,7 +141,10 @@ export default function StocktakeClient({
     setQuery("");
     setOnlyDiffering(false);
     requestAnimationFrame(() => {
-      const box = boxes.current.get(id);
+      // The phone's list and the table each hold a box; the one on screen is the one shown.
+      const box = [boxes.current.get(`${id}:phone`), boxes.current.get(id)].find(
+        (b) => b && b.offsetParent !== null,
+      );
       box?.scrollIntoView({ block: "center", behavior: "smooth" });
       box?.focus({ preventScroll: true });
     });
@@ -262,7 +265,111 @@ export default function StocktakeClient({
         </div>
       </Card>
 
-      <Card className="overflow-hidden">
+      {/* A phone: a card per product, with the log and the difference on top and the boxes to count in under it,
+      wide enough for a thumb. The eight columns scrolled sideways there, away from the product's name. */}
+      <Card className="overflow-hidden md:hidden">
+        {groups.length === 0 && (
+          <p className="px-inset py-6 text-center text-sm text-muted">
+            {t("stocktakeSheet.noMatch")}
+          </p>
+        )}
+        {groups.map(([group, rows]) => (
+          <section key={group}>
+            <p className="flex items-center gap-2 border-b border-border bg-surface/60 px-inset py-1.5 text-xs font-medium text-muted">
+              <CategoryMark category={rows[0]?.category} />
+              {rows[0]?.groupName}
+            </p>
+            <ul className="divide-y divide-divider border-b border-border">
+              {rows.map((p) => {
+                const volume = p.kind === "VOLUME";
+                const isCounted = counted(p.id);
+                const diff = differences(p);
+                const expectedOpen = LEVELS.filter((l) => bottlesAt(p.onHand.open, l) > 0)
+                  .map((l) =>
+                    t("stocktakeSheet.openAt", { count: bottlesAt(p.onHand.open, l), level: l }),
+                  )
+                  .join(", ");
+                const box =
+                  "h-11 w-full rounded-control border border-border-control bg-background px-2 text-center text-base tabular-nums placeholder:text-muted";
+                return (
+                  <li key={p.id} className={cn("px-inset py-3", isCounted && "bg-accent-soft/20")}>
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">{p.name}</p>
+                        <p className="text-xs tabular-nums text-muted">
+                          {t("stocktakeSheet.col.log")}:{" "}
+                          {t("stocktakeSheet.logSealed", {
+                            count: p.onHand.units,
+                            unit: volume
+                              ? t("stocktakeSheet.sealedShort")
+                              : t("stocktakeSheet.unitsShort"),
+                          })}
+                          {expectedOpen && `, ${expectedOpen}`}
+                        </p>
+                      </div>
+                      {isCounted &&
+                        (diff.any ? (
+                          <Tag tone="warning" size="sm" className="shrink-0 tabular-nums">
+                            {diff.sealed !== 0
+                              ? `${diff.sealed > 0 ? "+" : "−"}${Math.abs(diff.sealed)}`
+                              : t("stocktakeSheet.openDiffers")}
+                          </Tag>
+                        ) : (
+                          <Tag tone="success" size="sm" className="shrink-0">
+                            {t("stocktakeSheet.agrees")}
+                          </Tag>
+                        ))}
+                    </div>
+                    <div
+                      className={cn(
+                        "mt-2 grid gap-2",
+                        volume ? "grid-cols-5" : "grid-cols-[minmax(0,8rem)]",
+                      )}
+                    >
+                      <label className="min-w-0">
+                        <span className="mb-1 block truncate text-[11px] text-muted">
+                          {t("stocktakeSheet.col.sealed")}
+                        </span>
+                        <input
+                          ref={(el) => {
+                            boxes.current.set(`${p.id}:phone`, el);
+                          }}
+                          inputMode="numeric"
+                          value={draft.sealed[p.id] ?? ""}
+                          onChange={(e) => typeSealed(p.id, e.target.value)}
+                          placeholder="-"
+                          aria-label={t("stocktakeSheet.countFor", { name: p.name })}
+                          className={cn(box, isCounted && "bg-warning-soft/40 font-medium")}
+                        />
+                      </label>
+                      {volume &&
+                        LEVELS.map((l) => (
+                          <label key={l} className="min-w-0">
+                            <span className="mb-1 block text-[11px] text-muted">{l} %</span>
+                            <input
+                              inputMode="numeric"
+                              value={draft.open[p.id]?.[l] ?? ""}
+                              onChange={(e) => typeOpen(p.id, l, e.target.value)}
+                              placeholder="0"
+                              aria-label={t("stocktakeSheet.openFor", { name: p.name, level: l })}
+                              className={cn(
+                                box,
+                                (draft.open[p.id]?.[l] ?? "") !== "" &&
+                                  "bg-warning-soft/40 font-medium",
+                              )}
+                            />
+                          </label>
+                        ))}
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </Card>
+
+      <Card className="hidden overflow-hidden md:block">
         <TableScroll minWidth="min-w-[42rem]">
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>

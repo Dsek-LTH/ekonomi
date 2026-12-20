@@ -59,5 +59,17 @@
   "stockBookkeeping": "Bokföring",
   "expenseSettings": "Bokföring & milersättning",
   "todo": "Att göra",
-  "leaderboard": "Topplista"
+  "leaderboard": "Topplista",
+  "tab": {
+    "overview": "Översikt",
+    "expenses": "Utlägg",
+    "invoices": "Fakturor",
+    "stock": "Lager",
+    "cafe": "Café",
+    "board": "Styrelsen",
+    "budget": "Budget",
+    "closing": "Bokslut",
+    "income": "Intäkter",
+    "profile": "Profil"
+  }
 }

@@ -44,5 +44,9 @@
   "removeDocumentN": "Remove document {n}",
   "stripHint": "Drag to reorder. This is the order sent to Fortnox.",
   "show": "Show",
-  "count": "{count} documents"
+  "count": "{count} documents",
+  "more": "More",
+  "rotate": "Rotate",
+  "download": "Download",
+  "resetZoom": "Reset zoom"
 }

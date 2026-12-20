@@ -17,6 +17,7 @@ import type { Column } from "@/components/ui/data-table";
 import { MultiCombobox } from "@/components/ui/combobox";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/field";
+import { cn } from "@/lib/ui/utils";
 import { useTableControls } from "@/lib/data/use-list-query";
 import type { StockLevelDto, StockLogRowDto } from "@/lib/data/stock";
 import { levelSummary } from "@/lib/stock/levels";
@@ -274,8 +275,9 @@ export default function StockLogClient({
           searchPlaceholder={t("log.searchPlaceholder")}
           action={
             // `shrink!`: the toolbar sets its action `flex-none`, which kept these filters on one line past the card's edge.
-            <div className="flex min-w-0 flex-wrap items-center justify-end gap-2 sm:shrink!">
-              <span className="flex h-10 items-center gap-2 text-sm text-muted sm:h-8">
+            // On a phone a grid: the product across, kind and place side by side, the two dates across, the box last.
+            <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:shrink! sm:flex-wrap sm:items-center sm:justify-end">
+              <span className="order-last col-span-2 flex h-9 items-center gap-2 text-sm text-muted sm:order-none sm:h-8">
                 <Checkbox
                   checked={showRevisions}
                   onChange={() => setShowRevisions((on) => !on)}
@@ -284,7 +286,7 @@ export default function StockLogClient({
                 {t("log.showRevisions")}
               </span>
               {/* Several at a time, so "everything except stocktakes" is one pass. */}
-              <div className="min-w-[12rem]">
+              <div className="col-span-2 min-w-0 sm:min-w-[12rem]">
                 <MultiCombobox
                   size="sm"
                   values={filter.productIds}
@@ -296,7 +298,7 @@ export default function StockLogClient({
                   aria-label={t("log.filter.product")}
                 />
               </div>
-              <div className="min-w-[9rem]">
+              <div className={cn("min-w-0 sm:min-w-[9rem]", places.length === 0 && "col-span-2")}>
                 <MultiCombobox
                   size="sm"
                   values={filter.kinds}
@@ -311,7 +313,7 @@ export default function StockLogClient({
                 />
               </div>
               {places.length > 0 && (
-                <div className="min-w-[9rem]">
+                <div className="min-w-0 sm:min-w-[9rem]">
                   <MultiCombobox
                     size="sm"
                     values={filter.placeIds}
@@ -323,7 +325,7 @@ export default function StockLogClient({
                   />
                 </div>
               )}
-              <span className="flex items-center gap-2">
+              <span className="col-span-2 flex items-center gap-2">
                 <DateFilter
                   label={t("log.filter.from")}
                   value={filter.from ?? ""}
@@ -368,7 +370,7 @@ function DateFilter({
 
   return (
     // 10rem, as the table's own date filter (components/ui/data-table.tsx). At 8rem the field ran into the next one.
-    <span className="w-40 shrink-0">
+    <span className="min-w-0 flex-1 sm:w-40 sm:flex-none sm:shrink-0">
       <DateInput
         size="sm"
         value={typed}

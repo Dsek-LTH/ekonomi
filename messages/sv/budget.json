@@ -39,7 +39,8 @@
     "adoptedPlaceholder": "Inte antagen",
     "adoptedSaveFailed": "Kunde inte spara antagningsdatumet",
     "active": "Aktiv",
-    "activeHint": "Den budget som gäller för {year}: den låsta, annars den senast antagna. Bokföringen jämförs mot den."
+    "activeHint": "Den budget som gäller för {year}: den låsta, annars den senast antagna. Bokföringen jämförs mot den.",
+    "actionsMenu": "Fler val"
   },
   "compare": {
     "included": "Budgetar i jämförelsen",
@@ -176,18 +177,11 @@
       "FORFLYTTNING": "Budgetförflyttning"
     },
     "kindLabel": "Typ av ändring",
-    "kindHint": {
-      "AVSTEG": "Rambudgeten påverkas. Ange kontoposten som ändras: plus för mer, minus för mindre.",
-      "FORFLYTTNING": "Rambudgeten ska stå still: posterna måste ta ut varandra och ligga inom samma resultatenhet."
-    },
-    "unchanged": "Budgeten är oförändrad sedan den låstes.",
     "summary": "{count, plural, one {# ändring gäller} other {# ändringar gäller}} - rambudgeten {effect}",
     "frameUnchanged": "är oförändrad",
     "frameChangedBy": "har ändrats med {amount} kr",
     "new": "Ny ändring",
-    "explainer": "Man ändrar inte en låst budget, man kompletterar den. Ett <strong>budgetavsteg</strong> justerar en kontopost så att rambudgeten påverkas, medan en <strong>budgetförflyttning</strong> flyttar pengar mellan kontoposter inom samma resultatenhet och lämnar rambudgeten där den är. Båda syns direkt i kostnadsställets blad, som egna rader under posterna de ändrar.",
     "reason": "Motivering",
-    "reasonHint": "Står kvar i historiken, i bladet och i alla framtida kopior av budgeten.",
     "reasonPlaceholder": "Varför görs den här ändringen?",
     "reasonRequired": "En motivering krävs.",
     "entries": "Kontoposter",
@@ -198,7 +192,7 @@
     "noAccounts": "Inga konton",
     "notOnSheet": "ej i kostnadsstället",
     "willBeAdded": "Läggs till i {sheet}.",
-    "amountPlaceholder": "± belopp",
+    "amountPlaceholder": "± belopp eller formel",
     "addEntry": "Lägg till kontopost",
     "effectOnFrame": "Effekt på rambudgeten",
     "save": "Registrera ändringen",
@@ -211,7 +205,8 @@
     "revokedByOn": "Återkallad {date} av {name}, räknas inte längre med.",
     "frameBudget": "Rambudget",
     "unchangedShort": "oförändrad",
-    "removedEntry": "Borttagen kontopost"
+    "removedEntry": "Borttagen kontopost",
+    "badFormula": "Formeln går inte att räkna ut."
   },
   "eval": {
     "circular": "Budgeten har cirkulära beroenden. Vissa värden kan vara fel."

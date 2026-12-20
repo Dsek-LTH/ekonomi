@@ -12,7 +12,8 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
-import { IconChevronRight } from "@/components/ui/icons";
+import { TONE_CLASSES } from "@/lib/domain/status";
+import { IconCard, IconChevronRight, IconInvoice, IconReceipt } from "@/components/ui/icons";
 import { ScoreNumber } from "@/components/member-score";
 import { formatSEK } from "@/lib/ui/format";
 import { cn } from "@/lib/ui/utils";
@@ -22,16 +23,21 @@ import { PlainButton } from "@/components/ui/button";
 
 type Tone = React.ComponentProps<typeof Tag>["tone"];
 
-const TODO_TONE: Record<TodoKind, Tone> = {
-  fix: "danger",
-  draft: "neutral",
-  cardPurchase: "warning",
-  attestExpense: "purple",
-  attestInvoice: "purple",
-  allocateInvoice: "purple",
-  bookInvoice: "accent",
-  sendInvoice: "accent",
+
+/** What an item is, as the round mark that starts its row: an utlägg, a card purchase or a supplier invoice. */
+const TODO_ICON: Record<TodoKind, typeof IconReceipt> = {
+  fix: IconReceipt,
+  draft: IconReceipt,
+  cardPurchase: IconCard,
+  attestExpense: IconReceipt,
+  attestInvoice: IconInvoice,
+  allocateInvoice: IconInvoice,
+  bookInvoice: IconInvoice,
+  sendInvoice: IconInvoice,
 };
+
+/** Every list on the page: rows divided by a rule, with one under the card's header. */
+const LIST = "mt-3 divide-y divide-divider border-t border-divider";
 
 const TODO_HREF: Record<TodoKind, (id: string) => string> = {
   fix: (id) => `/expenses/${id}`,
@@ -44,13 +50,14 @@ const TODO_HREF: Record<TodoKind, (id: string) => string> = {
   sendInvoice: (id) => `/invoices/${id}`,
 };
 
+/** Neutral, but for invoices past their due date: the one queue where waiting costs money. */
 const GROUP_TONE: Record<TodoGroupKind, Tone> = {
   sortInbox: "neutral",
-  bookExpenses: "accent",
-  exportExpenses: "accent",
-  cardless: "warning",
+  bookExpenses: "neutral",
+  exportExpenses: "neutral",
+  cardless: "neutral",
   overdueElsewhere: "danger",
-  membersBehind: "warning",
+  membersBehind: "neutral",
 };
 
 const GROUP_HREF: Record<TodoGroupKind, string> = {
@@ -74,7 +81,10 @@ const WAITING_SHOWN = 6;
 
 const CALENDAR_SHOWN = 6;
 
-const BUDGET_SHOWN = 5;
+// Two full rows of the card's three columns.
+const BUDGET_SHOWN = 6;
+/** The widest a budget bar's scale gets, in % of the budget. Spending past it is drawn at it. */
+const BUDGET_SCALE_MAX = 200;
 
 /** Due this soon and the due label turns amber. */
 const DUE_SOON_DAYS = 3;
@@ -119,148 +129,165 @@ export function DashboardClient({
     <PageShell title={t("greeting", { name: firstName })} width="content">
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 className="text-xl font-semibold tracking-tight">
-            {t("greeting", { name: firstName })}
-          </h2>
+          {/* The score beside the greeting: it is about the reader, not about any one list. */}
+          <div className="flex items-center gap-2">
+            <h2 className="text-xl font-semibold tracking-tight">
+              {t("greeting", { name: firstName })}
+            </h2>
+            {/* Not before there is one: a lone "Ny" by the greeting read as a label on the page. */}
+            {score !== null && (
+              <Link href="/profile" title={t("todo.scoreTitle")} className="inline-flex">
+                <ScoreNumber value={score} />
+              </Link>
+            )}
+          </div>
           <NewExpenseMenu size="sm" />
         </div>
         <InstallHint />
         {payoutMissing && (
-          <Link href="/profile" className="hover:underline">
+          <Link href="/profile#utbetalning" className="hover:underline">
             <Notice>{t("payoutMissing")}</Notice>
           </Link>
         )}
         {/* `minmax(0,1fr)` below lg, not the implicit `auto` track: that is never narrower than a card's min-content,
             and a truncated title's min-content is the whole title, so one long to-do pushed the page off a phone. */}
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:col-span-2">
-            {fresh && empty ? (
-              <FirstRun />
-            ) : (
-              <TodoCard bands={bands} groups={groups} score={score} />
-            )}
+          {/* Left, what waits on the reader: a card per band, most urgent first. Right, the shared queues and the
+              reader's own utlägg with others, each its own card. The budget is under both, the full width, so neither
+              column runs on past the other. On a phone it all stacks in that order. */}
+          <div
+            id="att-gora"
+            data-tour="todo"
+            className="grid scroll-mt-24 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:col-span-2"
+          >
+            {fresh && empty ? <FirstRun /> : <TodoBands bands={bands} />}
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6">
-            {budget && <BudgetCard budget={budget} />}
+            {groups.length > 0 && <QueuesCard groups={groups} />}
             {waiting.length > 0 && <WaitingCard rows={waiting} />}
             {calendar.length > 0 && <CalendarCard items={calendar} />}
           </div>
+          {budget && (
+            <div className="lg:col-span-3">
+              <BudgetCard budget={budget} />
+            </div>
+          )}
         </div>
       </div>
     </PageShell>
   );
 }
 
-function TodoCard({
-  bands,
-  groups,
-  score,
-}: {
-  bands: { band: TodoBand; items: TodoItem[] }[];
-  groups: TodoGroup[];
-  score: number | null;
-}) {
+/** The reader's own items, one card per band. One card saying so when nothing waits on them. */
+function TodoBands({ bands }: { bands: { band: TodoBand; items: TodoItem[] }[] }) {
   const t = useTranslations("dashboard.todo");
   const [allLater, setAllLater] = useState(false);
 
-  return (
-    <Card id="att-gora" data-tour="todo" className="scroll-mt-24">
-      <CardHeader
-        title={t("title")}
-        action={
-          <Link href="/profile" title={t("scoreTitle")} className="inline-flex">
-            <ScoreNumber value={score} />
-          </Link>
-        }
-      />
-      {bands.length === 0 && groups.length === 0 ? (
+  if (bands.length === 0) {
+    return (
+      <Card>
+        <CardHeader title={t("title")} />
         <EmptyNote>{t("empty")}</EmptyNote>
-      ) : (
-        <div className="py-2">
-          {bands.map(({ band, items }) => {
-            const shown = band === "later" && !allLater ? items.slice(0, LATER_SHOWN) : items;
-            const more = items.length - shown.length;
-            return (
-              <Section key={band} title={t(`band.${band}`)} alert={band === "late"}>
-                {shown.map((i) => (
-                  <li key={`${i.kind}-${i.id}`}>
-                    <TodoRow item={i} />
-                  </li>
-                ))}
-                {more > 0 && (
-                  <li className="px-2 pt-1">
-                    <PlainButton type="button" onClick={() => setAllLater(true)} className={LINK}>
-                      {t("showMore", { count: more })}
-                    </PlainButton>
-                  </li>
-                )}
-              </Section>
-            );
-          })}
-          {groups.length > 0 && (
-            <Section title={t("band.groups")}>
-              {groups.map((g) => (
-                <li key={g.kind}>
-                  <Row href={GROUP_HREF[g.kind]}>
-                    <CountTag tone={GROUP_TONE[g.kind]} count={g.count} />
-                    <span className="min-w-0 flex-1">
-                      {t(`group.${g.kind}`, { count: g.count })}
-                    </span>
-                  </Row>
-                </li>
-              ))}
-            </Section>
+      </Card>
+    );
+  }
+  return bands.map(({ band, items }) => {
+    const shown = band === "later" && !allLater ? items.slice(0, LATER_SHOWN) : items;
+    const more = items.length - shown.length;
+    return (
+      <Card key={band} className="overflow-hidden">
+        <BandHeader title={t(`band.${band}`)} count={items.length} alert={band === "late"} />
+        <ul className={LIST}>
+          {shown.map((i) => (
+            <li key={`${i.kind}-${i.id}`}>
+              <TodoRow item={i} />
+            </li>
+          ))}
+          {more > 0 && (
+            <li className="px-inset py-2.5">
+              <PlainButton type="button" onClick={() => setAllLater(true)} className={LINK}>
+                {t("showMore", { count: more })}
+              </PlainButton>
+            </li>
           )}
-        </div>
-      )}
+        </ul>
+      </Card>
+    );
+  });
+}
+
+/** The work shared with others, a row per kind with its count: what the reader takes from a queue rather than owns. */
+function QueuesCard({ groups }: { groups: TodoGroup[] }) {
+  const t = useTranslations("dashboard.todo");
+  return (
+    <Card className="overflow-hidden">
+      <BandHeader title={t("band.groups")} />
+      <ul className={LIST}>
+        {groups.map((g) => (
+          <li key={g.kind}>
+            <Row href={GROUP_HREF[g.kind]}>
+              <CountTag tone={GROUP_TONE[g.kind]} count={g.count} />
+              <span className="min-w-0 flex-1">{t(`group.${g.kind}`, { count: g.count })}</span>
+            </Row>
+          </li>
+        ))}
+      </ul>
     </Card>
   );
 }
 
-function Section({
+/** A band's card header: its name (red for what is late) and how many it holds. CardHeader's spacing. */
+function BandHeader({
   title,
+  count,
   alert = false,
-  children,
 }: {
   title: string;
+  count?: number;
   alert?: boolean;
-  children: React.ReactNode;
 }) {
   return (
-    <section className="border-t border-border px-2 py-2 first:border-t-0 first:pt-0">
-      <h3 className={cn("px-2 py-1 text-xs font-medium", alert ? "text-danger" : "text-muted")}>
-        {title}
-      </h3>
-      <ul>{children}</ul>
-    </section>
+    <div className="flex items-baseline justify-between gap-4 px-inset pt-4 pb-1">
+      <h2 className={cn("text-base font-semibold", alert && "text-danger")}>{title}</h2>
+      {count !== undefined && <span className="text-sm text-muted tabular-nums">{count}</span>}
+    </div>
   );
 }
 
 function TodoRow({ item: i }: { item: TodoItem }) {
   const t = useTranslations("dashboard.todo");
+  const Icon = TODO_ICON[i.kind];
   const context = t(`context.${i.kind}`, { who: i.who ?? "-" });
   return (
     <Row href={TODO_HREF[i.kind](i.id)}>
-      <Tag tone={TODO_TONE[i.kind]} size="sm" className="w-20 shrink-0 justify-center">
-        {t(`tag.${i.kind}`)}
-      </Tag>
+      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-muted">
+        <Icon className="size-4" />
+      </span>
+      {/* What it is on top, what to do with it under: the action first, so the column reads as a list of verbs. */}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{i.title || t("untitled")}</span>
         <span className="block truncate text-xs text-muted">
-          {i.amount != null ? `${context} - ${formatSEK(i.amount)}` : context}
+          <span className="font-medium text-foreground">{t(`tag.${i.kind}`)}</span> - {context}
         </span>
       </span>
-      <span
-        className={cn(
-          "shrink-0 text-xs tabular-nums",
-          i.inDays < 0 ? "text-danger" : i.inDays <= DUE_SOON_DAYS ? "text-warning" : "text-muted",
+      {/* The amount over when it is due, right-aligned in a column of its own so both line up down the card. Muted
+          when late, where the card's red title already says so. Amber when due soon. */}
+      <span className="w-24 shrink-0 text-right">
+        {i.amount != null && (
+          <span className="block text-sm tabular-nums">{formatSEK(i.amount)}</span>
         )}
-      >
-        {i.inDays < 0
-          ? t("due.late", { count: -i.inDays })
-          : i.inDays === 0
-            ? t("due.today")
-            : t("due.in", { count: i.inDays })}
+        <span
+          className={cn(
+            "block text-xs tabular-nums",
+            i.inDays >= 0 && i.inDays <= DUE_SOON_DAYS ? "text-warning" : "text-muted",
+          )}
+        >
+          {i.inDays < 0
+            ? t("due.late", { count: -i.inDays })
+            : i.inDays === 0
+              ? t("due.today")
+              : t("due.in", { count: i.inDays })}
+        </span>
       </span>
     </Row>
   );
@@ -272,7 +299,7 @@ function WaitingCard({ rows }: { rows: WaitingOwn[] }) {
   const more = rows.length - shown.length;
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader
         title={t("title")}
         action={
@@ -285,7 +312,7 @@ function WaitingCard({ rows }: { rows: WaitingOwn[] }) {
       {rows.length === 0 ? (
         <EmptyNote>{t("empty")}</EmptyNote>
       ) : (
-        <ul className="px-2 py-2">
+        <ul className={LIST}>
           {shown.map((e) => (
             <li key={e.id}>
               <Row href={`/expenses/${e.id}`}>
@@ -300,7 +327,7 @@ function WaitingCard({ rows }: { rows: WaitingOwn[] }) {
             </li>
           ))}
           {more > 0 && (
-            <li className="px-2 pt-1">
+            <li className="px-inset py-2.5">
               <Link href="/expenses" className={LINK}>
                 {t("more", { count: more })}
               </Link>
@@ -328,9 +355,9 @@ function CalendarCard({ items }: { items: UpcomingItem[] }) {
   const more = items.length - shown.length;
 
   return (
-    <Card id="kalender" className="scroll-mt-24">
+    <Card id="kalender" className="scroll-mt-24 overflow-hidden">
       <CardHeader title={t("title")} />
-      <ul className="px-2 py-2">
+      <ul className={LIST}>
         {shown.map((i) => {
           const date = new Date(`${i.date}T00:00:00Z`);
           return (
@@ -351,7 +378,7 @@ function CalendarCard({ items }: { items: UpcomingItem[] }) {
           );
         })}
         {more > 0 && (
-          <li className="px-2 pt-1">
+          <li className="px-inset py-2.5">
             <PlainButton type="button" onClick={() => setAll(true)} className={LINK}>
               {t("more", { count: more })}
             </PlainButton>
@@ -368,14 +395,18 @@ function BudgetCard({ budget }: { budget: BudgetFlags }) {
   const shown = budget.units.slice(0, BUDGET_SHOWN);
   const more = budget.units.length - shown.length;
   const fine = budget.units.every((u) => u.pace === "ON_TRACK");
+  // One scale for every bar, wide enough for the largest overspend shown (up to double the budget), so the units can be
+  // compared. With nobody over, the budget is the full width.
+  const scale = Math.min(BUDGET_SCALE_MAX, Math.max(100, ...shown.map((u) => u.used)));
 
   return (
-    <Card>
+    <Card className="overflow-hidden">
       <CardHeader
         title={t("title")}
         subtitle={budget.budgetId ? t("elapsed", { elapsed: budget.elapsed }) : undefined}
         action={
-          <Link href={href} className={LINK}>
+          // On the title's line, not centred between it and the subtitle.
+          <Link href={href} className={cn(LINK, "mt-0.5 self-start")}>
             {t("open")}
             <IconChevronRight className="size-4" />
           </Link>
@@ -388,9 +419,10 @@ function BudgetCard({ budget }: { budget: BudgetFlags }) {
           {budget.scope === "all" ? t("allFine") : t("ownFine", { count: budget.ownCount })}
         </EmptyNote>
       ) : (
-        <ul className="px-2 py-2">
+        // Side by side across the page's width: a unit is a name and a bar, too little for a whole row each.
+        <ul className="mt-3 grid border-t border-divider py-1 sm:grid-cols-2 lg:grid-cols-3">
           {fine && (
-            <li className="px-2 pb-1 text-sm text-muted">
+            <li className="col-span-full px-inset py-2.5 text-sm text-muted">
               {budget.scope === "all" ? t("allFine") : t("ownFine", { count: budget.ownCount })}
             </li>
           )}
@@ -409,7 +441,7 @@ function BudgetCard({ budget }: { budget: BudgetFlags }) {
                 <Link
                   href={href}
                   title={sentence}
-                  className="block rounded-control px-2 py-2 text-sm hover:bg-hover"
+                  className="block px-inset py-2 text-sm transition-colors hover:bg-hover"
                 >
                   <span className="sr-only">{sentence}</span>
                   <span aria-hidden className="flex items-baseline justify-between gap-3">
@@ -427,21 +459,32 @@ function BudgetCard({ budget }: { budget: BudgetFlags }) {
                       {t("used", { used: u.used })}
                     </span>
                   </span>
-                  <span aria-hidden className="relative mt-1.5 block h-1.5 rounded-full bg-surface">
+                  {/* The grey track is the year's budget and ends where it does. What was used fills it in ink, amber
+                      when ahead of the year. Spending past the budget runs on beyond the track in red, to scale. */}
+                  <span aria-hidden className="relative mt-1.5 block h-1.5">
                     <span
-                      style={{ width: `${Math.min(u.used, 100)}%` }}
-                      className={cn(
-                        "absolute inset-y-0 left-0 rounded-full",
-                        u.pace === "OVER"
-                          ? "bg-danger"
-                          : u.pace === "AHEAD"
-                            ? "bg-warning"
-                            : "bg-success",
-                      )}
+                      style={{ width: `${(100 / scale) * 100}%` }}
+                      className="absolute inset-y-0 left-0 rounded-full bg-surface"
                     />
                     <span
-                      style={{ left: `${budget.elapsed}%` }}
-                      className="absolute -inset-y-0.5 w-px bg-foreground/50"
+                      style={{ width: `${(Math.min(u.used, 100) / scale) * 100}%` }}
+                      className={cn(
+                        "absolute inset-y-0 left-0 rounded-full",
+                        u.pace === "AHEAD" ? "bg-warning" : "bg-foreground/35",
+                      )}
+                    />
+                    {u.used > 100 && (
+                      <span
+                        style={{
+                          left: `${(100 / scale) * 100}%`,
+                          width: `${((Math.min(u.used, scale) - 100) / scale) * 100}%`,
+                        }}
+                        className="absolute inset-y-0 rounded-r-full bg-danger"
+                      />
+                    )}
+                    <span
+                      style={{ left: `${(budget.elapsed / scale) * 100}%` }}
+                      className="absolute -inset-y-1 w-0.5 rounded-full bg-foreground"
                     />
                   </span>
                 </Link>
@@ -449,10 +492,9 @@ function BudgetCard({ budget }: { budget: BudgetFlags }) {
             );
           })}
           {more > 0 && (
-            <li className="px-2 pt-1">
-              <Link href={href} className={LINK}>
-                {t("showAll", { count: budget.units.length })}
-              </Link>
+            // A count, not a second link to the budget: the header has that one.
+            <li className="col-span-full border-t border-divider px-inset py-2.5 text-sm text-muted">
+              {t("more", { count: more })}
             </li>
           )}
         </ul>
@@ -469,9 +511,16 @@ function CountTag({
   count: number;
 }) {
   return (
-    <Tag tone={tone} size="sm" className="min-w-6 justify-center tabular-nums">
+    // The round slot an item's icon has in the bands, so a queue's rows read the same way. Its own span, not a Tag:
+    // cn only joins classes, so a Tag's corners and padding cannot be overridden reliably.
+    <span
+      className={cn(
+        "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums",
+        TONE_CLASSES[tone ?? "neutral"],
+      )}
+    >
       {count}
-    </Tag>
+    </span>
   );
 }
 
@@ -479,7 +528,7 @@ function Row({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <Link
       href={href}
-      className="flex items-center gap-3 rounded-control px-2 py-2 text-sm hover:bg-hover"
+      className="flex items-center gap-3 px-inset py-2.5 text-sm transition-colors hover:bg-hover"
     >
       {children}
       <IconChevronRight className="size-4 shrink-0 text-muted" />

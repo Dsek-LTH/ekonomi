@@ -4,9 +4,11 @@
   "new": "Ny",
   "newDescription": "Inget betyg än. Det visas när någon del har minst {min} saker att gå på.",
   "basedOn": "{count, plural, one {Utifrån # delbetyg det senaste året.} other {Medel av # delbetyg det senaste året.}}",
+  "basedOnShort": "{count, plural, one {Utifrån # delbetyg} other {Medel av # delbetyg}}",
   "waitingTitle": "Väntar på att skickas in",
   "waitingOwn": "Betyget stiger när de här skickas in.",
   "waitingOther": "Köp som inte är redovisade ännu.",
+  "nothingWaiting": "Inget väntar på dig. Det du redovisar och attesterar framöver räknas in här.",
   "waitedDays": "{days, plural, one {Väntat # dag} other {Väntat # dagar}}",
   "tookDays": "{days, plural, =0 {Samma dag} one {# dag} other {# dagar}}",
   "kind": {
@@ -20,6 +22,7 @@
   "slowestTitle": "Långsammast först",
   "nothingCounted": "Inget köp räknas ännu.",
   "howTitle": "Så räknas betyget",
+  "historyTitle": "Vad som har räknats",
   "how": "Betyget är medlet av upp till fyra delbetyg, vart och ett från 0 till 100. Skickar in i tid: varje köp får poäng efter hur många dagar det tog att skicka in, 100 inom en vecka och sedan nedåt till 0 efter fyra månader. Köp som inte är inskickade räknas efter hur länge de har väntat, efter den första veckan, och för ett kortköp börjar räkningen när bankraden finns i appen. Godkända direkt: hur stor del av dina utlägg som gick igenom utan att skickas tillbaka eller få datumet rättat vid konteringen. Rätt attesterat: hur stor del av dina attester som skattmästeriet inte behövde skicka tillbaka eller rätta datumet på. Attesterar i tid: 100 inom tre dagar från att något hamnade hos dig och sedan nedåt till 0 efter två månader, både utlägg och leverantörsfakturor, och det som väntar på dig räknas också. Ett delbetyg räknas först när det har minst tre saker att gå på, så den som inte attesterar får betyg bara på det den skickar in. Det senaste halvåret väger dubbelt. Betyget påverkar ingenting, det är bara till för dig.",
   "list": {
     "search": "Sök medlem",
@@ -58,5 +61,6 @@
     "ownScore": "Ditt betyg",
     "ownNone": "Du har inget betyg än. Det kommer när du har redovisat några köp.",
     "empty": "Ingen har ett betyg än."
-  }
+  },
+  "overall": "Totalt"
 }

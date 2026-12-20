@@ -112,6 +112,8 @@ export function ClientDataTable<T>({
   summary,
   action,
   actionPanel,
+  compactAction,
+  phoneMenu,
   searchPlaceholder,
   rowKey,
   rowClassName,
@@ -131,6 +133,8 @@ export function ClientDataTable<T>({
   summary?: React.ReactNode;
   action?: React.ReactNode;
   actionPanel?: React.ReactNode;
+  compactAction?: boolean;
+  phoneMenu?: React.ReactNode;
   searchPlaceholder?: string;
   rowKey: (row: T) => string;
   rowClassName?: (row: T) => string | undefined;
@@ -185,6 +189,8 @@ export function ClientDataTable<T>({
       summary={summary}
       action={action}
       actionPanel={actionPanel}
+      compactAction={compactAction}
+      phoneMenu={phoneMenu}
       searchPlaceholder={searchPlaceholder}
       rowKey={rowKey}
       rowClassName={rowClassName}

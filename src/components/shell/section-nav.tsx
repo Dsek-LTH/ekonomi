@@ -35,6 +35,8 @@ export interface SectionNav {
 const Ctx = createContext<{
   nav: SectionNav | null;
   slot: HTMLElement | null;
+  /** Beside the phone app bar's title: where a page's Mina/Alla goes there (page-shell.tsx). */
+  titleSlot?: HTMLElement | null;
   reportOwn: (own: boolean | null) => void;
 }>({
   nav: null,
@@ -42,6 +44,14 @@ const Ctx = createContext<{
   reportOwn: () => {},
 });
 export const SectionNavProvider = Ctx.Provider;
+
+/** The phone app bar's spot beside its title, or null where there is none (from md, in settings). */
+export function usePhoneTitleSlot(): HTMLElement | null {
+  const phone = usePhone();
+  const { titleSlot } = useContext(Ctx);
+  const inSettings = useContext(SettingsTitleSlot) !== undefined;
+  return phone && !inSettings ? (titleSlot ?? null) : null;
+}
 
 export function SectionBand({
   section,
@@ -104,7 +114,13 @@ export function PageHeader({
   if (own) {
     return (
       <>
-        {right && (phone ? <div className="mb-4">{right}</div> : slot && createPortal(right, slot))}
+        {/* empty:hidden: a Mina/Alla portalled into the phone's app bar leaves this box empty. */}
+        {right &&
+          (phone ? (
+            <div className="mb-4 empty:hidden">{right}</div>
+          ) : (
+            slot && createPortal(right, slot)
+          ))}
         {subtitle && <p className="-mt-3 mb-6 text-lg font-medium tracking-tight">{subtitle}</p>}
       </>
     );
@@ -142,7 +158,9 @@ export function PageHeader({
   const inBand = Boolean(nav) && !phone && slot;
   const end = (!nav || phone) && right;
   const row = (
-    <div className={cn("flex items-start gap-1.5", !eyebrow && "mb-6")}>
+    <div
+      className={cn("flex items-start gap-1.5", !eyebrow && !(phone && (aside || end)) && "mb-6")}
+    >
       {inBand && right && createPortal(right, slot)}
       {back && <BackLink href={back} />}
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
@@ -154,22 +172,41 @@ export function PageHeader({
             {subtitle}
           </p>
         )}
-        {(aside || end || menu) && (
-          <div className="col-span-2 row-start-3 mt-3 flex min-w-0 items-center justify-end gap-2 md:col-span-1 md:col-start-2 md:row-start-1 md:mt-0 md:flex-wrap">
-            {end}
-            {aside}
-            {menu}
-          </div>
-        )}
+        {phone
+          ? // On a phone the ⋯ stays on the title's line: under the controls it stood alone on a row of its own.
+            menu && <div className="col-start-2 row-start-1 shrink-0">{menu}</div>
+          : (aside || end || menu) && (
+              <div className="col-span-2 row-start-3 mt-3 flex min-w-0 flex-wrap items-center justify-end gap-2 md:col-span-1 md:col-start-2 md:row-start-1 md:mt-0">
+                {end}
+                {aside}
+                {menu}
+              </div>
+            )}
       </div>
     </div>
   );
-  if (!eyebrow) return row;
+  // On a phone the page's controls go under the whole title line, back arrow included, so they start where the
+  // cards below do rather than indented past the arrow.
+  const controls = phone && (aside || end) && (
+    <div className="mt-3 flex min-w-0 flex-wrap items-center gap-2 [&>*]:min-w-0 [&>*]:flex-1">
+      {end}
+      {aside}
+    </div>
+  );
+  if (!eyebrow && !controls) return row;
+  if (!eyebrow)
+    return (
+      <div className="mb-6">
+        {row}
+        {controls}
+      </div>
+    );
   // Over the title, past the back arrow (its 32px less its -6px margin, plus the 6px gap), so the two start together.
   return (
     <div className="mb-6">
       <p className={cn("mb-0.5 text-sm text-muted", CLIP_LINE, back && "pl-8")}>{eyebrow}</p>
       {row}
+      {controls}
     </div>
   );
 }

@@ -46,10 +46,8 @@ interface ColumnSpec {
   /** A key under `ledger.col`, except `comparison`, whose heading names the
    *  thing being compared against and is built by the client. */
   label: string;
-  width: number | null; // rem; null = takes the remaining width
+  width: number | null; // non-null: a figure column, var(--report-fig) wide; null = the account, takes the rest
 }
-
-const ACCOUNT_MIN = 14; // rem, the floor the account column shrinks to
 
 export function reportColumns(shape: Shape): ColumnSpec[] {
   const cols: ColumnSpec[] = [{ key: "account", label: "account", width: null }];
@@ -81,19 +79,25 @@ export function reportColumns(shape: Shape): ColumnSpec[] {
 // Set on whatever wraps the report; everything below reads these two.
 export function reportSurfaceVars(cols: ColumnSpec[]): React.CSSProperties {
   return {
+    // Through --report-fig and --report-account (globals.css), which are narrower on a phone: an account and one
+    // figure fit its width there, and more figures scroll beside the account column, which stays put.
     "--report-cols": cols
-      .map((c) => (c.width ? `${c.width}rem` : `minmax(${ACCOUNT_MIN}rem, 1fr)`))
+      .map((c) => (c.width ? "var(--report-fig)" : "minmax(var(--report-account), 1fr)"))
       .join(" "),
-    "--report-min-w": `${cols.reduce((sum, c) => sum + (c.width ?? ACCOUNT_MIN), 0)}rem`,
+    "--report-min-w": `calc(var(--report-account) + ${cols.filter((c) => c.width).length} * var(--report-fig))`,
   } as React.CSSProperties;
 }
 
 const GRID = "grid grid-cols-[var(--report-cols)]";
 // A row spans every track and hands them back to its cells, so rows align without repeating the track list.
 // `items-center` because the diff cell is two lines.
-const ROW = "col-span-full grid grid-cols-subgrid items-center";
+// On a phone the first cell (the account) holds still while the figures scroll under it.
+const ROW = cn(
+  "col-span-full grid grid-cols-subgrid items-center",
+  "max-md:[&>:first-child]:sticky max-md:[&>:first-child]:left-0 max-md:[&>:first-child]:z-[1] max-md:[&>:first-child]:bg-background",
+);
 
-const AMOUNT_CELL = "px-3 py-2 text-right tabular-nums whitespace-nowrap last:pr-inset";
+const AMOUNT_CELL = "px-2 py-2 text-right tabular-nums whitespace-nowrap last:pr-inset md:px-3";
 
 // The report's scrollport: sideways at every width, down from lg (given the height left in the window). On paper nothing scrolls.
 export function ReportScroller({
@@ -104,9 +108,15 @@ export function ReportScroller({
   children: React.ReactNode;
 }) {
   return (
+    // `data-card`: on a phone the scrollport is sized as a page's card is (globals.css, "Cards on the phone"), and the
+    // cards inside it, cards in a card there, keep its width.
+    // `max-sm:p-px`: the scrollport clips, and the cards' edge is the 1px ring in their shadow.
     <div
+      data-card=""
       className={cn(
-        "overflow-x-auto overscroll-contain lg:overflow-y-auto print:overflow-visible",
+        // Contained sideways only below lg: there the page scrolls down, and a swipe down that started on the report
+        // was held by it (overscroll-contain on both axes) and moved nothing. From lg the report is the scroller.
+        "overflow-x-auto overscroll-x-contain max-sm:p-px lg:overflow-y-auto lg:overscroll-contain print:overflow-visible",
         className,
       )}
     >

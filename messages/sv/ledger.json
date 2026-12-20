@@ -199,5 +199,6 @@
   },
   "export": "Exportera",
   "exportPdf": "PDF",
-  "exportCsvExcel": "CSV (Excel)"
+  "exportCsvExcel": "CSV (Excel)",
+  "parameters": "Urval"
 }

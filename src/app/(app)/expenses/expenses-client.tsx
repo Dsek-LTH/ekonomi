@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
 import { NewExpenseMenu } from "@/components/new-expense-menu";
+import { MenuItem } from "@/components/ui/menu";
 import { Card } from "@/components/ui/card";
 import { useReminderPicks } from "@/components/reminder-picks";
 import { useRole } from "@/components/shell/role-context";
@@ -234,13 +235,30 @@ export function ExpensesClient({
                   }}
                   title={t("downloadReceiptsHint")}
                   disabled={receiptCount === 0}
+                  // On a phone it is in the ⋯ beside the search (phoneMenu).
+                  className="max-md:hidden"
                 >
                   <IconDownload className="size-4" />
                   {t("downloadAllReceipts", { count: receiptCount })}
                 </Button>
               )}
-              <NewExpenseMenu variant="primary" />
+              <NewExpenseMenu variant="primary" compact />
             </>
+          }
+          // On a phone the + at the end of the search's row, the download in its ⋯.
+          compactAction
+          phoneMenu={
+            scope === "all" ? (
+              <MenuItem
+                disabled={receiptCount === 0}
+                onClick={() => {
+                  window.location.href = `/api/expenses/receipts?${searchParams.toString()}`;
+                }}
+              >
+                <IconDownload className="size-4" />
+                {t("downloadAllReceipts", { count: receiptCount })}
+              </MenuItem>
+            ) : undefined
           }
           searchPlaceholder={t("searchPlaceholder")}
           rowKey={(e) => e.id}

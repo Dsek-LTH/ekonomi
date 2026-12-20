@@ -27,7 +27,7 @@
     "elapsed": "{elapsed} % av året har gått",
     "used": "{used} %",
     "onTrack": "{unit} har använt {used} % av kostnadsbudgeten, och {elapsed} % av året har gått.",
-    "showAll": "Visa alla {count}"
+    "more": "{count, plural, one {1 enhet till} other {# enheter till}}"
   },
   "waiting": {
     "title": "Väntar på andra",
@@ -56,7 +56,7 @@
       "late": "Försenat",
       "week": "Den här veckan",
       "later": "Senare",
-      "groups": "Löpande"
+      "groups": "Köer"
     },
     "tag": {
       "fix": "Åtgärda",

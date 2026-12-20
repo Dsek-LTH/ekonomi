@@ -6,9 +6,10 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
 import { Combobox, MultiCombobox } from "./combobox";
 import { EmptyNote } from "./empty-state";
-import { DateInput, FieldGroup } from "./field";
+import { DateInput, FieldAction, FieldGroup } from "./field";
+import { Menu, MenuItem, MenuSeparator } from "./menu";
 import { SearchInput } from "./search-input";
-import { IconChevronLeft, IconChevronRight, IconFilter } from "./icons";
+import { IconCheck, IconChevronLeft, IconChevronRight, IconDots, IconFilter } from "./icons";
 import { FilterTabs } from "./filter-tabs";
 import { Button, SOFT_FILL, PlainButton } from "./button";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "./modal";
@@ -107,10 +108,12 @@ const FROM_CLS = { lg: "hidden lg:table-cell", xl: "hidden xl:table-cell" } as c
 //   status   - a tag opposite the second line. One column.
 //   actions  - a button at the right-hand end, for the one thing a row is
 //              waiting on ("Redovisa"). Rarely more than one.
+//   select   - a checkbox for picking rows to act on together. Shown only after the
+//              list's Välj button, when tapping a row ticks it instead of opening it.
 //   hide     - not on a phone. The default: everything else is on the page the
 //              row opens, or in the table on a wider screen.
 // Unset means hide. If no column claims title, the first one is used.
-type MobileSlot = "title" | "trailing" | "meta" | "status" | "actions" | "hide";
+type MobileSlot = "title" | "trailing" | "meta" | "status" | "actions" | "select" | "hide";
 
 const alignCls = (a?: Column<unknown>["align"]) =>
   a === "right" ? "text-right" : a === "center" ? "text-center" : "text-left";
@@ -125,6 +128,7 @@ type MobileGroups<T> = {
   meta: Column<T>[];
   status: Column<T>[];
   actions: Column<T>[];
+  select: Column<T>[];
 };
 
 function mobileSlots<T>(cols: Column<T>[]): MobileGroups<T> {
@@ -140,6 +144,7 @@ function mobileSlots<T>(cols: Column<T>[]): MobileGroups<T> {
     meta: inSlot("meta"),
     status: inSlot("status"),
     actions: inSlot("actions"),
+    select: inSlot("select"),
   };
 }
 
@@ -155,6 +160,8 @@ export function DataTable<T>({
   summary,
   action,
   actionPanel,
+  compactAction = false,
+  phoneMenu,
   searchPlaceholder,
   rowKey,
   rowClassName,
@@ -178,6 +185,12 @@ export function DataTable<T>({
   action?: React.ReactNode;
   /** What `action` opened in place, drawn under the toolbar. */
   actionPanel?: React.ReactNode;
+  /** `action` is a button or two that draw as icons below sm: on a phone it joins the search's row instead of taking
+   *  a row of its own, so the list's head is one row shorter. */
+  compactAction?: boolean;
+  /** MenuItems for the phone's ⋯ beside the search, under Välj: what `action` holds besides its main step (a
+   *  download), which the caller hides below md. */
+  phoneMenu?: React.ReactNode;
   searchPlaceholder?: string;
   rowKey: (row: T) => string;
   rowClassName?: (row: T) => string | undefined;
@@ -220,9 +233,27 @@ export function DataTable<T>({
 
   // Below sm the narrowing folds into one button with a count badge (so a forgotten filter stays visible); the search stays out. From sm the controls sit in the row.
   const [filtering, setFiltering] = useState(false);
+  // On a phone a row is one tap that opens it. Picking rows is a mode of its own, behind Välj.
+  const canChoose = slots.select.length > 0;
+  const [choosing, setChoosing] = useState(false);
   const filters = asFilters(filter);
   const activeFilters =
     controls.picks.length + (controls.dateFrom ? 1 : 0) + (controls.dateTo ? 1 : 0);
+
+  // [&>*]: reaches whatever the caller passed (Button, link, Menu wrapper). On a phone the action fills its own row,
+  // or, compact, sits at the end of the search's row at its own width.
+  const actionBox = (
+    <div
+      data-tour="list-action"
+      className={cn(
+        "flex items-center gap-2 sm:order-5 sm:[&>*]:flex-none",
+        compactAction ? "shrink-0" : "[&>*]:flex-1",
+        !toolbarSummary && !hasDate && "sm:ml-auto",
+      )}
+    >
+      {action}
+    </div>
+  );
 
   const head = (
     <thead>
@@ -286,7 +317,7 @@ export function DataTable<T>({
         </div>
       )}
 
-      {(hasText || hasDate || filters.length > 0 || toolbarSummary || action) && (
+      {(hasText || hasDate || filters.length > 0 || toolbarSummary || action || canChoose) && (
         // From sm: the filters and the search at the start, the dates and the list's action at the end, so the row is
         // weighted at both ends at any width. `order` does it, since the search shares the phone's first row with the
         // filter button.
@@ -303,13 +334,14 @@ export function DataTable<T>({
               />
             ))}
 
-            {(filters.length > 0 || hasDate) && (
+            {/* With a search the phone's filter is an icon inside its end (below), so the search keeps the row. */}
+            {(filters.length > 0 || hasDate) && !hasText && (
               <PlainButton
                 onClick={() => setFiltering(true)}
                 aria-label={t("filters")}
                 title={t("filters")}
                 className={cn(
-                  "flex h-10 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors sm:hidden",
+                  "flex h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors sm:hidden",
                   activeFilters > 0
                     ? cn("border-transparent", SOFT_FILL)
                     : "border-border bg-background text-muted",
@@ -327,8 +359,62 @@ export function DataTable<T>({
                 value={controls.query}
                 placeholder={searchPlaceholder ?? t("searchPlaceholder")}
                 onChange={(e) => controls.setQuery(e.target.value)}
+                inputClassName={filters.length > 0 || hasDate ? "sm:pr-2.5!" : undefined}
+                action={
+                  filters.length > 0 || hasDate ? (
+                    <FieldAction
+                      label={t("filters")}
+                      onClick={() => setFiltering(true)}
+                      className={cn("relative sm:hidden", activeFilters > 0 && "text-foreground")}
+                    >
+                      <IconFilter />
+                      {/* Some filter is on: the pink dot, as on the tab bar's Mer. */}
+                      {activeFilters > 0 && (
+                        <span className="absolute right-1 top-1 size-2 rounded-full bg-action-from" />
+                      )}
+                    </FieldAction>
+                  ) : undefined
+                }
               />
             )}
+
+            {/* The phone's ⋯: Välj and what the list holds besides its main step. While choosing, Klar instead. */}
+            {(canChoose || phoneMenu) && !choosing && (
+              <Menu
+                label={t("moreActions")}
+                align="end"
+                trigger={<IconDots className="size-4" />}
+                triggerClassName={cn(
+                  "flex size-9 shrink-0 items-center justify-center rounded-control border border-border bg-background text-muted md:hidden",
+                  !hasText && "ml-auto",
+                )}
+              >
+                {canChoose && (
+                  <MenuItem onClick={() => setChoosing(true)}>
+                    <IconCheck className="size-4" />
+                    {t("choose")}
+                  </MenuItem>
+                )}
+                {canChoose && phoneMenu && <MenuSeparator />}
+                {phoneMenu}
+              </Menu>
+            )}
+
+            {canChoose && choosing && (
+              <PlainButton
+                onClick={() => setChoosing(!choosing)}
+                aria-pressed={choosing}
+                className={cn(
+                  "flex h-9 shrink-0 items-center rounded-control border border-transparent px-3 text-sm font-medium transition-colors md:hidden",
+                  SOFT_FILL,
+                  !hasText && "ml-auto",
+                )}
+              >
+                {t("chooseDone")}
+              </PlainButton>
+            )}
+
+            {action && compactAction && actionBox}
           </div>
 
           {hasDate && (
@@ -356,7 +442,6 @@ export function DataTable<T>({
             </div>
           )}
 
-          {/* [&>*]: reaches whatever the caller passed (Button, link, Menu wrapper). On a phone the action fills its own row. */}
           {toolbarSummary && (
             <div
               className={cn(
@@ -367,17 +452,7 @@ export function DataTable<T>({
               {summary}
             </div>
           )}
-          {action && (
-            <div
-              data-tour="list-action"
-              className={cn(
-                "flex items-center gap-2 [&>*]:flex-1 sm:order-5 sm:[&>*]:flex-none",
-                !toolbarSummary && !hasDate && "sm:ml-auto",
-              )}
-            >
-              {action}
-            </div>
-          )}
+          {action && !compactAction && actionBox}
         </div>
       )}
 
@@ -462,6 +537,7 @@ export function DataTable<T>({
                     href={rowHref?.(row)}
                     scroll={rowScroll}
                     onClick={onRowClick && ((e) => onRowClick(row, e))}
+                    choosing={choosing}
                   />
                   {under && (
                     <PlainButton
@@ -588,6 +664,7 @@ function MobileRow<T>({
   href,
   scroll = true,
   onClick,
+  choosing,
 }: {
   row: T;
   slots: MobileGroups<T>;
@@ -595,6 +672,8 @@ function MobileRow<T>({
   href?: string;
   scroll?: boolean;
   onClick?: (e: React.MouseEvent) => void;
+  /** Välj is on: the row ticks its checkbox when tapped, and opens nothing. */
+  choosing: boolean;
 }) {
   const cell = (c: Column<T>) => (c.mobileCell ?? c.cell)(row);
   const filled = (cols: Column<T>[]) =>
@@ -603,24 +682,44 @@ function MobileRow<T>({
   const status = filled(slots.status);
   const actions = filled(slots.actions);
   const trailing = filled(slots.trailing);
+  const select = choosing ? filled(slots.select) : [];
+  // While choosing, a row that cannot be picked is only read.
+  const link = choosing ? undefined : href;
 
   const title = slots.title && cell(slots.title);
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
     <div
       className={cn(
         // min-h, not a height: a long headline may wrap.
         "flex min-h-16 items-center gap-3 px-inset py-3",
-        href && "relative cursor-pointer active:bg-surface",
+        (link || select.length > 0) && "relative cursor-pointer active:bg-surface",
+        choosing && select.length === 0 && "opacity-50",
         className,
       )}
+      // The whole row is the checkbox's target, so a thumb need not find the box. The box itself still works.
+      onClick={
+        select.length > 0
+          ? (e) => {
+              const box = e.currentTarget.querySelector<HTMLInputElement>("input[type=checkbox]");
+              if (box && !box.contains(e.target as Node) && !(e.target as Element).closest("label"))
+                box.click();
+            }
+          : undefined
+      }
     >
+      {select.map(([c, node]) => (
+        <div key={c.key} className="shrink-0">
+          {node}
+        </div>
+      ))}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-3">
           {/* The headline is the link and covers the row; actions sit above it (later stacking). */}
           <div className="min-w-0 flex-1 truncate text-sm font-medium *:truncate">
-            {href ? (
+            {link ? (
               <Link
-                href={href}
+                href={link}
                 scroll={scroll}
                 onClick={onClick}
                 className="before:absolute before:inset-0"
@@ -641,7 +740,8 @@ function MobileRow<T>({
         {(meta.length > 0 || status.length > 0) && (
           <div className="mt-1 flex items-center gap-3">
             {/* One line with ellipsis. relative so the sr-only labels are clipped here. A <div>, not <p>: a cell may render a block. */}
-            <div className="relative min-w-0 flex-1 truncate text-xs text-muted">
+            {/* [&_.block]:inline: a cell drawn as a block for the table would break this line at its comma. */}
+            <div className="relative min-w-0 flex-1 truncate text-xs text-muted [&_.block]:inline">
               {meta.map(([c, node], i) => (
                 <span key={c.key}>
                   {i > 0 && ", "}
@@ -659,7 +759,7 @@ function MobileRow<T>({
         )}
       </div>
 
-      {actions.length > 0 && (
+      {actions.length > 0 && !choosing && (
         <div className="relative flex shrink-0 items-center gap-1">
           {actions.map(([c, node]) => (
             <div key={c.key}>{node}</div>
@@ -668,7 +768,7 @@ function MobileRow<T>({
       )}
 
       {/* A phone has no hover to show this opens; dropped where the row has actions. */}
-      {href && actions.length === 0 && (
+      {link && actions.length === 0 && (
         <IconChevronRight aria-hidden className="size-4 shrink-0 text-faint" />
       )}
     </div>

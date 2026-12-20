@@ -5,6 +5,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ButtonLink } from "@/components/ui/button";
+import { IconChevronRight } from "@/components/ui/icons";
 import {
   MIN_COUNTED,
   SUB_SCORES,
@@ -74,6 +75,44 @@ function partDetail(t: ReturnType<typeof useTranslations>, key: SubScoreKey, s: 
   }
 }
 
+/**
+ * The score and its four parts side by side, a figure each: the profile's betyg section, under its title. The lists
+ * behind them are MemberScorePanel's, on Topplista.
+ */
+export function ScoreStrip({ score }: { score: MemberScore }) {
+  const t = useTranslations("score");
+  const scored = SUB_SCORES.filter((k) => score.parts[k].value !== null).length;
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-4 sm:grid-cols-5">
+      <div className="col-span-2 sm:col-span-1">
+        <dt className="text-xs text-muted">{t("overall")}</dt>
+        <dd className="mt-1 flex items-baseline gap-1.5">
+          <ScoreNumber value={score.score} size="md" />
+          {score.score !== null && <span className="text-sm text-muted">{t("outOf")}</span>}
+        </dd>
+        <dd className="mt-1 text-xs text-muted">
+          {score.score !== null
+            ? t("basedOnShort", { count: scored })
+            : t("parts.notEnough", { min: MIN_COUNTED })}
+        </dd>
+      </div>
+      {SUB_SCORES.map((k) => (
+        <div key={k} className="min-w-0">
+          <dt className="truncate text-xs text-muted">{t(`parts.${k}`)}</dt>
+          <dd className="mt-1">
+            <ScoreNumber value={score.parts[k].value} size="md" />
+          </dd>
+          <dd className="mt-1 text-xs text-muted tabular-nums">
+            {score.parts[k].value === null
+              ? t("parts.notEnough", { min: MIN_COUNTED })
+              : partDetail(t, k, score)}
+          </dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** The whole of one member's score. `own` when it is the reader's, which gives what waits a button. */
 export function MemberScorePanel({ score, own }: { score: MemberScore; own: boolean }) {
   const t = useTranslations("score");
@@ -112,6 +151,11 @@ export function MemberScorePanel({ score, own }: { score: MemberScore; own: bool
         ))}
       </dl>
 
+      {/* Open: what can still be done, which is what moves the score. */}
+      {own && score.waiting.length === 0 && score.attestWaiting.length === 0 && (
+        <p className="text-sm text-muted">{t("nothingWaiting")}</p>
+      )}
+
       {score.waiting.length > 0 && (
         <section>
           <h3 className="text-sm font-semibold">{t("waitingTitle")}</h3>
@@ -141,48 +185,57 @@ export function MemberScorePanel({ score, own }: { score: MemberScore; own: bool
         </section>
       )}
 
-      {score.returnedAttests.length > 0 && (
-        <section>
-          <h3 className="text-sm font-semibold">{t("returnedTitle")}</h3>
-          <p className="mt-0.5 text-sm text-muted">{t("returnedLead")}</p>
-          <ul className="mt-2 divide-y divide-divider rounded-panel border border-border">
-            {score.returnedAttests.slice(0, 10).map((a) => (
-              <li key={`${a.record}-${a.id}-${a.signedOn}`} className="px-3 py-2.5">
-                <Link
-                  href={recordHref(a.record, a.id)}
-                  className="block truncate text-sm font-medium hover:underline"
-                >
-                  {a.title || t(`kind.${a.record}`)}
-                </Link>
-                <p className="text-xs text-muted">
-                  {t(`kind.${a.record}`)} - {t("attestedOn", { date: date(a.signedOn!) })}
-                </p>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      {/* Folded: what was counted, and how. It explains the score; nothing in it can be acted on any more. */}
+      <details className="group rounded-panel border border-border">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium hover:bg-hover [&::-webkit-details-marker]:hidden">
+          <IconChevronRight className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90" />
+          {t("historyTitle")}
+        </summary>
+        <div className="space-y-6 border-t border-border px-3 py-4">
+          {score.returnedAttests.length > 0 && (
+            <section>
+              <h3 className="text-sm font-semibold">{t("returnedTitle")}</h3>
+              <p className="mt-0.5 text-sm text-muted">{t("returnedLead")}</p>
+              <ul className="mt-2 divide-y divide-divider rounded-panel border border-border">
+                {score.returnedAttests.slice(0, 10).map((a) => (
+                  <li key={`${a.record}-${a.id}-${a.signedOn}`} className="px-3 py-2.5">
+                    <Link
+                      href={recordHref(a.record, a.id)}
+                      className="block truncate text-sm font-medium hover:underline"
+                    >
+                      {a.title || t(`kind.${a.record}`)}
+                    </Link>
+                    <p className="text-xs text-muted">
+                      {t(`kind.${a.record}`)} - {t("attestedOn", { date: date(a.signedOn!) })}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
-      <section>
-        <h3 className="text-sm font-semibold">{t("slowestTitle")}</h3>
-        {score.items.length === 0 ? (
-          <p className="mt-1 text-sm text-muted">{t("nothingCounted")}</p>
-        ) : (
-          <ItemList items={score.items.slice(0, 10)} />
-        )}
-      </section>
+          <section>
+            <h3 className="text-sm font-semibold">{t("slowestTitle")}</h3>
+            {score.items.length === 0 ? (
+              <p className="mt-1 text-sm text-muted">{t("nothingCounted")}</p>
+            ) : (
+              <ItemList items={score.items.slice(0, 10)} />
+            )}
+          </section>
 
-      {score.attests.length > 0 && (
-        <section>
-          <h3 className="text-sm font-semibold">{t("slowestAttestsTitle")}</h3>
-          <ItemList items={score.attests.slice(0, 10)} />
-        </section>
-      )}
+          {score.attests.length > 0 && (
+            <section>
+              <h3 className="text-sm font-semibold">{t("slowestAttestsTitle")}</h3>
+              <ItemList items={score.attests.slice(0, 10)} />
+            </section>
+          )}
 
-      <section>
-        <h3 className="text-sm font-semibold">{t("howTitle")}</h3>
-        <p className="mt-1 text-sm text-muted">{t("how")}</p>
-      </section>
+          <section>
+            <h3 className="text-sm font-semibold">{t("howTitle")}</h3>
+            <p className="mt-1 text-sm text-muted">{t("how")}</p>
+          </section>
+        </div>
+      </details>
     </div>
   );
 }

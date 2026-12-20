@@ -55,9 +55,13 @@
       "EXPENSE_EXPORT_REVERTED": "När någon markerar ett utlägg som ej bokfört.",
       "SUPPLIER_INVOICE_ASSIGNED": "När en leverantörsfaktura ges till en enhet du är resultatansvarig för, eller kommer tillbaka från attesten.",
       "SUPPLIER_INVOICE_SUBMITTED": "När en leverantörsfaktura som du ska attestera skickas på attest."
+    },
+    "group": {
+      "own": "Dina utlägg och köp",
+      "attest": "Att attestera",
+      "bookkeeping": "Bokföring"
     }
   },
-  "appearance": "Utseende",
   "avatar": {
     "title": "Profilbild",
     "hint": "Dra för att flytta bilden och zooma med reglaget. Det som syns i cirkeln blir din bild.",
@@ -74,5 +78,17 @@
     "remove": "Ta bort bild",
     "removed": "Profilbilden är borttagen.",
     "removeFailed": "Kunde inte ta bort profilbilden"
+  },
+  "assignment": {
+    "title": "Ditt uppdrag",
+    "roles": "Roller",
+    "units": "Resultatansvarig för",
+    "cards": "{count, plural, one {Kort} other {Kort}}",
+    "card": "····{last4}",
+    "cardWaiting": "{count, plural, one {# köp utan utlägg} other {# köp utan utlägg}}",
+    "grants": "Tillfällig behörighet",
+    "until": "till {date}",
+    "noEnd": "tills vidare",
+    "by": "av {name}"
   }
 }

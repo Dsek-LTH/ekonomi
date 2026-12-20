@@ -60,7 +60,10 @@
     "showing": "Showing {from}-{to} of {total}",
     "prevPage": "Previous page",
     "nextPage": "Next page",
-    "expand": "Show the rows behind"
+    "expand": "Show the rows behind",
+    "moreActions": "More actions",
+    "choose": "Select",
+    "chooseDone": "Done"
   },
   "error": {
     "action": "The action failed",

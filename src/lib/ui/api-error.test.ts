@@ -24,7 +24,7 @@ const t = translator({
 describe("apiErrorAction", () => {
   it("points a missing payout account at the profile", () => {
     expect(apiErrorAction(t, { error: "expense.payoutRequired" })).toEqual({
-      href: "/profile",
+      href: "/profile#utbetalning",
       label: "Till Min profil",
     });
   });
@@ -43,6 +43,6 @@ describe("apiErrorAction", () => {
     // The two are read off the same body and must agree about the same failure.
     const body = { error: "expense.payoutRequired" };
     expect(resolveApiError(t, body)).toContain("Min profil");
-    expect(apiErrorAction(t, body)?.href).toBe("/profile");
+    expect(apiErrorAction(t, body)?.href).toBe("/profile#utbetalning");
   });
 });

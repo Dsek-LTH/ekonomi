@@ -39,7 +39,8 @@
     "adoptedPlaceholder": "Not adopted",
     "adoptedSaveFailed": "Could not save the adoption date",
     "active": "Active",
-    "activeHint": "The budget in force for {year}: the locked one, else the last adopted. The ledger is compared against it."
+    "activeHint": "The budget in force for {year}: the locked one, else the last adopted. The ledger is compared against it.",
+    "actionsMenu": "More actions"
   },
   "compare": {
     "included": "Budgets compared",
@@ -176,18 +177,11 @@
       "FORFLYTTNING": "Budget transfer"
     },
     "kindLabel": "Kind of change",
-    "kindHint": {
-      "AVSTEG": "The frame budget moves. Name the entry that changes: plus for more, minus for less.",
-      "FORFLYTTNING": "The frame budget must stand still: the entries have to cancel out and sit within the same result unit."
-    },
-    "unchanged": "The budget is unchanged since it was locked.",
     "summary": "{count, plural, one {# change in force} other {# changes in force}} - the frame budget {effect}",
     "frameUnchanged": "is unchanged",
     "frameChangedBy": "has moved by {amount} kr",
     "new": "New change",
-    "explainer": "You don't edit a locked budget, you add to it. A <strong>budget deviation</strong> adjusts an entry so the frame budget moves, while a <strong>budget transfer</strong> shifts money between entries within one result unit and leaves the frame budget where it is. Both show up on the cost center's sheet, as rows of their own under the entries they change.",
     "reason": "Justification",
-    "reasonHint": "Stays in the history, on the sheet and in every future copy of the budget.",
     "reasonPlaceholder": "Why is this change being made?",
     "reasonRequired": "A justification is required.",
     "entries": "Entries",
@@ -198,7 +192,7 @@
     "noAccounts": "No accounts",
     "notOnSheet": "not on the cost center",
     "willBeAdded": "Will be added to {sheet}.",
-    "amountPlaceholder": "± amount",
+    "amountPlaceholder": "± amount or formula",
     "addEntry": "Add entry",
     "effectOnFrame": "Effect on the frame budget",
     "save": "Record the change",
@@ -211,7 +205,8 @@
     "revokedByOn": "Revoked {date} by {name}, no longer counted.",
     "frameBudget": "Frame budget",
     "unchangedShort": "unchanged",
-    "removedEntry": "Deleted entry"
+    "removedEntry": "Deleted entry",
+    "badFormula": "The formula does not compute."
   },
   "eval": {
     "circular": "The budget has circular dependencies. Some values may be wrong."

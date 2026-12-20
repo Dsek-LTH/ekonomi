@@ -48,13 +48,74 @@ export function scopeLabel(
   return sheet.costCenter?.resultUnit?.trim() || fallback;
 }
 
-/** Typed belopp to integer öre, or NaN. Accepts spaces and a comma decimal, no formulas. A number passed in is already öre. */
+/**
+ * Typed belopp to integer öre, or NaN. Spaces and a comma decimal as money is written ("1 234,50"), and arithmetic
+ * (+ - * / with × · ÷ for times and divided, brackets, an optional leading "="), as in the sheet: "=12*450" or
+ * "3 x 1 200". A number passed in is already öre.
+ */
 export function parseAmount(raw: string | number): number {
   if (typeof raw === "number") return Number.isFinite(raw) ? raw : NaN;
-  const s = raw.replace(/[\s _]/g, "").replace(",", ".");
-  if (!/^[+-]?(\d+\.?\d*|\.\d+)$/.test(s)) return NaN;
-  const n = Number(s);
-  return Number.isFinite(n) ? sekToOre(n) : NaN;
+  const s = raw
+    .trim()
+    .replace(/^=/, "")
+    .replace(/[\s_]/g, "")
+    .replace(/[×·]/g, "*")
+    .replace(/(\d)x(?=\d)/gi, "$1*")
+    .replace(/÷/g, "/")
+    .replace(/−/g, "-")
+    .replace(/(\d),(\d)/g, "$1.$2");
+  if (s === "") return NaN;
+  const kr = evalArithmetic(s);
+  return Number.isFinite(kr) ? sekToOre(kr) : NaN;
+}
+
+// A small recursive descent over numbers, + - * / and brackets: no names and nothing run, so the API can take it
+// from anyone.
+function evalArithmetic(src: string): number {
+  let at = 0;
+  const peek = () => src[at];
+  const number = (): number => {
+    const m = /^(\d+\.?\d*|\.\d+)/.exec(src.slice(at));
+    if (!m) return NaN;
+    at += m[0].length;
+    return Number(m[0]);
+  };
+  const factor = (): number => {
+    const c = peek();
+    if (c === "+" || c === "-") {
+      at++;
+      const v = factor();
+      return c === "-" ? -v : v;
+    }
+    if (c === "(") {
+      at++;
+      const v = sum();
+      if (peek() !== ")") return NaN;
+      at++;
+      return v;
+    }
+    return number();
+  };
+  const product = (): number => {
+    let v = factor();
+    while (peek() === "*" || peek() === "/") {
+      const op = src[at++];
+      const r = factor();
+      v = op === "*" ? v * r : v / r;
+    }
+    return v;
+  };
+  const sum = (): number => {
+    let v = product();
+    while (peek() === "+" || peek() === "-") {
+      const op = src[at++];
+      const r = product();
+      v = op === "+" ? v + r : v - r;
+    }
+    return v;
+  };
+  const v = sum();
+  return at === src.length ? v : NaN;
 }
 
 /** Why a change may not be recorded. `error` is a code under `errors.budget.changeError`, shown by the form and returned by the API. */

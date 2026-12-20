@@ -14,11 +14,19 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { PageShell } from "@/components/page-shell";
-import { IconCompare, IconCopy, IconPlus, IconTrash, IconUpload } from "@/components/ui/icons";
+import {
+  IconCompare,
+  IconCopy,
+  IconDots,
+  IconPlus,
+  IconTrash,
+  IconUpload,
+} from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import { Checkbox } from "@/components/ui/checkbox";
 import { isAdmin } from "@/lib/domain/permissions";
 import { useProgressRouter } from "@/components/shell/route-progress";
+import { cn } from "@/lib/ui/utils";
 import type { BudgetSummary } from "@/lib/data/budget";
 import { budgetInForce } from "@/lib/budget";
 import { EditableText } from "@/components/ui/editable-text";
@@ -174,8 +182,8 @@ export function BudgetListClient({
       key: "compare",
       header: "",
       className: "w-10 align-middle",
-      // On a phone it rides with the buttons at the foot of the card (no checkbox column).
-      mobile: "actions",
+      // Behind the list's Välj on a phone, so the row is one tap that opens the budget.
+      mobile: "select",
       cell: (b) => (
         // `z-10`: the row is a link whose `before:` overlay DataTable stretches over the row,
         // and this cell is earlier in tree order, so without it ticking opened the budget.
@@ -207,6 +215,8 @@ export function BudgetListClient({
       sortable: true,
       searchable: true,
       className: "w-36 whitespace-nowrap",
+      // Read only on a phone: a date field inside a row that opens on a tap was hit by mistake.
+      mobileCell: (b) => b.adoptedAt ?? t("notAdopted"),
       cell: (b) =>
         admin && !b.lockedAt ? (
           // `relative z-10`: above the row link's `before:` overlay, as the checkbox is.
@@ -253,6 +263,22 @@ export function BudgetListClient({
       align: "right",
       mobile: "actions",
       className: "whitespace-nowrap",
+      // One ⋯ on a phone, so the row keeps its width for the name.
+      mobileCell: (b) =>
+        admin ? (
+          <Menu
+            label={t("actionsMenu")}
+            iconOnly
+            variant="ghost"
+            size="sm"
+            icon={<IconDots className="size-4" />}
+          >
+            <MenuItem onClick={() => copyBudget(b, `copy-${b.id}`)}>{t("copy")}</MenuItem>
+            <MenuItem onClick={() => deleteBudget(b)} disabled={b.lockedAt !== null}>
+              {t("deleteBudget")}
+            </MenuItem>
+          </Menu>
+        ) : null,
       cell: (b) => (
         <div className="relative flex items-center justify-end gap-2">
           {admin && (
@@ -280,6 +306,32 @@ export function BudgetListClient({
     },
   ];
 
+  // Ny budget's choices, in the toolbar's menu and the phone's floating +.
+  const newItems = (
+    <>
+      <MenuItem onClick={createEmpty}>{t("newEmpty", { year: String(thisYear) })}</MenuItem>
+      {budgets.length > 0 && (
+        <>
+          <MenuSeparator />
+          <MenuLabel>{t("copyExisting")}</MenuLabel>
+          {budgets.map((b) => (
+            <MenuItem key={b.id} onClick={() => copyBudget(b)}>
+              <span className="tabular-nums text-muted">{b.year}</span>
+              <span className="truncate">{b.name}</span>
+            </MenuItem>
+          ))}
+          <MenuNote>{t("basedOnHint")}</MenuNote>
+        </>
+      )}
+      <MenuSeparator />
+      <MenuItem onClick={() => fileRef.current?.click()}>
+        <IconUpload className="size-4" />
+        {t("importCsv")}
+      </MenuItem>
+      <MenuNote>{t("importHint")}</MenuNote>
+    </>
+  );
+
   return (
     <PageShell title={t("title")}>
       <input
@@ -299,20 +351,33 @@ export function BudgetListClient({
           controls={controls}
           action={
             <div className="flex items-center gap-2">
-              <span className="flex" data-tour="budget-compare">
+              {/* On a phone only once two are picked under Välj (in the ⋯): before that it has nothing to do. */}
+              <span
+                className={cn("flex", picked.length < 2 && "max-md:hidden")}
+                data-tour="budget-compare"
+              >
                 {picked.length >= 2 ? (
                   <ButtonLink
                     variant="secondary"
                     size="sm"
                     href={`/budget/compare?b=${picked.join(",")}`}
+                    aria-label={t("compareCount", { count: picked.length })}
                   >
                     <IconCompare className="size-4" />
-                    {t("compareCount", { count: picked.length })}
+                    <span className="max-sm:hidden">
+                      {t("compareCount", { count: picked.length })}
+                    </span>
                   </ButtonLink>
                 ) : (
-                  <Button variant="secondary" size="sm" disabled title={t("compareHint")}>
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled
+                    title={t("compareHint")}
+                    aria-label={t("compare")}
+                  >
                     <IconCompare className="size-4" />
-                    {t("compare")}
+                    <span className="max-sm:hidden">{t("compare")}</span>
                   </Button>
                 )}
               </span>
@@ -321,35 +386,17 @@ export function BudgetListClient({
                   <Menu
                     label={t("new")}
                     icon={<IconPlus className="size-4" />}
+                    compact
                     loading={pending === "create"}
                   >
-                    <MenuItem onClick={createEmpty}>
-                      {t("newEmpty", { year: String(thisYear) })}
-                    </MenuItem>
-                    {budgets.length > 0 && (
-                      <>
-                        <MenuSeparator />
-                        <MenuLabel>{t("copyExisting")}</MenuLabel>
-                        {budgets.map((b) => (
-                          <MenuItem key={b.id} onClick={() => copyBudget(b)}>
-                            <span className="tabular-nums text-muted">{b.year}</span>
-                            <span className="truncate">{b.name}</span>
-                          </MenuItem>
-                        ))}
-                        <MenuNote>{t("basedOnHint")}</MenuNote>
-                      </>
-                    )}
-                    <MenuSeparator />
-                    <MenuItem onClick={() => fileRef.current?.click()}>
-                      <IconUpload className="size-4" />
-                      {t("importCsv")}
-                    </MenuItem>
-                    <MenuNote>{t("importHint")}</MenuNote>
+                    {newItems}
                   </Menu>
                 </span>
               )}
             </div>
           }
+          // Icons on a phone, at the end of the search's row.
+          compactAction
           searchPlaceholder={t("searchPlaceholder")}
           rowKey={(b) => b.id}
           rowHref={(b) => `/budget/${b.id}`}

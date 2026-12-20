@@ -440,7 +440,7 @@ export default function BookExpenseClient({
                 </Field>
                 <Field label={t("voucherText")} requirement="optional">
                   {/* Prefix and input are one field, so the ring goes round the pair (focus-ring-within, globals.css). */}
-                  <div className="focus-ring-within flex h-10 w-full items-center rounded-control border border-border-control bg-background px-2.5 text-sm sm:h-8">
+                  <div className="focus-ring-within flex h-9 w-full items-center rounded-control border border-border-control bg-background px-2.5 text-sm sm:h-8">
                     {/* The prefix width is out of our hands: it truncates instead of widening the box. */}
                     <span
                       className="min-w-0 truncate font-medium text-muted"

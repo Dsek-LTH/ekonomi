@@ -165,6 +165,16 @@ describe("scopeLabel", () => {
 });
 
 describe("parseAmount", () => {
+  it("takes arithmetic, as the sheet does", () => {
+    expect(parseAmount("=12*450")).toBe(540_000);
+    expect(parseAmount("3 x 1 200")).toBe(360_000);
+    expect(parseAmount("-(2 000 + 500) / 2")).toBe(-125_000);
+    expect(parseAmount("12,5 × 4")).toBe(5_000);
+    expect(parseAmount("2*")).toBeNaN();
+    expect(parseAmount("abc")).toBeNaN();
+    expect(parseAmount("1/0")).toBeNaN();
+  });
+
   // The one place typed kronor become öre (see the units note in lib/budget/eval.ts).
   it("reads a plain number as öre", () => {
     expect(parseAmount("500")).toBe(50_000);
@@ -192,8 +202,7 @@ describe("parseAmount", () => {
   });
 
   // Unlike a line item, a change is a decided amount and takes no formula.
-  it("refuses anything that isn't a number", () => {
-    expect(parseAmount("=2*300")).toBeNaN();
+  it("refuses anything that isn't a sum of numbers", () => {
     expect(parseAmount("TROJA_POLICY")).toBeNaN();
     expect(parseAmount("")).toBeNaN();
     expect(parseAmount(Infinity)).toBeNaN();

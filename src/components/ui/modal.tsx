@@ -79,7 +79,11 @@ export function Modal({
         onClick={(e) => e.stopPropagation()}
         className={cn(
           large
-            ? "fixed inset-3 flex flex-col overflow-hidden sm:inset-8 lg:inset-12"
+            ? // Full screen on a phone, as a page: a card floating over the page there left a strip of it showing.
+              cn(
+                "fixed inset-0 flex flex-col overflow-hidden sm:inset-8 lg:inset-12",
+                "max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]",
+              )
             : cn(
                 // A bottom sheet on a phone, placed by equal insets: 12px or the home indicator, whichever is taller.
                 "absolute inset-x-3 mx-auto flex flex-col overflow-hidden",

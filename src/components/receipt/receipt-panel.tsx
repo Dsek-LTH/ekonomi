@@ -17,6 +17,8 @@ import { DocumentStrip } from "@/components/receipt/document-strip";
 import { NO_PANEL, arrivalAction, type PanelState } from "@/lib/ui/receipt-arrival";
 import { Button, PlainButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
+import { MenuItem } from "@/components/ui/menu";
+import { ViewerBar } from "@/components/receipt/viewer-bar";
 import {
   IconChevronDown,
   IconChevronRight,
@@ -375,6 +377,7 @@ export function ReceiptPanelColumn() {
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
   const narrow = usePhone();
+  const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
   const awaitingUpload = isAwaitingUpload(source);
   // On a phone a page with onClose decides: open while it gives documents, closed otherwise (no dropzone).
   const owned = narrow && Boolean(source?.onClose);
@@ -605,6 +608,37 @@ export function ReceiptPanelColumn() {
     </>
   );
 
+  // On a phone a bar of its own over the documents rather than buttons floating on them: close, what is shown, and
+  // the viewer's ⋯ (receipt-viewer-impl.tsx, PhoneMenu), which also holds adding a file.
+  const first = source.docs[0];
+  const barTitle =
+    source.docs.length > 1
+      ? t("count", { count: source.docs.length })
+      : (first?.label ?? first?.filename ?? t("tab"));
+  const phoneBar = (
+    <div className="relative z-20 flex h-12 shrink-0 items-center gap-1 border-b border-border px-2">
+      <PlainButton
+        onClick={foldAway}
+        title={t("close")}
+        aria-label={t("close")}
+        aria-expanded
+        className="flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground"
+      >
+        <IconX className="size-5" />
+      </PlainButton>
+      <p className="min-w-0 flex-1 truncate text-sm font-semibold">{barTitle}</p>
+      {upload?.uploading && <Spinner size="sm" className="shrink-0 text-muted" />}
+      <div ref={setBarSlot} className="flex shrink-0 items-center" />
+    </div>
+  );
+  const barItems =
+    upload && source.docs.length > 0 ? (
+      <MenuItem onClick={pick} disabled={upload.uploading}>
+        <IconUpload className="size-4" />
+        {upload.copy?.addLabel ?? t("replace")}
+      </MenuItem>
+    ) : undefined;
+
   const controls = (
     // Absolute, so the panel's own safe-area padding does not move it: it adds the
     // inset itself below md, where the panel covers the screen.
@@ -684,8 +718,8 @@ export function ReceiptPanelColumn() {
     );
 
   const viewer = (
-    <>
-      {controls}
+    <ViewerBar.Provider value={narrow ? { slot: barSlot, items: barItems } : null}>
+      {narrow ? phoneBar : controls}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Laid out at full size under a cover, never display: none. A viewer with no size refits when it is shown
             again, and the page would visibly snap into place. Invisible, so it is not read or tabbed into. */}
@@ -694,7 +728,8 @@ export function ReceiptPanelColumn() {
         <div
           ref={setCoverSlot}
           className={
-            covered ? "absolute inset-0 z-10 overflow-y-auto bg-background pt-12" : "hidden"
+            // pt-12 clears the floating controls; on a phone the bar is above the cover, not over it.
+            covered ? "absolute inset-0 z-10 overflow-y-auto bg-background pt-4 md:pt-12" : "hidden"
           }
         />
       </div>
@@ -708,7 +743,8 @@ export function ReceiptPanelColumn() {
       )}
       <div
         ref={setFooterSlot}
-        className="shrink-0 border-t border-border bg-background empty:hidden"
+        // On a phone a sheet over the foot of the documents (the Inkorg's form): rounded, lifted, its handle its own.
+        className="relative z-20 shrink-0 border-t border-border bg-background empty:hidden max-md:-mt-3 max-md:rounded-t-panel max-md:border-t-0 max-md:shadow-[0_-8px_24px_-6px_rgb(0_0_0/0.3)]"
       />
       {upload && (
         <input
@@ -723,7 +759,7 @@ export function ReceiptPanelColumn() {
           }}
         />
       )}
-    </>
+    </ViewerBar.Provider>
   );
 
   const tab = (

@@ -118,7 +118,8 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
     <SettingsCard title={t("title")}>
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-inset py-4">
         {current ? (
-          <div className="min-w-0 flex-1">
+          // basis-60: on a phone the buttons wrap under the rate instead of squeezing it into a narrow column.
+          <div className="min-w-0 flex-1 basis-60">
             <p className="flex flex-wrap items-baseline gap-x-2">
               <span className="text-2xl font-semibold tabular-nums tracking-tight">
                 {t("perMil", { amount: perMil(current.orePerKm) })}

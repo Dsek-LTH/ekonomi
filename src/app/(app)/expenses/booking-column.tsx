@@ -78,7 +78,8 @@ export function useBookingColumn(
     key: "actions",
     header: "",
     align: "right",
-    mobile: "actions",
+    // Not on a phone's row: the row opens the utlägg, whose page has Kontera and Bokför.
+    mobile: "hide",
     cell: (e) => (
       <div className="relative">
         {mayBook && e.status === "APPROVED" && (

@@ -59,7 +59,7 @@ export function frame(
   return {
     footer: {
       reason,
-      settings: { label: emailT(settings), url: appUrl("/profile") },
+      settings: { label: emailT(settings), url: appUrl("/profile#e-post") },
       org: emailT("org"),
     },
     brand: { name: emailT("brand"), org: emailT("org") },

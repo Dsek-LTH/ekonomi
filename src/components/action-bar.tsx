@@ -31,7 +31,7 @@ export function PinnedBar({
       <div
         className={cn(
           "pointer-events-none z-20 -mx-2 mt-4 px-2 md:sticky md:bottom-0 md:-mb-17 md:pb-3",
-          dock && "max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:m-0 max-md:p-0",
+          dock && "max-md:fixed max-md:inset-x-0 max-md:bottom-(--tab-bar) max-md:m-0 max-md:p-0",
           stuck && "bg-gradient-to-t from-canvas from-60% to-transparent",
         )}
       >
@@ -48,7 +48,7 @@ export function PinnedBar({
               ? "border-border bg-background/80 shadow-[0_-8px_32px_-8px_rgb(0_0_0/0.18),0_2px_8px_-2px_rgb(0_0_0/0.08)] backdrop-blur-xl backdrop-saturate-150"
               : "border-edge bg-background shadow-card",
             dock &&
-              "max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:px-4 max-md:pb-[calc(0.75rem+env(safe-area-inset-bottom))] max-md:shadow-[var(--shadow-dock)]",
+              "max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:px-4 max-md:shadow-[var(--shadow-dock)]",
             className,
           )}
         >
@@ -158,7 +158,7 @@ export function CardFooterBar({
   return (
     <div
       className={cn(
-        "sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-panel border-t border-divider bg-background px-inset py-3",
+        "sticky bottom-(--tab-bar) z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-panel border-t border-divider bg-background px-inset py-3",
         className,
       )}
     >

@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
-import { Button } from "@/components/ui/button";
+import { Button, PlainButton } from "@/components/ui/button";
+import { usePhone } from "@/lib/ui/media";
 import { Card } from "@/components/ui/card";
 import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
@@ -118,6 +119,9 @@ export function InkorgClient({
       value: (d) => d.fromName ?? d.fromAddress ?? "",
       sortable: true,
       searchable: true,
+      // Inline on a phone's second line, which joins it to the date with a comma. A block put the comma on a line
+      // of its own.
+      mobileCell: (d) => d.fromName ?? d.fromAddress ?? t("uploadedByUnknown"),
       cell: (d) => (
         <span className="block truncate">
           {d.fromName ?? d.fromAddress ?? (
@@ -288,6 +292,10 @@ function DocumentBar({
   const [dueDate, setDueDate] = useState("");
   // A date half typed is not one to send. Empty is: the unit reads it at the fördelning.
   const dueReady = dueDate === "" || isCompleteDate(dueDate);
+  const phone = usePhone();
+  const [open, setOpen] = useState(false);
+  const dragFrom = useRef<number | null>(null);
+  const skipClick = useRef(false);
 
   async function assign() {
     const name = resultUnits.find((u) => u.id === unit)?.name ?? "";
@@ -301,60 +309,124 @@ function DocumentBar({
     if (made) onDone();
   }
 
+  const toggle = view && (
+    <ViewToggle
+      labels
+      aria-label={t("viewLabel")}
+      value={view}
+      onChange={onView}
+      options={[
+        { value: "pdf", label: t("viewPdf"), icon: IconInvoice },
+        { value: "mail", label: t("viewMail"), icon: IconMail },
+      ]}
+    />
+  );
+  const returned = d.returned && (
+    <ClampedText className="text-xs text-danger">
+      {t("returned", { unit: d.returned.from ?? "-", reason: d.returned.reason })}
+    </ClampedText>
+  );
+  // The sender's words are read in the mail view (MailView), not repeated here. Only a note with no mail to open
+  // shows here.
+  const note = d.note && !view && (
+    <ClampedText className="text-xs text-muted">
+      <span className="font-medium text-foreground">{d.fromName ?? d.fromAddress}:</span> {d.note}
+    </ClampedText>
+  );
+  const due = (
+    <label className="block min-w-0 basis-36 shrink-[2]">
+      <span className={`${LABEL} mb-1 block truncate`}>{t("dueDate")}</span>
+      <DateInput size="sm" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+    </label>
+  );
+  const unitPicker = (
+    <Combobox
+      size="sm"
+      options={resultUnits.map((u) => ({ value: u.id, label: u.name }))}
+      value={unit}
+      onChange={setUnit}
+      placeholder={t("createUnitPlaceholder")}
+      searchPlaceholder={t("searchUnit")}
+      aria-label={t("createUnit")}
+    />
+  );
+  const send = (
+    <Button
+      size="md"
+      disabled={!unit || !dueReady || assigner.busy}
+      loading={assigner.busy}
+      onClick={() => void assign()}
+      className="shrink-0 whitespace-nowrap"
+    >
+      {t("assign")}
+    </Button>
+  );
+
+  if (phone) {
+    // A bottom sheet over the document: folded, the handle and Skicka till with its button; pulled up (or the handle
+    // tapped), the rest of the form above them.
+    const more = Boolean(toggle || returned || note || d.can.canAssign);
+    return (
+      <div className="rounded-t-panel px-4 pb-3">
+        {more && (
+          <PlainButton
+            type="button"
+            aria-expanded={open}
+            aria-label={open ? t("hideDetails") : t("showDetails")}
+            onClick={() => setOpen((v) => !v)}
+            onPointerDown={(e) => (dragFrom.current = e.clientY)}
+            onPointerUp={(e) => {
+              const from = dragFrom.current;
+              dragFrom.current = null;
+              if (from == null) return;
+              const dy = e.clientY - from;
+              if (Math.abs(dy) < 24) return;
+              e.preventDefault();
+              setOpen(dy < 0);
+              skipClick.current = true;
+            }}
+            onClickCapture={(e) => {
+              if (!skipClick.current) return;
+              skipClick.current = false;
+              e.stopPropagation();
+              e.preventDefault();
+            }}
+            className="flex h-6 w-full touch-none items-center justify-center"
+          >
+            <span aria-hidden className="h-1 w-9 rounded-full bg-border-control" />
+          </PlainButton>
+        )}
+        {open && (
+          <div className="space-y-3 pb-3">
+            {toggle}
+            {returned}
+            {note}
+            {d.can.canAssign && due}
+          </div>
+        )}
+        {d.can.canAssign && (
+          <div className="flex items-end gap-2">
+            <div className="min-w-0 flex-1">{unitPicker}</div>
+            {send}
+          </div>
+        )}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-2 px-4 py-3">
-      {view && (
-        <ViewToggle
-          labels
-          aria-label={t("viewLabel")}
-          value={view}
-          onChange={onView}
-          options={[
-            { value: "pdf", label: t("viewPdf"), icon: IconInvoice },
-            { value: "mail", label: t("viewMail"), icon: IconMail },
-          ]}
-        />
-      )}
-      {d.returned && (
-        <ClampedText className="text-xs text-danger">
-          {t("returned", { unit: d.returned.from ?? "-", reason: d.returned.reason })}
-        </ClampedText>
-      )}
-      {/* The sender's words are read in the mail view (MailView), not repeated here. Only a note with no mail to
-          open shows here. */}
-      {d.note && !view && (
-        <ClampedText className="text-xs text-muted">
-          <span className="font-medium text-foreground">{d.fromName ?? d.fromAddress}:</span>{" "}
-          {d.note}
-        </ClampedText>
-      )}
+      {toggle}
+      {returned}
+      {note}
       {d.can.canAssign && (
         <div className="flex items-end gap-2">
-          <label className="block basis-36 shrink-[2]">
-            <span className={`${LABEL} mb-1 block truncate`}>{t("dueDate")}</span>
-            <DateInput size="sm" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-          </label>
+          {due}
           <div className="min-w-0 flex-1 basis-40">
             <span className={`${LABEL} mb-1 block truncate`}>{t("createUnit")}</span>
-            <Combobox
-              size="sm"
-              options={resultUnits.map((u) => ({ value: u.id, label: u.name }))}
-              value={unit}
-              onChange={setUnit}
-              placeholder={t("createUnitPlaceholder")}
-              searchPlaceholder={t("searchUnit")}
-              aria-label={t("createUnit")}
-            />
+            {unitPicker}
           </div>
-          <Button
-            size="md"
-            disabled={!unit || !dueReady || assigner.busy}
-            loading={assigner.busy}
-            onClick={() => void assign()}
-            className="shrink-0 whitespace-nowrap"
-          >
-            {t("assign")}
-          </Button>
+          {send}
         </div>
       )}
     </div>

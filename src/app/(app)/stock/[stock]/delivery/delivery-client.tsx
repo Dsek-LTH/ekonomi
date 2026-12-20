@@ -46,6 +46,7 @@ import { ProductDialog, type ProductSeed } from "../product-dialog";
 import { useGridFocus, useSeekFocus } from "@/lib/ui/use-grid-focus";
 import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
+import { usePhone } from "@/lib/ui/media";
 import { cn } from "@/lib/ui/utils";
 import { formatOreKr } from "@/lib/ui/format";
 import { seriesColor } from "@/lib/ui/chart-colors";
@@ -146,6 +147,11 @@ function onePerProduct(
 /** Its own key, so a draft cannot be read back onto a different screen. */
 /** Per stock: a draft holds product ids, and the two stocks share none. */
 export const deliveryDraftKey = (stock: string) => `stock:delivery:draft:${stock}`;
+/** The date's mark on the receipt, and its field's: a key no product or line can have (those are ids and `line:i`). */
+const DATE_KEY = "date";
+/** Ink, which none of the lines' colours is (lib/ui/chart-colors has a pink), so the date never reads as a product. */
+const DATE_COLOUR = "var(--color-foreground)";
+
 /** A return's draft, apart from the delivery's: the same products, the other way. */
 const returnDraftKey = (stock: string) => `stock:return:draft:${stock}`;
 
@@ -175,6 +181,7 @@ export default function DeliveryClient({
   const notify = useNotify();
   const confirm = useConfirm();
   const pickReceipt = usePickReceipt();
+  const phone = usePhone();
   const { mutate } = useMutation();
   const [saving, setSaving] = useState(false);
 
@@ -484,6 +491,20 @@ export default function DeliveryClient({
       : key === "ALCOHOL_FREE"
         ? t("delivery.split.alcoholFree")
         : t(`category.${key}`);
+  /** The utlägg's title, as Spara names it: what it is, and what it was bought for where that is said. */
+  const expenseTitle = () => {
+    const base = returning
+      ? t("delivery.expenseTitleReturn")
+      : receipt
+        ? t("delivery.expenseTitleReceipt")
+        : t("delivery.expenseTitle");
+    return note.trim() ? `${base} - ${note.trim()}` : base;
+  };
+  /** A row's comment on the utlägg: its drink group, so the utlägg and its attest show what was bought of each. */
+  const rowComment = (g: { key: SplitKey; comment: string }) => {
+    const label = splitLabel(g.key);
+    return g.comment.trim() ? `${label} - ${g.comment.trim()}` : label;
+  };
   const splitUnpicked = makingExpense ? groups.filter((g) => !g.code).length : 0;
   /** A group's cost centre. Picking one also fills the groups still without, the usual case being one for all. */
   function pickCostCenter(key: SplitKey, code: string) {
@@ -548,12 +569,7 @@ export default function DeliveryClient({
    * (the receipt's total, else the sheet's). Its cost centre and the sending for attest are theirs, on the utlägg.
    */
   async function openExpense(): Promise<string | null> {
-    const base = returning
-      ? t("delivery.expenseTitleReturn")
-      : receipt
-        ? t("delivery.expenseTitleReceipt")
-        : t("delivery.expenseTitle");
-    const title = note.trim() ? `${base} - ${note.trim()}` : base;
+    const title = expenseTitle();
     const made = await mutate<{ id: string }>("/api/expenses", {
       key: "expense",
       method: "POST",
@@ -582,14 +598,11 @@ export default function DeliveryClient({
         purchaseDate: occurredAt,
         grossAmount: (returning ? -1 : 1) * (receiptTotal ?? totalOre),
         // One row per drink group, named in its comment so the utlägg and its attest show what was bought of each.
-        allocations: groups.map((g) => {
-          const label = splitLabel(g.key);
-          return {
-            costCenterCode: g.code,
-            amount: (returning ? -1 : 1) * g.amount,
-            comment: g.comment.trim() ? `${label} - ${g.comment.trim()}` : label,
-          };
-        }),
+        allocations: groups.map((g) => ({
+          costCenterCode: g.code,
+          amount: (returning ? -1 : 1) * g.amount,
+          comment: rowComment(g),
+        })),
       },
       refresh: false,
       error: t("delivery.expenseFieldsFailed"),
@@ -892,12 +905,14 @@ export default function DeliveryClient({
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>
               <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
-                <th className={cn(headerCell, "w-[26%] text-left")}>{t("delivery.split.group")}</th>
-                <th className={cn(headerCell, "w-[18%] text-right")}>{t("delivery.col.sum")}</th>
-                <th className={cn(headerCell, "w-[28%] text-left")}>
+                {/* The row's name, then the columns in the order of every other allocation (allocation-editor.tsx):
+                    cost centre, comment, amount. */}
+                <th className={cn(headerCell, "w-[22%] text-left")}>{t("delivery.split.group")}</th>
+                <th className={cn(headerCell, "w-[30%] text-left")}>
                   {t("delivery.split.costCenter")}
                 </th>
                 <th className={cn(headerCell, "text-left")}>{t("delivery.split.comment")}</th>
+                <th className={cn(headerCell, "w-[18%] text-right")}>{t("delivery.col.sum")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-divider">
@@ -906,9 +921,6 @@ export default function DeliveryClient({
                 return (
                   <tr key={g.key} className="divide-x divide-border">
                     <td className="truncate px-2 py-1.5 align-middle">{label}</td>
-                    <td className="px-2 py-1.5 text-right align-middle tabular-nums">
-                      {formatOreKr(g.amount, { decimals: 2 })}
-                    </td>
                     <td className="p-0 align-middle">
                       <Combobox
                         size="sm"
@@ -929,6 +941,9 @@ export default function DeliveryClient({
                         aria-label={t("delivery.split.commentFor", { group: label })}
                         className="block h-9 w-full bg-transparent px-2 text-sm focus-inset"
                       />
+                    </td>
+                    <td className="px-2 py-1.5 text-right align-middle tabular-nums">
+                      {formatOreKr(g.amount, { decimals: 2 })}
                     </td>
                   </tr>
                 );
@@ -1019,6 +1034,19 @@ export default function DeliveryClient({
       color: "var(--color-muted)",
     })),
   );
+  // Where the date was read, while the date field still holds it: pointing at the field picks it out on the receipt,
+  // and pointing at it there lights the field.
+  const dateBox =
+    receipt && receipt.read.dateBox && receipt.read.date === occurredAt ? receipt.read.dateBox : null;
+  if (dateBox) {
+    marks.push({
+      key: DATE_KEY,
+      ...dateBox,
+      color: DATE_COLOUR,
+      strong: pointed === DATE_KEY,
+      onHover: hoverLine(DATE_KEY),
+    });
+  }
 
   const panelDocs = receipt
     ? [
@@ -1195,9 +1223,10 @@ export default function DeliveryClient({
               </table>
             )}
 
-            {/* An empty sheet says how it fills: a drop zone for the receipt (the panel's own does the same on a wide
-                page, this one is the way in on a phone), then the add row under it. No column headings over nothing. */}
-            {empty && (
+            {/* On a phone an empty sheet says how it fills: a drop zone for the receipt, then the add row under it. On a
+                wide page the receipt panel shows its own drop zone until a receipt is read, so a second one here would
+                only repeat it. No column headings over nothing. */}
+            {empty && phone && (
               <div className="p-inset">
                 <div
                   onDragOver={(e) => {
@@ -1373,13 +1402,23 @@ export default function DeliveryClient({
                     placeholder={t("delivery.forPlaceholder")}
                   />
                 </Field>
-                <Field label={t("field.date")} requirement="required">
-                  <DateInput
-                    size="sm"
-                    value={occurredAt}
-                    onChange={(e) => setOccurredAt(e.target.value)}
-                  />
-                </Field>
+                <div
+                  data-mark={DATE_KEY}
+                  onMouseEnter={dateBox ? () => setPointed(DATE_KEY) : undefined}
+                  onMouseLeave={
+                    dateBox ? () => setPointed((p) => (p === DATE_KEY ? null : p)) : undefined
+                  }
+                  className="-m-1.5 scroll-my-24 rounded-control p-1.5 transition-colors"
+                  style={lit(DATE_KEY, dateBox && DATE_COLOUR)}
+                >
+                  <Field label={t("field.date")} requirement="required">
+                    <DateInput
+                      size="sm"
+                      value={occurredAt}
+                      onChange={(e) => setOccurredAt(e.target.value)}
+                    />
+                  </Field>
+                </div>
               </div>
               {paySection}
               {splitSection}
@@ -1394,7 +1433,7 @@ export default function DeliveryClient({
           </Card>
 
           {/* Last in the column, so it stays stuck to the bottom while anything above it is on screen. */}
-          <Card className="sticky bottom-0 z-10 px-inset py-3 @4xl:hidden">{saveBar}</Card>
+          <Card className="sticky bottom-(--tab-bar) z-10 px-inset py-3 @4xl:hidden">{saveBar}</Card>
         </div>
       </div>
 

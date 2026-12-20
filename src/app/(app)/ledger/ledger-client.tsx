@@ -8,7 +8,14 @@ import { resolveApiError } from "@/lib/ui/api-error";
 import { useFillViewport } from "@/lib/ui/use-fill-viewport";
 import { useQuery } from "@/components/shell/use-query";
 import { Menu, MenuItem } from "@/components/ui/menu";
-import { IconChart, IconDownload, IconViewTable } from "@/components/ui/icons";
+import {
+  IconChart,
+  IconChevronDown,
+  IconDownload,
+  IconFilter,
+  IconViewTable,
+} from "@/components/ui/icons";
+import { PlainButton } from "@/components/ui/button";
 import { EmptyNote, EmptyState } from "@/components/ui/empty-state";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { SkeletonSheet } from "@/components/ui/skeleton";
@@ -85,6 +92,8 @@ export default function LedgerClient({
 
   const [data, setData] = useState<ReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  // Below lg the parameters fold behind Urval: open, they filled a phone's first screen before any figure.
+  const [paramsOpen, setParamsOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   // State, so it is the same object for the life of the page (the year's, see fiscalYearId).
@@ -437,29 +446,42 @@ export default function LedgerClient({
                 />
               </div>
             </div>
-            {charting ? (
-              <ChartParameters
-                query={query}
-                onQuery={update}
-                costCenters={costCenters}
-                budgets={data.budgets}
-                synced={syncedNote}
-                period={period}
+            <PlainButton
+              onClick={() => setParamsOpen((o) => !o)}
+              aria-expanded={paramsOpen}
+              className="mb-3 flex h-10 w-full items-center gap-2 rounded-control border border-border bg-background px-3 text-sm font-medium lg:hidden"
+            >
+              <IconFilter className="size-4 text-muted" />
+              <span className="flex-1 text-left">{t("parameters")}</span>
+              <IconChevronDown
+                className={cn("size-4 text-muted transition-transform", paramsOpen && "rotate-180")}
               />
-            ) : (
-              <ReportParameters
-                query={query}
-                onQuery={update}
-                costCenters={costCenters}
-                budgets={data.budgets}
-                diff={view.diff}
-                onDiff={(diff) => setView((v) => ({ ...v, diff }))}
-                columns={columns}
-                onColumns={changeColumns}
-                synced={syncedNote}
-                period={period}
-              />
-            )}
+            </PlainButton>
+            <div className={cn(!paramsOpen && "max-lg:hidden")}>
+              {charting ? (
+                <ChartParameters
+                  query={query}
+                  onQuery={update}
+                  costCenters={costCenters}
+                  budgets={data.budgets}
+                  synced={syncedNote}
+                  period={period}
+                />
+              ) : (
+                <ReportParameters
+                  query={query}
+                  onQuery={update}
+                  costCenters={costCenters}
+                  budgets={data.budgets}
+                  diff={view.diff}
+                  onDiff={(diff) => setView((v) => ({ ...v, diff }))}
+                  columns={columns}
+                  onColumns={changeColumns}
+                  synced={syncedNote}
+                  period={period}
+                />
+              )}
+            </div>
           </aside>
         )}
 

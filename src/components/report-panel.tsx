@@ -132,7 +132,7 @@ export function PeriodRow({
             aria-label={t("from")}
           />
         </PanelField>
-        <span aria-hidden className="flex h-10 items-center text-muted sm:h-8">
+        <span aria-hidden className="flex h-9 items-center text-muted sm:h-8">
           -
         </span>
         <PanelField label={t("to")} className="min-w-0 flex-1 sm:w-40 sm:flex-none lg:flex-1">

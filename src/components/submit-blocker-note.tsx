@@ -9,7 +9,7 @@ import { cn } from "@/lib/ui/utils";
 // Why the utlägg can't be sent for attest yet, shared by the wizard's last step and the detail page. The
 // submit button is not rendered while a blocker stands, so this is all the submitter is given.
 const BLOCKER_LINK: Partial<Record<SubmitBlocker, { href: string; label: string }>> = {
-  payout: { href: "/profile", label: "common.action.goToProfile" },
+  payout: { href: "/profile#utbetalning", label: "common.action.goToProfile" },
 };
 
 /** Blockers whose sentence depends on the kind of utlägg (the rule is shared, the wording is not). */

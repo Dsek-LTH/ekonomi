@@ -85,6 +85,8 @@ describe("parseReceipt", () => {
     const r = parseReceipt(WEB);
     expect(r.kind).toBe("sale");
     expect(r.date).toBe("2026-10-09");
+    // The line it was read from, to mark it on the receipt.
+    expect(WEB.split("\n")[r.dateRow!]).toMatch(/^\s*Leveransdatum\s+2026-10-09/);
     expect(r.orderNumber).toBe("E10000001");
     expect(r.lines.map((l) => [l.name, l.qty, l.priceOre, l.depositOre, l.sumOre])).toEqual([
       ["Schöfferhofer Weizen 5% brk 330", 48, 1490, 200, 71520],
@@ -101,6 +103,7 @@ describe("parseReceipt", () => {
     const r = parseReceipt(TILL);
     expect(r.kind).toBe("sale");
     expect(r.date).toBe("2026-09-17");
+    expect(TILL.split("\n")[r.dateRow!]).toContain("2026-09-17");
     expect(r.lines).toMatchObject([
       {
         name: "Local Trop Hard Selt Org4,5% brk330",

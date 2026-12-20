@@ -33,6 +33,7 @@ import { TagChips } from "@/components/stock/tag-chips";
 import { CategoryMark } from "@/components/stock/category-mark";
 import { CATEGORIES } from "@/lib/domain/categories";
 import { BottleLevels } from "@/components/stock/bottle-levels";
+import { LEVELS, bottlesAt } from "@/lib/stock/levels";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { ProductDialog } from "./product-dialog";
 import { formatClPerKrona, formatLitres, formatOreKr } from "@/lib/ui/format";
@@ -257,6 +258,14 @@ export default function StockClient({
       value: (p) => p.onHand.units,
       sortable: true,
       mobile: "meta",
+      // Words on a phone's second line: the bottle drawings stand taller than it and broke it in two.
+      mobileCell: (p) =>
+        p.kind === "UNIT"
+          ? t("holding.unit", { units: p.onHand.units })
+          : t("holding.volume", {
+              sealed: p.onHand.units,
+              open: LEVELS.reduce((n, l) => n + bottlesAt(p.onHand.open, l), 0),
+            }),
       cell: (p) => <BottleLevels kind={p.kind} sealed={p.onHand.units} open={p.onHand.open} />,
     },
     {
@@ -416,27 +425,50 @@ export default function StockClient({
           action={
             canManage ? (
               // Two buttons sharing the row on a phone. `flex-wrap` because "Registrera leverans" beside "Ny produkt" has a min-content of about 340px, wider than half a 360px phone.
-              <div className="flex flex-wrap items-center gap-2 [&>*]:flex-1 sm:[&>*]:flex-none">
+              <div className="flex items-center gap-2">
                 {/* The sheets that write to every product at once, under one "Registrera", beside "new product" because they are not about one product. */}
-                <Menu label={t("register.label")} variant="secondary">
-                  <MenuItem onClick={() => router.push(href("/delivery"))}>
-                    <IconBox className="size-4" />
-                    {t("delivery.open")}
-                  </MenuItem>
-                  <MenuItem onClick={() => router.push(href("/return"))}>
-                    <IconUndo className="size-4" />
-                    {t("supplierReturnSheet.open")}
-                  </MenuItem>
-                  <MenuItem onClick={() => router.push(href("/stocktake"))}>
-                    <IconList className="size-4" />
-                    {t("stocktakeSheet.open")}
-                  </MenuItem>
-                </Menu>
-                <Button onClick={() => setAdding(true)}>
+                {/* On a phone these are in the ⋯ beside the search (phoneMenu). */}
+                <span className="max-md:hidden">
+                  <Menu label={t("register.label")} variant="secondary">
+                    <MenuItem onClick={() => router.push(href("/delivery"))}>
+                      <IconBox className="size-4" />
+                      {t("delivery.open")}
+                    </MenuItem>
+                    <MenuItem onClick={() => router.push(href("/return"))}>
+                      <IconUndo className="size-4" />
+                      {t("supplierReturnSheet.open")}
+                    </MenuItem>
+                    <MenuItem onClick={() => router.push(href("/stocktake"))}>
+                      <IconList className="size-4" />
+                      {t("stocktakeSheet.open")}
+                    </MenuItem>
+                  </Menu>
+                </span>
+                <Button onClick={() => setAdding(true)} aria-label={t("products.new")}>
                   <IconPlus className="size-4" />
-                  {t("products.new")}
+                  <span className="max-sm:hidden">{t("products.new")}</span>
                 </Button>
               </div>
+            ) : undefined
+          }
+          // On a phone Ny produkt is the + at the end of the search's row, the sheets in its ⋯.
+          compactAction
+          phoneMenu={
+            canManage ? (
+              <>
+                <MenuItem onClick={() => router.push(href("/delivery"))}>
+                  <IconBox className="size-4" />
+                  {t("delivery.open")}
+                </MenuItem>
+                <MenuItem onClick={() => router.push(href("/return"))}>
+                  <IconUndo className="size-4" />
+                  {t("supplierReturnSheet.open")}
+                </MenuItem>
+                <MenuItem onClick={() => router.push(href("/stocktake"))}>
+                  <IconList className="size-4" />
+                  {t("stocktakeSheet.open")}
+                </MenuItem>
+              </>
             ) : undefined
           }
           empty={t("empty.description")}

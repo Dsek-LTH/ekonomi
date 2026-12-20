@@ -1,4 +1,5 @@
-import { CollectionSwitch, type Collections } from "@/components/ui/collection-switch";
+import type { Collections } from "@/components/ui/collection-switch";
+import { CollectionPlacement } from "@/components/ui/collection-picker";
 import type { PageTabsProps } from "@/components/ui/page-tabs";
 import { BandPageTabs, PageHeader } from "@/components/shell/section-nav";
 import { ReceiptRow } from "@/components/receipt/receipt-row";
@@ -65,12 +66,11 @@ export function PageShell({
         menu={menu}
         right={
           collections ? (
-            <div
+            <CollectionPlacement
+              {...collections}
+              hidden={collectionsHidden}
               className={cn("max-md:w-full", collectionsHidden && "invisible")}
-              inert={collectionsHidden}
-            >
-              <CollectionSwitch {...collections} />
-            </div>
+            />
           ) : (
             view
           )

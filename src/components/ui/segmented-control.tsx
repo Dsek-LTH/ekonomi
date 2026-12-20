@@ -37,7 +37,7 @@ export function SegmentedControl<T extends string>({
             className={cn(
               "inline-flex items-center gap-1.5 rounded-control font-medium transition-colors",
               // The control height (ui/field.tsx), so it lines up with the fields and buttons around it.
-              size === "sm" ? "h-10 px-3 text-xs sm:h-8" : "h-10 px-4 text-sm sm:h-8",
+              size === "sm" ? "h-9 px-3 text-xs sm:h-8" : "h-9 px-4 text-sm sm:h-8",
               // Chosen is the pink hue, never black (see SOFT_FILL).
               active ? SOFT_FILL : cn("text-muted hover:text-foreground", TEXT_HOVER),
             )}

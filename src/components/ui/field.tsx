@@ -46,11 +46,11 @@ const CONTROL =
 // "md" is the form control; "sm" the compact one. Exported so the combobox shares the same strings.
 export type ControlSize = "sm" | "md";
 type Size = ControlSize;
-// Each is two heights: 44 below sm (touch target), 32 from sm up. Both registers share a height from sm up; padding tells them apart.
+// Each is two heights: 36 below sm (a thumb's target, 40 and 44 read as oversized on a phone), 32 from sm up. Both registers share a height from sm up; padding tells them apart.
 export const CONTROL_SIZES: Record<ControlSize, string> = {
   // `field-ring` puts the focus ring on the field's own border (see globals.css).
-  sm: "field-ring h-10 rounded-control px-2.5 sm:h-8",
-  md: "field-ring h-10 rounded-control px-2.5 sm:h-8",
+  sm: "field-ring h-9 rounded-control px-2.5 sm:h-8",
+  md: "field-ring h-9 rounded-control px-2.5 sm:h-8",
 };
 
 /** A cell of a table from its container's xl (36rem) up: no box, the grid lines are the boxes. Overrides CONTROL_SIZES.sm only inside the container query. */
@@ -336,7 +336,7 @@ export function DateInput({
           ? cn(
               "focus-ring-within flex items-center gap-1",
               CONTROL,
-              "field-ring h-10 rounded-control px-2 sm:h-8",
+              "field-ring h-9 rounded-control px-2 sm:h-8",
             )
           : suffixBox(size),
         "relative min-w-fit",

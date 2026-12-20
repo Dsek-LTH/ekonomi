@@ -55,9 +55,13 @@
       "EXPENSE_EXPORT_REVERTED": "When someone marks an expense as not exported.",
       "SUPPLIER_INVOICE_ASSIGNED": "When a supplier invoice is given to a unit you answer for, or comes back from attest.",
       "SUPPLIER_INVOICE_SUBMITTED": "When a supplier invoice you are to attest is sent for attest."
+    },
+    "group": {
+      "own": "Your utlägg and purchases",
+      "attest": "To attest",
+      "bookkeeping": "Bookkeeping"
     }
   },
-  "appearance": "Appearance",
   "avatar": {
     "title": "Profile picture",
     "hint": "Drag to move the picture and zoom with the slider. What shows in the circle becomes your picture.",
@@ -74,5 +78,17 @@
     "remove": "Remove picture",
     "removed": "Profile picture removed.",
     "removeFailed": "Could not remove the profile picture"
+  },
+  "assignment": {
+    "title": "Your assignment",
+    "roles": "Roles",
+    "units": "Responsible for",
+    "cards": "{count, plural, one {Card} other {Cards}}",
+    "card": "····{last4}",
+    "cardWaiting": "{count, plural, one {# purchase without an utlägg} other {# purchases without an utlägg}}",
+    "grants": "Temporary access",
+    "until": "until {date}",
+    "noEnd": "until further notice",
+    "by": "by {name}"
   }
 }

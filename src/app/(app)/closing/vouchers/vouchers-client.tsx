@@ -72,6 +72,13 @@ export default function ClosingVouchersClient({
       sortable: true,
       mobile: "title",
       className: "whitespace-nowrap",
+      // On a phone the number leads the text, so the second line keeps room for the date.
+      mobileCell: (v) => (
+        <span>
+          <span className="tabular-nums">{v.key}</span>
+          <span className="ml-2 font-normal">{v.description}</span>
+        </span>
+      ),
       cell: (v) => <span className="font-medium tabular-nums">{v.key}</span>,
     },
     {
@@ -87,7 +94,8 @@ export default function ClosingVouchersClient({
     {
       key: "description",
       header: t("col.description"),
-      mobile: "meta",
+      // In the title on a phone (see the number).
+      mobile: "hide",
       cell: (v) => (
         <span className="flex flex-col gap-1">
           <span className="break-words">{v.description}</span>
@@ -107,12 +115,18 @@ export default function ClosingVouchersClient({
       key: "evidence",
       header: t("col.evidence"),
       mobile: "status",
+      // Not "Inget i appen" on a phone: most vouchers have none, and the Utan underlag tab already says which.
+      mobileCell: (v) =>
+        v.evidence.kind === "none" ? null : <EvidenceTag evidence={v.evidence} />,
       cell: (v) => <EvidenceTag evidence={v.evidence} />,
     },
     ...REVIEW_PASSES.map((p): Column<ClosingVoucher> => ({
       key: `review-${p}`,
       header: tReview(`pass.${p}`),
       mobile: "status",
+      // On a phone only a review that has happened: two grey "Ej granskad" on every row left no room for the date.
+      mobileCell: (v) =>
+        v.review[p].state === "unreviewed" ? null : <ReviewTag state={v.review[p]} size="sm" />,
       cell: (v) => <ReviewTag state={v.review[p]} />,
     })),
     {

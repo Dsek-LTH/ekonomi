@@ -72,7 +72,9 @@ export function FilterTabs<T extends string>({
       aria-label={ariaLabel}
       className={cn(
         "scroll-strip relative -mb-px flex overflow-x-auto",
-        fill ? "gap-2" : "gap-5 max-md:gap-3",
+        // On a phone chips, with room above and below: underlined words with count boxes read as cramped there.
+        "max-md:mb-0 max-md:py-2",
+        fill ? "gap-2" : "gap-5 max-md:gap-2",
         className,
       )}
     >
@@ -88,11 +90,12 @@ export function FilterTabs<T extends string>({
             data-tour={`tab:${opt.value}`}
             className={cn(
               "inline-flex items-center gap-1.5 border-b-2 pb-2.5 pt-2 text-sm font-medium transition-colors",
+              "max-md:h-8 max-md:rounded-full max-md:border max-md:px-3 max-md:py-0",
               // Filling, a tab is a share of the row; otherwise exactly as wide as its text.
               fill ? "flex-1 justify-center" : "shrink-0",
               active
-                ? "border-transparent text-foreground"
-                : "border-transparent text-muted hover:border-border hover:text-foreground",
+                ? "border-transparent text-foreground max-md:border-foreground max-md:bg-foreground max-md:text-background"
+                : "border-transparent text-muted hover:border-border hover:text-foreground max-md:border-border",
             )}
           >
             {opt.label}
@@ -100,6 +103,10 @@ export function FilterTabs<T extends string>({
               <span
                 className={cn(
                   "rounded-mark px-1.5 py-0.5 text-xs tabular-nums",
+                  // In a chip on a phone the count is part of the label: no box, and the filled chip's own ink.
+                  "max-md:rounded-none max-md:bg-transparent max-md:p-0 max-md:font-semibold",
+                  active && "max-md:text-background",
+                  !active && opt.waiting && "max-md:text-accent",
                   opt.waiting
                     ? "bg-action-from/30 font-medium text-foreground"
                     : active
@@ -117,7 +124,7 @@ export function FilterTabs<T extends string>({
       <span
         ref={line}
         aria-hidden
-        className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-linear-to-r from-action-from to-action-to opacity-0 motion-safe:transition-[transform,width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-quint)]"
+        className="pointer-events-none absolute bottom-0 left-0 h-0.5 max-md:hidden bg-linear-to-r from-action-from to-action-to opacity-0 motion-safe:transition-[transform,width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-quint)]"
       />
     </div>
   );

@@ -85,9 +85,10 @@ export function MobileNav({
       ref={boxRef}
       inert={!open}
       className={cn(
-        "fixed inset-0 z-40 flex flex-col bg-canvas transition-transform duration-200 ease-out md:hidden print:hidden",
+        // Down to the tab bar, which stays over it: Mer closes the sheet again, a tab goes straight to its section.
+        "fixed inset-x-0 top-0 bottom-(--tab-bar) z-40 flex flex-col bg-canvas transition-transform duration-200 ease-out md:hidden print:hidden",
         "pt-[env(safe-area-inset-top)]",
-        open ? "translate-y-0" : "translate-y-full",
+        open ? "translate-y-0" : "translate-y-[calc(100%+var(--tab-bar))]",
       )}
     >
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-border px-4">
@@ -106,7 +107,7 @@ export function MobileNav({
         aria-label={t("mainNav")}
         className={cn(
           "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-4",
-          "pb-[calc(env(safe-area-inset-bottom)+1.5rem)]",
+          "pb-6",
         )}
       >
         <Link
@@ -196,14 +197,14 @@ export function MobileNav({
             data-tour="theme"
           >
             <span className="text-sm font-medium">{tc("theme")}</span>
-            <ThemeToggle />
+            <ThemeToggle round />
           </div>
           <div
             className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5"
             data-tour="language"
           >
             <span className="text-sm font-medium">{tc("language")}</span>
-            <LanguageSwitcher />
+            <LanguageSwitcher round />
           </div>
         </div>
       </nav>

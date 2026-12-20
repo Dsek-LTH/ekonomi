@@ -23,15 +23,24 @@ export function CardHeader({
   title,
   subtitle,
   action,
+  className,
 }: {
   title?: string;
   subtitle?: string;
   action?: React.ReactNode;
+  className?: string;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-inset pt-4 pb-1">
-      {/* break-words, not truncate: Swedish compounds have nothing to wrap at and overflow the card. Subtitle is clamped; full text is on title. */}
-      <div className="min-w-0">
+    <div
+      className={cn(
+        "flex flex-wrap items-center justify-between gap-x-4 gap-y-3 px-inset pt-4 pb-1",
+        className,
+      )}
+    >
+      {/* break-words, not truncate: Swedish compounds have nothing to wrap at and overflow the card. Subtitle is clamped; full text is on title.
+          basis-40, not its text's width: a long subtitle wrapped the action onto a line of its own, where 10rem is left
+          the text wraps instead. */}
+      <div className="min-w-0 flex-1 basis-40">
         {title && <h2 className="break-words text-base font-semibold">{title}</h2>}
         {subtitle && (
           <p

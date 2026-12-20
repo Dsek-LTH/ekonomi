@@ -14,7 +14,7 @@ const isKeyRef = (v: ErrorValue): v is { key: string } =>
 
 /** Failures whose message names a place the reader can fix it, mapped to that place. The label is a message key. */
 const API_ERROR_ACTIONS: Readonly<Record<string, { href: string; label: string }>> = {
-  "expense.payoutRequired": { href: "/profile", label: "common.action.goToProfile" },
+  "expense.payoutRequired": { href: "/profile#utbetalning", label: "common.action.goToProfile" },
   // A setting nobody has chosen yet: link to where it is chosen.
   "settings.bankAccountUnset": { href: "/admin/expenses", label: "common.action.goToSettings" },
   "settings.memberDebtAccountUnset": {

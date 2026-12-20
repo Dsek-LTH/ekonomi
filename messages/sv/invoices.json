@@ -182,7 +182,9 @@
       "subject": "Ämne",
       "received": "Inkom",
       "notKept": "Mejlets text sparades inte, eftersom det kom in innan inkorgen började spara den. Här är bara det avsändaren skrev överst."
-    }
+    },
+    "showDetails": "Visa detaljer",
+    "hideDetails": "Dölj detaljer"
   },
   "attest": {
     "signersTitle": "Vem attesterar",

@@ -27,7 +27,7 @@
     "elapsed": "{elapsed}% of the year has passed",
     "used": "{used}%",
     "onTrack": "{unit} has used {used}% of its cost budget, and {elapsed}% of the year has passed.",
-    "showAll": "Show all {count}"
+    "more": "{count, plural, one {1 more unit} other {# more units}}"
   },
   "waiting": {
     "title": "Waiting on others",
@@ -56,7 +56,7 @@
       "late": "Late",
       "week": "This week",
       "later": "Later",
-      "groups": "Ongoing"
+      "groups": "Queues"
     },
     "tag": {
       "fix": "Fix",

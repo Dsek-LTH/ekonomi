@@ -59,5 +59,17 @@
   "stockBookkeeping": "Bookkeeping",
   "expenseSettings": "Booking & mileage",
   "todo": "To do",
-  "leaderboard": "Leaderboard"
+  "leaderboard": "Leaderboard",
+  "tab": {
+    "overview": "Overview",
+    "expenses": "Expenses",
+    "invoices": "Invoices",
+    "stock": "Stock",
+    "cafe": "Café",
+    "board": "Board",
+    "budget": "Budget",
+    "closing": "Closing",
+    "income": "Income",
+    "profile": "Profile"
+  }
 }

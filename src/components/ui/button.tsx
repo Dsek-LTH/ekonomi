@@ -34,15 +34,15 @@ const VARIANTS: Record<Variant, string> = {
   link: "font-medium link disabled:opacity-40",
 };
 
-// One height for every control that can sit beside another: 40px on a phone, 32px from sm up, the same as a field
+// One height for every control that can sit beside another: 36px on a phone, 32px from sm up, the same as a field
 // (CONTROL_SIZES in ui/field.tsx), a menu button and the collection switch. sm and md differ only in padding, so a
 // button never comes out shorter than the input next to it. xs is the exception: an action inside a table row,
 // where nothing sits beside it and the row's height is the point. Still 32px on a phone, for the thumb.
 const SIZES: Record<Size, string> = {
   xs: "h-8 gap-1.5 px-2 text-xs sm:h-6",
-  sm: "h-10 px-2.5 text-sm sm:h-8",
-  md: "h-10 px-3 text-sm sm:h-8",
-  lg: "h-10 px-4 text-sm sm:h-9",
+  sm: "h-9 px-2.5 text-sm sm:h-8",
+  md: "h-9 px-3 text-sm sm:h-8",
+  lg: "h-9 px-4 text-sm",
 };
 
 /**

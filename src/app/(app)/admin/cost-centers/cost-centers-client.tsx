@@ -157,6 +157,20 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
       searchable: true,
       mobile: "title",
       className: "w-40",
+      // A phone's headline is the code and its name, the name editable in place as in the table.
+      mobileCell: (c) => (
+        <span className="flex min-w-0 items-center gap-2">
+          <Tag className="shrink-0 font-mono font-semibold">{c.code}</Tag>
+          <span className="min-w-0 truncate">
+            <EditableText
+              value={c.name}
+              label={t("renameAria", { code: c.code })}
+              disabled={c.source !== "LOCAL"}
+              onSave={(v) => setName(c, v)}
+            />
+          </span>
+        </span>
+      ),
       cell: (c) => (
         <span className="inline-flex items-center gap-2">
           <Tag className="font-mono font-semibold">{c.code}</Tag>
@@ -171,7 +185,8 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
     },
     {
       key: "name",
-      mobile: "meta",
+      // In the headline on a phone (see the code).
+      mobile: "hide",
       header: t("colName"),
       value: (c) => c.name,
       sortable: true,
@@ -188,7 +203,8 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
     },
     {
       key: "shortName",
-      mobile: "meta",
+      // Not on a phone's row: a field squeezed into the second line read as "Inge". Kortnamn has its own page.
+      mobile: "hide",
       header: <span title={t("shortNameHint")}>{t("colShortName")}</span>,
       value: (c) => c.shortName ?? "",
       sortable: true,
@@ -224,6 +240,8 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
       value: (c) => (c.active ? 1 : 0),
       sortable: true,
       mobile: "status",
+      // Only the exception on a phone: "Aktiv" on every row said nothing.
+      mobileCell: (c) => (c.active ? null : <Tag tone="warning">{t("inactive")}</Tag>),
       cell: (c) =>
         c.active ? (
           <span className="text-xs text-muted">{t("active")}</span>

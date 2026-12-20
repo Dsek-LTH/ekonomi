@@ -207,23 +207,25 @@ export default function EventsClient({
           const nights = byDay.get(iso) ?? [];
           const outside = !iso.startsWith(month);
           const isToday = iso === todayIso;
+          // Saturday and Sunday, the nights most events fall on, carry a faint tint so the week reads at a glance.
+          const weekend = i % 7 >= 5;
           return (
             <div
               key={iso}
               className={cn(
                 "group relative min-w-0 border-divider",
-                phone ? "min-h-12" : "min-h-24",
+                phone ? "min-h-12" : "min-h-16",
                 // The grid's rules: a line right of every day but the week's last, under every week but the last.
                 i % 7 !== 6 && "border-r",
                 i < weeks.length * 7 - 7 && "border-b",
-                outside && "bg-surface/40",
+                outside ? "bg-surface/40" : weekend && "bg-surface/20",
               )}
             >
               <div className="flex items-center justify-between px-1.5 pt-1">
                 <span
                   className={cn(
                     "inline-flex size-6 items-center justify-center rounded-full text-xs tabular-nums",
-                    outside && "text-faint",
+                    outside ? "text-faint" : iso < todayIso && "text-muted",
                     isToday && "bg-foreground font-semibold text-background",
                   )}
                 >
@@ -263,16 +265,16 @@ export default function EventsClient({
                         href={href(`/events/${e.id}`)}
                         title={e.name}
                         className={cn(
-                          "block rounded-control px-1.5 py-0.5 text-xs transition-colors hover:bg-hover",
-                          e.id === latest?.id ? "bg-accent-soft/60" : "bg-surface",
+                          "block rounded-control border-l-2 border-action-from px-1.5 py-0.5 text-xs transition-colors",
+                          e.id === latest?.id
+                            ? "bg-action-from/20 hover:bg-action-from/30"
+                            : "bg-action-from/10 hover:bg-action-from/20",
                         )}
                       >
-                        <span className="block truncate font-medium">{e.name}</span>
-                        {e.soldValueOre > 0 && (
-                          <span className="block truncate text-muted tabular-nums">
-                            {formatOreKr(e.soldValueOre)}
-                          </span>
-                        )}
+                        <span className="block truncate font-semibold">{e.name}</span>
+                        <span className="block truncate text-muted tabular-nums">
+                          {e.soldValueOre > 0 ? formatOreKr(e.soldValueOre) : figures(e)}
+                        </span>
                       </Link>
                     </li>
                   ))}

@@ -8,9 +8,10 @@ import { useTranslations } from "next-intl";
 import { useRole } from "./role-context";
 import { ReceiptPanelColumn, useReceiptTabShowing } from "../receipt/receipt-panel";
 import { MobileNav } from "./mobile-nav";
+import { TabBar, type TabBarItem } from "./tab-bar";
 import { NavCount } from "./nav-count";
 import { SectionBand, SectionNavProvider, type SectionNav } from "./section-nav";
-import { AppHeader, FiscalYearPicker, MenuButton, type FiscalYears } from "./app-header";
+import { AppHeader, FiscalYearPicker, type FiscalYears } from "./app-header";
 import { FiscalYearProvider } from "./fiscal-year-context";
 import { useGuides } from "./guide";
 import {
@@ -287,11 +288,30 @@ const NAV_GROUPS: NavGroup[] = [
   },
 ];
 
+const PROFILE: NavItem = { href: "/profile", label: "profile", icon: IconPerson, visible: ALL };
 const PROFILE_GROUP: NavGroup = {
   label: "profile",
   icon: IconPerson,
-  items: [{ href: "/profile", label: "profile", icon: IconPerson, visible: ALL }],
+  items: [PROFILE],
 };
+
+/**
+ * The phone's tab bar, in this order: the first four groups the reader has. A member gets Översikt, Utlägg, Budget and
+ * Profil; the treasury its working places. Everything else is under Mer, the whole menu.
+ */
+const TAB_ORDER: { group: string; tab: string }[] = [
+  { group: "overview", tab: "overview" },
+  { group: "groupExpenses", tab: "expenses" },
+  { group: "groupInvoices", tab: "invoices" },
+  { group: "groupStock", tab: "stock" },
+  { group: "groupCafeStock", tab: "cafe" },
+  { group: "groupBoard", tab: "board" },
+  { group: "groupBudget", tab: "budget" },
+  { group: "groupBookkeeping", tab: "closing" },
+  { group: "groupIncome", tab: "income" },
+  { group: "profile", tab: "profile" },
+];
+const TAB_COUNT = 4;
 
 const SECTION_LABELS: Record<string, string> = Object.fromEntries(
   [
@@ -300,7 +320,7 @@ const SECTION_LABELS: Record<string, string> = Object.fromEntries(
     HELP,
     SETTINGS,
     ...NAV_GROUPS.flatMap((g) => g.items),
-    ...PROFILE_GROUP.items,
+    PROFILE,
     ...SETTINGS_SECTIONS,
   ].map((item) => [item.href, item.label]),
 );
@@ -329,6 +349,7 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
 
   const [sectionSlot, setSectionSlot] = useState<HTMLElement | null>(null);
+  const [titleSlot, setTitleSlot] = useState<HTMLElement | null>(null);
   const [pageOwn, setPageOwn] = useState<boolean | null>(null);
 
   useEscape(menuOpen, () => setMenuOpen(false));
@@ -445,6 +466,23 @@ export function AppShell({
     root: tabSection.items.some((i) => i.href === pathname),
   };
 
+  const tabGroups = TAB_ORDER.flatMap(({ group, tab }) => {
+    const g = [OVERVIEW_GROUP, ...groups, profileGroup].find((x) => x.label === group);
+    return g && g.items.length > 0 ? [{ group: g, tab }] : [];
+  });
+  const shownTabs = tabGroups.slice(0, TAB_COUNT);
+  const hiddenTabs = tabGroups.slice(TAB_COUNT);
+  const groupCount = (g: NavGroup) => g.items.reduce((n, i) => n + (counts[i.href] ?? 0), 0);
+  const tabItems: TabBarItem[] = shownTabs.map(({ group, tab }) => ({
+    href: group.items[0].href,
+    label: tab,
+    icon: group.icon,
+    active: group.items.some((i) => isActive(i.href)),
+    count: groupCount(group),
+  }));
+  const moreActive = activeSection !== null && !tabItems.some((i) => i.active);
+  const moreWaiting = hiddenTabs.some(({ group }) => groupCount(group) > 0);
+
   const sectionKey = activeSection === null ? null : SECTION_LABELS[activeSection];
   const section = sectionKey ? t(sectionKey) : null;
 
@@ -525,13 +563,17 @@ export function AppShell({
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col md:min-h-0",
-            receiptTab ? "[--main-pr:1.5rem] md:[--main-pr:3rem]" : "[--main-pr:1.5rem]",
+            // Below md the same as pl-4, so a page is as far from either edge.
+            receiptTab
+              ? "[--main-pr:1rem] md:[--main-pr:3rem]"
+              : "[--main-pr:1rem] md:[--main-pr:1.5rem]",
           )}
         >
           <SectionNavProvider
             value={{
               nav: sectionNav,
               slot: sectionSlot,
+              titleSlot,
               reportOwn: setPageOwn,
             }}
           >
@@ -539,17 +581,14 @@ export function AppShell({
               data-guide-edge="top"
               className="sticky top-0 z-20 flex h-app-bar shrink-0 items-center gap-3 border-b border-transparent bg-background px-4 pt-[env(safe-area-inset-top)] md:hidden print:hidden"
             >
-              {/* The one way to move between sections on a phone, on every page: no bottom bar that comes and goes. */}
-              <MenuButton
-                open={menuShown}
-                onClick={() => setMenuOpen(true)}
-                waiting={Object.values(counts).some((n) => n > 0)}
-              />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/symbol_rosa.svg" alt="D-sektionen" className="h-6" />
-              <p className="min-w-0 flex-1 truncate text-sm font-semibold">
-                {section ?? "D-sektionen"}
-              </p>
+              {/* One slim row: where you are, and the year. The way between sections is the tab bar at the foot. */}
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <p className="min-w-0 truncate text-base font-semibold">
+                  {section ?? "D-sektionen"}
+                </p>
+                {/* A page's Mina/Alla, as a small picker beside the title (page-shell.tsx). */}
+                <div ref={setTitleSlot} className="flex shrink-0 empty:hidden" />
+              </div>
               {fiscal && <FiscalYearPicker fiscal={fiscal} />}
             </header>
 
@@ -570,8 +609,8 @@ export function AppShell({
                 tabIndex={-1}
                 className={cn(
                   "receipt-main w-full flex-1 pl-4 pt-6 md:pl-6",
-                  // Nothing floats over the foot of a phone's page any more: room for the home indicator and a breath.
-                  "pb-[calc(env(safe-area-inset-bottom)+2rem)] md:pb-20",
+                  // Room for the phone's tab bar (home indicator included) and a breath.
+                  "pb-[calc(var(--tab-bar)+2rem)] md:pb-20",
                   "pr-(--main-pr)",
                   // `--sticky-top`: how much is pinned over the page, for a page's own sticky parts (a table head).
                   // On a phone the app bar, and the section band (h-11 and its border) where the section has tabs.
@@ -589,6 +628,15 @@ export function AppShell({
 
         <ReceiptPanelColumn />
       </div>
+
+      <TabBar
+        items={tabItems}
+        moreActive={moreActive}
+        moreWaiting={moreWaiting}
+        menuOpen={menuShown}
+        onMore={() => setMenuOpen(!menuOpen)}
+        onNavigate={closeNav}
+      />
     </div>
   );
 }

@@ -87,8 +87,8 @@ export function useReminderPicks<T>({
       ),
       className: "w-10 align-middle",
       hidden: !enabled && !pickable,
-      // With the buttons at the foot of the card on a phone: there is no checkbox column there.
-      mobile: "actions",
+      // Behind the list's Välj on a phone, so the row is one tap that opens it (ui/data-table.tsx).
+      mobile: "select",
       cell: (row: T) => {
         const id = rowId(row);
         return choosable.includes(id) ? (

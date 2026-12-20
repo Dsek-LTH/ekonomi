@@ -60,7 +60,10 @@
     "showing": "Visar {from}-{to} av {total}",
     "prevPage": "Föregående sida",
     "nextPage": "Nästa sida",
-    "expand": "Visa rader bakom"
+    "expand": "Visa rader bakom",
+    "moreActions": "Fler val",
+    "choose": "Välj",
+    "chooseDone": "Klar"
   },
   "error": {
     "action": "Åtgärden misslyckades",

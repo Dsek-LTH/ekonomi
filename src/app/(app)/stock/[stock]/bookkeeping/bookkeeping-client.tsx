@@ -205,7 +205,54 @@ export default function BookkeepingClient({
                 : t("recon.neverSynced")
             }
           />
-          <div className="overflow-x-auto border-t border-border">
+          {/* A phone: a row per drink type, its difference opposite the name and the three figures under it. Six
+          columns did not fit and cut off the difference, which is the one the reader looks for. */}
+          <ul className="divide-y divide-divider border-t border-border md:hidden">
+            {reconciliation.rows.map((r) => (
+              <li key={r.groupId} className="px-inset py-3">
+                <div className="flex items-baseline justify-between gap-3">
+                  <p className="min-w-0 truncate text-sm font-medium">
+                    {r.name}
+                    {r.stockAccount && (
+                      <span className="ml-1.5 font-normal tabular-nums text-muted">
+                        {r.stockAccount}
+                      </span>
+                    )}
+                  </p>
+                  <p
+                    className={cn(
+                      "shrink-0 text-sm font-medium tabular-nums",
+                      r.diffOre ? "text-warning" : "text-muted",
+                    )}
+                  >
+                    {r.diffOre == null
+                      ? "-"
+                      : r.diffOre === 0
+                        ? t("recon.agrees")
+                        : signed(r.diffOre)}
+                  </p>
+                </div>
+                <dl className="mt-1.5 grid grid-cols-3 gap-2 text-xs">
+                  {(
+                    [
+                      ["app", formatOreKr(r.appValueOre, { decimals: 2 })],
+                      ["due", r.dueOre === 0 ? "-" : signed(r.dueOre)],
+                      [
+                        "fortnox",
+                        r.fortnoxOre == null ? "-" : formatOreKr(r.fortnoxOre, { decimals: 2 }),
+                      ],
+                    ] as const
+                  ).map(([k, v]) => (
+                    <div key={k} className="min-w-0">
+                      <dt className="truncate text-muted">{t(`recon.col.${k}`)}</dt>
+                      <dd className="tabular-nums">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </li>
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto border-t border-border md:block">
             <table className="w-full text-sm">
               <thead>
                 <tr className={HEAD_ROW}>
@@ -385,47 +432,79 @@ export default function BookkeepingClient({
           ) : sent.length === 0 ? (
             <p className="px-inset py-8 text-center text-sm text-muted">{t("nothingSent")}</p>
           ) : (
-            <div className="overflow-x-auto border-t border-border">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-surface text-left text-xs text-muted">
-                    <th className="px-inset py-2 font-medium">{t("col.date")}</th>
-                    <th className="px-3 py-2 font-medium">{t("col.text")}</th>
-                    <th className="px-3 py-2 font-medium">{t("col.voucher")}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t("col.change")}</th>
-                    <th className="px-3 py-2 text-right font-medium">{t("col.valueAfter")}</th>
-                    <th className="px-inset py-2" />
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-divider">
-                  {sent.map((v) => (
-                    <tr key={v.id}>
-                      <td className="px-inset py-2 tabular-nums">{v.date}</td>
-                      <td className="px-3 py-2">{v.description}</td>
-                      <td className="px-3 py-2 tabular-nums text-muted">{v.label ?? "-"}</td>
-                      <td className="px-3 py-2 text-right tabular-nums">
-                        {v.kind === "RECONCILIATION" ? "-" : signed(v.netOre)}
-                      </td>
-                      <td className="px-3 py-2 text-right tabular-nums text-muted">
-                        {formatOreKr(v.valueAfterOre, { decimals: 2 })}
-                      </td>
-                      <td className="px-inset py-2 text-right">
-                        {canUndo && (
-                          <Button
-                            size="sm"
-                            variant="ghost"
-                            loading={pending === `undo:${v.id}`}
-                            onClick={() => undo(v)}
-                          >
-                            {t("undo")}
-                          </Button>
-                        )}
-                      </td>
+            <>
+              {/* A phone: the voucher's text and change on the first line, date, number and value after on the second. */}
+              <ul className="divide-y divide-divider border-t border-border md:hidden">
+                {sent.map((v) => (
+                  <li key={v.id} className="flex items-center gap-3 px-inset py-3">
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-baseline justify-between gap-3 text-sm">
+                        <p className="min-w-0 truncate font-medium">{v.description}</p>
+                        <p className="shrink-0 tabular-nums">
+                          {v.kind === "RECONCILIATION" ? "-" : signed(v.netOre)}
+                        </p>
+                      </div>
+                      <p className="mt-0.5 truncate text-xs tabular-nums text-muted">
+                        {[v.date, v.label, formatOreKr(v.valueAfterOre, { decimals: 2 })]
+                          .filter(Boolean)
+                          .join(" - ")}
+                      </p>
+                    </div>
+                    {canUndo && (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        loading={pending === `undo:${v.id}`}
+                        onClick={() => undo(v)}
+                      >
+                        {t("undo")}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              <div className="hidden overflow-x-auto border-t border-border md:block">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border bg-surface text-left text-xs text-muted">
+                      <th className="px-inset py-2 font-medium">{t("col.date")}</th>
+                      <th className="px-3 py-2 font-medium">{t("col.text")}</th>
+                      <th className="px-3 py-2 font-medium">{t("col.voucher")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("col.change")}</th>
+                      <th className="px-3 py-2 text-right font-medium">{t("col.valueAfter")}</th>
+                      <th className="px-inset py-2" />
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-divider">
+                    {sent.map((v) => (
+                      <tr key={v.id}>
+                        <td className="px-inset py-2 tabular-nums">{v.date}</td>
+                        <td className="px-3 py-2">{v.description}</td>
+                        <td className="px-3 py-2 tabular-nums text-muted">{v.label ?? "-"}</td>
+                        <td className="px-3 py-2 text-right tabular-nums">
+                          {v.kind === "RECONCILIATION" ? "-" : signed(v.netOre)}
+                        </td>
+                        <td className="px-3 py-2 text-right tabular-nums text-muted">
+                          {formatOreKr(v.valueAfterOre, { decimals: 2 })}
+                        </td>
+                        <td className="px-inset py-2 text-right">
+                          {canUndo && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              loading={pending === `undo:${v.id}`}
+                              onClick={() => undo(v)}
+                            >
+                              {t("undo")}
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </>
           )}
         </Card>
       </div>

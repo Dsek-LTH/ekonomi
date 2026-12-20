@@ -183,8 +183,8 @@ export const BudgetLineCommentBody = z.object({
 export type BudgetLineCommentBody = z.infer<typeof BudgetLineCommentBody>;
 
 /**
- * One account's share of a redaktionell ändring. `amount` is öre, or the string somebody typed ("1 234,50"), which
- * `parseAmount` in lib/budget/changes.ts turns into öre.
+ * One account's share of a redaktionell ändring. `amount` is öre, or the string somebody typed ("1 234,50", or a sum
+ * such as "=12*450"), which `parseAmount` in lib/budget/changes.ts works out to öre.
  */
 const ChangeEntryInput = z.object({
   costCenterId: Id,

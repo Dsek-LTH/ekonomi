@@ -39,6 +39,8 @@ export interface Receipt {
   kind: "sale" | "return" | "none";
   /** The day the goods came: a web order's Leveransdatum, a till receipt's Datum. YYYY-MM-DD. */
   date?: string;
+  /** The line of the text the date was read from (numbered from 0, as ReceiptLine.rows), to mark it on the receipt. */
+  dateRow?: number;
   /** A web order's Beställningsnummer, "E20203273". */
   orderNumber?: string;
   lines: ReceiptLine[];
@@ -161,6 +163,7 @@ export function parseReceipt(text: string): Receipt {
 
   const lines: ReceiptLine[] = [];
   let date: string | undefined;
+  let dateRow: number | undefined;
   let orderNumber: string | undefined;
   let totalOre: number | undefined;
   let refund = false;
@@ -221,9 +224,15 @@ export function parseReceipt(text: string): Receipt {
     if (/^Återbetalningskvitto$/i.test(row)) refund = true;
 
     const delivered = /^Leveransdatum\s+(\d{4}-\d{2}-\d{2})/.exec(row);
-    if (delivered) date = delivered[1];
+    if (delivered) {
+      date = delivered[1];
+      dateRow = at;
+    }
     const tillDate = /[DCO0]atum:\s*(\d{4}-\d{2}-\d{2})/.exec(row);
-    if (tillDate && !date) date = tillDate[1];
+    if (tillDate && !date) {
+      date = tillDate[1];
+      dateRow = at;
+    }
     const order = /^Beställningsnummer\s+(\S+)/.exec(row);
     if (order) orderNumber = order[1];
 
@@ -361,7 +370,7 @@ export function parseReceipt(text: string): Receipt {
     )
     .map((r) => r.at);
 
-  return finish(lines, { date, orderNumber, totalOre, refund, missed });
+  return finish(lines, { date, dateRow, orderNumber, totalOre, refund, missed });
 }
 
 /** The kind and the balance, from the lines and the printed total. */
@@ -369,6 +378,7 @@ function finish(
   lines: ReceiptLine[],
   meta: {
     date?: string;
+    dateRow?: number;
     orderNumber?: string;
     totalOre?: number;
     refund?: boolean;
@@ -382,6 +392,7 @@ function finish(
   return {
     kind,
     date: meta.date,
+    dateRow: meta.date === undefined ? undefined : meta.dateRow,
     orderNumber: meta.orderNumber,
     lines: kind === "none" ? [] : lines,
     totalOre,
