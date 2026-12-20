@@ -16,6 +16,15 @@ ekonomi finds it at `OCR_URL`. Without that variable, only PDFs with a text laye
 
 ## Locally
 
+`pnpm db:up` builds and starts it in Docker as `ekonomi-ocr`, beside postgres and minio, at
+`http://localhost:8866`. Rebuild it after changing `server.py`:
+
+```sh
+docker compose up -d --build ocr
+```
+
+Or run it without Docker:
+
 ```sh
 cd docker/ocr
 python3.12 -m venv .venv
