@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/ui/utils";
 import { useSearchParams } from "next/navigation";
 import { useGoUp } from "@/components/shell/route-history";
 import { useTranslations } from "next-intl";
@@ -54,6 +55,13 @@ import { useSelectOnce } from "@/lib/ui/use-select-once";
 import { AllocationEditor, makeRow } from "@/components/allocation-editor";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
 import type { AllocationRow } from "@/components/allocation-editor";
+import {
+  allocationColor,
+  useReceiptRows,
+  type ReceiptField,
+} from "@/components/receipt/use-receipt-rows";
+import { ReceiptRowsList } from "@/components/receipt/receipt-rows-list";
+import { ReadingStatus } from "@/components/receipt/reading-status";
 
 /** Which way the money goes. A question of its own because a phone's number pad has no minus key (components/ui/amount-input.tsx).
  * Every figure in the form is a magnitude. */
@@ -423,6 +431,16 @@ export default function NewExpenseClient({
   ]
     .filter(Boolean)
     .join(" ");
+  const dateError = dateIncomplete
+    ? t("dateIncomplete")
+    : dateInFuture
+      ? t("dateFuture")
+      : dateOutsideYear
+        ? tCommon("dateOutsideFiscalYear", { year: fiscalYearLabel(fiscalYear!) })
+        : undefined;
+  // A hint rather than an error: the date is real, it just cannot be sent without a dispens.
+  const dateNote = dateError ?? (dateTooLate ? tooLateHint : undefined);
+  const dateNoteId = useId();
   // A submitted/approved expense can be edited but not re-submitted from here.
   const submittable = !existing || isSubmittable(existing.status);
 
@@ -573,9 +591,46 @@ export default function NewExpenseClient({
           filename: d.pending.file.name,
         },
   );
+  // What the receipt says (use-receipt-rows.ts): where the date and amount are printed on it, and once split in two
+  // or more rows, its rows to give to them. An empty date or amount is filled in from it.
+  const receiptRows = useReceiptRows({
+    files: receiptFiles,
+    allocations,
+    setAllocations,
+    date: dateComplete ? form.purchaseDate : "",
+    amount: Math.round(magnitude * 100),
+    onRead: (read) =>
+      setDraft((d) => {
+        const date = d.form.purchaseDate || read.date || "";
+        const gross = d.form.gross || (read.amount ? sekToInput(Math.abs(read.amount) / 100) : "");
+        if (date === d.form.purchaseDate && gross === d.form.gross) return d;
+        return {
+          ...d,
+          form: { ...d.form, purchaseDate: date, gross },
+          // A single row is the whole amount, so it follows it.
+          allocations:
+            d.allocations.length === 1 ? [{ ...d.allocations[0]!, amount: gross }] : d.allocations,
+        };
+      }),
+  });
+  /** Props for the date's and amount's wrapper: pointing at it picks out where it is on the receipt, and it is ringed
+   *  while that is pointed at. */
+  const onReceipt = (field: ReceiptField) => ({
+    onMouseEnter: () => receiptRows.setPointed(field),
+    onMouseLeave: () => receiptRows.setPointed((p) => (p === field ? null : p)),
+    className: cn(
+      "rounded-control transition-shadow",
+      receiptRows.pointed === field &&
+        receiptRows.foundOnReceipt(field) &&
+        "ring-2 ring-success/50",
+    ),
+  });
+  const dateOnReceipt = receiptRows.foundOnReceipt("date");
+  const amountOnReceipt = receiptRows.foundOnReceipt("amount");
   const documents = receiptFiles.map((d, i) => ({
     ...d,
     label: underlagCaption(tReceipt("underlagLabel"), i, receiptFiles.length, d.filename),
+    marks: receiptRows.marksFor(d.src),
   }));
 
   /** Take the reader to a field by its `data-goto`, or to a part of it: scrolled to the middle, the caret in its first control. */
@@ -642,6 +697,25 @@ export default function NewExpenseClient({
       />
 
       <div className="space-y-6">
+        {/* What the receipt reading found, in one line over the form (read-progress.tsx). */}
+        <ReadingStatus
+          kind="receipt"
+          docs={receiptFiles.map((f, i) => ({
+            src: f.src,
+            steps: receiptRows.steps[f.src] ?? [],
+            state: receiptRows.readState(f.src),
+            label: receiptFiles.length > 1 ? documents[i]?.label : undefined,
+          }))}
+          found={
+            dateOnReceipt && amountOnReceipt
+              ? t("onReceiptBoth")
+              : dateOnReceipt
+                ? t("onReceiptDate")
+                : amountOnReceipt
+                  ? t("onReceiptAmount")
+                  : null
+          }
+        />
         <Card>
           <CardBody className="space-y-3">
             {claimOptions.length > 1 && (
@@ -710,46 +784,44 @@ export default function NewExpenseClient({
 
                 {/* Halves on a phone; from sm side by side at their own widths (a date, an amount), not spread over the card. */}
                 <div className="grid grid-cols-2 gap-3 sm:flex sm:items-start sm:gap-5">
-                  <Field
-                    label={t("purchaseDate")}
-                    requirement="required"
-                    data-goto="date"
-                    error={
-                      dateIncomplete
-                        ? t("dateIncomplete")
-                        : dateInFuture
-                          ? t("dateFuture")
-                          : dateOutsideYear
-                            ? tCommon("dateOutsideFiscalYear", {
-                                year: fiscalYearLabel(fiscalYear!),
-                              })
-                            : undefined
-                    }
-                    // A hint rather than an error: the date is real, it just cannot be sent without a dispens.
-                    hint={dateTooLate ? tooLateHint : undefined}
-                  >
-                    <DateInput
-                      min={fiscalYear?.fromDate}
-                      max={fiscalYear?.toDate}
-                      value={form.purchaseDate}
-                      onChange={(e) => setForm({ ...form, purchaseDate: e.target.value })}
-                    />
+                  <Field label={t("purchaseDate")} requirement="required" data-goto="date">
+                    <div {...onReceipt("date")}>
+                      <DateInput
+                        aria-describedby={dateNote ? dateNoteId : undefined}
+                        aria-invalid={dateError ? true : undefined}
+                        min={fiscalYear?.fromDate}
+                        max={fiscalYear?.toDate}
+                        value={form.purchaseDate}
+                        onChange={(e) => setForm({ ...form, purchaseDate: e.target.value })}
+                      />
+                    </div>
                   </Field>
                   {/* FieldGroup, not Field: a <label> forwards clicks to the first labelable element, which would be a direction button. */}
                   <Field label={t("amount")} requirement="required" data-goto="amount">
-                    <AmountInput
-                      value={form.gross}
-                      onChange={(gross: string) => {
-                        setForm({ ...form, gross });
-                        // A single row is the whole amount, so it follows it.
-                        if (allocations.length === 1) {
-                          setAllocations([{ ...allocations[0], amount: gross }]);
-                        }
-                      }}
-                    />
+                    <div {...onReceipt("amount")}>
+                      <AmountInput
+                        value={form.gross}
+                        onChange={(gross: string) => {
+                          setForm({ ...form, gross });
+                          // A single row is the whole amount, so it follows it.
+                          if (allocations.length === 1) {
+                            setAllocations([{ ...allocations[0], amount: gross }]);
+                          }
+                        }}
+                      />
+                    </div>
                   </Field>
                 </div>
               </div>
+              {/* Under the whole row, not the date: a long note set the date's width and squeezed the description to nothing. */}
+              {dateNote && (
+                <p
+                  id={dateNoteId}
+                  className={cn("mt-1 text-xs", dateError ? "text-warning" : "text-muted")}
+                >
+                  {dateNote}
+                </p>
+              )}
             </div>
 
             {duplicates.length > 0 && (
@@ -783,7 +855,20 @@ export default function NewExpenseClient({
                   grossAmount={magnitude}
                   value={allocations}
                   onChange={setAllocations}
+                  colorOf={receiptRows.split ? allocationColor : undefined}
                 />
+                {receiptRows.split && hasReceipt && (
+                  <ReceiptRowsList
+                    rows={receiptRows.listed}
+                    allocations={allocations}
+                    docLabel={(i) => documents[i]?.label ?? ""}
+                    reading={receiptRows.reading}
+                    failed={receiptRows.failed}
+                    hovered={receiptRows.hovered}
+                    onHover={receiptRows.setHovered}
+                    onAssign={receiptRows.assign}
+                  />
+                )}
               </div>
               <AttestUnits units={resultUnits} />
             </FieldGroup>

@@ -30,7 +30,15 @@
     "db:import-budget": "tsx scripts/import/import-budget.ts",
     "db:import-income-config": "tsx scripts/import/import-income-config.ts",
     "fortnox:sync": "tsx scripts/sync-fortnox.ts",
-    "db:studio": "prisma studio"
+    "invoices:dataset": "tsx scripts/invoice-dataset.ts",
+    "invoices:bench": "tsx scripts/invoice-bench.ts",
+    "invoices:train": "tsx scripts/invoice-train.ts",
+    "db:studio": "prisma studio",
+    "receipts:dataset": "tsx scripts/receipt-dataset.ts",
+    "receipts:read": "tsx scripts/receipt-read.ts",
+    "receipts:train": "tsx scripts/receipt-train.ts",
+    "receipts:bench": "tsx scripts/receipt-bench.ts",
+    "receipts:cv": "tsx scripts/receipt-cv.ts"
   },
   "engines": {
     "node": ">=20.9"

@@ -32,12 +32,15 @@ interface Props {
   grossAmount: number;
   value: AllocationRow[];
   onChange: (rows: AllocationRow[]) => void;
+  /** Each row's colour, when the receipt's rows are given to them (components/receipt/use-receipt-rows.ts): the same as
+   *  on its buttons in the list of receipt rows and on the receipt. */
+  colorOf?: (index: number) => string;
 }
 
 // The table's columns, from the container's xl (36rem) up, so the split keeps its table beside the document panel.
 const COLS = "@xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_9rem_2.25rem]";
 
-export function AllocationEditor({ costCenters, grossAmount, value, onChange }: Props) {
+export function AllocationEditor({ costCenters, grossAmount, value, onChange, colorOf }: Props) {
   const t = useTranslations("allocation");
   // Only ever the row `add` just made.
   const [focusRowId, setFocusRowId] = useState<string | null>(null);
@@ -102,11 +105,17 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange }: 
           </span>
         </div>
 
-        {value.map((row) => (
+        {value.map((row, index) => (
           <div
             key={row.id}
             // Found by a form's "Saknas: kostnadsställe" (expenses/new), which puts the caret in the first row still to pick.
             data-unpicked={row.costCenterCode ? undefined : true}
+            // Washed in its colour when receipt rows are given to it, so its buttons in the list are found.
+            style={
+              colorOf && !single
+                ? { background: `color-mix(in srgb, ${colorOf(index)} 9%, transparent)` }
+                : undefined
+            }
             className={cn(
               "group relative grid gap-2 rounded-control border border-border bg-surface/50 p-2",
               "@xl:gap-0 @xl:divide-x @xl:divide-border @xl:rounded-none @xl:border-0 @xl:border-b @xl:bg-transparent @xl:p-0 @xl:last:border-b-0",

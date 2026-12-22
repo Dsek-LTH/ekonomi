@@ -9,5 +9,18 @@
   "add": "Add cost center",
   "split": "Split across several cost centres",
   "comment": "Comment",
-  "difference": "Difference"
+  "difference": "Difference",
+  "rowsReading": "Reading the {kind, select, invoice {invoice’s} other {receipt’s}} rows…",
+  "rowsFailed": "The {kind, select, invoice {invoice’s} other {receipt’s}} rows could not be read. Fill in the amounts yourself.",
+  "rowsNone": "No rows were found on the {kind, select, invoice {invoice} other {receipt}}. Fill in the amounts yourself.",
+  "rowsTitle": "{kind, select, invoice {Invoice} other {Receipt}} rows",
+  "rowsOpen": "{count, plural, one {# row} other {# rows}} left, {amount}",
+  "rowsAllGiven": "All rows distributed",
+  "rowsRest": "The rest to",
+  "rowNumber": "Row {n}",
+  "rowGive": "Put {row} on {to}",
+  "rowsWithVat": "with VAT",
+  "rowsRate": "+{rate} % VAT",
+  "rowsVatShare": "+ VAT",
+  "rowsNet": "{net} without VAT"
 }

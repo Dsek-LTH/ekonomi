@@ -9,5 +9,18 @@
   "add": "Lägg till kostnadsställe",
   "split": "Dela upp på flera kostnadsställen",
   "comment": "Kommentar",
-  "difference": "Differens"
+  "difference": "Differens",
+  "rowsReading": "Läser {kind, select, invoice {fakturans} other {kvittots}} rader…",
+  "rowsFailed": "{kind, select, invoice {Fakturans} other {Kvittots}} rader kunde inte läsas. Fyll i beloppen själv.",
+  "rowsNone": "Inga rader hittades på {kind, select, invoice {fakturan} other {kvittot}}. Fyll i beloppen själv.",
+  "rowsTitle": "{kind, select, invoice {Fakturans} other {Kvittots}} rader",
+  "rowsOpen": "{count, plural, one {# rad} other {# rader}} kvar, {amount}",
+  "rowsAllGiven": "Alla rader fördelade",
+  "rowsRest": "Resten till",
+  "rowNumber": "Rad {n}",
+  "rowGive": "Lägg {row} på {to}",
+  "rowsWithVat": "med moms",
+  "rowsRate": "+{rate} % moms",
+  "rowsVatShare": "+ moms",
+  "rowsNet": "{net} utan moms"
 }
