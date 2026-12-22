@@ -2,11 +2,17 @@
 "Receipts").
 
     POST /read     an image or a PDF -> {"text": "...", "boxes": [[x0, y0, x1, y1], ...], "outlines": [{"top": [[x, y],
-                   ...], "bottom": [...]}, ...], "pages": [0, ...]}: the OCR's text, one printed line per line, top to
+                   ...], "bottom": [...]}, ...], "words": [[{"t": "...", "s": 0.99, "q": [[x, y] x4]}, ...], ...],
+                   "pages": [0, ...]}: the OCR's text, one printed line per line, top to
                    bottom and page by page, where each line is on its page (the box around it), its outline (the top
-                   and bottom edges of its words, left to right), all as shares of the page's width and height, and
-                   which page it is on (from 0). A PDF is a scanned one, with no text of its own: each page is drawn
+                   and bottom edges of its words, left to right), its words (each with how sure the reader is and
+                   its four corners), all as shares of the page's width and height, and which page it is on (from 0). A PDF is a scanned one, with no text of its own: each page is drawn
                    as an image (pypdfium2, PDFium) and read as a photo is.
+    POST /read?progress=1
+                   the same, as lines of JSON while it works: {"stage": ...} for each step ("queued", "render",
+                   "read", "found", "paper", "lines", with the page and counts where they apply), then
+                   {"result": <the answer above>}, or {"error": "..."}. For ekonomi to show the reader what is
+                   happening (api/receipt-rows).
     GET  /healthz  200 once the OCR is loaded
 
 ekonomi parses the text itself and flags any line that does not add up, for a person to check.
@@ -26,7 +32,11 @@ PORT = int(os.environ.get("PORT", "8080"))
 OCR_THREADS = int(os.environ.get("OCR_THREADS", "8"))
 MAX_BYTES = 15 * 1024 * 1024
 # A scanned invoice is a page or two. More is read no further, as ekonomi's PDF text reading (lib/server/pdf-text.ts).
+# Of a longer PDF, the first pages (the header) and the last (where an invoice of many rows prints its total). A page
+# takes about a second and a half on the cluster.
 MAX_PAGES = 5
+HEAD_PAGES = 3
+TAIL_PAGES = 2
 # A page drawn at most this long on its longest side, as large as a photo is read (Global.max_side_len): about 250 dpi
 # on an A4 page.
 PAGE_SIDE = 3000
@@ -88,7 +98,7 @@ def slope(quads):
     return found[len(found) // 2]
 
 
-def to_lines(texts, quads):
+def to_lines(texts, quads, extras=None):
     """Quads (four corners) -> text lines, each with the box around it.
 
     A photographed receipt is rarely flat: it lies askew, and often curls, so its right column sits a line above or
@@ -96,16 +106,17 @@ def to_lines(texts, quads):
     nearest box to its right whose centre lies on its own line carried forward (along the box's slant, or the slope
     the boxes share when the box is too short to tell), and that holds the other way too. A box is taken by one box
     only, the nearest. Each chain is a line. A box's height is from its left and right edges, so a box on a skewed
-    photo is not as tall as its slant. The lines are then ordered top to bottom, set straight by the shared slope."""
+    photo is not as tall as its slant. The lines are then ordered top to bottom, set straight by the shared slope.
+    `extras`, beside the texts, are carried through: each line gets its boxes' extras, left to right."""
     k = slope(quads)
     boxes = []
-    for t, q in zip(texts, quads):
+    for n, (t, q) in enumerate(zip(texts, quads)):
         (x0, y0), (x1, y1), (x2, y2), (x3, y3) = q
         width = ((x1 - x0) + (x2 - x3)) / 2
         h = max(((y3 - y0) + (y2 - y1)) / 2, 1)
         own = ((y1 - y0) + (y2 - y3)) / 2 / width if width > 3 * h else k
         boxes.append({
-            "t": t, "q": q, "h": h, "k": own,
+            "t": t, "q": q, "h": h, "k": own, "x": extras[n] if extras else None,
             "cx": (x0 + x1 + x2 + x3) / 4, "cy": (y0 + y1 + y2 + y3) / 4,
             "xl": min(x0, x3), "xr": max(x1, x2),
         })
@@ -154,45 +165,55 @@ def to_lines(texts, quads):
         # The words' own corners, left to right: the line's outline follows a slant or a curl, where its box cannot.
         top = [pt for b in line for pt in (b["q"][0], b["q"][1])]
         bottom = [pt for b in line for pt in (b["q"][3], b["q"][2])]
-        out.append((" ".join(b["t"] for b in line), (min(xs), min(ys), max(xs), max(ys)), (top, bottom)))
+        out.append((
+            " ".join(b["t"] for b in line), (min(xs), min(ys), max(xs), max(ys)), (top, bottom),
+            [b["x"] for b in line],
+        ))
     return out
 
 
-def on_paper(texts, quads):
+def on_paper(texts, quads, extras):
     """The boxes on the receipt, not beside it. A photo shows what the receipt lies on too, and OCR finds a mark or
     two in a table's grain or a radiator's ribs, which would join a line and stretch its box off the paper. Most boxes
     are the receipt's, so its sides are where most boxes start and end (the 10th and 90th percentiles of their left and
     right edges). A box wholly outside them, by more than a fifth of the receipt's width, is dropped."""
     if len(quads) < 10:
-        return texts, quads
+        return texts, quads, extras
     lefts = sorted(min(p[0] for p in q) for q in quads)
     rights = sorted(max(p[0] for p in q) for q in quads)
     left, right = lefts[len(lefts) // 10], rights[len(rights) * 9 // 10]
     margin = (right - left) * 0.2
     kept = [
-        (t, q)
-        for t, q in zip(texts, quads)
+        (t, q, x)
+        for t, q, x in zip(texts, quads, extras)
         if max(p[0] for p in q) >= left - margin and min(p[0] for p in q) <= right + margin
     ]
-    return [t for t, _ in kept], [q for _, q in kept]
+    return [t for t, _, _ in kept], [q for _, q, _ in kept], [x for _, _, x in kept]
 
 
-def read(data):
+def quiet(**_):
+    """No progress wanted."""
+
+
+def read(data, step=quiet):
     """A document's text lines with their boxes, outlines (shares of the page) and pages, or None when it is neither an
-    image nor a PDF."""
+    image nor a PDF. `step` is told each step as it starts or ends (see /read?progress=1)."""
     if data[:5] == b"%PDF-":
-        return read_pdf(data)
+        return read_pdf(data, step)
     import cv2
     import numpy as np
 
     image = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
     if image is None:
         return None
-    return [line + (0,) for line in read_image(image)]
+    height, width = image.shape[:2]
+    step(stage="decoded", width=width, height=height)
+    return [line + (0,) for line in read_image(image, step=step, page=1, of=1)]
 
 
-def read_pdf(data):
-    """Each page drawn as an image and read, at most MAX_PAGES. None when it cannot be opened."""
+def read_pdf(data, step=quiet):
+    """Each page drawn as an image and read: all of at most MAX_PAGES, else the first HEAD_PAGES and the last
+    TAIL_PAGES. Each line keeps its page's own number. None when it cannot be opened."""
     import cv2
     import numpy as np
     import pypdfium2
@@ -203,39 +224,94 @@ def read_pdf(data):
         return None
     out = []
     try:
-        for n in range(min(len(pdf), MAX_PAGES)):
+        count = len(pdf)
+        pages = (
+            range(count)
+            if count <= MAX_PAGES
+            else [*range(HEAD_PAGES), *range(count - TAIL_PAGES, count)]
+        )
+        step(stage="pages", count=count, read=len(pages))
+        for i, n in enumerate(pages):
+            step(stage="render", page=i + 1, of=len(pages))
             page = pdf[n]
             width, height = page.get_size()
             bitmap = page.render(scale=PAGE_SIDE / max(width, height, 1))
             image = cv2.cvtColor(np.asarray(bitmap.to_pil().convert("RGB")), cv2.COLOR_RGB2BGR)
             # A scanned page is all paper: nothing beside it to drop.
-            out += [line + (n,) for line in read_image(image, paper=False)]
+            out += [
+                line + (n,)
+                for line in read_image(image, paper=False, step=step, page=i + 1, of=len(pages))
+            ]
     finally:
         pdf.close()
     return out
 
 
-def read_image(image, paper=True):
+def read_image(image, paper=True, step=quiet, page=1, of=1):
     """An image's text lines, each with its box and outline as shares of the image. `paper`: a photo, which shows what
     the document lies on too (on_paper)."""
+    if ocr_lock.locked():
+        step(stage="queued", page=page, of=of)
     with ocr_lock:
-        res = ocr(image)
+        step(stage="read", page=page, of=of)
+        # Each box's words with their own corners and scores too, so a value can be marked on its own and not with
+        # its whole line (a levfaktura's due date, not the row of dates it is printed in).
+        res = ocr(image, return_word_box=True)
     if res.boxes is None:
+        step(stage="found", page=page, of=of, boxes=0, words=0)
         return []
     height, width = image.shape[:2]
     quads = [[tuple(map(float, pt)) for pt in box] for box in res.boxes]
-    texts, quads = on_paper(list(res.txts), quads) if paper else (list(res.txts), quads)
+    texts, scores = list(res.txts), [float(x) for x in res.scores]
+    words = list(res.word_results) if res.word_results else [() for _ in texts]
+    extras = list(zip(scores, words))
+    step(
+        stage="found",
+        page=page,
+        of=of,
+        boxes=len(texts),
+        words=sum(len(w or ()) for w in words),
+        sure=round(sum(scores) / len(scores), 3) if scores else None,
+    )
+    if paper:
+        before = len(texts)
+        texts, quads, extras = on_paper(texts, quads, extras)
+        step(stage="paper", page=page, of=of, dropped=before - len(texts))
+
     def share(pts):
         return [[round(x / width, 4), round(y / height, 4)] for x, y in pts]
 
+    def words_of(box_extras):
+        """The line's words, left to right: text, how sure the reader is, and the four corners as shares."""
+        out = []
+        for score, ws in box_extras:
+            for w in ws or ():
+                text, wscore, quad = w[0], w[1], w[2]
+                out.append({"t": text, "s": round(float(wscore if wscore is not None else score), 3),
+                            "q": share([tuple(map(float, pt)) for pt in quad])})
+        return out
+
+    lined = to_lines(texts, quads, extras)
+    step(stage="lines", page=page, of=of, lines=len(lined))
     return [
         (
             text,
             [round(x0 / width, 4), round(y0 / height, 4), round(x1 / width, 4), round(y1 / height, 4)],
             {"top": share(top), "bottom": share(bottom)},
+            words_of(ex),
         )
-        for text, (x0, y0, x1, y1), (top, bottom) in to_lines(texts, quads)
+        for text, (x0, y0, x1, y1), (top, bottom), ex in lined
     ]
+
+
+def answer(lines):
+    return {
+        "text": "\n".join(t for t, _, _, _, _ in lines),
+        "boxes": [b for _, b, _, _, _ in lines],
+        "outlines": [o for _, _, o, _, _ in lines],
+        "words": [w for _, _, _, w, _ in lines],
+        "pages": [p for _, _, _, _, p in lines],
+    }
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -253,8 +329,27 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self.send(404, {"error": "not found"})
 
+    def stream(self, image):
+        """/read?progress=1: each step as a line of JSON, then the answer. HTTP/1.0, so the end of the answer is the
+        connection closing and nothing needs its length."""
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+        def line(body):
+            self.wfile.write(json.dumps(body, ensure_ascii=False).encode() + b"\n")
+            self.wfile.flush()
+
+        try:
+            lines = read(image, step=lambda **kw: line(kw))
+            line({"result": answer(lines)} if lines is not None else {"error": "not an image or a PDF"})
+        except Exception as e:  # noqa: BLE001
+            print(f"{self.path} failed: {type(e).__name__}: {e}", flush=True)
+            line({"error": type(e).__name__})
+
     def do_POST(self):
-        if self.path != "/read":
+        if self.path not in ("/read", "/read?progress=1"):
             return self.send(404, {"error": "not found"})
         length = int(self.headers.get("Content-Length") or 0)
         if length <= 0 or length > MAX_BYTES:
@@ -262,18 +357,12 @@ class Handler(BaseHTTPRequestHandler):
         image = self.rfile.read(length)
         t = time.time()
         try:
+            if self.path == "/read?progress=1":
+                return self.stream(image)
             lines = read(image)
             if lines is None:
                 return self.send(415, {"error": "not an image or a PDF"})
-            self.send(
-                200,
-                {
-                    "text": "\n".join(t for t, _, _, _ in lines),
-                    "boxes": [b for _, b, _, _ in lines],
-                    "outlines": [o for _, _, o, _ in lines],
-                    "pages": [p for _, _, _, p in lines],
-                },
-            )
+            self.send(200, answer(lines))
         except Exception as e:  # noqa: BLE001
             # The error only: what failed, never what the receipt said.
             print(f"{self.path} failed: {type(e).__name__}: {e}", flush=True)

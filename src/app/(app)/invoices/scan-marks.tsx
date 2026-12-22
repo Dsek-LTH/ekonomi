@@ -4,6 +4,7 @@
 // Each field read has a colour of the chart palette, its mark is a wash of it on the document, and pointing at either
 // picks out the other: the field lights in its colour, the mark is drawn strong while the rest fade. As the delivery
 // sheet does with a receipt's lines (stock/[stock]/delivery).
+import { cn } from "@/lib/ui/utils";
 import { useState, type CSSProperties } from "react";
 import { seriesColor } from "@/lib/ui/chart-colors";
 import type { ViewerMark } from "@/components/receipt/receipt-viewer";
@@ -14,13 +15,16 @@ export type ScanField = keyof Where;
 
 /** In the order the fields are on the pages, so neighbours on the form differ in colour. */
 const ORDER: ScanField[] = [
+  "supplierName",
   "supplierOrgNo",
   "amount",
+  "rounding",
   "invoiceDate",
   "dueDate",
   "invoiceNumber",
   "ocr",
-  "reference",
+  "ourReference",
+  "yourReference",
   "bankgiro",
   "plusgiro",
 ];
@@ -40,9 +44,10 @@ export interface ScanMarks {
   };
 }
 
-export function useScanMarks(invoice: SupplierInvoiceView): ScanMarks {
+/** Marks for the documents shown: an invoice's, or the one open in the Inkorg. */
+export function useScanMarks(documents: readonly { where: Where }[]): ScanMarks {
   const [pointed, setPointed] = useState<ScanField | null>(null);
-  const read = new Set(invoice.documents.flatMap((d) => Object.keys(d.where) as ScanField[]));
+  const read = new Set(documents.flatMap((d) => Object.keys(d.where) as ScanField[]));
   const leave = (f: ScanField) => setPointed((p) => (p === f ? null : p));
 
   return {
@@ -67,15 +72,13 @@ export function useScanMarks(invoice: SupplierInvoiceView): ScanMarks {
             "data-scan": f,
             onMouseEnter: () => setPointed(f),
             onMouseLeave: () => leave(f),
-            // Room for the wash around the field, taken back by the margin, so nothing moves when it lights.
-            className: "-m-1.5 scroll-my-24 rounded-control p-1.5 transition-colors",
-            style:
-              pointed === f
-                ? {
-                    background: `color-mix(in srgb, ${colourOf(f)} 14%, transparent)`,
-                    boxShadow: `inset 3px 0 0 ${colourOf(f)}`,
-                  }
-                : undefined,
+            // Lit on the control's own outline, in its mark's colour: the box it is typed in, not the cell around it.
+            className: cn(
+              "scroll-my-24 [&_.border-border-control]:transition-[border-color,box-shadow]",
+              pointed === f &&
+                "[&_.border-border-control]:border-(--scan) [&_.border-border-control]:ring-1 [&_.border-border-control]:ring-(--scan)",
+            ),
+            style: pointed === f ? ({ "--scan": colourOf(f) } as CSSProperties) : undefined,
           }
         : {},
   };

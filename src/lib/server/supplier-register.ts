@@ -4,7 +4,7 @@ import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { matchSupplier } from "@/lib/domain/payment-ref";
-import type { InvoiceTextFields } from "@/lib/domain/invoice-text";
+import type { InvoiceTextFields } from "@/lib/domain/invoice-extract";
 import type { FortnoxSupplier } from "@/lib/fortnox";
 
 /** The register as Fortnox just listed it, replacing what was kept (suppliers no longer listed are dropped). */

@@ -56,13 +56,14 @@ describe("reading an invoice PDF", () => {
       bankgiro: "5050-1055",
       ocr: "123456789015",
       supplierOrgNo: "556677-8899",
-      reference: "SEX01",
+      ourReference: "SEX01",
+      supplierName: "Lunds Släpvagnsuthyrning AB",
     });
   });
 
   it("reads nothing from something that is not a PDF, and does not throw", async () => {
     // No OCR service here (OCR_URL unset), so neither a broken PDF nor a photo gives anything.
-    const nothing = { v: 2, fields: {}, where: {} };
+    const nothing = { v: 5, fields: {}, where: {} };
     expect(
       await readInvoiceDocument(new TextEncoder().encode("not a pdf"), "application/pdf"),
     ).toEqual(nothing);
@@ -74,13 +75,21 @@ describe("prefillData", () => {
   it("fills only what is empty, and says what it filled", () => {
     const data = prefillData(
       { invoiceNumber: "typed-by-hand", amount: null, prefilled: [] },
-      { invoiceNumber: "20417", amount: 125000, dueDate: "2026-11-10", reference: "SEX01" },
+      {
+        invoiceNumber: "20417",
+        amount: 125000,
+        dueDate: "2026-11-10",
+        ourReference: "SEX01",
+        yourReference: "Anna Säljare",
+      },
     );
+    // The printed "Er referens" is ours, their "Vår referens" theirs.
     expect(data).toEqual({
       amount: 125000,
       dueDate: new Date("2026-11-10T00:00:00.000Z"),
-      yourReference: "SEX01",
-      prefilled: ["amount", "dueDate", "yourReference"],
+      ourReference: "SEX01",
+      yourReference: "Anna Säljare",
+      prefilled: ["amount", "dueDate", "ourReference", "yourReference"],
     });
   });
 
@@ -91,6 +100,11 @@ describe("prefillData", () => {
       supplierName: "Lunds Släpvagnsuthyrning AB",
       fortnoxSupplierNumber: "42",
       prefilled: ["supplierOrgNo", "supplierName"],
+    });
+    // With no supplier in the register, the name as printed.
+    expect(prefillData({}, { supplierName: "Nya Bryggeriet AB" })).toEqual({
+      supplierName: "Nya Bryggeriet AB",
+      prefilled: ["supplierName"],
     });
     // A name somebody typed stays, and so does a supplier already picked.
     expect(

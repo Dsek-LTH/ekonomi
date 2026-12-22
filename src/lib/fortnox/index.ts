@@ -18,7 +18,9 @@ const API_BASE = "https://api.fortnox.se/3";
 
 export type FortnoxAuthMode = "service" | "user";
 
-// Exact Fortnox scope tokens: "archive" is not valid (invalid_scope).
+// Exact Fortnox scope tokens. `archive` is refused (invalid_scope) unless the integration has it in Fortnox's
+// developer portal. It does since 2026-12-22, for the service connection to download a supplier invoice's files
+// (scripts/invoice-dataset.ts, the OCR's test set), and a connection made before then must reconnect.
 // The service account only reads, but `bookkeeping` is the only ledger scope and carries
 // write rights too. A connection or personal login made before `project`, `supplier` or
 // `supplierinvoice` were added must reconnect. Suppliers are only added in Fortnox.
@@ -29,7 +31,7 @@ export type FortnoxAuthMode = "service" | "user";
 // The personal login also asks for `costcenter` and `project`: a supplier invoice row naming
 // either can be refused ("Har inte behörighet för scope") without them.
 const SERVICE_SCOPES =
-  "bookkeeping costcenter project companyinformation supplier supplierinvoice customer invoice";
+  "bookkeeping costcenter project companyinformation supplier supplierinvoice customer invoice archive connectfile";
 const USER_SCOPES =
   "bookkeeping costcenter project inbox connectfile companyinformation supplierinvoice supplier customer invoice";
 

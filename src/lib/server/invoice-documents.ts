@@ -6,9 +6,10 @@ import { prisma } from "@/lib/server/db";
 import { getObjectBuffer } from "@/lib/server/storage";
 import { readInvoiceDocument, SCAN_VERSION, type InvoiceScan } from "@/lib/server/invoice-prefill";
 import { supplierMatcher, type KnownSupplier } from "@/lib/server/supplier-register";
-import type { InvoiceTextFields } from "@/lib/domain/invoice-text";
+import type { InvoiceTextFields } from "@/lib/domain/invoice-extract";
 import type { TxClient } from "@/lib/server/tx";
 import type { Prisma } from "@/lib/generated/prisma/client";
+import type { ReadStep } from "@/lib/receipt-read-steps";
 
 export class DocumentTaken extends Error {}
 
@@ -39,6 +40,30 @@ export async function scanOf(doc: LooseDocument): Promise<InvoiceScan> {
   if (kept) return kept;
   const { bytes } = await getObjectBuffer(doc.objectKey);
   return readInvoiceDocument(bytes, doc.mimeType);
+}
+
+/**
+ * Read a document now and keep what it says: when triage makes an invoice of it (/invoices/new), not as it arrives.
+ * A scan kept already, of the shape read today, is used as it is. One that gives nothing (the OCR service down, a
+ * file with no text) is not kept, so it is read again next time. `onStep` is told each step (api/.../scan).
+ */
+export async function scanDocumentNow(
+  doc: LooseDocument,
+  onStep?: (step: ReadStep) => void,
+  { fresh = false }: { fresh?: boolean } = {},
+): Promise<{ scan: InvoiceScan; kept: boolean }> {
+  const kept = !fresh && doc.scannedAt ? keptScan(doc.scan) : null;
+  if (kept) return { scan: kept, kept: true };
+  onStep?.({ step: "fetch" });
+  const { bytes } = await getObjectBuffer(doc.objectKey);
+  const scan = await readInvoiceDocument(bytes, doc.mimeType, onStep);
+  if (Object.keys(scan.fields).length > 0) {
+    await prisma.supplierInvoiceDocument.updateMany({
+      where: { id: doc.id },
+      data: { scan: scan as unknown as Prisma.InputJsonValue, scannedAt: new Date() },
+    });
+  }
+  return { scan, kept: false };
 }
 
 /** What an invoice's documents say, read now for any not read before. The first document to say a thing is believed. Best effort. */

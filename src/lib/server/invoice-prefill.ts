@@ -1,16 +1,23 @@
 // Filling a levfaktura's fields from its document. Read once, when its unit opens the fördelning, and kept on the
 // document (SupplierInvoiceDocument.scan). Only into empty fields: what was read is recorded in `prefilled` so the
 // page can mark it for the treasurer to check. A PDF is read by its text layer. A scanned PDF (no text) and a photo
-// go through our own OCR service (lib/server/receipt-ocr.ts), never anywhere else.
+// go through our own OCR service (lib/server/receipt-ocr.ts), never anywhere else. The fields are found in the words
+// by lib/domain/invoice-extract, measured on real invoices (docs/invoice-ocr.md).
 import "server-only";
 
-import { readInvoiceText, type InvoiceTextFields } from "@/lib/domain/invoice-text";
+import {
+  extractInvoice,
+  FIELD_KEYS,
+  type Extraction,
+  type InvoiceTextFields,
+} from "@/lib/domain/invoice-extract";
 import { isoToDate } from "@/lib/domain/date";
 import { SECTION } from "@/lib/domain/section";
-import { markOf, narrowed, type DocumentMark } from "@/lib/document-marks";
+import { markOfWords, type DocumentMark } from "@/lib/document-marks";
 import { normaliseImage } from "./images";
-import { pdfRows, type PdfBox } from "./pdf-text";
-import { ocrDocument } from "./receipt-ocr";
+import { pdfHasHiddenText, pdfRows, wordsOfRow, type DocWord, type PdfBox } from "./pdf-text";
+import { ocrDocument, type OcrRead } from "./receipt-ocr";
+import type { ReadStep } from "@/lib/receipt-read-steps";
 import type { KnownSupplier } from "./supplier-register";
 
 /**
@@ -18,63 +25,161 @@ import type { KnownSupplier } from "./supplier-register";
  * shape's version. A scan kept before it (fields only, and nothing from a scan or a photo) is read again.
  */
 export interface InvoiceScan {
-  v: 2;
+  v: 5;
   fields: InvoiceTextFields;
   where: Partial<Record<keyof InvoiceTextFields, DocumentMark>>;
 }
 
-export const SCAN_VERSION = 2;
+export const SCAN_VERSION = 5;
+
+/** Names the section goes by on an invoice, folded: never the supplier's name or a reference. */
+const OWN_NAMES = ["d-sektionen", "d-sek ", "datateknik", "dsek"];
+
+/**
+ * The fields a text layer must give, enough of, for it to be believed. A scanner's own OCR layer can be poor
+ * ("goossnsso" for 9005577550): a PDF whose text gives fewer is read by our OCR too, and the surer reading kept.
+ */
+const CORE: (keyof InvoiceTextFields)[] = [
+  "amount",
+  "invoiceDate",
+  "dueDate",
+  "invoiceNumber",
+  "bankgiro",
+];
+const CORE_ENOUGH = 3;
 
 /** A PDF with fewer lines of text than this is taken for a scan, with a stray line at most, and read by the OCR. */
 const MIN_TEXT_LINES = 3;
 
 const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
 
-/** A document's text lines and where each is, by its text layer or the OCR. Empty when neither gives any. */
-async function linesOf(
+/**
+ * A document's text: its lines top to bottom and page by page, where each is, and its words. `source` says whether
+ * it is the PDF's own text or the OCR's. Empty when neither gives any.
+ */
+export interface DocumentText {
+  source: "text" | "ocr" | "none";
+  /** A text layer the scanner's OCR laid over a scan (pdfHasHiddenText), not the text the PDF was made from. */
+  hidden?: boolean;
+  lines: string[];
+  boxes: (PdfBox | undefined)[];
+  words: DocWord[];
+}
+
+const NONE: DocumentText = { source: "none", lines: [], boxes: [], words: [] };
+
+/** A document's text, by its text layer or the OCR (`ocr`: by the OCR even when it has a text layer). */
+export async function documentText(
   bytes: Uint8Array,
   mimeType: string,
-): Promise<{ lines: string[]; boxes: (PdfBox | undefined)[] }> {
+  {
+    ocr = false,
+    onStep,
+  }: {
+    ocr?: boolean;
+    /** Told each step as it is taken, for a reader waiting on it (api/receipt-rows). */
+    onStep?: (step: ReadStep) => void;
+  } = {},
+): Promise<DocumentText> {
   if (mimeType === "application/pdf") {
-    const rows = await pdfRows(bytes);
+    if (!ocr) onStep?.({ step: "textLayer" });
+    const rows = ocr ? [] : await pdfRows(bytes);
     if (rows.length >= MIN_TEXT_LINES) {
-      return { lines: rows.map((r) => r.text), boxes: rows.map((r) => r.box) };
+      const words = rows.flatMap((r, i) => wordsOfRow(r.text, r.box, i));
+      const hidden = await pdfHasHiddenText(bytes);
+      onStep?.({ step: "textLayerFound", lines: rows.length, words: words.length, hidden });
+      return {
+        source: "text",
+        hidden,
+        lines: rows.map((r) => r.text),
+        boxes: rows.map((r) => r.box),
+        words,
+      };
     }
-    const read = await ocrDocument(bytes, "application/pdf");
-    return read.ok ? { lines: read.lines, boxes: read.boxes } : { lines: [], boxes: [] };
+    if (!ocr) onStep?.({ step: "textLayerNone", lines: rows.length });
+    onStep?.({ step: "ocrSend", bytes: bytes.length });
+    return ocrText(await ocrDocument(bytes, "application/pdf", onStep), onStep);
   }
   if (IMAGE_TYPES.has(mimeType)) {
     // As a receipt photo: HEIC to JPEG, turned upright, at most 3000 px (lib/server/images.ts).
+    onStep?.({ step: "prepare" });
     let image: Buffer;
     try {
-      image = (await normaliseImage(Buffer.from(bytes))).full;
+      const normalised = await normaliseImage(Buffer.from(bytes));
+      image = normalised.full;
+      onStep?.({ step: "prepared", bytes: image.length });
     } catch {
-      return { lines: [], boxes: [] };
+      onStep?.({ step: "ocrFailed", reason: "notImage" });
+      return NONE;
     }
-    const read = await ocrDocument(image, "image/jpeg");
-    return read.ok ? { lines: read.lines, boxes: read.boxes } : { lines: [], boxes: [] };
+    onStep?.({ step: "ocrSend", bytes: image.length });
+    return ocrText(await ocrDocument(image, "image/jpeg", onStep), onStep);
   }
-  return { lines: [], boxes: [] };
+  return NONE;
+}
+
+/** The OCR's read as a document's text, its end told to `onStep`. */
+function ocrText(read: OcrRead, onStep?: (step: ReadStep) => void): DocumentText {
+  if (!read.ok) {
+    onStep?.({ step: "ocrFailed", reason: read.reason });
+    return NONE;
+  }
+  onStep?.({ step: "ocrDone", lines: read.lines.length, words: read.words.length });
+  return { source: "ocr", ...read };
 }
 
 /** What a document gives: its fields and where each is printed. Nothing for a file that is neither a PDF nor an image. */
 export async function readInvoiceDocument(
   bytes: Uint8Array,
   mimeType: string,
+  onStep?: (step: ReadStep) => void,
 ): Promise<InvoiceScan> {
-  const { lines, boxes } = await linesOf(bytes, mimeType);
-  const { fields, at, from } = readInvoiceText(lines, { ownOrgNo: SECTION.orgNo });
+  onStep?.({
+    step: "received",
+    bytes: bytes.length,
+    kind: mimeType === "application/pdf" ? "pdf" : "image",
+  });
+  const { text, x } = await readingOf(await documentText(bytes, mimeType, { onStep }), () => {
+    onStep?.({ step: "secondReading" });
+    return documentText(bytes, mimeType, { ocr: true, onStep });
+  });
+  const scan = scanOf(text, x);
+  onStep?.({ step: "fieldsFound", fields: Object.keys(scan.fields).length, source: text.source });
+  return scan;
+}
+
+/**
+ * Which reading of a document to believe: its text, unless that is a scanner's text layer or one giving too few of
+ * the fields every invoice has. Then the OCR's (`ocr`, asked for only then) is read too and the surer of the two kept.
+ */
+export async function readingOf(
+  text: DocumentText,
+  ocr: () => Promise<DocumentText>,
+): Promise<{ text: DocumentText; x: Extraction }> {
+  const first = extractionOf(text);
+  if (text.source !== "text" || (!text.hidden && coreOf(first) >= CORE_ENOUGH))
+    return { text, x: first };
+  const other = await ocr();
+  if (other.source !== "ocr") return { text, x: first };
+  const second = extractionOf(other);
+  return sureOf(second) > sureOf(first) ? { text: other, x: second } : { text, x: first };
+}
+
+export function extractionOf(text: DocumentText): Extraction {
+  return extractInvoice(text.words, { ownOrgNo: SECTION.orgNo, ownNames: OWN_NAMES });
+}
+
+const coreOf = (x: Extraction) => CORE.filter((f) => x.fields[f] !== undefined).length;
+const sureOf = (x: Extraction) => FIELD_KEYS.reduce((s, f) => s + (x.found[f]?.score ?? 0), 0);
+
+/** The fields a document's text gives, and where each is printed: on the value's own words. */
+export function scanOf(text: DocumentText, x: Extraction = extractionOf(text)): InvoiceScan {
   const where: InvoiceScan["where"] = {};
-  for (const [key, rows] of Object.entries(at) as [keyof InvoiceTextFields, number[]][]) {
-    // The label's line from the label on, not the columns printed before it on the same baseline.
-    const start = from[key];
-    const own = boxes.map((b, i) =>
-      b && i === rows[0] && start !== undefined ? narrowed(b, [start, lines[i]!.length]) : b,
-    );
-    const mark = markOf(rows, own);
-    if (mark) where[key] = mark;
+  for (const [key, found] of Object.entries(x.found)) {
+    const mark = markOfWords(found.words, text.words);
+    if (mark) where[key as keyof InvoiceTextFields] = mark;
   }
-  return { v: SCAN_VERSION, fields, where };
+  return { v: SCAN_VERSION, fields: x.fields, where };
 }
 
 /** The invoice columns a prefill can write, and what each is called in `prefilled`. */
@@ -87,8 +192,10 @@ const COLUMNS = {
   bankgiro: "bankgiro",
   plusgiro: "plusgiro",
   supplierOrgNo: "supplierOrgNo",
-  reference: "yourReference",
-} as const satisfies Record<keyof InvoiceTextFields, string>;
+  rounding: "rounding",
+  ourReference: "ourReference",
+  yourReference: "yourReference",
+} as const satisfies Record<Exclude<keyof InvoiceTextFields, "supplierName">, string>;
 
 type Current = Partial<
   Record<(typeof COLUMNS)[keyof typeof COLUMNS] | "supplierName" | "fortnoxSupplierNumber", unknown>
@@ -99,7 +206,7 @@ type Current = Partial<
 /**
  * The write that fills what `current` lacks from `fields`, to spread into a create or update, with
  * `prefilled` extended. Empty when there is nothing to fill. `supplier` is the register's match for the scan
- * (supplierMatcher); the name counts as read off the PDF, being only as right as the number it matched by.
+ * (supplierMatcher); its name counts as read off the PDF, being only as right as the number it matched by.
  */
 export function prefillData(
   current: Current,
@@ -115,8 +222,11 @@ export function prefillData(
       field === "dueDate" || field === "invoiceDate" ? isoToDate(value as string) : value;
     filled.push(column);
   }
-  if (supplier && current.supplierName == null) {
-    data.supplierName = supplier.name;
+  // The register's name, matched by a number read off the document, before the name as printed: it is the name the
+  // supplier has in Fortnox. A supplier not in the register yet has only the printed one.
+  const name = supplier?.name ?? fields.supplierName;
+  if (name && current.supplierName == null) {
+    data.supplierName = name;
     filled.push("supplierName");
   }
   if (supplier && current.fortnoxSupplierNumber == null)
