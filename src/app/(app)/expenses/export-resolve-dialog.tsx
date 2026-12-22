@@ -9,6 +9,7 @@ import { Issue, Notice } from "@/components/ui/notice";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useMutation } from "@/components/shell/use-mutation";
 import type { ResolveExport } from "@/lib/api/schemas/expense";
+import { IconCheck } from "@/components/ui/icons";
 
 type Outcome = ResolveExport["outcome"];
 
@@ -125,6 +126,7 @@ export function ExportResolveDialog({
             disabled={blocker !== null}
             onClick={submit}
           >
+            {outcome !== "none" && <IconCheck className="size-4" />}
             {outcome === "exists" ? t("markExported") : t("release")}
           </Button>
         </div>

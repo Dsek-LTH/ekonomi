@@ -8,7 +8,26 @@ import { Notice } from "@/components/ui/notice";
 import { Tooltip } from "@/components/ui/tooltip";
 import { SubmitBlockerNote } from "@/components/submit-blocker-note";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
-import { IconCheck, IconDots, IconUndo } from "@/components/ui/icons";
+import {
+  IconBook,
+  IconCalendar,
+  IconCheck,
+  IconComment,
+  IconDots,
+  IconMail,
+  IconPencil,
+  IconUndo,
+} from "@/components/ui/icons";
+
+// The lead button's icon, for an action whose menu item has none: the primary button carries one in its pink disc.
+const LEAD_ICONS: Record<string, React.ReactNode> = {
+  export: <IconBook className="size-4" />,
+  waive_deadline: <IconCalendar className="size-4" />,
+  request_changes: <IconComment className="size-4" />,
+  return_approved: <IconUndo className="size-4" />,
+  remind: <IconMail className="size-4" />,
+  edit: <IconPencil className="size-4" />,
+};
 import type { FortnoxStatus, PaymentType } from "@/lib/domain/types";
 import type { ExpenseCapabilities } from "@/lib/domain/expense-capabilities";
 import { useProgressRouter } from "@/components/shell/route-progress";
@@ -219,14 +238,14 @@ export function ExpenseActions({
           // A disabled button takes no pointer events (ui/button.tsx), so the wrapper is hovered. Not a link: a link cannot be disabled.
           <Tooltip label={primary.disabledReason} align="start" className="flex-1 sm:flex-none">
             <Button disabled className="w-full">
-              {primary.icon}
+              {primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />}
               {primary.label}
               <span className="sr-only">{`. ${primary.disabledReason}`}</span>
             </Button>
           </Tooltip>
         ) : primary.href ? (
           <ButtonLink href={primary.href} className="flex-1 sm:flex-none">
-            {primary.icon}
+            {primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />}
             {primary.label}
           </ButtonLink>
         ) : (
@@ -237,7 +256,7 @@ export function ExpenseActions({
             onClick={primary.onClick}
             className="flex-1 sm:flex-none"
           >
-            {primary.icon}
+            {primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />}
             {primary.label}
           </Button>
         )}
@@ -246,6 +265,7 @@ export function ExpenseActions({
           <Menu
             label={t("more")}
             variant="secondary"
+            pill
             disabled={busy}
             compact
             // Drawn only where the word is not.

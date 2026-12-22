@@ -11,6 +11,7 @@ import { useMutation } from "@/components/shell/use-mutation";
 import { isQuantityInput, quantity } from "@/lib/stock/quantity";
 import type { PatchStockEntry } from "@/lib/api/schemas/stock";
 import type { CellarRowDto } from "@/lib/data/stock";
+import { IconCheck } from "@/components/ui/icons";
 
 /** The figure the row shows: positive, in things. Read off the rung the row is about, not `units`, matching api/stock/entries/[id]/route.ts. */
 const shown = (row: CellarRowDto): number => {
@@ -76,6 +77,7 @@ export function EntryDialog({ row, onClose }: { row: CellarRowDto; onClose: () =
             {t("cancel")}
           </Button>
           <Button onClick={() => void save(qty)} disabled={pending !== null || qty === was}>
+            <IconCheck className="size-4" />
             {t("entry.save")}
           </Button>
         </div>

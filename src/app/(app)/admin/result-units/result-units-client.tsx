@@ -169,6 +169,7 @@ export function ResultUnitsClient({
                   disabled={!newName.trim()}
                   onClick={createResultUnit}
                 >
+                  <IconPlus className="size-4" />
                   {t("create")}
                 </Button>
                 <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>

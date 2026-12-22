@@ -23,6 +23,7 @@ import type { CreateStockMove } from "@/lib/api/schemas/stock";
 import type { MoveBatchDto, MoveProductDto, StockPlaceDto } from "@/lib/data/stock";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
 import { foldForSearch } from "@/lib/domain/search";
+import { IconSwap } from "@/components/ui/icons";
 
 /** Storage, called Mauer, in the pickers. Not a place: it is what the log's sum is, and nobody holds it. */
 const STORAGE = "storage";
@@ -298,6 +299,7 @@ export default function MoveClient({
             loading={pending === "save"}
             onClick={save}
           >
+            <IconSwap className="size-4" />
             {t("move")}
           </Button>
         </div>

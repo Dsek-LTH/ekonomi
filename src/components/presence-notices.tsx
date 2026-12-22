@@ -9,6 +9,7 @@ import { useRole } from "@/components/shell/role-context";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { useFormat } from "@/lib/ui/use-format";
 import type { PresentUser } from "@/lib/domain/presence";
+import { IconSync } from "@/components/ui/icons";
 
 /** Which record the copy names: an utlägg (book.presence) or a levfaktura (invoices.presence). */
 type Copy = "book.presence" | "invoices.presence";
@@ -74,6 +75,7 @@ export function UpdatedElsewhere({
                 {t("close")}
               </Button>
               <Button autoFocus size="sm" onClick={reload}>
+                <IconSync className="size-4" />
                 {t("reload")}
               </Button>
             </div>

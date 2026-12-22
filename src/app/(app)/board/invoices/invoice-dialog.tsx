@@ -10,6 +10,7 @@ import type { BoardInvoicePreview, BoardInvoiceRunResult } from "@/lib/server/bo
 
 import { CustomerPicker, guessCustomer, useFortnoxCustomers } from "../customer-picker";
 import { kr } from "../tab-view";
+import { IconInvoice } from "@/components/ui/icons";
 
 /**
  * What the run will do, member by member, before it does it, and the Fortnox customer each invoice goes to.
@@ -125,6 +126,7 @@ export function InvoiceDialog({
           </Button>
           {!result && (
             <Button onClick={run} disabled={!allPicked} loading={pending !== null}>
+              <IconInvoice className="size-4" />
               {t("invoice.run", { count: members.length })}
             </Button>
           )}

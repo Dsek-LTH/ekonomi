@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { DateInput, Field, FieldGroup } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconTrash } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Spinner } from "@/components/ui/spinner";
@@ -331,6 +331,7 @@ function GrantsCard({
               }
               onClick={give}
             >
+              <IconCheck className="size-4" />
               {t("grantSave")}
             </Button>
           </div>

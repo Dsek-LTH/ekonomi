@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Field, Input, DateInput } from "@/components/ui/field";
 import { Tag } from "@/components/ui/status-pill";
-import { IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconTrash } from "@/components/ui/icons";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import { oreToSEK, parseSEK } from "@/lib/domain/money";
@@ -181,6 +181,7 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
               loading={pending === "new-rate"}
               disabled={!validFrom || !(parseSEK(krPerMil) > 0)}
             >
+              <IconCheck className="size-4" />
               {t("save")}
             </Button>
             <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>

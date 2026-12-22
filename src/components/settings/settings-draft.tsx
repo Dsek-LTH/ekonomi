@@ -25,6 +25,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useNotify } from "@/components/shell/notifications";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { Button } from "@/components/ui/button";
+import { IconCheck } from "@/components/ui/icons";
 
 // ── Drafts ────────────────────────────────────────────────────────
 
@@ -251,6 +252,7 @@ export function SettingsForm({ children }: { children: React.ReactNode }) {
         {t("reset")}
       </Button>
       <Button size="sm" disabled={!dirty} loading={saving} onClick={save}>
+        <IconCheck className="size-4" />
         {t("save")}
       </Button>
     </div>

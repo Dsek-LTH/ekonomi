@@ -11,7 +11,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { EditableText } from "@/components/ui/editable-text";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
-import { IconCopy, IconDots, IconLink, IconTrash } from "@/components/ui/icons";
+import { IconCheck, IconCopy, IconDots, IconLink, IconTrash } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import { useConfirm } from "@/components/confirm-dialog";
 import { sheetName } from "@/lib/budget";
@@ -175,6 +175,7 @@ function LinkDialog({
             {tCommon("cancel")}
           </Button>
           <Button onClick={save} loading={saving} disabled={value === (linked?.id ?? "")}>
+            <IconCheck className="size-4" />
             {tCommon("settingsForm.save")}
           </Button>
         </div>

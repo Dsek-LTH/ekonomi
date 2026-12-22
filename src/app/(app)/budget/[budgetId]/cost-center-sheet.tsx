@@ -1439,17 +1439,20 @@ export function CostCenterSheet(props: {
           data-sheet-head
           className="sticky z-[15] -mt-2 mb-0 hidden bg-canvas pt-2 md:top-(--sticky-top) md:block lg:top-0 lg:mt-0 lg:pt-0"
         >
+          {/* The three totals as the sheet card's first row, one line each: what it is and its reference on the
+              left, the figure on the right. Tiles of their own over the card took twice the height, and with the
+              title over them the sheet started half a screen down. */}
           <div className="grid-lines budget-grid overflow-clip rounded-t-panel border border-b-0 border-border bg-background">
-            <div className="grid grid-cols-3 divide-x divide-border">
+            <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
               {summary.map((s) => (
-                <div key={s.label} className="min-w-0 px-4 py-2.5">
+                <div key={s.label} className="min-w-0 px-4 py-2">
                   <p className="flex items-baseline justify-between gap-3">
                     <span className="flex min-w-0 items-baseline gap-2">
                       <span className="truncate text-xs text-muted">
                         {compare ? tGroup("ofBudget", { label: s.label }) : s.label}
                       </span>
                       {/* What a formula writes to read this figure, as the gutter shows a row's #. */}
-                      <span className="shrink-0 font-mono text-[11px] text-muted/70">{s.ref}</span>
+                      <span className="shrink-0 font-mono text-[11px] text-faint">{s.ref}</span>
                     </span>
                     <span
                       className={cn(
@@ -1500,14 +1503,12 @@ export function CostCenterSheet(props: {
               ))}
             </div>
             {(formulaBar || rangeStatus) && (
-              <div className="flex items-center border-t border-border">
+              <div className="flex items-center border-b border-border">
                 <div className="min-w-0 flex-1">{formulaBar}</div>
                 {rangeStatus && <span className="border-l border-border">{rangeStatus}</span>}
               </div>
             )}
-            <div className="border-t border-border">
-              <SheetHeader />
-            </div>
+            <SheetHeader />
           </div>
         </div>
 

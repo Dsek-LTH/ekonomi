@@ -9,7 +9,7 @@ import { Card, CardHeader } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Field, Textarea } from "@/components/ui/field";
-import { IconCheck } from "@/components/ui/icons";
+import { IconCheck, IconChevronRight } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
 import type { ChecklistItemPatch } from "@/lib/api/schemas/closing";
@@ -62,6 +62,7 @@ export default function ChecklistClient({
                   })
                 }
               >
+                <IconChevronRight className="size-4" />
                 {tList("start")}
               </Button>
             ) : undefined

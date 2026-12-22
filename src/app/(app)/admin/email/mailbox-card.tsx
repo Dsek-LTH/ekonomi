@@ -11,6 +11,7 @@ import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { useFormat } from "@/lib/ui/use-format";
 import type { InboxHealth } from "@/lib/data/supplier-invoices";
+import { IconLink } from "@/components/ui/icons";
 
 const CONNECT_REASONS = [
   "denied",
@@ -88,6 +89,7 @@ export function MailboxCard({ health }: { health: InboxHealth }) {
               size="sm"
               variant={health.connected ? "secondary" : "primary"}
             >
+              <IconLink className="size-4" />
               {health.connected ? t("reconnect") : t("connect")}
             </ButtonLink>
           </div>

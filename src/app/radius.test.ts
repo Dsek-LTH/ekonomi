@@ -14,7 +14,8 @@ function files(dir: string): string[] {
 const stripComments = (src: string) =>
   src.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
 
-const ALLOWED = /^rounded(-(t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?-(mark|control|panel|full|none)$/;
+const ALLOWED =
+  /^rounded(-(t|b|l|r|s|e|tl|tr|bl|br|ss|se|es|ee))?-(mark|control|panel|nested|full|none)$/;
 const CLASS = /(?<![\w-])rounded(?:-[\w[\].]+)*(?![\w-])/g;
 
 describe("corner radii", () => {
@@ -25,7 +26,7 @@ describe("corner radii", () => {
       .map((cls) => `${path.slice(SRC.length + 1)}: ${cls}`),
   );
 
-  it("uses only rounded-mark, rounded-control, rounded-panel or rounded-full", () => {
+  it("uses only rounded-mark, rounded-control, rounded-panel, rounded-nested or rounded-full", () => {
     expect(offenders).toEqual([]);
   });
 });

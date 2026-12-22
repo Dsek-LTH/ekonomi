@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, PlainButton } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { IconCameraFlip } from "@/components/ui/icons";
+import { IconCameraFlip, IconSearch } from "@/components/ui/icons";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
@@ -323,6 +323,7 @@ export function BarcodeScanner({
           {t("cancel")}
         </Button>
         <Button onClick={submit} disabled={typedCode.trim() === ""}>
+          <IconSearch className="size-4" />
           {t("scan.look")}
         </Button>
       </div>

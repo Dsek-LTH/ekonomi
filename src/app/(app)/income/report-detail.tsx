@@ -21,6 +21,7 @@ import type { IncomeReportRow } from "@/lib/data/income";
 import type { DayVoucher, LineFindings } from "./voucher-draft";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
 import { cn } from "@/lib/ui/utils";
+import { IconBook, IconCheck } from "@/components/ui/icons";
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
 
@@ -196,6 +197,7 @@ export function VoucherCard({
                 if (await onSave(lines)) setEditing(null);
               }}
             >
+              <IconCheck className="size-4" />
               {t("manual.save")}
             </Button>
           </div>
@@ -286,6 +288,7 @@ export function VoucherCard({
           )}
           {onBook && (
             <Button onClick={onBook} loading={booking} disabled={!voucher.canBook || saving}>
+              <IconBook className="size-4" />
               {t("actions.kontera")}
             </Button>
           )}

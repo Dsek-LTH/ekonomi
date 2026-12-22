@@ -23,6 +23,7 @@ import { useTableControls } from "@/lib/data/use-list-query";
 import { useFormat } from "@/lib/ui/use-format";
 
 import { kr, kronor } from "../tab-view";
+import { IconCheck } from "@/components/ui/icons";
 
 export default function BoardPricesClient({
   prices,
@@ -213,6 +214,7 @@ function PriceDialog({
             {t("cancel")}
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
+            <IconCheck className="size-4" />
             {t("save")}
           </Button>
         </div>

@@ -17,6 +17,7 @@ export function Menu({
   icon,
   variant = "primary",
   size = "md",
+  pill,
   disabled,
   loading = false,
   align = "end",
@@ -34,6 +35,8 @@ export function Menu({
   icon?: React.ReactNode;
   variant?: React.ComponentProps<typeof Button>["variant"];
   size?: React.ComponentProps<typeof Button>["size"];
+  /** A round trigger, beside a primary button (always a pill) on a record's title line: Mer. */
+  pill?: boolean;
   disabled?: boolean;
   /** Below sm, show the icon alone (label stays the accessible name). */
   compact?: boolean;
@@ -114,6 +117,7 @@ export function Menu({
           ref={triggerRef}
           variant={variant}
           size={size}
+          pill={pill}
           disabled={disabled}
           loading={loading}
           aria-haspopup="menu"
@@ -153,7 +157,7 @@ export function Menu({
 
             style={panelStyle()}
             className={cn(
-              "z-[210] max-h-[min(70vh,26rem)] w-max print:hidden max-w-[min(22rem,80vw)] overflow-y-auto rounded-panel border border-border bg-background p-1 shadow-[var(--shadow-pop)]",
+              "z-[210] max-h-[min(70vh,26rem)] w-max print:hidden max-w-[min(22rem,80vw)] overflow-y-auto rounded-panel border border-border bg-background p-1 nest-panel-[5px] shadow-[var(--shadow-pop)]",
               narrow ? "min-w-28" : "min-w-56",
             )}
           >
@@ -186,7 +190,7 @@ export function MenuItem({
         onClick();
       }}
       className={cn(
-        "flex w-full items-center gap-2 rounded-control px-2.5 py-2 text-left text-sm transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40",
+        "flex w-full items-center gap-2 rounded-nested px-2.5 py-2 text-left text-sm transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40",
         className,
       )}
     >
@@ -260,7 +264,7 @@ export function ContextMenu({
       tabIndex={-1}
       onContextMenu={(e) => e.preventDefault()}
       // Fades in (@starting-style). It goes at once on a pick, so what was picked shows without a wait.
-      className="z-[210] w-56 overflow-y-auto rounded-panel border border-border bg-background p-1 shadow-[var(--shadow-pop)] transition-[opacity,scale] duration-150 ease-[var(--ease-out-quint)] starting:scale-[0.98] starting:opacity-0 motion-reduce:transition-none"
+      className="z-[210] w-56 overflow-y-auto rounded-panel border border-border bg-background p-1 nest-panel-[5px] shadow-[var(--shadow-pop)] transition-[opacity,scale] duration-150 ease-[var(--ease-out-quint)] starting:scale-[0.98] starting:opacity-0 motion-reduce:transition-none"
     >
       <CloseCtx.Provider value={onClose}>{children}</CloseCtx.Provider>
     </div>,

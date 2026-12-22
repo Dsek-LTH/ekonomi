@@ -12,6 +12,7 @@ import { Notice } from "@/components/ui/notice";
 import type { ClosedTabDto } from "@/lib/data/board";
 
 import { CustomerPicker, guessCustomer, useFortnoxCustomers } from "./customer-picker";
+import { IconMail } from "@/components/ui/icons";
 
 export interface ResendOptions {
   accountOptions: ComboOption[];
@@ -103,6 +104,7 @@ export function ResendDialog({
             disabled={!customerNumber || !account || !invoiceDate}
             loading={pending !== null}
           >
+            <IconMail className="size-4" />
             {tTab("resend")}
           </Button>
         </div>

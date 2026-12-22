@@ -3,7 +3,7 @@
 import Link from "next/link";
 
 import { cn } from "@/lib/ui/utils";
-import { useSlidingPill } from "@/lib/ui/use-sliding-pill";
+import { useChosen, useSlidingPill } from "@/lib/ui/use-sliding-pill";
 import { PlainButton } from "./button";
 
 export interface CollectionOption {
@@ -25,17 +25,20 @@ export type Collections = {
 
 // `relative`: the pill is laid over the track. On a phone the options share the leftover width (flex-auto) so "Min resultatenhet" stays on one line.
 const TRACK =
-  "relative inline-flex rounded-control border border-border-control bg-surface p-0.5 max-md:flex max-md:w-full";
+  "relative inline-flex rounded-full border border-border-control bg-surface p-0.5 max-md:flex max-md:w-full";
 
-// Corners are the track's less the 3px it sits inside (border plus padding), so the curves run parallel.
-// The pink hue, not full pink: which collection is shown is a view, not the next step, which is the only full pink.
-const PILL = "rounded-mark bg-action-from/25";
+// A pill in a pill: both fully round, so the curves run parallel at any height. Round is the shape of choosing what you
+// see (as ViewToggle), so a switch between views is never taken for a button (globals.css, the radius note).
+// The pink hue, not the primary button: which collection is shown is a view, not the next step.
+const PILL = "rounded-full bg-action-from/25";
 
 const Count = ({ count }: { count?: number }) =>
   count ? <span className="ml-1.5 tabular-nums opacity-70">{count}</span> : null;
 
 export function CollectionSwitch({ label, value, options, href, onChange }: Collections) {
-  const activeIndex = options.findIndex((o) => o.value === value);
+  // A Link's page takes a moment to arrive: the pill moves on the click, not when it lands (useChosen).
+  const [chosen, choose] = useChosen(value);
+  const activeIndex = options.findIndex((o) => o.value === chosen);
   // Watches labels and counts, not `options` (a fresh array every render).
   const shape = options.map((o) => `${o.value}:${o.label}:${o.count ?? ""}`).join("|");
   const { placement, collect, pillStyle, pillClass } = useSlidingPill(activeIndex, shape);
@@ -43,7 +46,7 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
   const item = (active: boolean) =>
     cn(
       // Above the pill, which would otherwise paint over the label.
-      "relative flex h-[26px] items-center rounded-mark px-3 text-sm font-medium transition-colors max-md:flex-auto max-md:justify-center max-md:whitespace-nowrap",
+      "relative flex h-[26px] items-center rounded-full px-3.5 text-sm font-medium transition-colors max-md:flex-auto max-md:justify-center max-md:whitespace-nowrap",
       active
         ? cn(
             "text-foreground",
@@ -66,8 +69,13 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
             ref={collect(i)}
             href={href(o.value)}
             aria-current={o.value === value ? "page" : undefined}
+            onClick={(e) => {
+              // A click that opens a new tab leaves this page where it is.
+              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
+                choose(o.value);
+            }}
             data-tour={`scope:${o.value}`}
-            className={item(o.value === value)}
+            className={item(o.value === chosen)}
           >
             {o.icon && <o.icon className="mr-1.5 size-4 shrink-0" />}
             {o.label}
@@ -87,10 +95,13 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
           ref={collect(i)}
           type="button"
           role="tab"
-          aria-selected={o.value === value}
-          onClick={() => onChange(o.value)}
+          aria-selected={o.value === chosen}
+          onClick={() => {
+            choose(o.value);
+            onChange(o.value);
+          }}
           data-tour={`scope:${o.value}`}
-          className={item(o.value === value)}
+          className={item(o.value === chosen)}
         >
           {o.icon && <o.icon className="mr-1.5 size-4 shrink-0" />}
           {o.label}

@@ -13,6 +13,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useQuery } from "@/components/shell/use-query";
 import type { ReminderPreview } from "@/lib/domain/reminders";
+import { IconMail } from "@/components/ui/icons";
 
 export function ReminderDialog({
   expenseIds = [],
@@ -114,6 +115,7 @@ export function ReminderDialog({
           {tCommon("cancel")}
         </Button>
         <Button loading={pending === "send"} disabled={!data || people === 0} onClick={send}>
+          <IconMail className="size-4" />
           {people > 0 ? t("send", { count: people }) : t("sendNone")}
         </Button>
       </ModalFooter>

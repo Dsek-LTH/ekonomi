@@ -60,6 +60,37 @@
   }
 }
 
+/* ── Nested corners ─────────────────────────────────────────────
+   A rounded thing set inside another, a gap in from its edge, takes the outer
+   radius less the gap. Then the two curves are concentric: the gap between
+   them is the same all the way round the corner, as it is along the sides.
+   Give an inner thing its own radius instead and the gap swells at the
+   corners (inner too small) or pinches (inner too large), which is what reads
+   as "not quite right" in a menu or a toolbar.
+
+   The container names its radius and the gap, border included:
+   `nest-panel-1` is a panel with 4px between its edge and what is in it,
+   `nest-panel-[5px]` the same with a 1px border. The things in it take
+   `rounded-nested`. A gap as large as the radius would leave a square corner,
+   so the inner radius never drops below 2px. Outside a nest it is a control's.
+
+   A pill in a pill needs none of this: an inner pill with the same gap on
+   every side is concentric on its own, so both stay `rounded-full`. Only the
+   gap has to be the same on every side (the counts in filter-tabs.tsx). */
+@utility nest-panel-* {
+  --nest-radius: var(--radius-panel);
+  --nest-gap: --spacing(--value(number));
+  --nest-gap: --value([length]);
+}
+@utility nest-control-* {
+  --nest-radius: var(--radius-control);
+  --nest-gap: --spacing(--value(number));
+  --nest-gap: --value([length]);
+}
+@utility rounded-nested {
+  border-radius: max(2px, calc(var(--nest-radius, var(--radius-control)) - var(--nest-gap, 0px)));
+}
+
 @utility h-app-bar {
   height: calc(3rem + 1px + env(safe-area-inset-top));
 }
@@ -335,21 +366,25 @@
                   nav items, tinted info rows, icon tiles.
          mark     something too small for 6px to read as a corner, or nested
                   inside a control's padding: a checkbox, a legend swatch, a
-                  count badge, the selected segment of a switch.
+                  count badge.
 
-       `rounded-full` is kept for things that really are circles: avatars,
-       status dots, spinners, step numbers, the scrollbar thumb. Never for a
-       button or a pill. Fully round controls were most of what made the app
-       read as playful.
+       `rounded-full` is for real circles (avatars, status dots, spinners,
+       step numbers, the scrollbar thumb) and for one role: choosing what you
+       see. A view switch (CollectionSwitch, ViewToggle) is a pill in a pill,
+       so it is never taken for a button. The rule is the role, not the shape:
+       whatever does the same thing has the same corner, wherever it is.
 
-       The steps are 2, 6 and 10. At 4 and 6 a control and the card it sat in
-       had nearly the same corner, so the eye saw one kind of box at two
-       sizes. A card now rounds clearly more than what is in it, and that
-       difference is what makes it read as a surface rather than a frame. */
+       The steps are 4, 6 and 12, close to Linear's. A card rounds clearly more
+       than what is in it (at 4 and 6 for control and card, the eye saw one
+       kind of box at two sizes), and that difference is what makes it read as
+       a surface rather than a frame. A mark is 4 and not 2: at 2 it read as
+       square, and most of the app's boxy look came from these small things.
+       A container holding controls with a few pixels around them (a menu, a
+       floating toolbar) is a panel, and what sits in it is `nested`, below. */
   --radius-*: initial;
-  --radius-mark: 2px;
+  --radius-mark: 4px;
   --radius-control: 6px;
-  --radius-panel: 10px;
+  --radius-panel: 12px;
 
   --font-sans:
     var(--font-inter), -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
@@ -670,6 +705,49 @@
   }
 }
 
+/* The primary button (`primary` in ui/button.tsx), as a list's own action first was: a white pill with a hairline,
+   as the search beside it, and its first icon in a pink circle, the disc itself the mark (a pink icon alone on white
+   is 2.4:1, under the 3:1 an icon needs). Every primary button carries an icon for it. The disc is 24px in the 32px
+   pill, 4px from its edge on every side, so the two curves are concentric (16px and 2px in the 24px xs pill).
+   Unlayered, so it wins over the button's utilities. A disabled one is grey with a grey disc. */
+.action-pill {
+  background: var(--color-background);
+  border-color: var(--color-border-control);
+  color: var(--color-foreground);
+  transition: background-color 150ms var(--ease-out-quint);
+}
+.action-pill:not(:disabled):hover {
+  background: var(--color-hover);
+}
+.action-pill:has(> svg:first-child),
+.action-pill:has(> span > span > svg:first-child) {
+  padding-left: 3px; /* 4px from the outer edge, less the 1px border */
+}
+.action-pill > svg:first-child,
+.action-pill > span > span > svg:first-child {
+  box-sizing: content-box;
+  padding: 4px;
+  border-radius: 9999px;
+  background: var(--color-brand);
+  /* The mark is cut out of the disc: drawn in the button's own fill, so the white shows through, and it follows the
+     hover. Not ink on pink: a solid dark mark read as a second one on the disc. */
+  color: var(--color-background);
+  transition: color 150ms var(--ease-out-quint);
+}
+.action-pill:not(:disabled):hover > svg:first-child {
+  color: var(--color-hover);
+}
+.action-pill[data-size="xs"]:has(> svg:first-child) {
+  padding-left: 1px;
+}
+.action-pill[data-size="xs"] > svg:first-child {
+  padding: 2px;
+}
+.action-pill:disabled > svg:first-child {
+  background: var(--color-border-control);
+  color: var(--color-surface);
+}
+
 /* A block standing in for content that hasn't arrived. The surface fill is what
    draws the shape; the sweep is what says it is coming rather than empty. An
    un-animated grey block reads as a broken image, which is the opposite of the
@@ -690,6 +768,45 @@
   background-size: 200% 100%;
   background-repeat: no-repeat;
   animation: skeleton-sweep 1.6s linear infinite;
+}
+
+/* The login page's glow (login-client.tsx): seven soft patches of the brand
+   pink and the guild's purple drifting behind the card. Three paths, each run
+   at its own length and some reversed, so no two patches move together and the
+   canvas between them opens and closes. Held still under reduced motion by the
+   rule further down, where the patches rest and cover most of the page. */
+@keyframes login-drift-a {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(28%, 18%) scale(1.15);
+  }
+  66% {
+    transform: translate(-12%, 30%) scale(0.9);
+  }
+}
+@keyframes login-drift-b {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1);
+  }
+  50% {
+    transform: translate(-32%, -20%) scale(1.2);
+  }
+}
+@keyframes login-drift-c {
+  0%,
+  100% {
+    transform: translate(0, 0) scale(1.05);
+  }
+  25% {
+    transform: translate(20%, -25%) scale(0.85);
+  }
+  75% {
+    transform: translate(-25%, 15%) scale(1.15);
+  }
 }
 
 @keyframes skeleton-sweep {
@@ -1019,49 +1136,6 @@ summary {
   }
 }
 
-/* The receipt panel's fold-away. See components/receipt/receipt-panel.tsx.
-   A panel that simply stops being there leaves the reader with no idea where it
-   went, and what it went to is a strip on the edge of the screen. So the panel
-   slides off toward that edge and the tab is what it leaves behind, arriving
-   with one ring that widens and fades, the once.
-
-   Only on a fold the reader asked for: the tab wears no motion at all on an
-   ordinary page load, when there is no question of where anything went. The
-   `translate` property and not `transform`, because that is the one Tailwind's
-   `-translate-y-1/2` writes. Animating the other would centre the tab twice.
-
-   `prefers-reduced-motion` is answered by the blunt rule above: both are cut to
-   nothing, and both end on the tab's resting state, so it simply arrives. */
-@keyframes receipt-tab-in {
-  from {
-    opacity: 0;
-    translate: 0 0.75rem;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
-}
-
-/* From md the tab is on the right edge rather than the bottom one, so it comes
-   in from the side, and carries a -50% of its own height in the very property
-   the animation writes, which the resting state needs back on every frame.
-   Redefining the keyframes inside the media query rather than branching the
-   class keeps one name in the component; the last matching definition wins.
-   48rem is Tailwind's `md`. */
-@media (min-width: 48rem) {
-  @keyframes receipt-tab-in {
-    from {
-      opacity: 0;
-      translate: 0.75rem -50%;
-    }
-    to {
-      opacity: 1;
-      translate: 0 -50%;
-    }
-  }
-}
-
 /* The receipt panel's fold, both ways.
    
    One transition, and only on `translate`. The panel is on screen for the whole
@@ -1091,12 +1165,6 @@ summary {
   transition: width var(--receipt-fold-ms) var(--ease-fold);
 }
 
-/* The page's right padding widens to clear the tab once the panel folds away.
-   It moves with the fold, or it would land as a jump at the start of it. */
-.receipt-main {
-  transition: padding-right var(--receipt-fold-ms) var(--ease-fold);
-}
-
 /* Promised while it moves, and taken back when it stops.
    
    The panel is the whole screen on a phone and it carries a rasterised PDF
@@ -1107,34 +1175,6 @@ summary {
    so the class carrying it is only on for the length of the move. */
 .receipt-panel-moving {
   will-change: translate;
-}
-
-@keyframes receipt-tab-ring {
-  from {
-    /* The button's own pink, so the pulse is the button calling and not a black ring. */
-    box-shadow: 0 0 0 0 var(--color-link);
-    opacity: 0.45;
-  }
-  to {
-    box-shadow: 0 0 0 0.85rem transparent;
-    opacity: 0;
-  }
-}
-
-.receipt-tab-arriving {
-  animation: receipt-tab-in 220ms var(--ease-out-quint) both;
-}
-
-/* The ring is a layer of its own rather than the tab's own shadow: the tab
-   carries a card shadow at rest, and animating that away and back would take
-   the shape's edge with it. */
-.receipt-tab-arriving::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  pointer-events: none;
-  animation: receipt-tab-ring 850ms 220ms ease-out both;
 }
 
 /* A table read by its grid (the budget sheets, the kontering): light hairline
@@ -1161,6 +1201,13 @@ summary {
 /* Budget sheets read like a spreadsheet, not like the rest of the app: roomy
    rows, neutral fills, a cell box for the selection. Scoped to the sheet
    wrappers (class `budget-grid`), which are `grid-lines` as well. */
+/* Their rules in the divider's tone, a step under the other grids': a sheet is
+   rules on every side of every cell, and at the gridline's weight the page read
+   as a mesh, unlike the rest of the app, where lists are divided by the divider line.
+   The reference resolves on the element, so `--color-border` follows (.grid-lines). */
+.budget-grid {
+  --color-grid-line: var(--color-divider);
+}
 /* Rambudget: the table scrolls inside its own card while the header block,
    the column names plus the grand total, stays pinned at the top of it, so a
    fifty-row overview never loses which column is which or what it all adds up

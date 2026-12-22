@@ -68,7 +68,7 @@ export function SectionBand({
   return (
     <div
       data-guide-edge="top"
-      className="receipt-main print:hidden sticky top-app-bar z-20 shrink-0 border-b border-border bg-background/90 pl-4 pr-(--main-pr) backdrop-blur-xl backdrop-saturate-150 md:static md:bg-background md:pl-6 md:backdrop-filter-none"
+      className="print:hidden sticky top-app-bar z-20 shrink-0 border-b border-border bg-background/90 pl-4 pr-(--main-pr) backdrop-blur-xl backdrop-saturate-150 md:static md:bg-background md:pl-6 md:backdrop-filter-none"
     >
       {own && (
         <h1 className="sr-only">
@@ -91,8 +91,11 @@ export function PageHeader({
   right,
   aside,
   menu,
+  hideTitle = false,
 }: {
   title: React.ReactNode;
+  /** The title for screen readers only: the page's own content says what it is (the Inkorg). */
+  hideTitle?: boolean;
   /** A small line above the title (a record's reference and who it belongs to). */
   eyebrow?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -153,6 +156,11 @@ export function PageHeader({
         )}
       </>
     );
+  }
+
+  // Nothing else on the title's line: the heading stays for screen readers, with no room taken.
+  if (hideTitle && !back && !subtitle && !eyebrow && !aside && !right && !menu) {
+    return <h1 className="sr-only">{title}</h1>;
   }
 
   const inBand = Boolean(nav) && !phone && slot;

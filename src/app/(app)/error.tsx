@@ -7,6 +7,7 @@ import { useEffect } from "react";
 import { useTranslations } from "next-intl";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { IconSync } from "@/components/ui/icons";
 
 export default function AppError({
   error,
@@ -29,7 +30,10 @@ export default function AppError({
         description={t("description")}
         action={
           <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <Button onClick={reset}>{t("retry")}</Button>
+            <Button onClick={reset}>
+              <IconSync className="size-4" />
+              {t("retry")}
+            </Button>
             <ButtonLink href="/dashboard" variant="secondary">
               {t("home")}
             </ButtonLink>

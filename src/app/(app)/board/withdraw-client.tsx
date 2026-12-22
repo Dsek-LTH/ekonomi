@@ -24,6 +24,7 @@ import { useLocalDraft } from "@/lib/ui/use-local-draft";
 
 import { kr, kronor, useRemoveWithdrawal } from "./tab-view";
 import { foldForSearch } from "@/lib/domain/search";
+import { IconCheck } from "@/components/ui/icons";
 
 interface Product {
   id: string;
@@ -254,6 +255,7 @@ export default function WithdrawClient({
             loading={pending === "save"}
             onClick={save}
           >
+            <IconCheck className="size-4" />
             <span className="truncate">
               {lines.length === 0
                 ? t("withdraw.saveEmpty")

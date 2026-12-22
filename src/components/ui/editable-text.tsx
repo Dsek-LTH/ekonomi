@@ -25,6 +25,7 @@ export function EditableText({
   className,
   inputClassName,
   pencil: showPencil = true,
+  bare = false,
 }: {
   value: string;
   /** Commit. Return `false` to reject the value and keep the caret in the field. */
@@ -38,6 +39,12 @@ export function EditableText({
   className?: string;
   inputClassName?: string;
   pencil?: boolean;
+  /**
+   * No box, for a value set in a title: a border and the focus ring around text that size read as a form field
+   * dropped into the heading. A faint line under the text on hover says it can be changed, a pink one that it is
+   * being changed. No pencil: hidden until hover it still held its room, a gap in the line of text.
+   */
+  bare?: boolean;
 }) {
   const [draft, setDraft] = useState(value);
   const [saving, setSaving] = useState(false);
@@ -153,9 +160,13 @@ export function EditableText({
         METRICS,
         // The border is transparent, not absent, so gaining one on hover does not move the text.
         "rounded-control border border-transparent bg-transparent text-inherit",
-        "placeholder:text-muted transition-colors duration-150",
-        "hover:border-border hover:bg-hover",
-        "focus:border-border focus:bg-background",
+        "placeholder:text-muted transition-[color,background-color,border-color,box-shadow] duration-150",
+        bare
+          ? cn(
+              "rounded-none outline-none! hover:shadow-[inset_0_-1px_0_var(--color-faint)]",
+              "focus:text-foreground focus:shadow-[inset_0_-2px_0_var(--color-action-from)]",
+            )
+          : cn("hover:border-border hover:bg-hover", "focus:border-border focus:bg-background"),
         // No spinners: they would appear on hover and reflow the line.
         "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
         type !== "text" && "tabular-nums",
@@ -166,7 +177,7 @@ export function EditableText({
     />
   );
 
-  const pencil = showPencil && (
+  const pencil = showPencil && !bare && (
     <PlainButton
       tabIndex={-1}
       aria-hidden

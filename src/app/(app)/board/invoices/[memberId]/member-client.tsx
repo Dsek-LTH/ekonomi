@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { PageShell } from "@/components/page-shell";
 import { Button, ButtonLink } from "@/components/ui/button";
-import { IconPlus } from "@/components/ui/icons";
+import { IconInvoice, IconPlus } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import type { BoardMemberDto, BoardWithdrawalDto, ClosedTabDto } from "@/lib/data/board";
 import type { BoardInvoicePreview } from "@/lib/server/board-invoices";
@@ -60,6 +60,7 @@ export default function MemberClient({
                 {/* For somebody leaving the board, when waiting for the year's end is not wanted. */}
                 {preview && yearLabel && (
                   <Button size="sm" onClick={() => setInvoicing(true)}>
+                    <IconInvoice className="size-4" />
                     {t("invoice.now")}
                   </Button>
                 )}

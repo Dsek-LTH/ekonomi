@@ -18,6 +18,7 @@ import type { NotificationKind } from "@/lib/domain/types";
 import type { EmailFilter, EmailLogPage, EmailLogRow, EmailStatus } from "@/lib/data/emails";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
+import { IconMail } from "@/components/ui/icons";
 
 // Mirrors EMAIL_LOG_PAGE in lib/data/emails.ts, which is server-only.
 const PAGE = 50;
@@ -199,6 +200,7 @@ function TestEmailForm({
           className="min-w-0 flex-1"
         />
         <Button loading={pending === "test"} onClick={send}>
+          <IconMail className="size-4" />
           {t("testSend")}
         </Button>
       </div>

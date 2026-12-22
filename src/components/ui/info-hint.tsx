@@ -15,10 +15,13 @@ export function InfoHint({
   label,
   children,
   className,
+  triggerClassName,
 }: {
   label: string;
   children: React.ReactNode;
   className?: string;
+  /** The "?" itself, in place of its own look: set into a button (InfoButton below), it takes that button's ink. */
+  triggerClassName?: string;
 }) {
   const [open, setOpen] = useState(false);
   const id = useId();
@@ -53,7 +56,10 @@ export function InfoHint({
         onFocus={show}
         onBlur={() => setOpen(false)}
         onClick={() => (open ? setOpen(false) : show())}
-        className="flex size-7 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground"
+        className={
+          triggerClassName ??
+          "flex size-7 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground"
+        }
       >
         <IconHelp className="size-4" />
       </PlainButton>
@@ -76,6 +82,48 @@ export function InfoHint({
           </span>,
           document.body,
         )}
+    </span>
+  );
+}
+
+/**
+ * A button with its explanation at its end: the "?" sits inside the button's right edge, so the two read as one
+ * control. Laid over the button, not in it (a button may not hold another): pressing the label is the button,
+ * hovering or pressing the "?" opens the hint. The "?" is rounded concentrically with the button (rounded-nested),
+ * 4px in from its edge.
+ */
+export function InfoButton({
+  hint,
+  hintLabel,
+  children,
+  pill = false,
+  className,
+}: {
+  /** The button is a pill (Button `pill`): the "?" is round too, which at an even 4px gap is concentric. */
+  pill?: boolean;
+  /** What the "?" opens. */
+  hint: React.ReactNode;
+  /** The "?"'s accessible name. */
+  hintLabel: string;
+  /** The button, with room at its end for the "?" (`pr-9`). */
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span className={cn("relative inline-flex nest-control-1", className)}>
+      {children}
+      {/* Its own box: InfoHint's `relative` would beat an `absolute` passed to it. */}
+      <span className="absolute inset-y-0 right-1 flex items-center">
+        <InfoHint
+          label={hintLabel}
+          triggerClassName={cn(
+            "flex size-6 items-center justify-center text-current opacity-70 transition hover:bg-black/10 hover:opacity-100 focus-visible:bg-black/10 focus-visible:opacity-100",
+            pill ? "rounded-full" : "rounded-nested",
+          )}
+        >
+          {hint}
+        </InfoHint>
+      </span>
     </span>
   );
 }

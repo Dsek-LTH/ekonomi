@@ -11,6 +11,7 @@ import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { useMutation } from "@/components/shell/use-mutation";
 import type { CreateStockEvent } from "@/lib/api/schemas/stock";
 import { today } from "@/lib/domain/date";
+import { IconPlus } from "@/components/ui/icons";
 
 export function EventDialog({
   onClose,
@@ -69,6 +70,7 @@ export function EventDialog({
             {t("cancel")}
           </Button>
           <Button onClick={save} disabled={!named || !dated || pending !== null}>
+            <IconPlus className="size-4" />
             {t("event.create")}
           </Button>
         </div>

@@ -262,6 +262,7 @@ function Panel({ thread, leaving }: { thread: OpenThread; leaving: boolean }) {
           />
           <div className="mt-1.5 flex justify-end">
             <Button size="xs" onClick={send} disabled={!draft.trim()} loading={sending}>
+              <IconComment className="size-4" />
               {t("sendComment")}
             </Button>
           </div>

@@ -9,7 +9,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { TagChips } from "@/components/stock/tag-chips";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Field, FieldAction, FieldGroup, Input, SuffixedInput } from "@/components/ui/field";
-import { IconScan } from "@/components/ui/icons";
+import { IconCheck, IconScan, IconSearch } from "@/components/ui/icons";
 import { BarcodeScanner } from "@/components/stock/barcode-scanner";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { useMutation } from "@/components/shell/use-mutation";
@@ -388,6 +388,7 @@ export function ProductDialog({
               {t("products.systembolaget.manual")}
             </Button>
             <Button onClick={fetchFromSystembolaget} disabled={!linkId} loading={fetching}>
+              <IconSearch className="size-4" />
               {t("products.systembolaget.fetch")}
             </Button>
           </div>
@@ -463,6 +464,7 @@ export function ProductDialog({
                   <Issue>{t("barcode.confirm")}</Issue>
                   <div className="mt-2 flex flex-wrap gap-2">
                     <Button size="sm" onClick={() => answerNoBarcode(true)}>
+                      <IconCheck className="size-4" />
                       {t("barcode.confirmYes")}
                     </Button>
                     <Button size="sm" variant="secondary" onClick={() => answerNoBarcode(false)}>
@@ -676,6 +678,7 @@ export function ProductDialog({
             {t("cancel")}
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
+            <IconCheck className="size-4" />
             {t("save")}
           </Button>
         </div>

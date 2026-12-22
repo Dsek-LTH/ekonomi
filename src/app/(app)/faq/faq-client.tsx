@@ -95,14 +95,12 @@ export function FaqClient({ sections }: { sections: FaqSection[] }) {
           aria-label={t("searchPlaceholder")}
           className="sm:max-w-md"
         />
-        <div className="border-b border-border">
-          <FilterTabs
-            options={options}
-            value={category}
-            onChange={setCategory}
-            aria-label={t("categories")}
-          />
-        </div>
+        <FilterTabs
+          options={options}
+          value={category}
+          onChange={setCategory}
+          aria-label={t("categories")}
+        />
         {matches && (
           <p aria-live="polite" className="text-xs text-muted">
             {t("matches", { count: shown })}

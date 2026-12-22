@@ -25,6 +25,7 @@ import type { VoucherFlag } from "@/lib/closing/flags";
 import { useFormat } from "@/lib/ui/use-format";
 import { EvidenceTag } from "../../evidence-cell";
 import { ReviewTag } from "../../review-tag";
+import { IconCheck } from "@/components/ui/icons";
 
 // Written out so the messages test finds every key (src/i18n/messages.test.ts).
 const FLAG_HINT: Record<VoucherFlag, string> = {
@@ -166,6 +167,7 @@ export default function ClosingVoucherClient({
                     disabled={pending !== null}
                     onClick={() => review(status)}
                   >
+                    {status === "OK" && <IconCheck className="size-4" />}
                     {tReview(`action.${status}`)}
                   </Button>
                 ))}

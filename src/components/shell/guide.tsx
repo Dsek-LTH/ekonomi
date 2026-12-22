@@ -21,6 +21,7 @@ import { useEscape } from "@/lib/ui/escape";
 import { usePhone } from "@/lib/ui/media";
 import { cn } from "@/lib/ui/utils";
 import { useRole } from "./role-context";
+import { IconCheck, IconChevronRight } from "@/components/ui/icons";
 
 export type GuideHold = "nav" | "account" | "phone-menu" | null;
 
@@ -441,6 +442,7 @@ function GuideLayer({
             </Button>
           )}
           <Button ref={next} onClick={last ? onSkip : onNext} className="max-md:flex-1">
+            {last ? <IconCheck className="size-4" /> : <IconChevronRight className="size-4" />}
             {last ? t("done") : t("next")}
           </Button>
         </div>

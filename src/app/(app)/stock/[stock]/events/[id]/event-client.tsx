@@ -22,6 +22,7 @@ import { Button } from "@/components/ui/button";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import {
   IconAlert,
+  IconCheck,
   IconDots,
   IconList,
   IconScan,
@@ -1117,6 +1118,7 @@ export default function EventClient({
                     disabled={changed.every((k) => faults.has(k))}
                     loading={pending === "save"}
                   >
+                    <IconCheck className="size-4" />
                     {t("event.sheet.save")}
                   </Button>
                 </div>

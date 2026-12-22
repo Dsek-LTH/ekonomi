@@ -10,7 +10,7 @@ import { Button, PlainButton } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
-import { IconChevronDown, IconElbow } from "@/components/ui/icons";
+import { IconChevronDown, IconElbow, IconSwap } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import type { IncomeLineRow } from "@/lib/data/income";
 import { productDisplayName } from "@/lib/income/product-groups";
@@ -49,6 +49,12 @@ function blockCostCenter(lines: readonly IncomeLineRow[]): { code: string | null
 
 const groupLines = (group: AccountGroup): IncomeLineRow[] =>
   group.rows.flatMap((r) => (r.kind === "line" ? [r.line] : r.kind === "prefix" ? r.lines : []));
+
+/** A row's tick, in the middle of its column. A flex box of its own: an inline box sits on the cell's text line, and
+ *  that line moved it up and down as it was ticked. The 3px left of the column is the row's bar, so it centres in the rest. */
+function TickCell({ children }: { children: React.ReactNode }) {
+  return <span className="flex items-center justify-center pl-[3px]">{children}</span>;
+}
 
 function Columns({ discounts }: { discounts: boolean }) {
   return (
@@ -171,14 +177,16 @@ export function SoldLinesTable({
                         section.kind === "unmatched" ? "bg-warning-soft" : "bg-surface",
                       )}
                     >
-                      <td className="pl-3">
+                      <td>
                         {section.kind !== "fees" && ids.length > 0 && !readOnly && (
-                          <Checkbox
-                            checked={allPicked}
-                            indeterminate={!allPicked && ids.some((id) => picked.includes(id))}
-                            onChange={() => togglePick(ids, !allPicked)}
-                            label={t("lines.selectBlock", { unit: blockTitle(section) })}
-                          />
+                          <TickCell>
+                            <Checkbox
+                              checked={allPicked}
+                              indeterminate={!allPicked && ids.some((id) => picked.includes(id))}
+                              onChange={() => togglePick(ids, !allPicked)}
+                              label={t("lines.selectBlock", { unit: blockTitle(section) })}
+                            />
+                          </TickCell>
                         )}
                       </td>
                       <td className="px-3">
@@ -283,6 +291,7 @@ export function SoldLinesTable({
                   />
                 </div>
                 <Button size="sm" onClick={() => onAssign(picked)} disabled={busy}>
+                  <IconSwap className="size-4" />
                   {t("move.action")}
                 </Button>
               </div>
@@ -478,14 +487,16 @@ function GroupRows({
           return (
             // A prefix nobody owns, and every line rung up with it.
             <tr key={key} className={lineRow}>
-              <td className={cn(bar, "pl-3 py-1.5")}>
+              <td className={cn(bar, "py-1.5")}>
                 {!readOnly && (
-                  <Checkbox
-                    checked={allPicked}
-                    indeterminate={!allPicked && ids.some((id) => picked.includes(id))}
-                    onChange={() => togglePick(ids, !allPicked)}
-                    label={t("lines.selectPrefix", { prefix: row.prefix })}
-                  />
+                  <TickCell>
+                    <Checkbox
+                      checked={allPicked}
+                      indeterminate={!allPicked && ids.some((id) => picked.includes(id))}
+                      onChange={() => togglePick(ids, !allPicked)}
+                      label={t("lines.selectPrefix", { prefix: row.prefix })}
+                    />
+                  </TickCell>
                 )}
               </td>
               <td colSpan={columns - 1} className="px-3 py-1.5">
@@ -521,13 +532,15 @@ function GroupRows({
         const inactive = Boolean(code && inactiveCodes.includes(code));
         return (
           <tr key={key} className={cn(lineRow, "[&>td]:align-middle")}>
-            <td className={cn(bar, "py-1 pl-3")}>
+            <td className={cn(bar, "py-1")}>
               {!isFee && !readOnly && (
-                <Checkbox
-                  checked={picked.includes(line.id)}
-                  onChange={() => togglePick([line.id], !picked.includes(line.id))}
-                  label={t("move.selectLine", { product: name })}
-                />
+                <TickCell>
+                  <Checkbox
+                    checked={picked.includes(line.id)}
+                    onChange={() => togglePick([line.id], !picked.includes(line.id))}
+                    label={t("move.selectLine", { product: name })}
+                  />
+                </TickCell>
               )}
             </td>
             <td className="truncate px-3 py-1">

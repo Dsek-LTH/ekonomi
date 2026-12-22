@@ -66,7 +66,7 @@ export function SidebarPanel({
         {open && (
           <Modal label={sheetLabel ?? ""} onClose={() => setOpen(false)} className="max-w-md">
             <ModalHeader title={sheetLabel ?? ""} />
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
               <PickedCtx.Provider value={() => setOpen(false)}>{children}</PickedCtx.Provider>
             </div>
           </Modal>
@@ -77,13 +77,14 @@ export function SidebarPanel({
 
   return (
     <aside className={cn("w-full shrink-0", band.column, className)}>
-      <Card className={cn("overflow-hidden", cardClassName)}>{children}</Card>
+      {/* Its rows inset from the card's edge, rounded to its curve (rounded-nested): 12px less the 8px gap. */}
+      <Card className={cn("overflow-hidden p-2 nest-panel-2", cardClassName)}>{children}</Card>
     </aside>
   );
 }
 
-// One selectable row, 32px (the app's control height). The rest of the button's props pass
-// through (a row can be a drop target).
+// One selectable row, 32px (the app's control height), inset in its card with its own rounded fill, as the menus'
+// items. The rest of the button's props pass through (a row can be a drop target).
 export function SidebarItem({
   active,
   onClick,
@@ -104,10 +105,10 @@ export function SidebarItem({
       }}
       aria-current={active ? "true" : undefined}
       className={cn(
-        "w-full px-4 py-1.5 text-left text-sm",
+        "w-full rounded-nested px-2.5 py-1.5 text-left text-sm transition-colors",
         active
           ? // The pink hue, as the app's navigation marks its current page: chosen is never black.
-            cn(SOFT_FILL, "font-medium shadow-[inset_2px_0_0_var(--color-action-from)]")
+            cn(SOFT_FILL, "font-medium")
           : "hover:bg-hover",
         className,
       )}
@@ -126,7 +127,8 @@ export function SidebarGroupLabel({
   action?: React.ReactNode;
 }) {
   return (
-    <p className="flex items-center justify-between gap-2 bg-surface px-4 py-1 text-xs font-medium text-muted">
+    // A label over its rows, not a grey band: in ink and heavier than the rows, so a new group is seen.
+    <p className="flex items-center justify-between gap-2 px-2.5 pt-3 pb-1 text-xs font-semibold text-foreground">
       {/* Only clipped when sharing the row: a heading on its own wraps. */}
       <span className={cn(Boolean(action) && "min-w-0 truncate")}>{children}</span>
       {action}

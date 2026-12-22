@@ -16,7 +16,7 @@ import { ClientDataTable, type ClientTabFilter } from "@/components/ui/client-da
 import { Combobox, MultiCombobox } from "@/components/ui/combobox";
 import { type Column } from "@/components/ui/data-table";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconLink, IconPlus, IconTrash } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Notice } from "@/components/ui/notice";
 import { SidebarItem, SidebarPanel } from "@/components/ui/sidebar-list";
@@ -360,6 +360,7 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
                 disabled={!draft.group || draft.roles.length === 0}
                 onClick={link}
               >
+                <IconLink className="size-4" />
                 {t("link")}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>

@@ -202,7 +202,7 @@ export function AccountBlock({ account }: { account: Account }) {
     >
       {/* Tinted: each account opens with a band holding its name and total, which sets the
           accounts apart as the Summa row under each one used to. */}
-      <tr data-account-row={account.id} className="group bg-surface">
+      <tr data-account-row={account.id} className="group bg-surface/60">
         {gut(grid.accountRow.get(`${ccCode}|${account.id}`), {
           label: t("selectAccount", { code: account.accountCode }),
           selected: accountPicked(account.id) || range.rowSelected(headerKey(account.id)),

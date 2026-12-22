@@ -13,6 +13,21 @@ export type Placement = { x: number; y: number; w: number; h: number; animate: b
  * ref and draw the pill with `pillStyle`. `shape` names what can change an option's width (labels, counts), since the
  * options array is a fresh one every render.
  */
+/**
+ * The option drawn as chosen: the one clicked, at once, until the owner's value catches up. A tab kept in the URL takes
+ * a moment to come back, and in that moment the pill sat still while the pressed label already looked chosen, so the
+ * two met halfway. The pill leaves on the click instead.
+ */
+export function useChosen<T>(value: T) {
+  const [chosen, setChosen] = useState(value);
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    setChosen(value);
+  }
+  return [chosen, setChosen] as const;
+}
+
 export function useSlidingPill(activeIndex: number, shape: string) {
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const [placement, setPlacement] = useState<Placement | null>(null);

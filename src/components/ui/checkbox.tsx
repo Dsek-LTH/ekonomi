@@ -51,7 +51,11 @@ export function Checkbox({
 }) {
   return (
     // `relative`: sr-only is absolute, and without a positioned ancestor focusing the input scrolls the whole document.
-    <label className={cn("relative inline-flex cursor-pointer items-center", className)}>
+    // `align-middle`: an inline flex box sits on its baseline, which is the tick's when checked and the box's bottom
+    // when not, so ticking it moved it up and down in its row. Its middle stays put.
+    <label
+      className={cn("relative inline-flex cursor-pointer items-center align-middle", className)}
+    >
       <input
         type="checkbox"
         checked={checked}

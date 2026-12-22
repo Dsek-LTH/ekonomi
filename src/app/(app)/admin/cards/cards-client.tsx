@@ -256,6 +256,7 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
                 disabled={newLast4.length !== 4}
                 onClick={addCard}
               >
+                <IconPlus className="size-4" />
                 {t("add")}
               </Button>
               <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>

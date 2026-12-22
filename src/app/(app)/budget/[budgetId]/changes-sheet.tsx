@@ -9,7 +9,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { Field, FieldGroup, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconPlus, IconX } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconX } from "@/components/ui/icons";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tag } from "@/components/ui/status-pill";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -353,6 +353,7 @@ export function ChangesSheet({
                   {tCommon("cancel")}
                 </Button>
                 <Button onClick={save} loading={saving} disabled={!canSave}>
+                  <IconCheck className="size-4" />
                   {t("save")}
                 </Button>
               </div>

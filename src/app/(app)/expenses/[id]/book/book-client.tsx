@@ -7,7 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Issue, Notice } from "@/components/ui/notice";
-import { IconCheck } from "@/components/ui/icons";
+import { IconCheck, IconChevronLeft } from "@/components/ui/icons";
 import { useRole } from "@/components/shell/role-context";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -243,7 +243,12 @@ export default function BookExpenseClient({
       <EmptyState
         title={tDetail("missingTitle")}
         description={tDetail("missingDescription")}
-        action={<ButtonLink href="/expenses">{tDetail("missingAction")}</ButtonLink>}
+        action={
+          <ButtonLink href="/expenses">
+            <IconChevronLeft className="size-4" />
+            {tDetail("missingAction")}
+          </ButtonLink>
+        }
       />
     );
   }
@@ -254,7 +259,12 @@ export default function BookExpenseClient({
       <EmptyState
         title={t("noAccessTitle")}
         description={t("noAccessDescription")}
-        action={<ButtonLink href={`/expenses/${expense.id}`}>{t("backToExpense")}</ButtonLink>}
+        action={
+          <ButtonLink href={`/expenses/${expense.id}`}>
+            <IconChevronLeft className="size-4" />
+            {t("backToExpense")}
+          </ButtonLink>
+        }
       />
     );
   }
@@ -265,7 +275,12 @@ export default function BookExpenseClient({
         description={
           expense.status === "EXPORTED" ? t("lockedDescription") : t("notBookableDescription")
         }
-        action={<ButtonLink href={`/expenses/${expense.id}`}>{t("toExpense")}</ButtonLink>}
+        action={
+          <ButtonLink href={`/expenses/${expense.id}`}>
+            <IconChevronLeft className="size-4" />
+            {t("toExpense")}
+          </ButtonLink>
+        }
       />
     );
   }

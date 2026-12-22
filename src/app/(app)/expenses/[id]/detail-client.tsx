@@ -35,6 +35,7 @@ import { useLiveBookkeeping } from "../use-live-bookkeeping";
 import { useBookingPresence } from "@/components/shell/use-booking-presence";
 import { useConfirm } from "@/components/confirm-dialog";
 import { PersonName } from "@/components/ui/avatar";
+import { IconChevronLeft } from "@/components/ui/icons";
 
 /** What bokföring needs to know, worked out on the server (bookkeepingReview in page.tsx). */
 export interface BookkeepingReview {
@@ -78,7 +79,12 @@ function ExpenseMissing() {
     <EmptyState
       title={t("missingTitle")}
       description={t("missingDescription")}
-      action={<ButtonLink href="/expenses">{t("missingAction")}</ButtonLink>}
+      action={
+        <ButtonLink href="/expenses">
+          <IconChevronLeft className="size-4" />
+          {t("missingAction")}
+        </ButtonLink>
+      }
     />
   );
 }

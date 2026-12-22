@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { Field, Input, Textarea } from "@/components/ui/field";
-import { IconChevronDown } from "@/components/ui/icons";
+import { IconCheck, IconChevronDown } from "@/components/ui/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { Tag } from "@/components/ui/status-pill";
 import type { TemplateItemBody, TemplateMoveBody } from "@/lib/api/schemas/closing";
@@ -282,6 +282,7 @@ function StepForm({
       </div>
       <div className="flex flex-wrap gap-2">
         <Button type="submit" size="sm" loading={busy} disabled={!d.title.trim() || !offsetOk}>
+          <IconCheck className="size-4" />
           {submitLabel}
         </Button>
         {extra}

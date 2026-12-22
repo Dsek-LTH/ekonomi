@@ -17,6 +17,7 @@ import { productDisplayName } from "@/lib/income/product-groups";
 import type { AccountRecord } from "@/lib/domain/types";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
 import { cn } from "@/lib/ui/utils";
+import { IconSwap } from "@/components/ui/icons";
 
 export interface AssignRequest {
   lines: { id: string; resultUnitId: string; account?: string }[];
@@ -211,6 +212,7 @@ export function MoveLinesDialog({
               })
             }
           >
+            <IconSwap className="size-4" />
             {t("confirm", { count: lines.length })}
           </Button>
         </div>

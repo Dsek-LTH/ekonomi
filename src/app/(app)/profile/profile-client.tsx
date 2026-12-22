@@ -17,7 +17,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { FortnoxMark } from "@/components/shell/fortnox-mark";
 import { ScoreStrip } from "@/components/member-score";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IconUpload } from "@/components/ui/icons";
+import { IconCheck, IconUpload } from "@/components/ui/icons";
 import { NotificationSettings } from "./notification-settings";
 import { AvatarDialog } from "./avatar-dialog";
 import { useFormat } from "@/lib/ui/use-format";
@@ -421,6 +421,7 @@ function PayoutSection({ clearing: c0, account: a0 }: { clearing: string; accoun
             />
           </Field>
           <Button onClick={save} loading={pending === "payout"} disabled={!dirty}>
+            <IconCheck className="size-4" />
             {tProfile("save")}
           </Button>
         </div>

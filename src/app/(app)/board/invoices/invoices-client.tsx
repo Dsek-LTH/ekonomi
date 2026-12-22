@@ -11,7 +11,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import type { Column } from "@/components/ui/data-table";
-import { IconPlus } from "@/components/ui/icons";
+import { IconInvoice, IconPlus } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import type { BoardMemberDto } from "@/lib/data/board";
 import { useTableControls } from "@/lib/data/use-list-query";
@@ -123,6 +123,7 @@ export default function InvoicesClient({
                     disabled={toInvoice.length === 0}
                     onClick={() => setInvoicing(toInvoice)}
                   >
+                    <IconInvoice className="size-4" />
                     {t("invoice.all", { year: yearLabel })}
                   </Button>
                 )}

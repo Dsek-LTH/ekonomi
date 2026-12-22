@@ -7,7 +7,7 @@ type Variant =
 type Size = "xs" | "sm" | "md" | "lg";
 
 /**
- * The pink hue: the third of the three colours a button may have (full pink, white, this). The sidebar's current
+ * The pink hue: the third of the three looks a button may have (the pink disc, white, this). The sidebar's current
  * page wears it too. Also for anything chosen that is drawn by hand (a segment, a choice card), so a selected thing
  * is never black.
  */
@@ -16,11 +16,11 @@ export const SOFT_HOVER = "hover:bg-action-from/25";
 /** A text-only button's hover: a faint pink hue, so not even a hover turns a button grey. */
 export const TEXT_HOVER = "hover:bg-action-from/10";
 
-// A button is full pink (primary, .action-fill in globals.css), white (secondary) or the pink hue (soft). Ghost and
-// quiet are text, with the faint hue on hover. Danger is red, which is a warning and not a fourth colour.
-// The pink's label is ink (`on-action`): white on the brand pink is 2.5:1, ink is 7.1:1.
+// A primary button is a white pill with its icon in a pink disc (.action-pill in globals.css), as a list's Nytt utlägg
+// first was: every primary button carries an icon for it. Secondary is white and square, soft the pink hue. Ghost
+// and quiet are text, with the faint hue on hover. Danger is red, which is a warning and not a fourth colour.
 const VARIANTS: Record<Variant, string> = {
-  primary: "action-fill text-on-action border active:scale-[0.98]",
+  primary: "action-pill border active:scale-[0.98]",
   // On a dark ground a white button is a lighter grey block (the hover grey), outline kept, so it holds its own beside a
   // pink one. Hover lifts it one step more. Light stays white.
   secondary:
@@ -59,17 +59,26 @@ export function PlainButton({
 }
 
 // Dimming is applied per render: a busy button is disabled but must not fade. cn() only concatenates, so never both.
+// The corner is apart from BASE (see `pill`): two radius classes in one list are settled by stylesheet order.
 const BASE =
-  "inline-flex items-center justify-center gap-2 rounded-control font-medium transition-all duration-150 ease-[var(--ease-out-quint)] disabled:pointer-events-none whitespace-nowrap";
+  "inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 ease-[var(--ease-out-quint)] disabled:pointer-events-none whitespace-nowrap";
 const DIMMED = "disabled:opacity-40";
 // A disabled pink button is grey, not a paler pink: faded, the brand colour reads as broken rather than unavailable,
 // and the label on it was hard to read. Grey with its label in muted ink says "not yet" and stays legible.
-const PRIMARY_DISABLED =
-  "disabled:bg-none disabled:bg-surface disabled:text-muted disabled:border-border-control";
+const PRIMARY_DISABLED = "disabled:bg-surface disabled:text-muted disabled:border-border-control";
+
+// The size, and the corner: a pill trades the size's padding for 14px ends, where a pill's curve takes room. Swapped
+// rather than added, as two padding classes in one list are also settled by stylesheet order.
+const shape = (size: Size, pill: boolean) =>
+  pill
+    ? cn(SIZES[size].replace(/\bpx-\S+/, ""), "rounded-full px-3.5")
+    : cn(SIZES[size], "rounded-control");
 
 type CommonProps = {
   variant?: Variant;
   size?: Size;
+  /** Fully round, with wider ends for the curve. Every primary button is one; another variant may be asked for it. */
+  pill?: boolean;
   className?: string;
   children: React.ReactNode;
 };
@@ -80,6 +89,7 @@ const BUSY_SPINNER: Record<Size, "sm" | "md"> = { xs: "sm", sm: "sm", md: "sm", 
 export function Button({
   variant = "primary",
   size = "md",
+  pill: pillProp,
   className,
   loading = false,
   disabled,
@@ -94,12 +104,17 @@ export function Button({
     <PlainButton
       className={cn(
         variant !== "link" &&
-          cn(BASE, !loading && (variant === "primary" ? PRIMARY_DISABLED : DIMMED), SIZES[size]),
+          cn(
+            BASE,
+            shape(size, pillProp ?? variant === "primary"),
+            !loading && (variant === "primary" ? PRIMARY_DISABLED : DIMMED),
+          ),
         VARIANTS[variant],
         className,
       )}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
+      data-size={size}
       {...props}
     >
       {loading ? (
@@ -119,6 +134,7 @@ export function Button({
 export function ButtonLink({
   variant = "primary",
   size = "md",
+  pill: pillProp,
   className,
   children,
   href,
@@ -134,8 +150,9 @@ export function ButtonLink({
       href={href}
       replace={replace}
       onClick={onClick}
+      data-size={size}
       className={cn(
-        variant !== "link" && cn(BASE, DIMMED, SIZES[size]),
+        variant !== "link" && cn(BASE, shape(size, pillProp ?? variant === "primary"), DIMMED),
         VARIANTS[variant],
         className,
       )}

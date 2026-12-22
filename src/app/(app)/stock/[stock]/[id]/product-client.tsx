@@ -13,7 +13,14 @@ import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
-import { IconDots, IconMinus, IconPencil, IconTrash, IconUndo } from "@/components/ui/icons";
+import {
+  IconDots,
+  IconMinus,
+  IconPencil,
+  IconPlus,
+  IconTrash,
+  IconUndo,
+} from "@/components/ui/icons";
 import {
   PurchaseDialog,
   SpoilageDialog,
@@ -182,6 +189,7 @@ export default function StockProductClient({
         canManage ? (
           <div className="flex flex-wrap items-center gap-2">
             <Button size="sm" onClick={() => setBuying(true)}>
+              <IconPlus className="size-4" />
               {t("products.purchase")}
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setCounting(true)}>
@@ -433,7 +441,7 @@ export default function StockProductClient({
             }
           />
           {traits.usesEvents && (
-            // As a list's tab row (data-table.tsx): the underline on the row's foot, the head's rule under it.
+            // As a list's tab row (data-table.tsx): the pills over the table, the head's rule under them.
             <div className="px-inset">
               <FilterTabs
                 options={[

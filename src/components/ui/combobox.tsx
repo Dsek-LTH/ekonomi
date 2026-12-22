@@ -50,6 +50,8 @@ type SharedProps = {
   /** "cell" turns into a borderless table cell inside a 2xl container (CONTROL_CELL in ui/field.tsx). */
   variant?: "field" | "cell";
   buttonClassName?: string; // replaces the default field appearance when given
+  /** A pill, for a picker of what is shown rather than a value being entered (the shape rule in globals.css). */
+  pill?: boolean;
   chevronClassName?: string; // for triggers on a coloured background
   invalid?: boolean;
   /** Opens its list on mount, for a picker a click has just put in place of something else. */
@@ -123,6 +125,7 @@ function ComboboxBase({
   width = "full",
   variant = "field",
   buttonClassName,
+  pill = false,
   chevronClassName,
   invalid,
   autoFocus,
@@ -324,7 +327,9 @@ function ComboboxBase({
           buttonClassName ??
             (variant === "cell"
               ? cn(CONTROL_SIZES.sm, "border border-border-control bg-background", CONTROL_CELL)
-              : cn(CONTROL_SIZES[size], "border border-border-control bg-background")),
+              : pill
+                ? "field-ring h-9 rounded-full border border-border-control bg-background pl-3.5 pr-3 sm:h-8"
+                : cn(CONTROL_SIZES[size], "border border-border-control bg-background")),
           invalid && "text-danger",
         )}
       >
@@ -373,7 +378,9 @@ function ComboboxBase({
           autoComplete="off"
           className={cn(
             "absolute inset-y-0 min-w-0 bg-transparent text-sm text-foreground placeholder:text-muted",
-            align === "center" ? "inset-x-5 text-center" : "left-0 right-8 px-2.5",
+            align === "center"
+              ? "inset-x-5 text-center"
+              : cn("left-0 right-8", pill ? "pl-3.5 pr-2.5" : "px-2.5"),
           )}
         />
       )}
@@ -447,7 +454,10 @@ function ComboboxBase({
               onKeyDown={searchable ? undefined : onSearchKey}
               className={cn(
                 "min-h-0 flex-1 overflow-y-auto overscroll-contain",
-                phone ? "px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]" : "p-1",
+                // Desktop: the panel's 1px border and this 4px, so its rows round with it (rounded-nested).
+                phone
+                  ? "px-2 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]"
+                  : "p-1 nest-panel-[5px]",
               )}
             >
               {onClear && picked.length > 0 && (
@@ -462,7 +472,7 @@ function ComboboxBase({
                       }
                     }}
                     className={cn(
-                      "flex w-full items-center rounded-control px-3 text-left text-muted hover:bg-hover",
+                      "flex w-full items-center rounded-nested px-3 text-left text-muted hover:bg-hover",
                       row,
                     )}
                   >
@@ -489,7 +499,7 @@ function ComboboxBase({
                       onMouseEnter={() => setActive(i)}
                       onClick={() => commit(o.value)}
                       className={cn(
-                        "flex w-full items-center justify-between gap-2 rounded-control px-3 text-left transition-colors",
+                        "flex w-full items-center justify-between gap-2 rounded-nested px-3 text-left transition-colors",
                         row,
                         // One indicator for the keyboard position: a neutral fill like a Menu row, not a ring.
                         i === active && "bg-hover",
@@ -516,7 +526,7 @@ function ComboboxBase({
                     onMouseEnter={() => setActive(createIndex)}
                     onClick={create}
                     className={cn(
-                      "flex w-full items-center gap-2 rounded-control px-3 text-left font-medium text-accent transition-colors",
+                      "flex w-full items-center gap-2 rounded-nested px-3 text-left font-medium text-accent transition-colors",
                       row,
                       active === createIndex && "bg-hover",
                     )}

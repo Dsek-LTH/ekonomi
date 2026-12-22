@@ -10,6 +10,7 @@ import { useTranslations } from "next-intl";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@/components/shell/use-mutation";
+import { IconCheck } from "@/components/ui/icons";
 
 // The frame, in CSS px.
 const VIEW = 280;
@@ -225,6 +226,7 @@ export function AvatarDialog({ file, onClose }: { file: File; onClose: () => voi
             {t("cancel")}
           </Button>
           <Button onClick={save} loading={pending === "avatar"} disabled={!img && !broken}>
+            <IconCheck className="size-4" />
             {broken ? t("useAnyway") : t("save")}
           </Button>
         </div>

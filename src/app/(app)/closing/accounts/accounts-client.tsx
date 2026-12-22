@@ -16,6 +16,7 @@ import type { AccountNoteBody, ReconcileAccountBody } from "@/lib/api/schemas/cl
 import type { ClosingYear } from "@/lib/data/closing";
 import type { BalanceAccount } from "@/lib/data/closing-checklist";
 import { useFormat } from "@/lib/ui/use-format";
+import { IconCheck } from "@/components/ui/icons";
 
 export default function AccountsClient({
   year,
@@ -177,6 +178,7 @@ function AccountPanel({
       </Field>
       <div className="flex flex-wrap items-center gap-2">
         <Button size="sm" loading={pending === "mark"} onClick={mark}>
+          <IconCheck className="size-4" />
           {account.reconciled ? t("markAgain") : t("mark")}
         </Button>
         {account.reconciled && (

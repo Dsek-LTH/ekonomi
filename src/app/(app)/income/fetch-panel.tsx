@@ -11,6 +11,7 @@ import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/moda
 import { DateInput, Field } from "@/components/ui/field";
 import { useFiscalYear } from "@/components/shell/fiscal-year-context";
 import { fiscalYearLabel, outsideFiscalYear } from "@/lib/ui/fiscal-year";
+import { IconDownload, IconUpload } from "@/components/ui/icons";
 
 interface FetchResult {
   batchId: string;
@@ -185,11 +186,13 @@ function FetchForm({
           }}
         />
         <Button onClick={() => fileRef.current?.click()} disabled={!canFetch} loading={busy}>
+          <IconUpload className="size-4" />
           {t("fetch.chooseFile")}
         </Button>
       </>
     ) : (
       <Button onClick={fetchRange} disabled={!canFetch} loading={busy}>
+        <IconDownload className="size-4" />
         {t("fetch.submit")}
       </Button>
     );

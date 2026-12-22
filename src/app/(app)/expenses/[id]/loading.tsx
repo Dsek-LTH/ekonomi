@@ -25,7 +25,7 @@ export default function Loading() {
           <Skeleton className="h-4 w-full" />
           <Skeleton className="h-4 w-full" />
         </div>
-        <div className="space-y-2 rounded-b-panel border-t border-border bg-canvas px-inset py-4">
+        <div className="space-y-2 rounded-b-panel border-t border-border bg-surface px-inset py-4">
           <Skeleton className="h-3 w-20" />
           <Skeleton className="h-3 w-3/4" />
           <Skeleton className="h-3 w-2/3" />

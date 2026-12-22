@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Textarea } from "@/components/ui/field";
-import { IconAlert } from "@/components/ui/icons";
+import { IconAlert, IconCheck } from "@/components/ui/icons";
 import { cn } from "@/lib/ui/utils";
 import { DialogLayer } from "@/components/ui/modal";
 
@@ -156,6 +156,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
                 disabled={missingComment}
                 onClick={() => settle(true)}
               >
+                {pending.tone !== "danger" && <IconCheck className="size-4" />}
                 {pending.confirmLabel ?? t("confirm")}
               </Button>
             </div>

@@ -219,6 +219,7 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
                       disabled={!prefixDraft.trim()}
                       onClick={addPrefix}
                     >
+                      <IconPlus className="size-4" />
                       {tCostCenters("add")}
                     </Button>
                     <Button variant="secondary" size="sm" onClick={() => setPrefixDraft(null)}>

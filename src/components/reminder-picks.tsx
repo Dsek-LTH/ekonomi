@@ -13,6 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { Column } from "@/components/ui/data-table";
 import { ReminderDialog } from "@/components/reminder-dialog";
 import type { ReminderSubject } from "@/lib/domain/reminders";
+import { IconMail } from "@/components/ui/icons";
 
 export function useReminderPicks<T>({
   rows,
@@ -125,6 +126,7 @@ export function useReminderPicks<T>({
         {/* Counted only when it reaches fewer than are ticked, so "Påminn (2)" says which part it is. */}
         {toRemind.length > 0 && (
           <Button onClick={() => setOpen(true)}>
+            <IconMail className="size-4" />
             {toRemind.length < ticked.length
               ? t("remindSome", { count: toRemind.length })
               : t("remindPicked")}

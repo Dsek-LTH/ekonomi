@@ -4,17 +4,17 @@ import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
-import { Combobox, MultiCombobox } from "./combobox";
+import { MultiCombobox } from "./combobox";
 import { EmptyNote } from "./empty-state";
 import { DateInput, FieldAction, FieldGroup } from "./field";
 import { Menu, MenuItem, MenuSeparator } from "./menu";
 import { SearchInput } from "./search-input";
 import { IconCheck, IconChevronLeft, IconChevronRight, IconDots, IconFilter } from "./icons";
-import { FilterTabs } from "./filter-tabs";
+import { FilterTabs, PILL_COUNT } from "./filter-tabs";
+import { IconButton } from "./icon-button";
 import { Button, SOFT_FILL, PlainButton } from "./button";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "./modal";
 import {
-  PAGE_SIZES,
   type PageSize,
   type ServerControls,
   type TableControlState,
@@ -239,6 +239,10 @@ export function DataTable<T>({
   const filters = asFilters(filter);
   const activeFilters =
     controls.picks.length + (controls.dateFrom ? 1 : 0) + (controls.dateTo ? 1 : 0);
+  const canFilter = filters.length > 0 || hasDate;
+  // From sm the filters are a row under the toolbar, behind the Filter button beside the search. Open at first when
+  // a filter is already on (a shared link), so what narrows the list is in sight.
+  const [filtersOpen, setFiltersOpen] = useState(() => activeFilters > 0);
 
   // [&>*]: reaches whatever the caller passed (Button, link, Menu wrapper). On a phone the action fills its own row,
   // or, compact, sits at the end of the search's row at its own width.
@@ -246,9 +250,15 @@ export function DataTable<T>({
     <div
       data-tour="list-action"
       className={cn(
+        // `list-action`: its primary button is the white pill with its icon in a pink disc, as every primary is.
+        "list-action",
         "flex items-center gap-2 sm:order-5 sm:[&>*]:flex-none",
+        // The list's action is a pill on every page, among the pills of its toolbar (search, Filter, tabs). Set here
+        // rather than on each page's button, so none is left square. Menus and dialogs it opens are portalled to
+        // <body>, out of this box, so they keep their own corners.
+        "[&_a]:rounded-full [&_button]:rounded-full",
         compactAction ? "shrink-0" : "[&>*]:flex-1",
-        !toolbarSummary && !hasDate && "sm:ml-auto",
+        !toolbarSummary && "sm:ml-auto",
       )}
     >
       {action}
@@ -293,166 +303,235 @@ export function DataTable<T>({
     </thead>
   );
 
+  const hasToolbar =
+    hasText || hasDate || filters.length > 0 || toolbarSummary || action || canChoose;
+
   return (
     <>
-      {hasTabs && (
-        // items-end: the active tab's underline sits on the row's bottom edge. No rule under the row: the head's rule is the list's one line.
-        <div className="flex flex-wrap items-end justify-between gap-x-4 px-inset">
-          <div className="min-w-0" data-tour="stage-tabs">
-            <FilterTabs
-              options={tabs.map((o) => ({
-                value: o.value,
-                label: o.label,
-                badge: o.badge,
-                waiting: o.waiting,
-              }))}
-              value={activeTab?.value ?? ""}
-              onChange={controls.setTab}
-              aria-label={t("tabsLabel")}
-            />
-          </div>
-          {summary && (
-            <div className="flex items-center gap-2 self-center py-1 text-sm">{summary}</div>
-          )}
-        </div>
-      )}
-
-      {(hasText || hasDate || filters.length > 0 || toolbarSummary || action || canChoose) && (
-        // From sm: the filters and the search at the start, the dates and the list's action at the end, so the row is
-        // weighted at both ends at any width. `order` does it, since the search shares the phone's first row with the
-        // filter button.
-        <div className="flex flex-col gap-2 px-inset py-3 sm:flex-row sm:flex-wrap sm:items-center">
-          {/* sm:contents: below sm one row with the trigger and search; from sm it dissolves. */}
-          <div className="flex min-w-0 items-center gap-2 sm:contents">
-            {filters.map((f) => (
-              <FilterPicker
-                key={f.label}
-                filter={f}
-                controls={controls}
-                size="sm"
-                className="hidden sm:block sm:w-52 sm:shrink-0"
+      {/* From md the tabs and the toolbar share one line, tabs at the start and the search, Filter and the action at
+          the end, as on GitHub and Linear: a row of its own for a search was mostly empty. Where the two do not fit,
+          the toolbar wraps to a line of its own under the tabs, still at the end. */}
+      <div className={cn(hasTabs && "md:flex md:flex-wrap md:items-center md:gap-x-4 md:px-inset")}>
+        {hasTabs && (
+          // No rule under the row: the head's rule is the list's one line.
+          <div className="flex flex-wrap items-center justify-between gap-x-4 px-inset md:max-w-full md:px-0">
+            <div className="min-w-0" data-tour="stage-tabs">
+              <FilterTabs
+                options={tabs.map((o) => ({
+                  value: o.value,
+                  label: o.label,
+                  badge: o.badge,
+                  waiting: o.waiting,
+                }))}
+                value={activeTab?.value ?? ""}
+                onChange={controls.setTab}
+                aria-label={t("tabsLabel")}
               />
-            ))}
-
-            {/* With a search the phone's filter is an icon inside its end (below), so the search keeps the row. */}
-            {(filters.length > 0 || hasDate) && !hasText && (
-              <PlainButton
-                onClick={() => setFiltering(true)}
-                aria-label={t("filters")}
-                title={t("filters")}
-                className={cn(
-                  "flex h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors sm:hidden",
-                  activeFilters > 0
-                    ? cn("border-transparent", SOFT_FILL)
-                    : "border-border bg-background text-muted",
-                )}
-              >
-                <IconFilter className="size-4" />
-                {activeFilters > 0 && <span className="tabular-nums">{activeFilters}</span>}
-              </PlainButton>
-            )}
-
-            {hasText && (
-              <SearchInput
-                // A search's width, after the filters. It does not grow with the page: past this a box only gets emptier.
-                className="min-w-0 flex-1 sm:order-1 sm:w-72 sm:flex-none"
-                value={controls.query}
-                placeholder={searchPlaceholder ?? t("searchPlaceholder")}
-                onChange={(e) => controls.setQuery(e.target.value)}
-                inputClassName={filters.length > 0 || hasDate ? "sm:pr-2.5!" : undefined}
-                action={
-                  filters.length > 0 || hasDate ? (
-                    <FieldAction
-                      label={t("filters")}
-                      onClick={() => setFiltering(true)}
-                      className={cn("relative sm:hidden", activeFilters > 0 && "text-foreground")}
-                    >
-                      <IconFilter />
-                      {/* Some filter is on: the pink dot, as on the tab bar's Mer. */}
-                      {activeFilters > 0 && (
-                        <span className="absolute right-1 top-1 size-2 rounded-full bg-action-from" />
-                      )}
-                    </FieldAction>
-                  ) : undefined
-                }
-              />
-            )}
-
-            {/* The phone's ⋯: Välj and what the list holds besides its main step. While choosing, Klar instead. */}
-            {(canChoose || phoneMenu) && !choosing && (
-              <Menu
-                label={t("moreActions")}
-                align="end"
-                trigger={<IconDots className="size-4" />}
-                triggerClassName={cn(
-                  "flex size-9 shrink-0 items-center justify-center rounded-control border border-border bg-background text-muted md:hidden",
-                  !hasText && "ml-auto",
-                )}
-              >
-                {canChoose && (
-                  <MenuItem onClick={() => setChoosing(true)}>
-                    <IconCheck className="size-4" />
-                    {t("choose")}
-                  </MenuItem>
-                )}
-                {canChoose && phoneMenu && <MenuSeparator />}
-                {phoneMenu}
-              </Menu>
-            )}
-
-            {canChoose && choosing && (
-              <PlainButton
-                onClick={() => setChoosing(!choosing)}
-                aria-pressed={choosing}
-                className={cn(
-                  "flex h-9 shrink-0 items-center rounded-control border border-transparent px-3 text-sm font-medium transition-colors md:hidden",
-                  SOFT_FILL,
-                  !hasText && "ml-auto",
-                )}
-              >
-                {t("chooseDone")}
-              </PlainButton>
-            )}
-
-            {action && compactAction && actionBox}
-          </div>
-
-          {hasDate && (
-            // The two dates stay on one line at every width and share it rather than each claiming 10rem.
-            <div className="hidden min-w-0 items-center gap-2 sm:order-2 sm:ml-auto sm:flex">
-              <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
-                <DateInput
-                  size="sm"
-                  value={controls.dateFrom}
-                  onChange={(e) => controls.setDateFrom(e.target.value)}
-                  title={t("dateFromTitle")}
-                  placeholder={t("dateFrom")}
-                />
-              </div>
-              <span className="text-xs text-muted">-</span>
-              <div className="min-w-0 flex-1 sm:w-40 sm:flex-none">
-                <DateInput
-                  size="sm"
-                  value={controls.dateTo}
-                  onChange={(e) => controls.setDateTo(e.target.value)}
-                  title={t("dateToTitle")}
-                  placeholder={t("dateTo")}
-                />
-              </div>
             </div>
-          )}
+            {summary && (
+              <div className="flex items-center gap-2 self-center py-1 text-sm">{summary}</div>
+            )}
+          </div>
+        )}
 
-          {toolbarSummary && (
-            <div
-              className={cn(
-                "flex min-w-0 items-center gap-2 text-sm sm:order-4",
-                !hasDate && "sm:ml-auto",
+        {hasToolbar && (
+          // From sm: the filters and the search at the start, the dates and the list's action at the end, so the row is
+          // weighted at both ends at any width. `order` does it, since the search shares the phone's first row with the
+          // filter button.
+          <div
+            className={cn(
+              "flex flex-col gap-2 px-inset py-3 sm:flex-row sm:flex-wrap sm:items-center",
+              hasTabs && "md:ml-auto md:px-0 md:py-2",
+            )}
+          >
+            {/* sm:contents: below sm one row with the trigger and search; from sm it dissolves. */}
+            <div className="flex min-w-0 items-center gap-2 sm:contents">
+              {/* With a search the phone's filter is an icon inside its end (below), so the search keeps the row. */}
+              {(filters.length > 0 || hasDate) && !hasText && (
+                <PlainButton
+                  onClick={() => setFiltering(true)}
+                  aria-label={t("filters")}
+                  title={t("filters")}
+                  className={cn(
+                    "flex h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors sm:hidden",
+                    activeFilters > 0
+                      ? cn("border-transparent", SOFT_FILL)
+                      : "border-border bg-background text-muted",
+                  )}
+                >
+                  <IconFilter className="size-4" />
+                  {activeFilters > 0 && <span className="tabular-nums">{activeFilters}</span>}
+                </PlainButton>
               )}
-            >
-              {summary}
+
+              {hasText && (
+                <SearchInput
+                  // A search's width, after the filters. It does not grow with the page: past this a box only gets emptier.
+                  className="min-w-0 flex-1 sm:order-1 sm:w-72 sm:flex-none"
+                  value={controls.query}
+                  placeholder={searchPlaceholder ?? t("searchPlaceholder")}
+                  onChange={(e) => controls.setQuery(e.target.value)}
+                  action={
+                    canFilter ? (
+                      // The filters are an icon at the search's end, at every width: on a phone it opens them in a
+                      // dialog, from sm the row under the toolbar. Open, it wears the pink hue, as a chosen tab does.
+                      <FieldAction
+                        label={t("filters")}
+                        aria-expanded={filtersOpen}
+                        onClick={() =>
+                          window.matchMedia("(min-width: 40rem)").matches
+                            ? setFiltersOpen((open) => !open)
+                            : setFiltering(true)
+                        }
+                        className={cn(
+                          "relative",
+                          activeFilters > 0 && "text-foreground",
+                          filtersOpen && "sm:bg-action-from/25 sm:text-foreground",
+                        )}
+                      >
+                        <IconFilter />
+                        {/* Some filter is on: the pink dot, as on the tab bar's Mer. */}
+                        {activeFilters > 0 && (
+                          <span className="absolute right-1 top-1 size-2 rounded-full bg-action-from" />
+                        )}
+                      </FieldAction>
+                    ) : undefined
+                  }
+                />
+              )}
+
+              {/* Without a search there is nothing to set the icon in: then a Filter pill of its own. */}
+              {canFilter && !hasText && (
+                <PlainButton
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  aria-expanded={filtersOpen}
+                  className={cn(
+                    // A pill, as the search beside it: both choose what the list shows (the radius note in globals.css).
+                    "hidden h-8 shrink-0 items-center gap-1.5 rounded-full border pl-3 text-sm font-medium transition-colors sm:order-2 sm:flex",
+                    // With a count, the count's edge as far from the end as from the top and bottom (filter-tabs.tsx).
+                    activeFilters > 0 ? "pr-1.75" : "pr-3.5",
+                    filtersOpen || activeFilters > 0
+                      ? cn("border-transparent", SOFT_FILL)
+                      : "border-border-control bg-background text-muted hover:text-foreground",
+                  )}
+                >
+                  <IconFilter className="size-4" />
+                  {t("filters")}
+                  {activeFilters > 0 && (
+                    <span className={cn(PILL_COUNT, "bg-background/70 text-foreground")}>
+                      {activeFilters}
+                    </span>
+                  )}
+                </PlainButton>
+              )}
+
+              {/* The phone's ⋯: Välj and what the list holds besides its main step. While choosing, Klar instead. */}
+              {(canChoose || phoneMenu) && !choosing && (
+                <Menu
+                  label={t("moreActions")}
+                  align="end"
+                  trigger={<IconDots className="size-4" />}
+                  // Hidden and pushed on the wrapper, the row's flex item: on the button it left an empty slot.
+                  className={cn("shrink-0 md:hidden", !hasText && "ml-auto")}
+                  triggerClassName="flex size-9 items-center justify-center rounded-control border border-border bg-background text-muted"
+                >
+                  {canChoose && (
+                    <MenuItem onClick={() => setChoosing(true)}>
+                      <IconCheck className="size-4" />
+                      {t("choose")}
+                    </MenuItem>
+                  )}
+                  {canChoose && phoneMenu && <MenuSeparator />}
+                  {phoneMenu}
+                </Menu>
+              )}
+
+              {canChoose && choosing && (
+                <PlainButton
+                  onClick={() => setChoosing(!choosing)}
+                  aria-pressed={choosing}
+                  className={cn(
+                    "flex h-9 shrink-0 items-center rounded-control border border-transparent px-3 text-sm font-medium transition-colors md:hidden",
+                    SOFT_FILL,
+                    !hasText && "ml-auto",
+                  )}
+                >
+                  {t("chooseDone")}
+                </PlainButton>
+              )}
+
+              {action && compactAction && actionBox}
             </div>
+
+            {toolbarSummary && (
+              <div
+                className={cn(
+                  "flex min-w-0 items-center gap-2 text-sm sm:order-4",
+                  !hasDate && "sm:ml-auto",
+                )}
+              >
+                {summary}
+              </div>
+            )}
+            {action && !compactAction && actionBox}
+          </div>
+        )}
+      </div>
+
+      {canFilter && (
+        // The filters the Filter button opened, a row under the toolbar. From sm: a phone has them in a dialog.
+        // Always drawn, so it can open and close: the grid row eases between 0fr and 1fr (the row's own height,
+        // whatever it holds), the content fading with it. Closed it is inert, out of the tab order.
+        <div
+          inert={!filtersOpen}
+          className={cn(
+            "hidden transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out-quint)] sm:grid",
+            filtersOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
           )}
-          {action && !compactAction && actionBox}
+        >
+          {/* Clipped while it moves, with a pixel of room above for a field's focus ring. */}
+          <div className="min-h-0 overflow-hidden">
+            <div className="flex flex-wrap items-center gap-2 px-inset pb-3 pt-px">
+              {filters.map((f) => (
+                <FilterPicker
+                  key={f.label}
+                  filter={f}
+                  controls={controls}
+                  size="sm"
+                  className="w-52 shrink-0"
+                />
+              ))}
+              {hasDate && (
+                // The two dates stay on one line.
+                <div className="flex items-center gap-2">
+                  <div className="w-40">
+                    <DateInput
+                      size="sm"
+                      value={controls.dateFrom}
+                      onChange={(e) => controls.setDateFrom(e.target.value)}
+                      title={t("dateFromTitle")}
+                      placeholder={t("dateFrom")}
+                    />
+                  </div>
+                  <span className="text-xs text-muted">-</span>
+                  <div className="w-40">
+                    <DateInput
+                      size="sm"
+                      value={controls.dateTo}
+                      onChange={(e) => controls.setDateTo(e.target.value)}
+                      title={t("dateToTitle")}
+                      placeholder={t("dateTo")}
+                    />
+                  </div>
+                </div>
+              )}
+              {activeFilters > 0 && (
+                <Button variant="ghost" size="sm" onClick={controls.clearFilters}>
+                  {t("clearFilters")}
+                </Button>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
@@ -497,7 +576,10 @@ export function DataTable<T>({
             <Button variant="ghost" onClick={controls.clearFilters} disabled={activeFilters === 0}>
               {t("clearFilters")}
             </Button>
-            <Button onClick={() => setFiltering(false)}>{t("filtersDone")}</Button>
+            <Button onClick={() => setFiltering(false)}>
+              <IconCheck className="size-4" />
+              {t("filtersDone")}
+            </Button>
           </ModalFooter>
         </Modal>
       )}
@@ -648,7 +730,6 @@ export function DataTable<T>({
           page={controls.page}
           onPageChange={controls.setPage}
           pageSize={controls.pageSize}
-          onPageSizeChange={controls.setPageSize}
           totalItems={totalItems}
         />
       )}
@@ -811,17 +892,18 @@ function SortableHeader({
   );
 }
 
+// How far through the list, and the way to the next page. No page-size picker: nobody changed it, and it was the
+// heaviest thing on the line. The arrows are plain icon buttons, no border (a bordered square read as a field), and
+// they are gone when everything fits on one page.
 function Pagination({
   page,
   onPageChange,
   pageSize,
-  onPageSizeChange,
   totalItems,
 }: {
   page: number;
   onPageChange: (n: number) => void;
   pageSize: PageSize;
-  onPageSizeChange: (n: PageSize) => void;
   totalItems: number;
 }) {
   const t = useTranslations("common.table");
@@ -829,47 +911,31 @@ function Pagination({
   const from = totalItems === 0 ? 0 : page * pageSize + 1;
   const to = Math.min((page + 1) * pageSize, totalItems);
 
-  const btn =
-    "flex size-8 items-center justify-center rounded-control border border-border-control bg-background text-sm transition-colors hover:bg-hover disabled:opacity-40 disabled:pointer-events-none";
-
   return (
-    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-inset py-3">
-      <p className="text-xs text-muted">
+    <div className="flex min-h-12 items-center justify-between gap-4 px-inset py-2">
+      <p className="text-xs text-muted tabular-nums">
         {totalItems === 0 ? t("noResults") : t("showing", { from, to, total: totalItems })}
       </p>
-      <div className="flex items-center gap-2">
-        {/* The app's own picker, not a bare <select>. Not searchable: typing to choose between four numbers is more work than the menu. */}
-        <span className="flex items-center gap-1.5 text-xs text-muted">
-          <span className="hidden sm:inline">{t("show")}</span>
-          <Combobox
-            size="sm"
-            searchable={false}
-            // An explicit width: the trigger is w-full of this wrapper and has nothing to size against.
-            className="w-16"
-            aria-label={`${t("show")} ${t("perPage")}`}
-            value={String(pageSize)}
-            options={PAGE_SIZES.map((n) => ({ value: String(n), label: String(n) }))}
-            onChange={(v) => onPageSizeChange(Number(v) as PageSize)}
-          />
-          <span className="hidden sm:inline">{t("perPage")}</span>
-        </span>
-        <PlainButton
-          className={btn}
-          disabled={page === 0}
-          onClick={() => onPageChange(page - 1)}
-          aria-label={t("prevPage")}
-        >
-          <IconChevronLeft className="size-4" />
-        </PlainButton>
-        <PlainButton
-          className={btn}
-          disabled={page >= totalPages - 1}
-          onClick={() => onPageChange(page + 1)}
-          aria-label={t("nextPage")}
-        >
-          <IconChevronRight className="size-4" />
-        </PlainButton>
-      </div>
+      {totalPages > 1 && (
+        <div className="flex items-center gap-0.5">
+          <IconButton
+            className="size-8"
+            label={t("prevPage")}
+            disabled={page === 0}
+            onClick={() => onPageChange(page - 1)}
+          >
+            <IconChevronLeft className="size-4" />
+          </IconButton>
+          <IconButton
+            className="size-8"
+            label={t("nextPage")}
+            disabled={page >= totalPages - 1}
+            onClick={() => onPageChange(page + 1)}
+          >
+            <IconChevronRight className="size-4" />
+          </IconButton>
+        </div>
+      )}
     </div>
   );
 }

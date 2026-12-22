@@ -320,8 +320,9 @@ export function TimelineSection({ revisions }: { revisions: Expense["revisions"]
     return r.comment;
   }
   return (
-    // One step down from the card and last in it, so it takes the card's bottom corners.
-    <section className="rounded-b-panel border-t border-border bg-canvas px-inset py-4">
+    // One step off the card in either theme (surface: canvas is the page's own colour in dark mode), and last in it,
+    // so it takes the card's bottom corners.
+    <section className="rounded-b-panel border-t border-border bg-surface px-inset py-4">
       <h2 className={cn(LABEL, "mb-2")}>{t("history")}</h2>
       <ol className="space-y-1.5 text-xs">
         {revisions.map((r) => (

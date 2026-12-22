@@ -11,7 +11,7 @@ import { useProgressRouter } from "@/components/shell/route-progress";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { IconDots } from "@/components/ui/icons";
+import { IconBook, IconCheck, IconDots } from "@/components/ui/icons";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Tag } from "@/components/ui/status-pill";
 import { Tooltip } from "@/components/ui/tooltip";
@@ -292,6 +292,11 @@ export default function DayClient({
                     className="flex-1 sm:flex-none"
                   >
                     <Button disabled className="w-full">
+                      {lead.key === "book" ? (
+                        <IconBook className="size-4" />
+                      ) : (
+                        <IconCheck className="size-4" />
+                      )}
                       {lead.label}
                       <span className="sr-only">{`. ${lead.disabledReason}`}</span>
                     </Button>
@@ -303,6 +308,11 @@ export default function DayClient({
                     onClick={lead.onClick}
                     className="flex-1 sm:flex-none"
                   >
+                    {lead.key === "book" ? (
+                      <IconBook className="size-4" />
+                    ) : (
+                      <IconCheck className="size-4" />
+                    )}
                     {lead.label}
                   </Button>
                 ))}
@@ -310,6 +320,7 @@ export default function DayClient({
                 <Menu
                   label={t("actions.more")}
                   variant="secondary"
+                  pill
                   disabled={busy}
                   compact
                   icon={lead ? <IconDots className="size-4 sm:hidden" /> : undefined}

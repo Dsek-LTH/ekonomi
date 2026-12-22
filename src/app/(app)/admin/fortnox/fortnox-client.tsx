@@ -12,7 +12,7 @@ import {
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconSync } from "@/components/ui/icons";
+import { IconLink, IconSync } from "@/components/ui/icons";
 import { SearchInput } from "@/components/ui/search-input";
 import { Tag } from "@/components/ui/status-pill";
 import { ExpandToggle } from "@/components/ui/expand-toggle";
@@ -212,6 +212,7 @@ export function FortnoxClient({
               href={`/api/fortnox/connect?mode=service&returnTo=${encodeURIComponent("/admin/fortnox")}`}
               size="sm"
             >
+              <IconSync className="size-4" />
               {t("reconnect")}
             </ButtonLink>
           ) : connected ? (
@@ -228,6 +229,7 @@ export function FortnoxClient({
               href={`/api/fortnox/connect?mode=service&returnTo=${encodeURIComponent("/admin/fortnox")}`}
               size="sm"
             >
+              <IconLink className="size-4" />
               {t("connect")}
             </ButtonLink>
           ) : undefined

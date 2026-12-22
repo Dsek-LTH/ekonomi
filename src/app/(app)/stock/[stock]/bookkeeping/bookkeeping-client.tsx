@@ -31,6 +31,7 @@ import { stockPath, type StockSlug } from "@/lib/stock/stocks";
 import { formatOreKr } from "@/lib/ui/format";
 import { cn } from "@/lib/ui/utils";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
+import { IconBook } from "@/components/ui/icons";
 
 type Tab = "due" | "sent";
 
@@ -373,6 +374,7 @@ export default function BookkeepingClient({
                           loading={pending === "through"}
                           onClick={() => voucher && sendThrough(voucher)}
                         >
+                          <IconBook className="size-4" />
                           {t("through.send", { date: through })}
                         </Button>
                       )}

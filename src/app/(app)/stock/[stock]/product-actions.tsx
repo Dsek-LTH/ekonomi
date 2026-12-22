@@ -14,6 +14,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { LEVELS, bottlesAt, type Level, type OpenBottles } from "@/lib/stock/levels";
 import { formatOreKr } from "@/lib/ui/format";
 import { today } from "@/lib/domain/date";
+import { IconCheck } from "@/components/ui/icons";
 
 const int = (s: string): number => {
   const n = Number(s.replace(",", ".").trim());
@@ -101,6 +102,7 @@ export function PurchaseDialog({
             {t("cancel")}
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
+            <IconCheck className="size-4" />
             {t("save")}
           </Button>
         </div>
@@ -202,6 +204,7 @@ export function SupplierReturnDialog({
             {t("cancel")}
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
+            <IconCheck className="size-4" />
             {t("save")}
           </Button>
         </div>
@@ -333,6 +336,7 @@ export function StocktakeDialog({
             {t("cancel")}
           </Button>
           <Button onClick={save} disabled={!anyDifference} loading={pending !== null}>
+            <IconCheck className="size-4" />
             {t("save")}
           </Button>
         </div>
@@ -462,6 +466,7 @@ export function SpoilageDialog({
             {t("cancel")}
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
+            <IconCheck className="size-4" />
             {t("save")}
           </Button>
         </div>

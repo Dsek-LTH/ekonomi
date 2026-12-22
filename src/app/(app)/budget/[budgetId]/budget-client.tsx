@@ -21,7 +21,17 @@ import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { PageShell } from "@/components/page-shell";
 import { startRouteProgress } from "@/components/shell/route-progress";
-import { IconComment, IconDots, IconDownload, IconLock, IconLockOpen } from "@/components/ui/icons";
+import {
+  IconBudget,
+  IconComment,
+  IconDots,
+  IconDownload,
+  IconList,
+  IconLock,
+  IconLockOpen,
+  IconPencil,
+  IconPlus,
+} from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Tag } from "@/components/ui/status-pill";
 
@@ -63,6 +73,9 @@ import { foldForSearch } from "@/lib/domain/search";
 // Other people's edits arrive pushed (the live stream below). This poll is only the safety net
 // for a stream that is down; a quiet budget answers it 304 with no body.
 const BUDGET_POLL_MS = 30_000;
+
+/** A view of the whole budget in the sidebar, over the sheets: its mark, its name and a count at the end. */
+const VIEW_ITEM = "flex items-center gap-2.5 font-medium";
 
 export default function BudgetClient({
   initialBudget,
@@ -524,32 +537,39 @@ export default function BudgetClient({
       <BudgetPrint budget={budget} comparison={comparison} />
       <PageShell
         className="print:hidden"
-        // The budget over what is open in it, as an expense's reference sits over its title. The budget's name is
-        // edited in place there. The antagen date is edited in the budget list (budget-list-client.tsx).
-        eyebrow={
-          <span className="inline-flex items-center gap-2">
-            <EditableText
-              value={budget.name}
-              label={t("changeName")}
-              placeholder={t("namePlaceholder")}
-              disabled={!canEdit}
-              onSave={saveName}
-            />
-            {locked && <Tag tone="purple">{tList("locked")}</Tag>}
-          </span>
-        }
+        // The budget, then what is open in it, on one line: a line of its own over the title pushed the sheet down.
+        // The budget's name is edited in place there. The antagen date is edited in the budget list
+        // (budget-list-client.tsx).
         title={
-          selected === RAMBUDGET ? (
-            t("frameBudget")
-          ) : selected === VARS ? (
-            t("variables")
-          ) : selected === CHANGES ? (
-            t("changes")
-          ) : cc ? (
-            <SheetTitle cc={cc} canEdit={canEdit} api={api} />
-          ) : (
-            budget.name
-          )
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+            <span className="font-normal text-muted">
+              <EditableText
+                value={budget.name}
+                label={t("changeName")}
+                placeholder={t("namePlaceholder")}
+                disabled={!canEdit}
+                onSave={saveName}
+                bare
+              />
+            </span>
+            <span aria-hidden className="font-normal text-faint">
+              /
+            </span>
+            {selected === RAMBUDGET ? (
+              t("frameBudget")
+            ) : selected === VARS ? (
+              t("variables")
+            ) : selected === CHANGES ? (
+              t("changes")
+            ) : cc ? (
+              <SheetTitle cc={cc} canEdit={canEdit} api={api} />
+            ) : null}
+            {locked && (
+              <Tag tone="purple" className="self-center">
+                {tList("locked")}
+              </Tag>
+            )}
+          </span>
         }
         back="/budget"
         // What is done to the budget, in its own menu after the title. The title line's far end is
@@ -593,6 +613,7 @@ export default function BudgetClient({
             searchPlaceholder={tList("searchPlaceholder")}
             emptyText={t("nothingToCompare")}
             aria-label={t("compareWith")}
+            pill
             className="w-full md:w-64"
           />
         }
@@ -630,36 +651,41 @@ export default function BudgetClient({
                 )
               }
             >
+              {/* The budget's own views, each with its mark, over the sheets: what it adds up to, its variables
+                  and its changes. */}
               <SidebarItem
                 active={selected === RAMBUDGET}
                 onClick={() => setSelected(RAMBUDGET)}
-                className="font-medium"
+                className={VIEW_ITEM}
               >
-                {t("frameBudget")}
+                <IconBudget aria-hidden className="size-4 shrink-0 text-muted" />
+                <span className="flex-1">{t("frameBudget")}</span>
               </SidebarItem>
 
               <SidebarItem
                 active={selected === VARS}
                 onClick={() => setSelected(VARS)}
-                className="flex items-center justify-between border-t border-border font-medium"
+                className={VIEW_ITEM}
               >
-                <span>{t("variables")}</span>
-                <span className="text-xs text-muted">{budget.variables.length}</span>
+                <IconList aria-hidden className="size-4 shrink-0 text-muted" />
+                <span className="flex-1">{t("variables")}</span>
+                <span className="text-xs text-muted tabular-nums">{budget.variables.length}</span>
               </SidebarItem>
 
               {(hasChanges || canChange) && (
                 <SidebarItem
                   active={selected === CHANGES}
                   onClick={() => setSelected(CHANGES)}
-                  className="flex items-center justify-between border-t border-border font-medium"
+                  className={VIEW_ITEM}
                 >
-                  <span>{t("changes")}</span>
-                  <span className="text-xs text-muted">
+                  <IconPencil aria-hidden className="size-4 shrink-0 text-muted" />
+                  <span className="flex-1">{t("changes")}</span>
+                  <span className="text-xs text-muted tabular-nums">
                     {budget.changes.filter((c) => c.revokedAt == null).length}
                   </span>
                 </SidebarItem>
               )}
-              <div className="border-t border-border px-3 py-2">
+              <div className="pt-2 pb-1">
                 <SearchInput
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
@@ -671,7 +697,9 @@ export default function BudgetClient({
               {/* The app's own thin scrollbar, the same as the sheet's beside it. */}
               <div className="max-h-[58vh] overflow-y-auto lg:min-h-0 lg:flex-1 lg:max-h-none">
                 {groups.map((g) => (
-                  <div key={g.resultUnit}>
+                  // Space over each resultatenhet after the first, and its sheets indented under its name (pl-5 on
+                  // the rows, the label at the card's inset), so where one starts reads at a glance.
+                  <div key={g.resultUnit} className="not-first:mt-2">
                     <SidebarGroupLabel>{resultUnitLabel(g.resultUnit, tGroup)}</SidebarGroupLabel>
                     <ul>
                       {g.items.map((c) => (
@@ -681,7 +709,7 @@ export default function BudgetClient({
                             active={selected === c.id}
                             onClick={() => setSelected(c.id)}
                             title={c.costCenter?.shortName ? c.costCenter.name : undefined}
-                            className={cn("flex items-center gap-2", canEdit && "pr-10")}
+                            className={cn("flex items-center gap-2 pl-5", canEdit && "pr-9")}
                           >
                             <span className="min-w-0 flex-1 truncate">
                               {c.costCenter ? (
@@ -718,7 +746,7 @@ export default function BudgetClient({
                                 if (selected === c.id) setSelected(neighbourOf(c.id));
                               }}
                               className={cn(
-                                "absolute top-1/2 right-3 -translate-y-1/2",
+                                "absolute top-1/2 right-1.5 -translate-y-1/2",
                                 selected === c.id
                                   ? "opacity-100"
                                   : "opacity-0 group-hover/sheet:opacity-100 focus-within:opacity-100 has-[[aria-expanded=true]]:opacity-100 pointer-coarse:opacity-100",
@@ -734,7 +762,7 @@ export default function BudgetClient({
               </div>
 
               {canEdit && (
-                <div className="flex gap-1.5 border-t border-border p-2">
+                <div className="-mx-2 -mb-2 mt-2 flex items-center gap-1.5 border-t border-divider p-2">
                   <Combobox
                     options={availableCc.map((c) => ({
                       value: c.id,
@@ -754,6 +782,11 @@ export default function BudgetClient({
                   />
                   <Button
                     size="sm"
+                    variant="secondary"
+                    pill
+                    aria-label={tAlloc("add")}
+                    title={tAlloc("add")}
+                    className="w-8 px-0!"
                     loading={addingCc}
                     disabled={!addCcId}
                     onClick={async () => {
@@ -768,7 +801,7 @@ export default function BudgetClient({
                       }
                     }}
                   >
-                    OK
+                    <IconPlus className="size-4" />
                   </Button>
                 </div>
               )}

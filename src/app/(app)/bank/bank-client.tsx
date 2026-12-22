@@ -6,7 +6,7 @@ import { PageShell } from "@/components/page-shell";
 import { Card } from "@/components/ui/card";
 import { Button, ButtonLink, PlainButton } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { InfoHint } from "@/components/ui/info-hint";
+import { InfoButton } from "@/components/ui/info-hint";
 import { IconChevronDown, IconUpload, IconTrash } from "@/components/ui/icons";
 import { Tooltip } from "@/components/ui/tooltip";
 import { DataTable, type Column, type TabFilter } from "@/components/ui/data-table";
@@ -255,26 +255,34 @@ export default function BankClient({
                       }}
                     />
 
-                    <span className="flex items-center gap-1">
+                    {/* The format help is the "?" at the button's end. */}
+                    <InfoButton
+                      pill
+                      hintLabel={t("csvHelp.label")}
+                      hint={
+                        <>
+                          <span className="block font-medium text-foreground">
+                            {t("csvHelp.title")}
+                          </span>
+                          <span className="mt-1 block">{t("csvHelp.source")}</span>
+                          <span className="mt-1.5 block">{t("csvHelp.format")}</span>
+                          <span className="mt-1.5 block">{t("csvHelp.cards")}</span>
+                          <span className="mt-1.5 block">{t("csvHelp.duplicates")}</span>
+                          <span className="mt-1.5 block">{t("csvHelp.limits")}</span>
+                        </>
+                      }
+                    >
                       <Button
                         size="sm"
                         loading={importing}
                         onClick={() => fileRef.current?.click()}
+                        pill
+                        className="pr-9"
                       >
                         <IconUpload className="size-4" />
                         {t("pickCsv")}
                       </Button>
-                      <InfoHint label={t("csvHelp.label")}>
-                        <span className="block font-medium text-foreground">
-                          {t("csvHelp.title")}
-                        </span>
-                        <span className="mt-1 block">{t("csvHelp.source")}</span>
-                        <span className="mt-1.5 block">{t("csvHelp.format")}</span>
-                        <span className="mt-1.5 block">{t("csvHelp.cards")}</span>
-                        <span className="mt-1.5 block">{t("csvHelp.duplicates")}</span>
-                        <span className="mt-1.5 block">{t("csvHelp.limits")}</span>
-                      </InfoHint>
-                    </span>
+                    </InfoButton>
                   </>
                 )}
               </>

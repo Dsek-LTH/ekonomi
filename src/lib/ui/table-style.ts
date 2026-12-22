@@ -10,8 +10,8 @@
 /** Outer columns take the card's inset so their edges line up with the toolbar and the card's other content. */
 export const CELL_X = "px-3 first:pl-inset last:pr-inset";
 
-/** The head row: small muted type over one rule, no fill. */
-export const HEAD_ROW = "border-b border-border text-left text-xs font-medium text-muted";
+/** The head row: small muted type, no rule under it and no fill. The rows' own dividers start below the first row. */
+export const HEAD_ROW = "text-left text-xs font-medium text-muted";
 
 /** A head cell: 36px. */
 export const TH = `${CELL_X} h-9 py-2 font-medium`;
