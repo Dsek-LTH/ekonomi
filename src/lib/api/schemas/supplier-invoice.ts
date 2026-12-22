@@ -51,9 +51,9 @@ export const PatchSupplierInvoice = z.object({
   ocr: Clearable(Trimmed.max(40).transform((v) => ocrDigits(v) || null)).optional(),
   bankgiro: Text(20),
   plusgiro: Text(20),
-  /** "Er referens" as printed, corrected. Fortnox's YourReference. */
+  /** The supplier's reference, its printed "Vår referens". Fortnox's YourReference. */
   yourReference: Text(50),
-  /** "Vår referens". Fortnox's OurReference. */
+  /** Ours, the supplier's printed "Er referens". Fortnox's OurReference. */
   ourReference: Text(50),
   /** The supplier in Fortnox's register, as picked at the export step. */
   fortnoxSupplierNumber: Text(20),
@@ -89,16 +89,45 @@ export const TransitionSupplierInvoice = z.object({
   dueDate: IsoDate.optional(),
   /** With the fördelning: what the invoice is for, in a line. */
   description: Text(200),
+  /** With the fördelning: the facts the unit vouches for, as it read them off the invoice (or confirmed what the
+   *  scan read). Absent keeps what the invoice has. Who is paid (supplier, giro, OCR) stays the treasury's. */
+  invoiceDate: Clearable(IsoDate).optional(),
+  invoiceNumber: Text(40),
+  ourReference: Text(50),
+  yourReference: Text(50),
   comment: Trimmed.max(1000).optional(),
 });
 export type TransitionSupplierInvoice = z.infer<typeof TransitionSupplierInvoice>;
 
-/** POST /api/supplier-invoice-documents/[id]/assign: to a unit, which makes
- *  the invoice, with the due date when triage read one. */
-export const AssignInvoiceDocument = z.object({
-  resultUnitId: Id,
-  dueDate: Clearable(IsoDate).optional(),
-});
+/**
+ * POST /api/supplier-invoices: triage makes an invoice of documents in the Inkorg, the first being the invoice and the
+ * rest its specification. The facts are triage's, read off the documents. Then either the fördelning (`rows`, signed
+ * where the sender may, the rest sent for attest) or the person to fördela it (`assigneeId`), one of the two.
+ */
+export const CreateSupplierInvoice = z
+  .object({
+    documentIds: z.array(Id).min(1).max(10),
+    description: Text(200),
+    supplierName: Text(120),
+    supplierOrgNo: Text(20),
+    fortnoxSupplierNumber: Text(20),
+    invoiceNumber: Text(40),
+    invoiceDate: Clearable(IsoDate).optional(),
+    dueDate: IsoDate,
+    amount: Ore.min(1),
+    rounding: Rounding,
+    ocr: Clearable(Trimmed.max(40).transform((v) => ocrDigits(v) || null)).optional(),
+    bankgiro: Text(20),
+    plusgiro: Text(20),
+    yourReference: Text(50),
+    ourReference: Text(50),
+    rows: z.array(KonteringRow).min(1).max(20).optional(),
+    assigneeId: Id.optional(),
+  })
+  .refine((b) => (b.rows === undefined) !== (b.assigneeId === undefined), {
+    message: "rows or assigneeId",
+  });
+export type CreateSupplierInvoice = z.infer<typeof CreateSupplierInvoice>;
 
 /** POST /api/supplier-invoices/[id]/return: back to the Inkorg, and why. */
 export const ReturnSupplierInvoice = z.object({ reason: Trimmed.min(1).max(500) });

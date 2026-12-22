@@ -1,7 +1,6 @@
-// Giving a document from the Inkorg to a unit, which is what makes the levfaktura. Triage does it from the Inkorg
-// (api/supplier-invoice-documents/[id]/assign), and the mail intake does it when the forwarder's note settles the unit
-// (lib/server/inbound-mail.ts). The invoice starts ASSIGNED, waiting for the unit to fördela it, with its history from
-// when the document arrived.
+// Giving a document from the Inkorg to a unit, which makes the levfaktura, when the mail intake finds the forwarder's
+// note settles the unit (lib/server/inbound-mail.ts). Triage makes invoices on their own page (api/supplier-invoices).
+// The invoice starts ASSIGNED, waiting for the unit to fördela it, with its history from when the document arrived.
 import "server-only";
 
 import type { TxClient } from "@/lib/server/tx";

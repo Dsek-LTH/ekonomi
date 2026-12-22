@@ -41,7 +41,8 @@
     "bankgiro": "Bankgiro",
     "plusgiro": "Plusgiro",
     "description": "Vad gäller fakturan?",
-    "yourReference": "Er referens",
+    "yourReference": "Leverantörens referens",
+    "ourReference": "Vår referens",
     "rounding": "Öresutjämning"
   },
   "detail": {
@@ -120,10 +121,10 @@
       "notAuthenticated": "avsändaren kunde inte verifieras",
       "noPdf": "ingen PDF bifogad"
     },
-    "notConnected": "Inkorgens mejlkonto är inte kopplat. Fakturor som mejlas till {address} kommer inte in förrän det kopplas.",
-    "failing": "Inkorgens mejlkonto kunde inte läsas senast: {error}",
-    "fixInSettings": "Koppla under Inställningar > E-post",
-    "askAdmin": "Be någon med tillgång till inställningarna att koppla om det."
+    "notConnectedShort": "Mejlkontot är inte kopplat, så fakturor till {address} kommer inte in.",
+    "failingShort": "Mejlkontot kunde inte läsas: {error}",
+    "connect": "Koppla",
+    "askAdminShort": "Be en administratör koppla det."
   },
   "event": {
     "RECEIVED": "Inkommen",
@@ -150,41 +151,22 @@
     "dropLead": "Dra hit fakturor",
     "pickLead": "Lägg till fakturor",
     "pick": "Välj filer",
-    "addSeparate": "Lägg till som nytt dokument i inkorgen",
-    "mailIn": "Fakturor kan också mejlas till {address} från en dsek.se-adress.",
     "uploaded": "{name} ligger i inkorgen",
     "emptyTitle": "Inkorgen är tom",
     "emptyDescription": "Fakturor som mejlas in hamnar här, och dokumenten från fakturor som skickas tillbaka. Du kan också lägga till PDF:er själv.",
     "uploadedByUnknown": "Okänd",
-    "createUnit": "Skicka till",
-    "createUnitPlaceholder": "Skicka till…",
-    "searchUnit": "Sök resultatenhet",
     "delete": "Ta bort",
     "deleteConfirm": "{name} tas bort helt. Det går inte att ångra.",
     "deleted": "Dokumentet är borttaget",
+    "searchPlaceholder": "Sök fil eller avsändare",
+    "noMatch": "Inga dokument matchar.",
+    "suggested": "Förslag: {unit}",
     "col": {
       "document": "Dokument",
       "from": "Avsändare",
-      "received": "Inkom"
-    },
-    "searchPlaceholder": "Sök fil, avsändare eller ämne",
-    "noMatch": "Inga dokument matchar.",
-    "returned": "Tillbaka från {unit}: {reason}",
-    "returnedTag": "Tillbaka",
-    "assign": "Skicka",
-    "assigned": "Skickat till {unit}",
-    "dueDate": "Förfallodag",
-    "viewLabel": "Visa",
-    "viewPdf": "PDF",
-    "viewMail": "Mejl",
-    "mail": {
-      "from": "Från",
-      "subject": "Ämne",
       "received": "Inkom",
-      "notKept": "Mejlets text sparades inte, eftersom det kom in innan inkorgen började spara den. Här är bara det avsändaren skrev överst."
-    },
-    "showDetails": "Visa detaljer",
-    "hideDetails": "Dölj detaljer"
+      "type": "Filtyp"
+    }
   },
   "attest": {
     "signersTitle": "Vem attesterar",
@@ -250,6 +232,7 @@
   "allocate": {
     "fromScan": "Läst från fakturan. Kontrollera att det stämmer.",
     "descriptionPlaceholder": "Till exempel hyra av släp till nollningen",
+    "factsTitle": "Fakturauppgifter",
     "roundingHint": "Om fakturan rundar av. Raderna ska bli beloppet minus öresutjämningen."
   },
   "presence": {
@@ -263,5 +246,35 @@
     "staleBanner": "Fakturan har ändrats sedan du öppnade den. Ladda om innan du sparar.",
     "reload": "Ladda om",
     "close": "Stäng"
+  },
+  "new": {
+    "title": "Ny leverantörsfaktura",
+    "documents": "Underlag",
+    "addDocument": "Lägg till från inkorgen",
+    "addMore": "Lägg till fler underlag",
+    "searchDocument": "Sök leverantör eller fil",
+    "noDocuments": "Inkorgen är tom. Dra hit en faktura, eller mejla in den.",
+    "pickFirst": "Välj fakturan i inkorgen",
+    "pickFirstLead": "Välj ett dokument ovan, eller dra hit en PDF. Det som läses av fakturan fylls i åt dig.",
+    "supplier": "Leverantör",
+    "distribution": "Fördelning",
+    "modeSelf": "Fördela nu",
+    "modeSend": "Skicka till någon",
+    "modeLabel": "Vem fördelar",
+    "assignee": "Fördelas av",
+    "assigneePlaceholder": "Välj person",
+    "searchPerson": "Sök person",
+    "assigneeHint": "Hen får ett mejl, fördelar fakturan på kostnadsställen och skickar den på attest.",
+    "sendTo": "Skicka till {name}",
+    "send": "Skicka",
+    "sent": "Skickad till {name}",
+    "created": "Fakturan är skapad",
+    "more": "Fler uppgifter",
+    "new": "Ny faktura",
+    "createFrom": "Skapa faktura",
+    "missing": "Saknas",
+    "readFound": "{count, plural, one {# uppgift ifylld} other {# uppgifter ifyllda}} från fakturan",
+    "moreDetails": "Ytterligare uppgifter",
+    "giroFromSupplier": "Från leverantören"
   }
 }

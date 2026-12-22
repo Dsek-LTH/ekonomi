@@ -5,6 +5,7 @@ import { deleteObjectBestEffort, putObject, supplierInvoiceInboxKey } from "@/li
 import { readDocumentUpload } from "@/lib/server/document-upload";
 import { canTriageInvoices } from "@/lib/domain/permissions";
 import { gate } from "@/lib/api/guard";
+import { getInboxDocument } from "@/lib/data/invoice-inbox";
 
 export async function POST(req: Request) {
   const g = await gate(canTriageInvoices);
@@ -27,9 +28,10 @@ export async function POST(req: Request) {
         byteSize: doc.byteSize,
         uploadedById: g.actor.id,
       },
-      select: { id: true, filename: true, mimeType: true },
+      select: { id: true },
     });
-    return NextResponse.json(created, { status: 201 });
+    // The Inkorg's row for it, as the form that uploaded it (/invoices/new) lists it. Unread: the form reads it next.
+    return NextResponse.json(await getInboxDocument(g.actor, created.id), { status: 201 });
   } catch (err) {
     await deleteObjectBestEffort(objectKey);
     throw err;

@@ -7,9 +7,17 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Issues, type IssueItem } from "@/components/ui/notice";
+import { Notice, type IssueItem } from "@/components/ui/notice";
 import { Tooltip } from "@/components/ui/tooltip";
-import { IconAlert, IconCheck, IconDots } from "@/components/ui/icons";
+import {
+  IconAlert,
+  IconBook,
+  IconCheck,
+  IconChevronLeft,
+  IconDots,
+  IconHierarchy,
+  IconShare,
+} from "@/components/ui/icons";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -44,6 +52,13 @@ import {
   type WorkspaceProps,
 } from "../invoice-shared";
 import type { WorkspaceData } from "../load";
+
+// The lead button's icon, for an action whose menu item has none: the primary button carries one in its pink disc.
+const LEAD_ICONS: Record<string, React.ReactNode> = {
+  allocate: <IconHierarchy className="size-4" />,
+  book: <IconBook className="size-4" />,
+  send: <IconShare className="size-4" />,
+};
 
 type Allocation = SupplierInvoiceView["allocations"][number];
 
@@ -83,7 +98,12 @@ export function InvoiceMissing() {
     <EmptyState
       title={t("missingTitle")}
       description={t("missingDescription")}
-      action={<ButtonLink href="/invoices">{t("missingAction")}</ButtonLink>}
+      action={
+        <ButtonLink href="/invoices">
+          <IconChevronLeft className="size-4" />
+          {t("missingAction")}
+        </ButtonLink>
+      }
     />
   );
 }
@@ -117,12 +137,10 @@ function InvoiceRecord({
     });
   }
 
-  // The next step beside the title, as on an utlägg. What is worth a look before sending sits beside the button that sends.
+  // The next step beside the title, as on an utlägg. What is worth a look before sending is a notice under the title:
+  // a sentence long, beside the button it squeezed the title to a few letters.
   const actions = (
     <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
-      {can.canSend && !uncertain && (
-        <Issues items={sendIssues} className="sm:max-w-xs sm:text-right" />
-      )}
       <RecordActions
         {...props}
         sendBlocked={uncertain}
@@ -150,6 +168,13 @@ function InvoiceRecord({
       />
 
       <ReturnedNotice invoice={invoice} />
+      {can.canSend &&
+        !uncertain &&
+        sendIssues.map((i) => (
+          <Notice key={i.key} tone={i.tone}>
+            {i.text}
+          </Notice>
+        ))}
       {uncertain && <UncertainExport invoice={invoice} />}
 
       <Card>
@@ -193,7 +218,7 @@ function WaitingOn({ invoice }: { invoice: SupplierInvoiceView }) {
               .map((a) => a.resultUnit ?? a.costCenterCode),
           ),
         ]
-      : [invoice.resultUnitName ?? "-"];
+      : [invoice.resultUnitName ?? invoice.assigneeName ?? "-"];
   return (
     <span className="mt-1 block truncate text-xs text-muted">
       {t("waitingFor", { units: units.join(", ") })}
@@ -261,7 +286,7 @@ function RecordActions({
   const back = useReturnToInbox(invoice.id, (status) =>
     status === "RETURNED" ? onGone() : undefined,
   );
-  const unit = invoice.resultUnitName ?? "-";
+  const unit = invoice.resultUnitName ?? invoice.assigneeName ?? "-";
   const withTreasury = invoice.status === "APPROVED" || invoice.status === "BOOKED";
   const remover = useMutation();
 
@@ -432,6 +457,8 @@ function RecordActions({
       a.key,
     );
   const lead = quiet(primary) ? null : primary;
+  // The primary button carries an icon in its pink disc. The menu keeps its own, so the lead's is chosen here.
+  const leadIcon = lead && (lead.icon ?? LEAD_ICONS[lead.key] ?? <IconCheck className="size-4" />);
   const menu = lead ? rest : [primary, ...rest];
 
   return (
@@ -440,19 +467,19 @@ function RecordActions({
         (lead.disabledReason ? (
           <Tooltip label={lead.disabledReason} align="start" className="flex-1 sm:flex-none">
             <Button disabled className="w-full">
-              {lead.icon}
+              {leadIcon}
               {lead.label}
               <span className="sr-only">{`. ${lead.disabledReason}`}</span>
             </Button>
           </Tooltip>
         ) : lead.href ? (
           <ButtonLink href={lead.href} className="flex-1 sm:flex-none">
-            {lead.icon}
+            {leadIcon}
             {lead.label}
           </ButtonLink>
         ) : (
           <Button loading={busy} onClick={lead.onClick} className="flex-1 sm:flex-none">
-            {lead.icon}
+            {leadIcon}
             {lead.label}
           </Button>
         ))}
@@ -460,6 +487,7 @@ function RecordActions({
         <Menu
           label={t("more")}
           variant="secondary"
+          pill
           disabled={busy}
           compact
           icon={lead ? <IconDots className="size-4 sm:hidden" /> : undefined}
@@ -519,6 +547,7 @@ function MoveSection({
 function FactStrip({ invoice }: { invoice: SupplierInvoiceView }) {
   const t = useTranslations("invoices.field");
   const tRecord = useTranslations("invoices.record");
+  const tNew = useTranslations("invoices.new");
   return (
     // Where it stands first, as on an utlägg. First in the card, it drops its top rule and takes the card's top corners.
     <div className="grid grid-cols-2 border-t border-divider first:border-t-0 sm:grid-cols-4">
@@ -540,9 +569,16 @@ function FactStrip({ invoice }: { invoice: SupplierInvoiceView }) {
           <span className="text-muted">-</span>
         )}
       </StripCell>
-      <StripCell label={tRecord("unit")} truncate>
-        {invoice.resultUnitName ?? "-"}
-      </StripCell>
+      {/* Sent to a person to fördela rather than to a unit: who has it. */}
+      {invoice.assigneeName && !invoice.resultUnitName ? (
+        <StripCell label={tNew("assignee")} truncate>
+          {invoice.assigneeName}
+        </StripCell>
+      ) : (
+        <StripCell label={tRecord("unit")} truncate>
+          {invoice.resultUnitName ?? "-"}
+        </StripCell>
+      )}
     </div>
   );
 }
@@ -557,7 +593,7 @@ function SplitSection({ invoice }: { invoice: SupplierInvoiceView }) {
     return (
       <InspectorSection title={t("split")}>
         <p className="text-sm text-muted">
-          {t("notAllocated", { unit: invoice.resultUnitName ?? "-" })}
+          {t("notAllocated", { unit: invoice.resultUnitName ?? invoice.assigneeName ?? "-" })}
         </p>
       </InspectorSection>
     );

@@ -173,13 +173,21 @@
     },
     "reason": {
       "unitOwner": "You get this email because you answer for the result unit the invoice belongs to.",
-      "attester": "You get this email because you can attest the invoice."
+      "attester": "You get this email because you can attest the invoice.",
+      "assignee": "You get this email because the invoice was sent to you to allocate."
     },
     "assigned": {
       "subject": "To allocate: {label}",
       "eyebrow": "To allocate",
       "heading": "{actor} has given {unit} a supplier invoice",
       "intro": "Allocate it to your cost centres and attest it.",
+      "button": "Open and allocate"
+    },
+    "assignedToYou": {
+      "subject": "To allocate: {label}",
+      "eyebrow": "To allocate",
+      "heading": "{actor} wants you to allocate a supplier invoice",
+      "intro": "Allocate it to the right cost centres and send it for attest.",
       "button": "Open and allocate"
     },
     "returned": {

@@ -2,10 +2,8 @@
 
 import { useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
 import { NewExpenseMenu } from "@/components/new-expense-menu";
-import { MenuItem } from "@/components/ui/menu";
 import { Card } from "@/components/ui/card";
 import { useReminderPicks } from "@/components/reminder-picks";
 import { useRole } from "@/components/shell/role-context";
@@ -38,7 +36,6 @@ export function ExpensesClient({
   scopes,
   ownBooked,
   canRemind,
-  receiptCount,
 }: {
   page: RowPage<Expense>;
   /** What waits on the reader under each tab, for its pink count. See
@@ -53,8 +50,6 @@ export function ExpensesClient({
   ownBooked: string[];
   /** Holds SEND_REMINDERS, so the rows can be ticked and reminded about. */
   canRemind: boolean;
-  /** How many documents the whole list holds, every page: the count on "Ladda ned alla kvitton". Only on Alla. */
-  receiptCount: number;
 }) {
   const t = useTranslations("expenses");
   const tPayment = useTranslations("common.payment");
@@ -63,7 +58,6 @@ export function ExpensesClient({
   // server. See useUrlTableControls. `page.rows` is already the page.
   const defaultTab = expenseDefaultTab(scope);
   const controls = useUrlTableControls(page.total, defaultTab);
-  const searchParams = useSearchParams();
   const setScope = useScopeSwitch(controls.tab, (s) => expenseDefaultTab(s as ExpenseScope));
   const { user } = useRole();
   const showOwnOnly = scope === "mine";
@@ -133,7 +127,18 @@ export function ExpensesClient({
         header: <span className="sr-only">{t("col.verification")}</span>,
         from: "xl",
       },
-      expenseTitleColumn(t("col.title"), { reference: "below-xl", paymentType: "below-xl" }),
+      expenseTitleColumn(t("col.title"), {
+        reference: "below-xl",
+        paymentType: "below-xl",
+        // Not on Mina, where the rows are the reader's own and the pink count already says which came back.
+        // A row they konterade themselves is held back from them (booking.isOwn), so it is not theirs to act on.
+        waiting: showOwnOnly
+          ? undefined
+          : {
+              label: t("attest.yours"),
+              show: (e) => Boolean(e.waitsOnViewer) && !booking.isOwn(e),
+            },
+      }),
       expenseDateColumn(t("col.date"), date),
       {
         ...expensePaymentTypeColumn(t("col.type"), (type) => tPayment(`${type}.label`)),
@@ -157,9 +162,11 @@ export function ExpensesClient({
                   name: a.approvedByName ?? "-",
                   date: a.approvedAt ? ` ${date(a.approvedAt)}` : "",
                 })
-              : t("attest.waitingResultUnit", {
-                  resultUnit: a.resultUnit ?? t("attest.noResultUnit"),
-                });
+              : a.asksViewer
+                ? t("attest.yours")
+                : t("attest.waitingResultUnit", {
+                    resultUnit: a.resultUnit ?? t("attest.noResultUnit"),
+                  });
           const done = e.allocations.filter((a) => a.approvedById).length;
           const single = e.allocations.length === 1 ? e.allocations[0] : null;
           return (
@@ -174,10 +181,16 @@ export function ExpensesClient({
                 {done === e.allocations.length && <IconCheck className="size-3.5 text-success" />}
               </span>
               {single ? (
-                <span className={single.approvedById ? "font-medium" : "text-muted"}>
+                <span
+                  className={
+                    single.approvedById || single.asksViewer ? "font-medium" : "text-muted"
+                  }
+                >
                   {single.approvedById
                     ? single.approvedByName
-                    : (single.resultUnit ?? t("attest.waiting"))}
+                    : single.asksViewer
+                      ? t("attest.yours")
+                      : (single.resultUnit ?? t("attest.waiting"))}
                 </span>
               ) : (
                 <span
@@ -196,7 +209,7 @@ export function ExpensesClient({
       expenseAmountColumn(t("col.amount")),
       ...(booking.column ? [booking.column] : []),
     ],
-    [t, tPayment, showOwnOnly, date, picks.column, booking.column],
+    [t, tPayment, showOwnOnly, date, picks.column, booking],
   );
 
   return (
@@ -223,43 +236,9 @@ export function ExpensesClient({
           controls={controls}
           tabs={tabs}
           // On the list's own toolbar: it adds a row to what is below it.
-          action={
-            <>
-              {/* Every receipt the list shows, every page of it, as one zip (api/expenses/receipts). Only on Alla:
-                  the route serves the whole organisation's utlägg, so it is for whoever may see them all. */}
-              {scope === "all" && (
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    window.location.href = `/api/expenses/receipts?${searchParams.toString()}`;
-                  }}
-                  title={t("downloadReceiptsHint")}
-                  disabled={receiptCount === 0}
-                  // On a phone it is in the ⋯ beside the search (phoneMenu).
-                  className="max-md:hidden"
-                >
-                  <IconDownload className="size-4" />
-                  {t("downloadAllReceipts", { count: receiptCount })}
-                </Button>
-              )}
-              <NewExpenseMenu variant="primary" compact />
-            </>
-          }
-          // On a phone the + at the end of the search's row, the download in its ⋯.
+          action={<NewExpenseMenu variant="primary" compact />}
+          // On a phone the + at the end of the search's row.
           compactAction
-          phoneMenu={
-            scope === "all" ? (
-              <MenuItem
-                disabled={receiptCount === 0}
-                onClick={() => {
-                  window.location.href = `/api/expenses/receipts?${searchParams.toString()}`;
-                }}
-              >
-                <IconDownload className="size-4" />
-                {t("downloadAllReceipts", { count: receiptCount })}
-              </MenuItem>
-            ) : undefined
-          }
           searchPlaceholder={t("searchPlaceholder")}
           rowKey={(e) => e.id}
           rowHref={(e) => `/expenses/${e.id}`}

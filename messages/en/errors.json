@@ -114,7 +114,8 @@
     "unreadable": "Could not read the image file",
     "unsupportedType": "The file type ’{type}’ is not supported",
     "sizeRange": "The file has to be between 1 byte and {max} bytes",
-    "orderMismatch": "The documents have changed since the page loaded. Reload and try again."
+    "orderMismatch": "The documents have changed since the page loaded. Reload and try again.",
+    "tooLarge": "The receipt may be at most 15 MB"
   },
   "bank": {
     "txnNotFound": "The transaction does not exist",
@@ -408,6 +409,7 @@
     "changedMeanwhile": "Someone else changed the invoice in the meantime. Reload the page and try again.",
     "noResultUnit": "Pick a result unit.",
     "unknownResultUnit": "The result unit does not exist.",
+    "unknownAssignee": "That person does not exist or is not active.",
     "unknownCostCenter": "The cost centre {code} does not exist.",
     "commentRequired": "Write what needs to change.",
     "nothingToApprove": "There is nothing on the invoice you can attest.",
@@ -417,6 +419,7 @@
     "noSupplier": "Pick the supplier.",
     "noAmount": "Fill in the amount.",
     "noDueDate": "Fill in the due date.",
+    "badInvoiceDate": "The invoice date is not a whole date.",
     "noDescription": "Say what the invoice is for.",
     "noAllocations": "Allocate the invoice to at least one cost centre.",
     "noLines": "Add at least one booking row.",

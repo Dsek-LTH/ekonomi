@@ -4,6 +4,8 @@ import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { Card } from "@/components/ui/card";
+import { ButtonLink } from "@/components/ui/button";
+import { IconPlus } from "@/components/ui/icons";
 import { DataTable, type Column, type TabFilter } from "@/components/ui/data-table";
 import { useScopeSwitch, useUrlTableControls } from "@/lib/data/use-list-query";
 import type { RowPage } from "@/lib/data/list-query";
@@ -17,6 +19,7 @@ export function InvoicesClient({
   waiting,
   scope,
   scopes,
+  canCreate = false,
 }: {
   /** One page, cut by the server (getInvoicePage). */
   page: RowPage<SupplierInvoiceRow>;
@@ -24,6 +27,8 @@ export function InvoicesClient({
   waiting: Partial<Record<InvoiceTab, number>>;
   scope: InvoiceScope;
   scopes: InvoiceScope[];
+  /** Triage makes invoices of what is in the Inkorg. */
+  canCreate?: boolean;
 }) {
   const t = useTranslations("invoices");
   const title = useInvoiceTitle();
@@ -141,6 +146,15 @@ export function InvoicesClient({
           rows={page.rows}
           controls={controls}
           tabs={tabs}
+          // On the list's own toolbar, as Nytt utlägg is.
+          action={
+            canCreate && (
+              <ButtonLink href="/invoices/new" size="sm">
+                <IconPlus className="size-4" />
+                {t("new.new")}
+              </ButtonLink>
+            )
+          }
           searchPlaceholder={t("searchPlaceholder")}
           rowKey={(r) => r.id}
           rowHref={(r) => `/invoices/${r.id}`}

@@ -38,5 +38,13 @@ export default async function InvoicesPage({
     getInvoiceWaiting(user, opts),
   ]);
   // Not keyed by scope: a remount would make the scope pill jump instead of slide.
-  return <InvoicesClient page={page} waiting={waiting.byTab} scope={scope} scopes={scopes} />;
+  return (
+    <InvoicesClient
+      page={page}
+      waiting={waiting.byTab}
+      scope={scope}
+      scopes={scopes}
+      canCreate={canTriageInvoices(user.capabilities)}
+    />
+  );
 }

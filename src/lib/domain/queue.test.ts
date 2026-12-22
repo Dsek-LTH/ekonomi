@@ -51,6 +51,17 @@ describe("queueActionFor", () => {
     expect(queueActionFor(theirs, viewer(["SKATTMASTARE"]))).toBeNull();
   });
 
+  it("asks the skattmästare only for the rows that wait on them, not every row they may attest", () => {
+    const theirs = (asksViewer: boolean) =>
+      expense({
+        status: "PENDING_APPROVAL",
+        submitterId: SOMEONE_ELSE,
+        allocations: [{ canAttest: true, asksViewer } as Expense["allocations"][number]],
+      });
+    expect(queueActionFor(theirs(true), viewer(["SKATTMASTARE"]))).toBe("ATTEST");
+    expect(queueActionFor(theirs(false), viewer(["SKATTMASTARE"]))).not.toBe("ATTEST");
+  });
+
   it("asks a resultatansvarig to attest a row they hold", () => {
     const waiting = expense({
       status: "PENDING_APPROVAL",

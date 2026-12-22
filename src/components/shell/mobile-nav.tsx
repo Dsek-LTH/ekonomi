@@ -27,6 +27,7 @@ export function MobileNav({
   open,
   onClose,
   overview,
+  inbox = null,
   groups,
   settings,
   isActive,
@@ -37,6 +38,8 @@ export function MobileNav({
   open: boolean;
   onClose: () => void;
   overview: NavItem;
+  /** The Inkorg, under Översikt, for those who sort it. */
+  inbox?: NavItem | null;
   groups: NavGroup[];
   settings: NavItem | null;
   isActive: (href: string) => boolean;
@@ -124,7 +127,10 @@ export function MobileNav({
           <IconChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
         </Link>
 
-        <div className={CARD}>{navRow(overview)}</div>
+        <div className={CARD}>
+          {navRow(overview)}
+          {inbox && navRow(inbox)}
+        </div>
 
         {groups.map((group) => (
           <div key={group.label} data-tour={`nav-group:${group.label}`}>

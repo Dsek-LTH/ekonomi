@@ -43,7 +43,6 @@
     "REVISOR": "Auditor"
   },
   "table": {
-    "show": "Show",
     "tabsLabel": "Filter",
     "empty": "No results.",
     "noResults": "No results",
@@ -56,7 +55,6 @@
     "filtersDone": "Done",
     "clearFilters": "Clear",
     "dateRange": "Date",
-    "perPage": "per page",
     "showing": "Showing {from}-{to} of {total}",
     "prevPage": "Previous page",
     "nextPage": "Next page",

@@ -2,10 +2,7 @@ import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { today } from "@/lib/domain/date";
-import {
-  canSeeInvoices,
-  canViewStock,
-} from "@/lib/domain/permissions";
+import { canSeeInvoices, canViewStock } from "@/lib/domain/permissions";
 import type { Viewer } from "./expense-scope";
 import { invoiceScopeWhere, invoiceViewerOf } from "./supplier-invoices";
 import { isoDate } from "./shared";

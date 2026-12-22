@@ -83,7 +83,7 @@ export const GUIDES: Guide[] = [
   },
   {
     id: "inbox",
-    page: "/invoices/inbox",
+    page: "/inbox",
     steps: [{ key: "intro" }, { key: "upload", target: "list-action" }],
   },
   {

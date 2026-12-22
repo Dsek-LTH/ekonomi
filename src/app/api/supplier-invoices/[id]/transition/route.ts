@@ -69,8 +69,20 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const parsed = await parseBody(req, TransitionSupplierInvoice);
   if (!parsed.ok) return parsed.res;
-  const { action, comment, resultUnitId, rows, amount, rounding, dueDate, description } =
-    parsed.data;
+  const {
+    action,
+    comment,
+    resultUnitId,
+    rows,
+    amount,
+    rounding,
+    dueDate,
+    description,
+    invoiceDate,
+    invoiceNumber,
+    ourReference,
+    yourReference,
+  } = parsed.data;
 
   const access = await loadInvoiceFor(actor, id);
   if (!access.ok) return access.res;
@@ -173,15 +185,34 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       // What the PDF says fills whatever the invoice lacks, for the treasury to check. Read before the transaction (slow), usually kept from the page.
       // What the unit typed is theirs.
       const reading = await readInvoiceScan(invoice.id);
+      // The invoice facts the unit vouches for. Sent, they are its, no longer read and unchecked. Who is paid
+      // (supplier, giro, OCR) stays the treasury's, filled from the scan for it to check at the kontering.
+      const vouched = {
+        ...(invoiceDate !== undefined && {
+          invoiceDate: invoiceDate ? isoToDate(invoiceDate) : null,
+        }),
+        ...(invoiceNumber !== undefined && { invoiceNumber }),
+        ...(ourReference !== undefined && { ourReference }),
+        ...(yourReference !== undefined && { yourReference }),
+      };
       const typed = {
         amount: total,
         rounding: roundOff,
         dueDate: isoToDate(due),
         ...(description !== undefined && { description }),
+        ...vouched,
       };
+      // What the unit sent stands, left empty too: the scan fills only what it was not asked.
+      const sent = new Set([
+        "amount",
+        "dueDate",
+        ...(rounding !== undefined ? ["rounding"] : []),
+        ...Object.keys(vouched),
+      ]);
       const filled = prefillData({ ...invoice, ...typed }, reading.fields, reading.supplier);
+      for (const k of sent) delete filled[k];
       const prefilled = ((filled.prefilled as string[] | undefined) ?? invoice.prefilled).filter(
-        (f) => f !== "amount" && f !== "dueDate",
+        (f) => !sent.has(f),
       );
 
       const result = await commit(() =>
@@ -339,7 +370,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   }
   if (!comment) return fail(422, "supplierInvoice.commentRequired");
 
-  const owners = invoice.resultUnit ? await unitOwnersOf(invoice.resultUnit.name) : [];
+  // The unit's people and the person it was sent to fördela.
+  const owners = [
+    ...(invoice.resultUnit ? await unitOwnersOf(invoice.resultUnit.name) : []),
+    ...(invoice.assigneeId ? [invoice.assigneeId] : []),
+  ];
   const result = await commit(() =>
     prisma.$transaction(async (tx) => {
       await move(tx, invoice, "CHANGES_REQUESTED");

@@ -54,8 +54,7 @@
     "scoreTitle": "Your reporting score",
     "band": {
       "late": "Late",
-      "week": "This week",
-      "later": "Later",
+      "upcoming": "Upcoming",
       "groups": "Queues"
     },
     "tag": {
@@ -89,7 +88,7 @@
       "exportExpenses": "{count, plural, one {expense to export to Fortnox} other {expenses to export to Fortnox}}",
       "cardless": "{count, plural, one {purchase on no card to place} other {purchases on no card to place}}",
       "overdueElsewhere": "{count, plural, one {overdue invoice with a unit} other {overdue invoices with the units}}",
-      "membersBehind": "{count, plural, one {member has purchases waiting over a month} other {members have purchases waiting over a month}}"
+      "membersBehind": "{count, plural, one {member with purchases over a month old} other {members with purchases over a month old}}"
     },
     "showMore": "Show {count} more"
   }

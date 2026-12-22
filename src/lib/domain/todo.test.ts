@@ -23,11 +23,11 @@ describe("dueOf", () => {
 });
 
 describe("bands", () => {
-  it("splits late, this week and later", () => {
+  it("splits late from everything still to come", () => {
     expect(bandOf(-1)).toBe("late");
-    expect(bandOf(0)).toBe("week");
-    expect(bandOf(7)).toBe("week");
-    expect(bandOf(8)).toBe("later");
+    expect(bandOf(0)).toBe("upcoming");
+    expect(bandOf(7)).toBe("upcoming");
+    expect(bandOf(60)).toBe("upcoming");
   });
 
   it("sorts soonest first and leaves out empty bands", () => {
@@ -36,7 +36,7 @@ describe("bands", () => {
       item("a", "2026-11-01"),
       item("b", "2026-11-12"),
     ]);
-    expect(bands.map((b) => b.band)).toEqual(["late", "week"]);
+    expect(bands.map((b) => b.band)).toEqual(["late", "upcoming"]);
     expect(bands[1].items.map((i) => i.id)).toEqual(["b", "c"]);
   });
 });

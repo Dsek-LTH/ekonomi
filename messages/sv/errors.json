@@ -114,7 +114,8 @@
     "unreadable": "Kunde inte läsa bildfilen",
     "unsupportedType": "Filtypen ’{type}’ stöds inte",
     "sizeRange": "Filen måste vara mellan 1 byte och {max} byte",
-    "orderMismatch": "Dokumentlistan har ändrats sedan sidan laddades. Ladda om och försök igen."
+    "orderMismatch": "Dokumentlistan har ändrats sedan sidan laddades. Ladda om och försök igen.",
+    "tooLarge": "Kvittot får vara högst 15 MB"
   },
   "bank": {
     "txnNotFound": "Transaktionen finns inte",
@@ -408,6 +409,7 @@
     "changedMeanwhile": "Fakturan ändrades av någon annan under tiden. Ladda om sidan och försök igen.",
     "noResultUnit": "Välj en resultatenhet.",
     "unknownResultUnit": "Resultatenheten finns inte.",
+    "unknownAssignee": "Personen finns inte eller är inte aktiv.",
     "unknownCostCenter": "Kostnadsstället {code} finns inte.",
     "commentRequired": "Skriv vad som behöver ändras.",
     "nothingToApprove": "Det finns inget på fakturan som du kan attestera.",
@@ -417,6 +419,7 @@
     "noSupplier": "Välj leverantör.",
     "noAmount": "Fyll i belopp.",
     "noDueDate": "Fyll i förfallodag.",
+    "badInvoiceDate": "Fakturadatumet är inte ett helt datum.",
     "noDescription": "Skriv vad fakturan gäller.",
     "noAllocations": "Fördela fakturan på minst ett kostnadsställe.",
     "noLines": "Lägg till minst en konteringsrad.",

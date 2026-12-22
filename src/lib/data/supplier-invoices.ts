@@ -16,6 +16,7 @@ import {
 import {
   canViewBookkeeping,
   canAttestAllocation,
+  canSeeInvoices,
   canTriageInvoices,
   isAdmin,
 } from "@/lib/domain/permissions";
@@ -35,6 +36,7 @@ import type {
 } from "@/lib/domain/types";
 import type { AutoRule } from "@/lib/domain/inbound-mail";
 import { gmailConfig } from "@/lib/server/gmail";
+import { getRoleHolders } from "./users";
 import { keptScan, type DocumentReading } from "@/lib/server/invoice-documents";
 import type { InvoiceScan } from "@/lib/server/invoice-prefill";
 import type { Viewer } from "./expense-scope";
@@ -98,14 +100,14 @@ export function invoiceScopeWhere(
 ): Prisma.SupplierInvoiceWhereInput {
   if (!ownUnits && seesEverything(v)) return {};
 
-  const OR: Prisma.SupplierInvoiceWhereInput[] = [];
+  // The person it was sent to, to fördela it.
+  const OR: Prisma.SupplierInvoiceWhereInput[] = [{ assigneeId: v.id }];
   if (v.ownedResultUnitIds.length) OR.push({ resultUnitId: { in: [...v.ownedResultUnitIds] } });
   if (v.ownedPrefixes.length) {
     OR.push({
       allocations: { some: { costCenter: costCentreWhereForPrefixes(v.ownedPrefixes) } },
     });
   }
-  if (OR.length === 0) return { id: { in: [] } };
   return { OR };
 }
 
@@ -125,12 +127,14 @@ export function invoiceFactsOf(
   inv: {
     status: SupplierInvoiceStatus;
     resultUnitId: string | null;
+    assigneeId?: string | null;
     allocations: { approvedById: string | null; costCenter: { code: string } }[];
   },
 ) {
   return {
     status: inv.status,
     resultUnitId: inv.resultUnitId,
+    assigneeId: inv.assigneeId ?? null,
     allocations: inv.allocations.map((a) => ({
       approved: a.approvedById !== null,
       approvedById: a.approvedById,
@@ -173,6 +177,8 @@ const ROW_SELECT = {
   invoiceDate: true,
   createdAt: true,
   resultUnitId: true,
+  assigneeId: true,
+  assignee: { select: { name: true } },
   receivedBy: { select: { name: true } },
   resultUnit: { select: { name: true } },
   allocations: { select: { approvedById: true, costCenter: { select: { code: true } } } },
@@ -246,7 +252,8 @@ function toRow(
     invoiceDate: isoDate(r.invoiceDate),
     receivedAt: r.createdAt.toISOString(),
     receivedByName: r.receivedBy?.name ?? null,
-    resultUnitName: r.resultUnit?.name ?? null,
+    // Sent to a person rather than a unit: whose it is.
+    resultUnitName: r.resultUnit?.name ?? r.assignee?.name ?? null,
     queue: invoiceQueue(v, facts),
     waitsOnViewer: invoiceWaitsOn(v, facts),
   };
@@ -400,6 +407,9 @@ export interface SupplierInvoiceView {
   suggestedAccounts: Record<string, string>;
   resultUnitId: string | null;
   resultUnitName: string | null;
+  /** Who triage sent it to, to fördela it. */
+  assigneeId: string | null;
+  assigneeName: string | null;
   receivedByName: string | null;
   receivedAt: string;
   mail: InvoiceMailView | null;
@@ -437,7 +447,8 @@ export async function costCenterSuggestionFor(inv: {
   id: string;
   resultUnitId: string | null;
   supplierName: string | null;
-  yourReference: string | null;
+  /** The buyer's reference ("Er referens" as printed), where a supplier puts the cost centre code we asked for. */
+  ourReference: string | null;
   inboundMail: {
     note: string | null;
     subject: string | null;
@@ -454,7 +465,7 @@ export async function costCenterSuggestionFor(inv: {
   });
   const codes = new Set(centres.map((c) => c.code));
 
-  const text = [inv.inboundMail?.note, inv.inboundMail?.subject, inv.yourReference]
+  const text = [inv.inboundMail?.note, inv.inboundMail?.subject, inv.ourReference]
     .filter(Boolean)
     .join("\n")
     .toUpperCase();
@@ -523,6 +534,7 @@ export async function getInvoice(
     include: {
       receivedBy: { select: { name: true } },
       resultUnit: { select: { name: true } },
+      assignee: { select: { name: true } },
       inboundMail: {
         select: {
           fromAddress: true,
@@ -575,7 +587,7 @@ export async function getInvoice(
     can.canAllocate && inv.allocations.length === 0
       ? await costCenterSuggestionFor({
           ...inv,
-          yourReference: inv.yourReference ?? reading?.fields.reference ?? null,
+          ourReference: inv.ourReference ?? reading?.fields.ourReference ?? null,
           supplierName: inv.supplierName ?? reading?.supplier?.name ?? null,
         })
       : null;
@@ -616,6 +628,8 @@ export async function getInvoice(
       register,
       resultUnitId: inv.resultUnitId,
       resultUnitName: inv.resultUnit?.name ?? null,
+      assigneeId: inv.assigneeId,
+      assigneeName: inv.assignee?.name ?? null,
       receivedByName: inv.receivedBy?.name ?? null,
       receivedAt: inv.createdAt.toISOString(),
       mail: m
@@ -734,4 +748,21 @@ export async function getAssignableResultUnits(): Promise<{ id: string; name: st
     orderBy: [{ name: "asc" }, { id: "asc" }],
     select: { id: true, name: true },
   });
+}
+
+/**
+ * Who triage may send an invoice to, to fördela it: everyone active who can open the levfakturor (an attester, the
+ * treasury), with the units they answer for, to suggest one by the unit a document points at.
+ */
+export async function getInvoiceAssignees(): Promise<
+  { id: string; name: string; units: string[] }[]
+> {
+  const [holders, rows] = await Promise.all([
+    getRoleHolders(),
+    prisma.user.findMany({ where: { active: true }, select: { id: true, resultUnits: true } }),
+  ]);
+  const units = new Map(rows.map((r) => [r.id, r.resultUnits]));
+  return holders
+    .filter((u) => units.has(u.id) && canSeeInvoices(u.capabilities))
+    .map((u) => ({ id: u.id, name: u.name, units: units.get(u.id) ?? [] }));
 }

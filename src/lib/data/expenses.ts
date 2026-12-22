@@ -8,6 +8,7 @@ import type { ExpenseStatus as DbExpenseStatus } from "@/lib/generated/prisma/en
 import {
   resultUnitNameForCode,
   getPrefixes,
+  getResultUnitOwners,
   ownedResultUnits,
   type PrefixRow,
 } from "@/lib/server/result-units";
@@ -18,8 +19,11 @@ import {
   canBookkeep,
   canAttestAllocation,
   canReturnApproved,
+  fallsToAdmins,
   hasAttestRole,
+  isAdmin,
 } from "@/lib/domain/permissions";
+import { queueActionFor } from "@/lib/domain/queue";
 import type {
   Capability,
   CostAllocation,
@@ -183,20 +187,28 @@ type AttestCtx = {
   viewerCapabilities: Capability[];
   ownedResultUnits: string[];
   prefixes: PrefixRow[];
+  /** The active resultatansvariga, only for an ADMIN viewer: which rows fall to them (fallsToAdmins). */
+  owners: { id: string; resultUnits: string[] }[];
 };
 
 async function attestCtx(viewer: Viewer): Promise<AttestCtx> {
-  const [owned, prefixes] = await Promise.all([ownedResultUnits(viewer), getPrefixes()]);
+  const [owned, prefixes, owners] = await Promise.all([
+    ownedResultUnits(viewer),
+    getPrefixes(),
+    isAdmin(viewer.capabilities) ? getResultUnitOwners() : [],
+  ]);
   return {
     viewerId: viewer.id,
     viewerRoles: viewer.roles,
     viewerCapabilities: viewer.capabilities,
     ownedResultUnits: owned.names,
     prefixes,
+    owners,
   };
 }
 
-// Stamp attest capabilities on a mapped expense: per-allocation `canAttest`, expense-level `canReturn`.
+// Stamp attest capabilities on a mapped expense: per-allocation `canAttest` and `asksViewer`, expense-level
+// `canReturn` and `waitsOnViewer`.
 function annotateAttest(
   raw: {
     submitterId: string;
@@ -210,16 +222,29 @@ function annotateAttest(
   const resultUnitById = new Map(
     raw.allocations.map((a) => [a.id, resultUnitNameForCode(a.costCenter.code, ctx.prefixes)]),
   );
+  const admin = isAdmin(ctx.viewerCapabilities);
   for (const a of mapped.allocations) {
+    const unit = resultUnitById.get(a.id) ?? null;
     a.canAttest = canAttestAllocation({
       actorCapabilities: ctx.viewerCapabilities,
       actorRoles: ctx.viewerRoles,
       actorIsSubmitter,
       actorOwnedResultUnits: ctx.ownedResultUnits,
-      allocationResultUnit: resultUnitById.get(a.id) ?? null,
+      allocationResultUnit: unit,
     });
+    a.asksViewer =
+      a.canAttest &&
+      ((unit !== null && ctx.ownedResultUnits.includes(unit)) ||
+        (admin && fallsToAdmins(unit, raw.submitterId, ctx.owners)));
   }
   mapped.canReturn = canReturnApproved(ctx.viewerCapabilities);
+  // A draft is left out, as in the nav count: nobody is waiting for it yet.
+  const action = queueActionFor(mapped, {
+    id: ctx.viewerId,
+    roles: ctx.viewerRoles,
+    capabilities: ctx.viewerCapabilities,
+  });
+  mapped.waitsOnViewer = action !== null && action !== "SUBMIT";
 }
 
 /** Which slice of the section's utlägg a list screen is about ("the attest queue"), before anything the reader typed. */
@@ -362,16 +387,6 @@ export interface ExpenseReceipts {
   receipts: { id: string; objectKey: string; filename: string }[];
 }
 
-/** How many documents the utlägg of a list query hold, every page of it: the count on the list's download button. */
-export async function countExpenseReceiptsForList(
-  viewer: Viewer,
-  scope: ExpenseListScope,
-  q: ListQuery,
-  { during }: { during?: During } = {},
-): Promise<number> {
-  return prisma.receipt.count({ where: { expense: await listWhere(viewer, scope, q, during) } });
-}
-
 /**
  * The documents of every utlägg the list shows for this query, every page of it, in the list's order, or of the utlägg
  * named by `ids` (rows ticked on the list), still within what the viewer may see. `limit` caps the utlägg, not the
@@ -439,7 +454,7 @@ export async function getDashboardExpenses(
   if (hasAttestRole(viewer.capabilities)) {
     candidates.push({
       AND: [
-        await attestScopeWhere(viewer, { ownUnits: true }),
+        await attestScopeWhere(viewer, { ownUnits: true, fallback: true }),
         { status: { in: ["PENDING_APPROVAL"] } },
       ],
     });

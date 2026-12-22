@@ -54,8 +54,7 @@
     "scoreTitle": "Ditt redovisningsbetyg",
     "band": {
       "late": "Försenat",
-      "week": "Den här veckan",
-      "later": "Senare",
+      "upcoming": "Kommande",
       "groups": "Köer"
     },
     "tag": {
@@ -89,7 +88,7 @@
       "exportExpenses": "{count, plural, one {utlägg att bokföra i Fortnox} other {utlägg att bokföra i Fortnox}}",
       "cardless": "{count, plural, one {kortköp utan kort att placera} other {kortköp utan kort att placera}}",
       "overdueElsewhere": "{count, plural, one {förfallen faktura hos en enhet} other {förfallna fakturor hos enheterna}}",
-      "membersBehind": "{count, plural, one {medlem har köp som väntat i över en månad} other {medlemmar har köp som väntat i över en månad}}"
+      "membersBehind": "{count, plural, one {medlem med köp över en månad} other {medlemmar med köp över en månad}}"
     },
     "showMore": "Visa {count} till"
   }

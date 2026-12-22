@@ -130,6 +130,11 @@ export interface CostAllocation {
   approvedByName?: string;
   approvedAt?: string; // ISO
   canAttest?: boolean; // whether the requesting viewer may attest this row
+  /**
+   * Whether it waits on the requesting viewer: their own result unit, or for the skattmästare and ordförande one
+   * nobody else may attest (fallsToAdmins). Narrower than `canAttest`, which for them is every row.
+   */
+  asksViewer?: boolean;
 }
 
 interface RevisionEntry {
@@ -242,6 +247,8 @@ export interface Expense {
   verification?: Verification; // present once booked
   revisions: RevisionEntry[];
   canReturn?: boolean; // viewer may pull this back from APPROVED (bookkeeping)
+  /** Waiting on the requesting viewer, as their counts reckon it: the queue's action, a draft not counted. */
+  waitsOnViewer?: boolean;
   /** Row version, ISO with ms; compared with the heartbeat's to detect a concurrent save. */
   updatedAt: string;
   /** The dispens that let this late utlägg past the filing deadline, if any. */

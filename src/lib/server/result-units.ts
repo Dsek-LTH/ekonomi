@@ -105,6 +105,14 @@ const ownershipsOf = cache(async (userId: string) => {
   };
 });
 
+/** Every active resultatansvarig and the units they answer for, once per request: who else could attest (fallsToAdmins). */
+export const getResultUnitOwners = cache(() =>
+  prisma.user.findMany({
+    where: { active: true, roles: { has: "RESULTATANSVARIG" } },
+    select: { id: true, resultUnits: true },
+  }),
+);
+
 const NO_RESULT_UNITS = { names: [] as string[], prefixes: [] as string[] };
 
 /** The result units `actor` answers for: empty for anyone not holding RESULTATANSVARIG. */

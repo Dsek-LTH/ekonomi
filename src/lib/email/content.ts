@@ -161,10 +161,14 @@ function expenseBlock(expense: ExpenseFacts): Block {
   };
 }
 
-type InvoiceKind = "assigned" | "returned" | "submitted";
+type InvoiceKind = "assigned" | "assignedToYou" | "returned" | "submitted";
 
-const INVOICE_KINDS: Record<InvoiceKind, { tone: Tone; reason: "unitOwner" | "attester" }> = {
+const INVOICE_KINDS: Record<
+  InvoiceKind,
+  { tone: Tone; reason: "unitOwner" | "assignee" | "attester" }
+> = {
   assigned: { tone: "action", reason: "unitOwner" },
+  assignedToYou: { tone: "action", reason: "assignee" },
   returned: { tone: "warning", reason: "unitOwner" },
   submitted: { tone: "action", reason: "attester" },
 };

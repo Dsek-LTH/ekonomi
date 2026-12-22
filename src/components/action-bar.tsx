@@ -4,6 +4,7 @@
 import { Fragment, useEffect, useState } from "react";
 import { Button, PlainButton } from "@/components/ui/button";
 import { cn } from "@/lib/ui/utils";
+import { IconCheck } from "@/components/ui/icons";
 
 /**
  * The shell every pinned form bar shares. From md it sticks to the foot of the window while the page runs on under
@@ -82,56 +83,70 @@ export function ActionBar({
   missingLabel: string;
   /** Anything else stopping it, said in full (too old, no payout account). */
   note?: React.ReactNode;
-  onSave: () => void;
-  saveLabel: string;
-  saveDisabled: boolean;
-  saving: boolean;
+  /** Left out where there is nothing to keep as a draft (a levfaktura). */
+  onSave?: () => void;
+  saveLabel?: string;
+  saveDisabled?: boolean;
+  saving?: boolean;
   /** Left out where the utlägg can no longer be sent from here. */
-  submit?: { label: string; onClick: () => void; disabled: boolean; loading: boolean };
+  /** The form's next step. Its icon sits in the primary button's pink disc: a check unless the step says otherwise. */
+  submit?: {
+    label: string;
+    onClick: () => void;
+    disabled: boolean;
+    loading: boolean;
+    icon?: React.ReactNode;
+  };
 }) {
   return (
     // A column on a phone, the buttons sharing a row under the text.
     <PinnedBar className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
-      <div className="min-w-0 text-sm md:flex-1">
+      {/* From md, as tall as the summary and its line under it, there or not, so the bar keeps its height while the
+          form is filled in. With no line the summary stands in the middle, level with the buttons. */}
+      <div className="flex min-w-0 flex-col text-sm md:min-h-[2.375rem] md:flex-1 md:justify-center">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{summary}</div>
-        {/* From md, always one line, there or not, so the bar keeps its height while the form is filled in. A note too
-            long for it truncates (the form says it in full where it applies, such as under the date). */}
-        <div className="mt-0.5 flex min-w-0 text-xs md:h-4 md:items-center md:overflow-hidden">
-          {missing.length > 0 ? (
-            <p className="min-w-0 text-warning md:truncate">
-              {`${missingLabel}: `}
-              {missing.map((item, i) => (
-                <Fragment key={typeof item === "string" ? item : item.label}>
-                  {i > 0 && ", "}
-                  {typeof item === "string" ? (
-                    item
-                  ) : (
-                    // Dotted until hovered: a way to the field, quieter than a link in a line that is a warning.
-                    <PlainButton
-                      onClick={item.go}
-                      className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                    >
-                      {item.label}
-                    </PlainButton>
-                  )}
-                </Fragment>
-              ))}
-            </p>
-          ) : (
-            note
-          )}
-        </div>
+        {/* One line from md. A note too long for it truncates (the form says it in full where it applies, such as under
+            the date). */}
+        {(missing.length > 0 || note) && (
+          <div className="mt-0.5 flex min-w-0 text-xs md:h-4 md:items-center md:overflow-hidden">
+            {missing.length > 0 ? (
+              <p className="min-w-0 text-warning md:truncate">
+                {`${missingLabel}: `}
+                {missing.map((item, i) => (
+                  <Fragment key={typeof item === "string" ? item : item.label}>
+                    {i > 0 && ", "}
+                    {typeof item === "string" ? (
+                      item
+                    ) : (
+                      // Dotted until hovered: a way to the field, quieter than a link in a line that is a warning.
+                      <PlainButton
+                        onClick={item.go}
+                        className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                      >
+                        {item.label}
+                      </PlainButton>
+                    )}
+                  </Fragment>
+                ))}
+              </p>
+            ) : (
+              note
+            )}
+          </div>
+        )}
       </div>
       <div className="flex gap-2.5 md:shrink-0">
-        <Button
-          variant="secondary"
-          onClick={onSave}
-          loading={saving}
-          disabled={saveDisabled}
-          className="flex-1 md:flex-none"
-        >
-          {saveLabel}
-        </Button>
+        {onSave && (
+          <Button
+            variant="secondary"
+            onClick={onSave}
+            loading={saving}
+            disabled={saveDisabled}
+            className="flex-1 md:flex-none"
+          >
+            {saveLabel}
+          </Button>
+        )}
         {submit && (
           <Button
             onClick={submit.onClick}
@@ -139,6 +154,7 @@ export function ActionBar({
             disabled={submit.disabled}
             className="flex-1 md:flex-none"
           >
+            {submit.icon ?? <IconCheck className="size-4" />}
             {submit.label}
           </Button>
         )}

@@ -8,21 +8,23 @@ import { PageShell } from "@/components/page-shell";
 import { NewExpenseMenu } from "@/components/new-expense-menu";
 import { InstallHint } from "@/components/pwa/install-hint";
 import { StepNumber } from "@/components/pwa/install-steps";
-import { Card, CardHeader } from "@/components/ui/card";
+import { Card, CardHeader, SURFACE } from "@/components/ui/card";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
-import { Tag } from "@/components/ui/status-pill";
-import { TONE_CLASSES } from "@/lib/domain/status";
-import { IconCard, IconChevronRight, IconInvoice, IconReceipt } from "@/components/ui/icons";
+import {
+  IconCard,
+  IconChevronRight,
+  IconInvoice,
+  IconMail,
+  IconReceipt,
+  IconUsers,
+} from "@/components/ui/icons";
 import { ScoreNumber } from "@/components/member-score";
 import { formatSEK } from "@/lib/ui/format";
 import { cn } from "@/lib/ui/utils";
 import type { TodoBand, TodoGroup, TodoGroupKind, TodoItem, TodoKind } from "@/lib/domain/todo";
 import type { UpcomingItem, WaitingOwn } from "@/lib/data/dashboard";
 import { PlainButton } from "@/components/ui/button";
-
-type Tone = React.ComponentProps<typeof Tag>["tone"];
-
 
 /** What an item is, as the round mark that starts its row: an utlägg, a card purchase or a supplier invoice. */
 const TODO_ICON: Record<TodoKind, typeof IconReceipt> = {
@@ -34,6 +36,23 @@ const TODO_ICON: Record<TodoKind, typeof IconReceipt> = {
   allocateInvoice: IconInvoice,
   bookInvoice: IconInvoice,
   sendInvoice: IconInvoice,
+};
+
+/**
+ * The colour of what an item waits for, on its mark and its verb: the colour its status wears in the lists (STATUS_TONE,
+ * INVOICE_STATUS_TONE), so a glance down the card says where each thing is stuck the same way the lists do. The mark's
+ * icon says what it is (utlägg, card purchase, faktura). Purple is attest, blue is to kontera, the accent is to send,
+ * red came back to you, grey is still yours to start. A card purchase wears the card's own colour (PAYMENT_CLASSES).
+ */
+const TODO_TONE: Record<TodoKind, { mark: string; verb: string }> = {
+  fix: { mark: "bg-danger-soft text-danger", verb: "text-danger" }, // CHANGES_REQUESTED
+  draft: { mark: "bg-surface text-muted", verb: "text-foreground" }, // DRAFT
+  cardPurchase: { mark: "bg-pay-card-soft text-pay-card", verb: "text-pay-card" },
+  attestExpense: { mark: "bg-purple-soft text-purple", verb: "text-purple" }, // PENDING_APPROVAL
+  attestInvoice: { mark: "bg-purple-soft text-purple", verb: "text-purple" },
+  allocateInvoice: { mark: "bg-surface text-muted", verb: "text-foreground" }, // ASSIGNED
+  bookInvoice: { mark: "bg-blue-soft text-blue", verb: "text-blue" }, // APPROVED
+  sendInvoice: { mark: "bg-accent-soft text-accent", verb: "text-accent" }, // BOOKED
 };
 
 /** Every list on the page: rows divided by a rule, with one under the card's header. */
@@ -50,18 +69,27 @@ const TODO_HREF: Record<TodoKind, (id: string) => string> = {
   sendInvoice: (id) => `/invoices/${id}`,
 };
 
-/** Neutral, but for invoices past their due date: the one queue where waiting costs money. */
-const GROUP_TONE: Record<TodoGroupKind, Tone> = {
-  sortInbox: "neutral",
-  bookExpenses: "neutral",
-  exportExpenses: "neutral",
-  cardless: "neutral",
-  overdueElsewhere: "danger",
-  membersBehind: "neutral",
-};
+/**
+ * A queue's mark, as a row's (TODO_ICON, TODO_TONE): the icon says what is waiting, the colour the stage it waits in.
+ * Utlägg to kontera are blue and to bokföra the accent, as their statuses. A card purchase wears the card's colour.
+ * Red for invoices past their due date, the one queue where waiting costs money. The rest are not a stage, so grey.
+ */
+const GROUP_MARK: Record<TodoGroupKind, { icon: typeof IconReceipt; mark: string; count: string }> =
+  {
+    sortInbox: { icon: IconMail, mark: "bg-surface text-muted", count: "text-muted" },
+    bookExpenses: { icon: IconReceipt, mark: "bg-blue-soft text-blue", count: "text-muted" }, // APPROVED
+    exportExpenses: { icon: IconReceipt, mark: "bg-accent-soft text-accent", count: "text-muted" }, // BOOKED
+    cardless: { icon: IconCard, mark: "bg-pay-card-soft text-pay-card", count: "text-muted" },
+    overdueElsewhere: {
+      icon: IconInvoice,
+      mark: "bg-danger-soft text-danger",
+      count: "text-danger",
+    },
+    membersBehind: { icon: IconUsers, mark: "bg-surface text-muted", count: "text-muted" },
+  };
 
 const GROUP_HREF: Record<TodoGroupKind, string> = {
-  sortInbox: "/invoices/inbox",
+  sortInbox: "/inbox",
   bookExpenses: expensesHref("all", "book"),
   exportExpenses: expensesHref("all", "export"),
   cardless: "/bank",
@@ -74,8 +102,8 @@ const CALENDAR_HREF: Record<UpcomingItem["kind"], (id: string) => string> = {
   stockEvent: (id) => `/stock/alcohol/events/${id}`,
 };
 
-/** Rows of Senare shown before "Visa fler". Late and this week's are always shown in full. */
-const LATER_SHOWN = 5;
+/** Rows of Kommande shown before "Visa fler". Late ones are always shown in full. */
+const UPCOMING_SHOWN = 5;
 
 const WAITING_SHOWN = 6;
 
@@ -122,6 +150,7 @@ export function DashboardClient({
 }) {
   const t = useTranslations("dashboard");
   const empty = bands.length === 0 && groups.length === 0;
+  const side = waiting.length > 0 || calendar.length > 0;
 
   return (
     // Översikt has tabs (Att göra, Topplista), so the band carries the title and the page header draws none. The
@@ -149,24 +178,30 @@ export function DashboardClient({
             <Notice>{t("payoutMissing")}</Notice>
           </Link>
         )}
+        {groups.length > 0 && <QueueTiles groups={groups} />}
         {/* `minmax(0,1fr)` below lg, not the implicit `auto` track: that is never narrower than a card's min-content,
             and a truncated title's min-content is the whole title, so one long to-do pushed the page off a phone. */}
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
-          {/* Left, what waits on the reader: a card per band, most urgent first. Right, the shared queues and the
-              reader's own utlägg with others, each its own card. The budget is under both, the full width, so neither
+          {/* Left, what waits on the reader: a card per band, most urgent first. Right, the reader's own utlägg with
+              others and the calendar, each its own card. The shared queues are the strip of tiles above both. The budget is under both, the full width, so neither
               column runs on past the other. On a phone it all stacks in that order. */}
           <div
             id="att-gora"
             data-tour="todo"
-            className="grid scroll-mt-24 grid-cols-[minmax(0,1fr)] items-start gap-6 lg:col-span-2"
+            className={cn(
+              "grid scroll-mt-24 grid-cols-[minmax(0,1fr)] items-start gap-6",
+              // The whole width when the right column has nothing: else the bands sat beside an empty third.
+              side ? "lg:col-span-2" : "lg:col-span-3",
+            )}
           >
             {fresh && empty ? <FirstRun /> : <TodoBands bands={bands} />}
           </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6">
-            {groups.length > 0 && <QueuesCard groups={groups} />}
-            {waiting.length > 0 && <WaitingCard rows={waiting} />}
-            {calendar.length > 0 && <CalendarCard items={calendar} />}
-          </div>
+          {side && (
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6">
+              {waiting.length > 0 && <WaitingCard rows={waiting} />}
+              {calendar.length > 0 && <CalendarCard items={calendar} />}
+            </div>
+          )}
           {budget && (
             <div className="lg:col-span-3">
               <BudgetCard budget={budget} />
@@ -181,7 +216,7 @@ export function DashboardClient({
 /** The reader's own items, one card per band. One card saying so when nothing waits on them. */
 function TodoBands({ bands }: { bands: { band: TodoBand; items: TodoItem[] }[] }) {
   const t = useTranslations("dashboard.todo");
-  const [allLater, setAllLater] = useState(false);
+  const [allUpcoming, setAllUpcoming] = useState(false);
 
   if (bands.length === 0) {
     return (
@@ -192,7 +227,7 @@ function TodoBands({ bands }: { bands: { band: TodoBand; items: TodoItem[] }[] }
     );
   }
   return bands.map(({ band, items }) => {
-    const shown = band === "later" && !allLater ? items.slice(0, LATER_SHOWN) : items;
+    const shown = band === "upcoming" && !allUpcoming ? items.slice(0, UPCOMING_SHOWN) : items;
     const more = items.length - shown.length;
     return (
       <Card key={band} className="overflow-hidden">
@@ -205,7 +240,7 @@ function TodoBands({ bands }: { bands: { band: TodoBand; items: TodoItem[] }[] }
           ))}
           {more > 0 && (
             <li className="px-inset py-2.5">
-              <PlainButton type="button" onClick={() => setAllLater(true)} className={LINK}>
+              <PlainButton type="button" onClick={() => setAllUpcoming(true)} className={LINK}>
                 {t("showMore", { count: more })}
               </PlainButton>
             </li>
@@ -216,23 +251,48 @@ function TodoBands({ bands }: { bands: { band: TodoBand; items: TodoItem[] }[] }
   });
 }
 
-/** The work shared with others, a row per kind with its count: what the reader takes from a queue rather than owns. */
-function QueuesCard({ groups }: { groups: TodoGroup[] }) {
+/**
+ * The work shared with others, a tile per kind with its count: what the reader takes from a queue rather than owns.
+ * A strip across the page above the columns, the tiles side by side and filling the width (two to a row on a phone,
+ * all in one row on a wide screen). Each tile is its own surface, not a `Card`: a page's cards run to the screen's
+ * edges on a phone, and these sit in a grid.
+ */
+function QueueTiles({ groups }: { groups: TodoGroup[] }) {
   const t = useTranslations("dashboard.todo");
   return (
-    <Card className="overflow-hidden">
-      <BandHeader title={t("band.groups")} />
-      <ul className={LIST}>
+    <section aria-labelledby="koer" className="flex flex-col gap-3">
+      <h2 id="koer" className="text-base font-semibold">
+        {t("band.groups")}
+      </h2>
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fit,minmax(10rem,1fr))]">
         {groups.map((g) => (
-          <li key={g.kind}>
-            <Row href={GROUP_HREF[g.kind]}>
-              <CountTag tone={GROUP_TONE[g.kind]} count={g.count} />
-              <span className="min-w-0 flex-1">{t(`group.${g.kind}`, { count: g.count })}</span>
-            </Row>
+          <li key={g.kind} className="flex">
+            <Link
+              href={GROUP_HREF[g.kind]}
+              className={cn(
+                SURFACE,
+                "flex w-full flex-col gap-3 p-4 transition-colors hover:bg-hover",
+              )}
+            >
+              <span className="flex items-center justify-between gap-2">
+                <QueueMark kind={g.kind} />
+                <span
+                  className={cn(
+                    "text-2xl font-semibold tabular-nums",
+                    GROUP_MARK[g.kind].count === "text-danger" && "text-danger",
+                  )}
+                >
+                  {g.count}
+                </span>
+              </span>
+              <span className="text-sm leading-snug">
+                {t(`group.${g.kind}`, { count: g.count })}
+              </span>
+            </Link>
           </li>
         ))}
       </ul>
-    </Card>
+    </section>
   );
 }
 
@@ -260,14 +320,20 @@ function TodoRow({ item: i }: { item: TodoItem }) {
   const context = t(`context.${i.kind}`, { who: i.who ?? "-" });
   return (
     <Row href={TODO_HREF[i.kind](i.id)}>
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-surface text-muted">
+      <span
+        className={cn(
+          "flex size-8 shrink-0 items-center justify-center rounded-full",
+          TODO_TONE[i.kind].mark,
+        )}
+      >
         <Icon className="size-4" />
       </span>
       {/* What it is on top, what to do with it under: the action first, so the column reads as a list of verbs. */}
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{i.title || t("untitled")}</span>
         <span className="block truncate text-xs text-muted">
-          <span className="font-medium text-foreground">{t(`tag.${i.kind}`)}</span> - {context}
+          <span className={cn("font-medium", TODO_TONE[i.kind].verb)}>{t(`tag.${i.kind}`)}</span> -{" "}
+          {context}
         </span>
       </span>
       {/* The amount over when it is due, right-aligned in a column of its own so both line up down the card. Muted
@@ -503,23 +569,12 @@ function BudgetCard({ budget }: { budget: BudgetFlags }) {
   );
 }
 
-function CountTag({
-  tone,
-  count,
-}: {
-  tone: React.ComponentProps<typeof Tag>["tone"];
-  count: number;
-}) {
+/** The round mark a queue's row starts with, the slot an item's mark has in the bands. */
+function QueueMark({ kind }: { kind: TodoGroupKind }) {
+  const { icon: Icon, mark } = GROUP_MARK[kind];
   return (
-    // The round slot an item's icon has in the bands, so a queue's rows read the same way. Its own span, not a Tag:
-    // cn only joins classes, so a Tag's corners and padding cannot be overridden reliably.
-    <span
-      className={cn(
-        "flex size-8 shrink-0 items-center justify-center rounded-full text-xs font-medium tabular-nums",
-        TONE_CLASSES[tone ?? "neutral"],
-      )}
-    >
-      {count}
+    <span className={cn("flex size-8 shrink-0 items-center justify-center rounded-full", mark)}>
+      <Icon className="size-4" />
     </span>
   );
 }

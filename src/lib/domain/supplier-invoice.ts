@@ -141,6 +141,8 @@ export interface InvoiceViewer {
 export interface InvoiceFacts {
   status: SupplierInvoiceStatus;
   resultUnitId: string | null;
+  /** The person triage sent it to, to fördela it. Absent is nobody. */
+  assigneeId?: string | null;
   /** Per row: whether it is signed, by whom, and whether this viewer may sign it (canAttestAllocation). */
   allocations: readonly {
     approved: boolean;
@@ -149,8 +151,10 @@ export interface InvoiceFacts {
   }[];
 }
 
+/** Whose it is to fördela: the unit's people, and the person it was sent to. */
 const ownsUnit = (viewer: InvoiceViewer, invoice: InvoiceFacts) =>
-  invoice.resultUnitId !== null && viewer.ownedResultUnitIds.includes(invoice.resultUnitId);
+  (invoice.assigneeId != null && invoice.assigneeId === viewer.id) ||
+  (invoice.resultUnitId !== null && viewer.ownedResultUnitIds.includes(invoice.resultUnitId));
 
 export interface InvoiceCapabilities {
   /** Fördela it and sign the rows the viewer may attest, in one step. Also open to triage and the admins on the unit's behalf. */

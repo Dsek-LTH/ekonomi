@@ -130,11 +130,12 @@ model SupplierInvoice {
   ocr           String?
   bankgiro      String?
   plusgiro      String?
-  /// "Er referens" as printed: a name, or the cost centre code a supplier was
-  /// asked to put there. Read for the automatic assignment as well as shown.
+  /// The supplier's reference, its "Vår referens" as printed: who there the
+  /// invoice is from. Sent to Fortnox as YourReference.
   yourReference String?
-  /// "Vår referens": who at the section the invoice concerns, written by the
-  /// treasurer at the booking and sent to Fortnox as OurReference.
+  /// Ours: who at the section the invoice concerns, printed by the supplier as
+  /// "Er referens". A name, or the cost centre code a supplier was asked to put
+  /// there, read for the automatic assignment. Sent to Fortnox as OurReference.
   ourReference  String?
 
   /// Which of the fields above were read from the PDF's text rather than
@@ -176,6 +177,11 @@ model SupplierInvoice {
   assignedBy   User?       @relation("SupplierInvoiceAssigner", fields: [assignedById], references: [id], onDelete: SetNull)
   assignedById String?
   assignedAt   DateTime?
+  /// Who is to fördela it: the person triage sent it to, when triage did not
+  /// fördela it itself. They see it, fördela it and may send it back, beside
+  /// the unit's own people. Null once nobody in particular is asked.
+  assignee     User?       @relation("SupplierInvoiceAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  assigneeId   String?
 
   /// The mail it came in, for an invoice that was forwarded rather than
   /// uploaded. One mail with three PDFs is three invoices pointing here.
@@ -198,6 +204,7 @@ model SupplierInvoice {
   // ties can show one row twice.
   @@index([status, createdAt, id])
   @@index([resultUnitId, status])
+  @@index([assigneeId, status])
   @@index([dueDate, id])
 }
 
@@ -299,14 +306,15 @@ model SupplierInvoiceDocument {
   mimeType  String
   byteSize  Int?
 
-  /// What the document says (lib/domain/invoice-text.ts), read once when its
-  /// unit opens the fördelning (or the bokföring) and kept, so it is never read
-  /// twice. By its text layer, or for a scan or a photo by our own OCR service
-  /// (docker/ocr). Nothing is read on arrival: the Inkorg shows the file, who
-  /// sent it and when, and nothing interpreted. An InvoiceScan
-  /// (lib/server/invoice-prefill.ts): `{ v: 2, fields, where }`, the fields and
-  /// where each is printed, to mark it in the viewer. One without `v` was kept
-  /// before that and is read again. Null until read.
+  /// What the document says (lib/domain/invoice-extract), as last read. Read
+  /// when triage puts it on a new invoice (/invoices/new, through
+  /// api/supplier-invoice-documents/[id]/scan), anew each time, never as it
+  /// arrives. Kept for the pages after (marks in the viewer, Fördela and
+  /// Kontera's facts through readInvoiceScan), so they read nothing again. By
+  /// its text layer, or for a scan or a photo by our own OCR service
+  /// (docker/ocr). An InvoiceScan (lib/server/invoice-prefill.ts):
+  /// `{ v, fields, where }`, the fields and where each is printed. One of an
+  /// older `v` is read again. Null until read.
   scan      Json?
   scannedAt DateTime?
 

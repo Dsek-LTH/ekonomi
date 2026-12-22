@@ -328,6 +328,46 @@ describe("attest, as the fördelning", () => {
     });
   });
 
+  it("keeps the facts the unit vouches for as its own, and what it left empty empty", async () => {
+    h.reading = {
+      fields: {
+        invoiceNumber: "20417",
+        invoiceDate: "2026-11-01",
+        ourReference: "SEX01",
+        rounding: 25,
+        ocr: "123456789015",
+      },
+      supplier: null,
+    };
+    const res = await call({
+      action: "attest",
+      rows: [{ costCenterCode: "SEX01" }],
+      ...read,
+      description: "Släp",
+      rounding: null,
+      invoiceNumber: "20417",
+      invoiceDate: "2026-11-02",
+      ourReference: null,
+    });
+    expect(res.status).toBe(200);
+    expect(h.invoiceUpdate).toHaveBeenCalledWith({
+      where: { id: "inv1", status: "ASSIGNED" },
+      data: {
+        status: "APPROVED",
+        amount: 125000,
+        rounding: null,
+        dueDate: new Date("2026-11-30T00:00:00.000Z"),
+        description: "Släp",
+        invoiceNumber: "20417",
+        invoiceDate: new Date("2026-11-02T00:00:00.000Z"),
+        ourReference: null,
+        // Who is paid is the treasury's: read, and marked for it to check.
+        ocr: "123456789015",
+        prefilled: ["ocr"],
+      },
+    });
+  });
+
   it("refuses a split without every share", async () => {
     const res = await call({
       ...read,

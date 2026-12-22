@@ -173,13 +173,21 @@
     },
     "reason": {
       "unitOwner": "Du får det här mejlet eftersom du är resultatansvarig för enheten fakturan gäller.",
-      "attester": "Du får det här mejlet eftersom du kan attestera fakturan."
+      "attester": "Du får det här mejlet eftersom du kan attestera fakturan.",
+      "assignee": "Du får det här mejlet eftersom fakturan skickades till dig att fördela."
     },
     "assigned": {
       "subject": "Att fördela: {label}",
       "eyebrow": "Att fördela",
       "heading": "{actor} har gett {unit} en leverantörsfaktura",
       "intro": "Fördela den på era kostnadsställen och attestera.",
+      "button": "Öppna och fördela"
+    },
+    "assignedToYou": {
+      "subject": "Att fördela: {label}",
+      "eyebrow": "Att fördela",
+      "heading": "{actor} vill att du fördelar en leverantörsfaktura",
+      "intro": "Fördela den på rätt kostnadsställen och skicka den på attest.",
       "button": "Öppna och fördela"
     },
     "returned": {

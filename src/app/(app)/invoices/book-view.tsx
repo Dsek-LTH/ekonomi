@@ -241,7 +241,7 @@ export function BookPanel({
 
   async function sendBack() {
     const ok = await confirm({
-      title: tBook("sendBack", { unit: invoice.resultUnitName ?? "-" }),
+      title: tBook("sendBack", { unit: invoice.resultUnitName ?? invoice.assigneeName ?? "-" }),
       message: tAction("confirm.request_changes"),
       confirmLabel: tAction("request_changes"),
       comment: { label: tAction("commentLabel"), required: true },
@@ -366,7 +366,7 @@ export function BookPanel({
     : null;
   const svg = useTypstSvg("invoiceCover", coverData);
   // Where the fields read off the documents are printed: pointing at a field picks out its place, and the other way.
-  const scan = useScanMarks(invoice);
+  const scan = useScanMarks(invoice.documents);
   const documents = useInvoicePanelDocuments(invoice, cover ? { svg } : undefined, scan);
   /** A field's wrapper, as `scan.target`, holding the field's place in the grid. */
   const at = (f: ScanField, span?: string) => {
@@ -474,7 +474,8 @@ export function BookPanel({
   );
   // Supplier details are the register's, not the invoice's, once one is picked.
   const ofSupplier = (key: "bankgiro" | "plusgiro") => (
-    <HeadInput readOnly value={(supplier ? supplier[key] : invoice[key]) ?? ""} />
+    // The leverantör's own, from the register. What the invoice prints is only compared with it (giroWarning).
+    <HeadInput readOnly value={supplier?.[key] ?? ""} />
   );
 
   const sumMismatch = blocker === "supplierInvoice.allocationSumMismatch";
@@ -499,10 +500,11 @@ export function BookPanel({
       )}
       <Card>
         {header}
-        {/* Three rows from 36rem, two columns under it: the head is checked against the PDF beside it, not read. */}
+        {/* As on /invoices/new, laid out as Fortnox lays out a supplier invoice: twelve columns from 56rem, four beside
+            the PDF (36rem), two on a phone. The head is checked against the PDF beside it, not read. */}
         <div className="@container space-y-3 px-inset py-4">
-          <div className="grid grid-cols-2 gap-x-3 gap-y-3 @xl:grid-cols-4">
-            <div {...at("supplierOrgNo", "col-span-2")}>
+          <div className="grid grid-cols-2 gap-x-3 gap-y-3 @xl:grid-cols-4 @4xl:grid-cols-12">
+            <div {...at("supplierOrgNo", "col-span-2 @4xl:col-span-4")}>
               <FieldGroup label={t("supplier")} requirement="required">
                 <Combobox
                   size="sm"
@@ -532,25 +534,36 @@ export function BookPanel({
                 )}
               </FieldGroup>
             </div>
-            <div {...at("amount")}>
-              <Field label={tBook("total")} requirement="required">
-                <HeadInput amount {...field("amount")} />
-              </Field>
-            </div>
-            <Field label={tBook("rounding")} requirement="optional">
-              <HeadInput {...field("rounding")} align="right" />
-            </Field>
-            <div {...at("invoiceDate")}>
+            <div {...at("invoiceDate", "@4xl:col-span-2")}>
               <Field label={tFields("invoiceDate")} requirement="required">
                 <HeadInput type="date" {...field("invoiceDate")} />
               </Field>
             </div>
-            <div {...at("dueDate")}>
+            <div {...at("dueDate", "@4xl:col-span-2")}>
               <Field label={tFields("dueDate")} requirement="required">
                 <HeadInput type="date" {...field("dueDate")} />
               </Field>
             </div>
-            <div {...at("invoiceNumber")}>
+            <div {...at("amount", "@4xl:col-span-2")}>
+              <Field label={tBook("total")} requirement="required">
+                <HeadInput amount {...field("amount")} />
+              </Field>
+            </div>
+            <div className="@4xl:col-span-2">
+              <Field label={tBook("rounding")} requirement="optional">
+                <HeadInput {...field("rounding")} align="right" />
+              </Field>
+            </div>
+            <div {...at("ocr", "col-span-2 @4xl:col-span-4")}>
+              <Field
+                label={tFields("ocr")}
+                requirement="optional"
+                error={badOcr ? tErr("supplierInvoice.badOcr") : undefined}
+              >
+                {text("ocr")}
+              </Field>
+            </div>
+            <div {...at("invoiceNumber", "col-span-2 @4xl:col-span-4")}>
               <Field label={tFields("invoiceNumber")} requirement="required">
                 {text("invoiceNumber")}
                 {copy?.local ? (
@@ -574,18 +587,9 @@ export function BookPanel({
                 )}
               </Field>
             </div>
-            <div {...at("ocr")}>
-              <Field
-                label={tFields("ocr")}
-                requirement="optional"
-                error={badOcr ? tErr("supplierInvoice.badOcr") : undefined}
-              >
-                {text("ocr")}
-              </Field>
-            </div>
             <FieldGroup
               label={tVoucher("allCostCenter")}
-              className="col-span-2"
+              className="col-span-2 @4xl:col-span-4"
               requirement="optional"
             >
               <VoucherCostCenterPicker rows={rows} onChange={setRows} costCenters={costCenters} />
@@ -598,19 +602,21 @@ export function BookPanel({
               <IconChevronRight className="size-4 transition-transform group-open:rotate-90" />
               {tBook("more")}
             </summary>
-            <div className="mt-2.5 grid grid-cols-2 items-start gap-x-3 gap-y-3 @xl:grid-cols-4">
-              <Field label={tBook("ourRef")} requirement="optional">
-                {text("ourReference")}
-              </Field>
-              <div {...at("reference")}>
+            <div className="mt-2.5 grid grid-cols-2 items-start gap-x-3 gap-y-3 @xl:grid-cols-4 @4xl:grid-cols-12">
+              <div {...at("ourReference", "@4xl:col-span-4")}>
+                <Field label={tBook("ourRef")} requirement="optional">
+                  {text("ourReference")}
+                </Field>
+              </div>
+              <div {...at("yourReference", "@4xl:col-span-4")}>
                 <Field label={tBook("supplierRef")} requirement="optional">
                   {text("yourReference")}
                 </Field>
               </div>
-              <div {...at("bankgiro")}>
+              <div {...at("bankgiro", "@4xl:col-span-2")}>
                 <Field label={tFields("bankgiro")}>{ofSupplier("bankgiro")}</Field>
               </div>
-              <div {...at("plusgiro")}>
+              <div {...at("plusgiro", "@4xl:col-span-2")}>
                 <Field label={tFields("plusgiro")}>{ofSupplier("plusgiro")}</Field>
               </div>
             </div>
@@ -656,7 +662,7 @@ export function BookPanel({
             {/* Only the unit can change its split, which asks every signer again. */}
             {sumMismatch ? (
               <Button variant="secondary" disabled={tr.busy} onClick={() => void sendBack()}>
-                {tBook("sendBack", { unit: invoice.resultUnitName ?? "-" })}
+                {tBook("sendBack", { unit: invoice.resultUnitName ?? invoice.assigneeName ?? "-" })}
               </Button>
             ) : (
               blocker && <WarningChip>{tErr(blocker)}</WarningChip>
@@ -728,6 +734,7 @@ export function UncertainExport({
                 })
               }
             >
+              <IconCheck className="size-4" />
               {t("uncertainCreated")}
             </Button>
           </div>

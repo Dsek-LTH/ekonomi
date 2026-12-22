@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRole } from "./role-context";
-import { ReceiptPanelColumn, useReceiptTabShowing } from "../receipt/receipt-panel";
+import { ReceiptPanelColumn } from "../receipt/receipt-panel";
 import { MobileNav } from "./mobile-nav";
 import { TabBar, type TabBarItem } from "./tab-bar";
 import { NavCount } from "./nav-count";
@@ -88,6 +88,14 @@ const OVERVIEW_GROUP: NavGroup = {
   items: [{ ...OVERVIEW, label: "todo", icon: IconCheck }, LEADERBOARD],
 };
 
+// The Inkorg, under Översikt: what has come in and is not an invoice yet, for whoever sorts it.
+const INBOX: NavItem = {
+  href: "/inbox",
+  label: "invoiceInbox",
+  icon: IconMail,
+  visible: (u) => canTriageInvoices(u.capabilities) || isAdmin(u.capabilities),
+};
+
 const HELP: NavItem = { href: "/faq", label: "faq", icon: IconHelp, visible: ALL };
 
 const SETTINGS: NavItem = {
@@ -116,12 +124,6 @@ const NAV_GROUPS: NavGroup[] = [
     label: "groupInvoices",
     icon: IconInvoice,
     items: [
-      {
-        href: "/invoices/inbox",
-        label: "invoiceInbox",
-        icon: IconMail,
-        visible: (u) => canTriageInvoices(u.capabilities) || isAdmin(u.capabilities),
-      },
       {
         href: "/invoices",
         label: "invoices",
@@ -220,6 +222,13 @@ const NAV_GROUPS: NavGroup[] = [
         icon: IconList,
         visible: (u) => canViewStock(u.capabilities, "alcohol"),
       },
+      // Its figures over a period, a page of its own beside the movements (docs/navigation.md).
+      {
+        href: "/stock/alcohol/stats",
+        label: "stockStats",
+        icon: IconChart,
+        visible: (u) => canViewStock(u.capabilities, "alcohol"),
+      },
     ],
   },
   // The café's stock: its own group, because its people and its pages are not the bar's (docs/stock.md).
@@ -250,6 +259,13 @@ const NAV_GROUPS: NavGroup[] = [
         href: "/stock/cafe/history",
         label: "cafeStockHistory",
         icon: IconList,
+        visible: (u) => canViewStock(u.capabilities, "cafe"),
+      },
+      // Its figures over a period, a page of its own beside the movements (docs/navigation.md).
+      {
+        href: "/stock/cafe/stats",
+        label: "cafeStockStats",
+        icon: IconChart,
         visible: (u) => canViewStock(u.capabilities, "cafe"),
       },
     ],
@@ -317,6 +333,7 @@ const SECTION_LABELS: Record<string, string> = Object.fromEntries(
   [
     OVERVIEW,
     LEADERBOARD,
+    INBOX,
     HELP,
     SETTINGS,
     ...NAV_GROUPS.flatMap((g) => g.items),
@@ -486,8 +503,6 @@ export function AppShell({
   const sectionKey = activeSection === null ? null : SECTION_LABELS[activeSection];
   const section = sectionKey ? t(sectionKey) : null;
 
-  const receiptTab = useReceiptTabShowing();
-
   return (
     // Clip, not hidden: a hidden box can still be scrolled from script. Next scrolls a new page into view with
     // scrollIntoView, which moved this frame too, leaving the page and the receipt panel shifted up with no way back.
@@ -503,6 +518,7 @@ export function AppShell({
         open={menuShown}
         onClose={closeNav}
         overview={OVERVIEW}
+        inbox={INBOX.visible(user) ? INBOX : null}
         groups={groups}
         settings={SETTINGS.visible(user) ? SETTINGS : null}
         isActive={navActive}
@@ -537,7 +553,10 @@ export function AppShell({
               aria-label={t("mainNav")}
               className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-2"
             >
-              <div className="flex flex-col gap-0.5">{navLink(OVERVIEW)}</div>
+              <div className="flex flex-col gap-0.5">
+                {navLink(OVERVIEW)}
+                {INBOX.visible(user) && navLink(INBOX)}
+              </div>
               <div className="flex flex-col gap-0.5">
                 {groups.map((group) =>
                   navRow({
@@ -563,10 +582,9 @@ export function AppShell({
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col md:min-h-0",
-            // Below md the same as pl-4, so a page is as far from either edge.
-            receiptTab
-              ? "[--main-pr:1rem] md:[--main-pr:3rem]"
-              : "[--main-pr:1rem] md:[--main-pr:1.5rem]",
+            // The same as the left padding, so a page is as far from either edge. A folded panel's tab lies over the
+            // page at the edge and takes no room, so the page stays centred.
+            "[--main-pr:1rem] md:[--main-pr:1.5rem]",
           )}
         >
           <SectionNavProvider
@@ -608,7 +626,7 @@ export function AppShell({
                 id="main"
                 tabIndex={-1}
                 className={cn(
-                  "receipt-main w-full flex-1 pl-4 pt-6 md:pl-6",
+                  "w-full flex-1 pl-4 pt-6 md:pl-6",
                   // Room for the phone's tab bar (home indicator included) and a breath.
                   "pb-[calc(var(--tab-bar)+2rem)] md:pb-20",
                   "pr-(--main-pr)",

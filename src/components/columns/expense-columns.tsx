@@ -39,7 +39,17 @@ export const expenseTitleColumn = (
   {
     reference = true,
     paymentType = false,
-  }: { reference?: SecondLine; paymentType?: SecondLine } = {},
+    waiting,
+  }: {
+    reference?: SecondLine;
+    paymentType?: SecondLine;
+    /**
+     * Mark the rows waiting on the reader (`waitsOnViewer`) with a pink dot before the title, the colour of the
+     * counts it adds to, so on a list of everyone's utlägg their own share stands out. The label is the dot's
+     * name for a screen reader. Every row keeps the dot's slot, so the titles stay in one line.
+     */
+    waiting?: { label: string; show: (e: Expense) => boolean };
+  } = {},
 ): Column<Expense> => ({
   key: "title",
   header,
@@ -51,7 +61,15 @@ export const expenseTitleColumn = (
   searchable: true,
 
   mobile: "title",
-  mobileCell: (e) => e.title,
+  mobileCell: (e) =>
+    waiting?.show(e) ? (
+      <span className="flex min-w-0 items-center gap-2">
+        <WaitingDot label={waiting.label} />
+        <span className="min-w-0 truncate">{e.title}</span>
+      </span>
+    ) : (
+      e.title
+    ),
   // One line, so a row is one line high: the type as an icon before the title and the reference
   // after it, small and muted. The title is what gives when the row is short of room.
   cell: (e) => {
@@ -60,6 +78,11 @@ export const expenseTitleColumn = (
     const narrow = (part: SecondLine) => (part === "below-xl" ? "xl:hidden" : undefined);
     return (
       <span className="flex min-w-0 items-center gap-2">
+        {waiting && (
+          <span className="flex size-2 shrink-0 items-center justify-center">
+            {waiting.show(e) && <WaitingDot label={waiting.label} />}
+          </span>
+        )}
         {paymentType && <PaymentGlyph type={e.paymentType} className={narrow(paymentType)} />}
         <span className="min-w-0 truncate font-medium" title={e.title}>
           {e.title}
@@ -73,6 +96,19 @@ export const expenseTitleColumn = (
     );
   },
 });
+
+// A real circle, so `rounded-full`. The pink of the waiting counts (filter-tabs.tsx) at full strength: their pale
+// tint would vanish at 8px.
+function WaitingDot({ label }: { label: string }) {
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      title={label}
+      className="size-2 shrink-0 rounded-full bg-brand"
+    />
+  );
+}
 
 // The kind of utlägg. Sorted and searched by the label the reader sees, so the label is
 // still passed in (`value` is a plain string outside React).

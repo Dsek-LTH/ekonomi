@@ -37,9 +37,10 @@ const returnedExpenses = (viewer: Viewer, during: During | undefined, within: Wi
     },
   });
 
+// Own result units, and for the skattmästare and ordförande what nobody else may attest (fallsToAdmins).
 const attestableExpenses = (viewer: Viewer, during: During | undefined, within: Within = {}) =>
   hasAttestRole(viewer.capabilities)
-    ? attestScopeWhere(viewer, { ownUnits: true }).then((scope) =>
+    ? attestScopeWhere(viewer, { ownUnits: true, fallback: true }).then((scope) =>
         prisma.expense.count({
           where: {
             AND: [
@@ -114,6 +115,6 @@ export async function getNavCounts(viewer: Viewer, year: FiscalYear | null): Pro
 export const navCountsByHref = (c: NavCounts): Record<string, number> => ({
   "/expenses": c.expenses,
   "/bank": c.bank,
-  "/invoices/inbox": c.invoiceInbox,
+  "/inbox": c.invoiceInbox,
   "/invoices": c.invoices,
 });

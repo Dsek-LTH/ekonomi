@@ -185,6 +185,23 @@ export function canAttestAllocation(args: {
   return false;
 }
 
+/**
+ * Whether an allocation falls to the firmatecknare (ADMIN: skattmästare and ordförande), because nobody else may
+ * attest it: its cost centre is in no result unit, or no resultatansvarig but the submitter answers for that unit
+ * (never your own utlägg). Then it waits on them, in their counts and their mail. `owners` are the active
+ * resultatansvariga. Shared by the counts (lib/data/attest-scope.ts) and the mail (lib/server/notify.ts).
+ */
+export function fallsToAdmins(
+  resultUnit: string | null,
+  submitterId: string,
+  owners: readonly { id: string; resultUnits: readonly string[] }[],
+): boolean {
+  return (
+    resultUnit === null ||
+    !owners.some((o) => o.id !== submitterId && o.resultUnits.includes(resultUnit))
+  );
+}
+
 // ── Vocabulary ────────────────────────────────────────────────────
 // Every role, in the order they're listed in the UI.
 export const ROLES: readonly Role[] = [

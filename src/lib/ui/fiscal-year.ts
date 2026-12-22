@@ -30,6 +30,7 @@ const APPLIES = [
   "/expenses",
   "/bank",
   "/invoices",
+  "/inbox",
   "/income",
   "/budget",
   "/ledger",

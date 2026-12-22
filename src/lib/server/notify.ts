@@ -6,6 +6,7 @@ import "server-only";
 import { after } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { holdersOf } from "@/lib/server/access";
+import { fallsToAdmins } from "@/lib/domain/permissions";
 import { getPrefixes, resultUnitNameForCode } from "@/lib/server/result-units";
 import { sendMail } from "@/lib/server/mail";
 import type { TxClient } from "@/lib/server/tx";
@@ -101,9 +102,8 @@ export async function attestersOf(
   const ids = new Set<string>();
   let orphaned = false;
   for (const unit of units) {
-    const forUnit = unit === null ? [] : owners.filter((o) => o.resultUnits.includes(unit));
-    if (forUnit.length === 0) orphaned = true;
-    for (const o of forUnit) ids.add(o.id);
+    if (unit === null || fallsToAdmins(unit, submitterId, owners)) orphaned = true;
+    else for (const o of owners) if (o.resultUnits.includes(unit)) ids.add(o.id);
   }
   if (orphaned) {
     for (const id of await holdersOf("ADMIN")) if (id !== submitterId) ids.add(id);

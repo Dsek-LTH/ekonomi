@@ -12,7 +12,7 @@ able to guess where a control is before they look for it.
 | Table tabs    | Which stage? Grouped by who acts next, ending in Alla.                                                                | `?tab=`          | top of the table             |
 | Filters       | Narrow by attribute: search, date, type, unit.                                                                        | `?q=`, ...       | table toolbar                |
 | View toggle   | The same data drawn differently (table or chart).                                                                     | `?view=`         | page toolbar, never the band |
-| Page tabs     | Parts of one record, or two pages over the same data that answer different questions (Historik: Rörelser, Statistik). | path or `?view=` | under the page's title       |
+| Page tabs     | Parts of one record (a bokslut year, a tillfälle). Pages that answer different questions are section pages instead.  | path or `?view=` | under the page's title       |
 
 Rules:
 
@@ -65,6 +65,8 @@ Rules:
 Översikt  /dashboard
   scope: Min resultatenhet | Sektionen (the personal view for members without a unit)
   "Väntar på dig": utlägg, levfakturor and card purchases together
+Inkorg  /inbox  (triage and admins only) documents with no invoice yet, beneath Översikt.
+  No tabs. Skapa faktura opens /invoices/new with the document on it.
 
 Utlägg
   Utlägg  /expenses
@@ -76,12 +78,11 @@ Utlägg
     scope: Mina | Min resultatenhet | Alla
 
 Leverantörsfakturor
-  Inkorg  /invoices/inbox  (triage and admins only) documents with no invoice yet.
-    No tabs. Giving a document to a unit makes the invoice (ASSIGNED).
   Fakturor  /invoices
     scope: Min resultatenhet | Alla
     tabs: Att attestera | Att kontera | Att skicka | I Fortnox | Alla
       default: Min resultatenhet -> Att attestera, Alla -> Att kontera
+    /invoices/new             Ny leverantörsfaktura: documents from the Inkorg, the facts, then the fördelning or the person to fördela it
     /invoices/[id]            the record, one layout in every state
     /invoices/[id]/allocate   Fördela (the unit's split and attest)
     /invoices/[id]/book       Kontera, which only saves. Skicka till Fortnox is on the record.
@@ -116,13 +117,15 @@ Alkohollager
     /stock/alcohol/events/[id]  page tabs
   Bokföring  /stock/alcohol/bookkeeping   (bookkeepers)
     tabs: Att bokföra | Bokförda. Avstämning above. "Bokför t.o.m. [datum]".
-  Historik  /stock/alcohol/history  page tabs: Rörelser | Statistik (?view=stats)
+  Historik  /stock/alcohol/history
+  Statistik  /stock/alcohol/stats   (old /history?view=stats links redirect here)
 
 Cafélager
   Produkter  /stock/cafe
   Flytta  /stock/cafe/move   (a phone in the storage room; anyone holding a place)
   Bokföring  /stock/cafe/bookkeeping   (bookkeepers, as for alcohol)
-  Historik  /stock/cafe/history  page tabs: Rörelser | Statistik (?view=stats)
+  Historik  /stock/cafe/history
+  Statistik  /stock/cafe/stats
 
 Styrelseborder
   Logga  /board   (board members, and the treasurer for anybody)

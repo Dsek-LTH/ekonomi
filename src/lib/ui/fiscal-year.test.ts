@@ -11,7 +11,7 @@ describe("fiscalYearApplies", () => {
       "/expenses",
       "/bank",
       "/invoices",
-      "/invoices/inbox",
+      "/inbox",
       "/income",
       "/budget",
       "/ledger",

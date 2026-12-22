@@ -41,7 +41,8 @@
     "bankgiro": "Bankgiro",
     "plusgiro": "Plusgiro",
     "description": "What is the invoice for?",
-    "yourReference": "Your reference",
+    "yourReference": "Supplier's reference",
+    "ourReference": "Our reference",
     "rounding": "Rounding"
   },
   "detail": {
@@ -120,10 +121,10 @@
       "notAuthenticated": "the sender could not be verified",
       "noPdf": "no PDF attached"
     },
-    "notConnected": "The inbox mail account is not connected. Invoices mailed to {address} do not come in until it is.",
-    "failing": "The inbox mail account could not be read last time: {error}",
-    "fixInSettings": "Connect it under Settings > Email",
-    "askAdmin": "Ask someone with access to settings to reconnect it."
+    "notConnectedShort": "The mailbox is not connected, so invoices sent to {address} do not arrive.",
+    "failingShort": "The mailbox could not be read: {error}",
+    "connect": "Connect",
+    "askAdminShort": "Ask an administrator to connect it."
   },
   "event": {
     "RECEIVED": "Received",
@@ -150,41 +151,22 @@
     "dropLead": "Drag invoices here",
     "pickLead": "Add invoices",
     "pick": "Choose files",
-    "addSeparate": "Add as a new document in the inbox",
-    "mailIn": "Invoices can also be mailed to {address} from a dsek.se address.",
     "uploaded": "{name} is in the inbox",
     "emptyTitle": "The inbox is empty",
     "emptyDescription": "Invoices mailed in land here, and the documents of invoices that are sent back. You can also add PDFs yourself.",
     "uploadedByUnknown": "Unknown",
-    "createUnit": "Send to",
-    "createUnitPlaceholder": "Send to…",
-    "searchUnit": "Search result units",
     "delete": "Delete",
     "deleteConfirm": "{name} is deleted completely. This cannot be undone.",
     "deleted": "The document is deleted",
+    "searchPlaceholder": "Search file or sender",
+    "noMatch": "No documents match.",
+    "suggested": "Suggested: {unit}",
     "col": {
       "document": "Document",
       "from": "Sender",
-      "received": "Received"
-    },
-    "searchPlaceholder": "Search file, sender or subject",
-    "noMatch": "No documents match.",
-    "returned": "Back from {unit}: {reason}",
-    "returnedTag": "Returned",
-    "assign": "Send",
-    "assigned": "Sent to {unit}",
-    "dueDate": "Due date",
-    "viewLabel": "Show",
-    "viewPdf": "PDF",
-    "viewMail": "Mail",
-    "mail": {
-      "from": "From",
-      "subject": "Subject",
       "received": "Received",
-      "notKept": "The mail's text was not kept, since it arrived before the inbox started keeping it. Only what the sender wrote at the top is here."
-    },
-    "showDetails": "Show details",
-    "hideDetails": "Hide details"
+      "type": "File type"
+    }
   },
   "attest": {
     "signersTitle": "Who attests",
@@ -250,6 +232,7 @@
   "allocate": {
     "fromScan": "Read from the invoice. Check that it is right.",
     "descriptionPlaceholder": "For example trailer hire for the introduction week",
+    "factsTitle": "Invoice details",
     "roundingHint": "If the invoice rounds off. The rows add up to the amount less the rounding."
   },
   "presence": {
@@ -263,5 +246,35 @@
     "staleBanner": "This invoice has changed since you opened it. Reload before saving.",
     "reload": "Reload",
     "close": "Close"
+  },
+  "new": {
+    "title": "New supplier invoice",
+    "documents": "Documents",
+    "addDocument": "Add from the inbox",
+    "addMore": "Add more documents",
+    "searchDocument": "Search supplier or file",
+    "noDocuments": "The inbox is empty. Drop an invoice here, or mail it in.",
+    "pickFirst": "Pick the invoice in the inbox",
+    "pickFirstLead": "Pick a document above, or drop a PDF here. What is read off the invoice is filled in for you.",
+    "supplier": "Supplier",
+    "distribution": "Allocation",
+    "modeSelf": "Allocate now",
+    "modeSend": "Send to someone",
+    "modeLabel": "Who allocates",
+    "assignee": "Allocated by",
+    "assigneePlaceholder": "Pick a person",
+    "searchPerson": "Search person",
+    "assigneeHint": "They get an email, allocate the invoice to cost centres and send it for attest.",
+    "sendTo": "Send to {name}",
+    "send": "Send",
+    "sent": "Sent to {name}",
+    "created": "The invoice is created",
+    "more": "More details",
+    "new": "New invoice",
+    "createFrom": "Create invoice",
+    "missing": "Missing",
+    "readFound": "{count, plural, one {# detail filled in} other {# details filled in}} from the invoice",
+    "moreDetails": "More details",
+    "giroFromSupplier": "From the supplier"
   }
 }

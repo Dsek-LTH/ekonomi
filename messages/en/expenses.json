@@ -4,9 +4,7 @@
   "description": "Follow an expense all the way, from receipt to bookkeeping.",
   "new": "New expense",
   "searchPlaceholder": "Search expenses...",
-  "downloadAllReceipts": "{count, plural, one {Download # receipt} other {Download all # receipts}}",
   "downloadPickedReceipts": "{count, plural, one {Download # receipt} other {Download # receipts}}",
-  "downloadReceiptsHint": "Every receipt in the list, every page, as a zip file",
   "noMatch": "No expenses match the filter.",
   "emptyTitle": "No expenses here",
   "emptyDescription": "Create your first expense by uploading a receipt.",
@@ -43,6 +41,7 @@
   },
   "attest": {
     "waiting": "Awaiting approval",
+    "yours": "Waiting on you",
     "attestedBy": "Approved by {name}{date}",
     "waitingResultUnit": "Awaiting approval - {resultUnit}",
     "noResultUnit": "no result unit",
@@ -258,7 +257,10 @@
       "amount": "amount",
       "costCenter": "cost centre",
       "match": "card purchase to match"
-    }
+    },
+    "onReceiptBoth": "Date and amount are on the receipt",
+    "onReceiptDate": "The date is on the receipt",
+    "onReceiptAmount": "The amount is on the receipt"
   },
   "field": {
     "title": "Description",

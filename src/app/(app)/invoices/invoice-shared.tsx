@@ -139,7 +139,7 @@ export function Timeline({ invoice }: { invoice: SupplierInvoiceView }) {
   const tEvent = useTranslations("invoices.event");
   const { dateTime } = useFormat();
   return (
-    <section className="rounded-b-panel border-t border-border bg-canvas px-inset py-4">
+    <section className="rounded-b-panel border-t border-border bg-surface px-inset py-4">
       <h3 className={cn(LABEL, "mb-2")}>{t("history")}</h3>
       <ol className="space-y-1.5 text-xs">
         {invoice.events.map((e) => (

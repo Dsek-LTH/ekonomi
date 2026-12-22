@@ -50,10 +50,11 @@ export interface TodoGroup {
   count: number;
 }
 
-export type TodoBand = "late" | "week" | "later";
-
-/** Due inside this many days and it is this week's. */
-const WEEK_DAYS = 7;
+/**
+ * Past due, or still to come. One band for everything not yet late: the due column says how soon ("om 3 dagar" in
+ * amber, "om 28 dagar" in grey), so a card per week only split one list in two.
+ */
+export type TodoBand = "late" | "upcoming";
 
 const DAY_MS = 86_400_000;
 export const plusDays = (iso: string, n: number) =>
@@ -76,11 +77,7 @@ export const dueOf = {
     earlier(plusDays(readyOn, ATTEST_GRACE_DAYS), invoiceDue),
 };
 
-export function bandOf(inDays: number): TodoBand {
-  if (inDays < 0) return "late";
-  if (inDays <= WEEK_DAYS) return "week";
-  return "later";
-}
+export const bandOf = (inDays: number): TodoBand => (inDays < 0 ? "late" : "upcoming");
 
 export function todoItem(item: Omit<TodoItem, "inDays">, today: string): TodoItem {
   return { ...item, inDays: daysFrom(today, item.due) };
@@ -91,7 +88,7 @@ export function bandTodos(items: readonly TodoItem[]): { band: TodoBand; items: 
   const sorted = [...items].sort(
     (a, b) => a.inDays - b.inDays || a.title.localeCompare(b.title, "sv"),
   );
-  return (["late", "week", "later"] as const)
+  return (["late", "upcoming"] as const)
     .map((band) => ({ band, items: sorted.filter((i) => bandOf(i.inDays) === band) }))
     .filter((b) => b.items.length > 0);
 }

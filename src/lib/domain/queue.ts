@@ -39,12 +39,12 @@ export function queueActionFor(expense: Expense, user: Viewer): QueueAction | nu
     if (expense.status === "DRAFT") return "SUBMIT";
   }
 
-  // Someone else's, and you hold ownership over one of its kostnadsställen. `canAttest` is computed per
-  // allocation, so only check it has not been used yet.
+  // Someone else's, and an allocation still unsigned asks you: your result unit, or for the skattmästare and
+  // ordförande one nobody else may attest (`asksViewer`). Where that was not worked out, whether you may at all.
   if (
     expense.status === "PENDING_APPROVAL" &&
     hasAttestRole(user.capabilities) &&
-    expense.allocations.some((a) => a.canAttest && !a.approvedById)
+    expense.allocations.some((a) => (a.asksViewer ?? a.canAttest) && !a.approvedById)
   ) {
     return "ATTEST";
   }

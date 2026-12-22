@@ -8,6 +8,7 @@ import {
   canAccessBudget,
   canAccessSettings,
   canAttestAllocation,
+  fallsToAdmins,
   canAuditReview,
   canBookkeep,
   canChangeLockedBudget,
@@ -260,6 +261,31 @@ describe("canAttestAllocation", () => {
         actorOwnedResultUnits: ["Sexmästeriet"],
       }),
     ).toBe(false);
+  });
+});
+
+describe("fallsToAdmins", () => {
+  const owners = [
+    { id: "u_ra", resultUnits: ["Sexmästeriet"] },
+    { id: "u_ra2", resultUnits: ["Sexmästeriet", "CPU"] },
+    { id: "u_solo", resultUnits: ["Infoutskottet"] },
+  ];
+
+  it("leaves a unit to its resultatansvarig", () => {
+    expect(fallsToAdmins("Infoutskottet", "u_member", owners)).toBe(false);
+  });
+
+  it("gives the skattmästare and ordförande a unit's utlägg its only resultatansvarig made", () => {
+    expect(fallsToAdmins("Infoutskottet", "u_solo", owners)).toBe(true);
+  });
+
+  it("leaves it with the unit when another resultatansvarig answers for it too", () => {
+    expect(fallsToAdmins("Sexmästeriet", "u_ra", owners)).toBe(false);
+  });
+
+  it("gives them a cost centre in no result unit, or a unit nobody answers for", () => {
+    expect(fallsToAdmins(null, "u_member", owners)).toBe(true);
+    expect(fallsToAdmins("Medaljkommittén", "u_member", owners)).toBe(true);
   });
 });
 

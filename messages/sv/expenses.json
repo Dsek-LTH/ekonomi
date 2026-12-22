@@ -4,9 +4,7 @@
   "description": "Följ utlägget hela vägen, från kvitto till bokföring.",
   "new": "Nytt utlägg",
   "searchPlaceholder": "Sök utlägg...",
-  "downloadAllReceipts": "{count, plural, one {Ladda ned # kvitto} other {Ladda ned alla # kvitton}}",
   "downloadPickedReceipts": "{count, plural, one {Ladda ned # kvitto} other {Ladda ned # kvitton}}",
-  "downloadReceiptsHint": "Alla kvitton i listan, alla sidor, som en zip-fil",
   "noMatch": "Inga utlägg matchar filtret.",
   "emptyTitle": "Inga utlägg här",
   "emptyDescription": "Skapa ditt första utlägg genom att ladda upp ett kvitto.",
@@ -43,6 +41,7 @@
   },
   "attest": {
     "waiting": "Väntar på attest",
+    "yours": "Väntar på dig",
     "attestedBy": "Attesterad av {name}{date}",
     "waitingResultUnit": "Väntar på attest - {resultUnit}",
     "noResultUnit": "utan resultatenhet",
@@ -258,7 +257,10 @@
       "amount": "belopp",
       "costCenter": "kostnadsställe",
       "match": "kortköp att matcha"
-    }
+    },
+    "onReceiptBoth": "Datum och belopp finns på kvittot",
+    "onReceiptDate": "Datumet finns på kvittot",
+    "onReceiptAmount": "Beloppet finns på kvittot"
   },
   "field": {
     "title": "Beskrivning",

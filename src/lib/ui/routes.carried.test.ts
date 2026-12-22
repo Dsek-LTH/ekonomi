@@ -9,7 +9,7 @@ const ROUTES = [
   "/stock",
   "/stock/events",
   "/invoices",
-  "/invoices/inbox",
+  "/inbox",
 ];
 
 describe("carriedSection", () => {
@@ -24,11 +24,12 @@ describe("carriedSection", () => {
   });
 
   it("drops a subsection once the page leaves it", () => {
-    expect(carriedSection("/invoices/inbox/abc", "/invoices/inbox", ROUTES)).toBe(
-      "/invoices/inbox",
-    );
-    expect(carriedSection("/invoices/abc", "/invoices/inbox", ROUTES)).toBe("/invoices");
-    expect(carriedSection("/invoices/abc/book", "/invoices/inbox", ROUTES)).toBe("/invoices");
+    expect(carriedSection("/stock/events/abc", "/stock/events", ROUTES)).toBe("/stock/events");
+    expect(carriedSection("/stock/abc", "/stock/events", ROUTES)).toBe("/stock");
+  });
+
+  it("keeps the Inkorg lit on a new invoice made from it", () => {
+    expect(carriedSection("/invoices/new", "/inbox", ROUTES)).toBe("/inbox");
   });
 
   it("falls back to the URL with nothing before it", () => {
