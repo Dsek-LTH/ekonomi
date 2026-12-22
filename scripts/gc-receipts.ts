@@ -88,7 +88,9 @@ async function main() {
   }
 
   if (recent > 0) {
-    console.log(`\n${recent} orefererade objekt yngre än 1 h, hoppas över (pågående uppladdning?).`);
+    console.log(
+      `\n${recent} orefererade objekt yngre än 1 h, hoppas över (pågående uppladdning?).`,
+    );
   }
 
   const sizeOf = (key: string) => objects.find((o) => o.key === key)?.size ?? 0;

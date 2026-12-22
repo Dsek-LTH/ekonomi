@@ -8,24 +8,44 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { PrismaClient } from "../../src/lib/generated/prisma/client";
 
-export interface ValueRep { quantity: string | null; unitPrice: string | null; expression: string }
-export interface JsonLineItem { description: string; rev: ValueRep; orig: ValueRep }
-export interface JsonAccount { code: string; name: string; lineItems: JsonLineItem[] }
+export interface ValueRep {
+  quantity: string | null;
+  unitPrice: string | null;
+  expression: string;
+}
+export interface JsonLineItem {
+  description: string;
+  rev: ValueRep;
+  orig: ValueRep;
+}
+export interface JsonAccount {
+  code: string;
+  name: string;
+  lineItems: JsonLineItem[];
+}
 // `resultUnit` is carried through from the spreadsheet's Rambudget headings and
 // read by nobody here, on purpose: which result unit a cost centre belongs to is
 // derived from its code prefix at read time (lib/server/result-units.ts), never
 // stored on the cost centre. It stays in the JSON because it is what the
 // spreadsheet said, and that is worth being able to check the prefixes against.
-export interface JsonCostCenter { code: string; name: string; resultUnit: string | null; accounts: JsonAccount[] }
-export interface JsonVariable { name: string; rev: string; orig: string }
+export interface JsonCostCenter {
+  code: string;
+  name: string;
+  resultUnit: string | null;
+  accounts: JsonAccount[];
+}
+export interface JsonVariable {
+  name: string;
+  rev: string;
+  orig: string;
+}
 export interface BudgetJson {
   year: number;
-  name: string;         // the imported column, e.g. "2026 DELTA"
+  name: string; // the imported column, e.g. "2026 DELTA"
   previousName: string; // the column it was revised from, e.g. "2026 VTM"
   variables: JsonVariable[];
   costCenters: JsonCostCenter[];
 }
-
 
 export function loadBudgetJson(): BudgetJson {
   return JSON.parse(readFileSync(join(__dirname, "budget-2026.json"), "utf-8"));

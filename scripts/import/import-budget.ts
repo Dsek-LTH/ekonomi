@@ -29,8 +29,9 @@ async function main() {
   const data = loadBudgetJson();
 
   const admin =
-    (await prisma.user.findFirst({ where: { roles: { hasSome: ["SKATTMASTARE", "ORDFORANDE"] } } })) ??
-    (await prisma.user.findFirst());
+    (await prisma.user.findFirst({
+      where: { roles: { hasSome: ["SKATTMASTARE", "ORDFORANDE"] } },
+    })) ?? (await prisma.user.findFirst());
   if (!admin) throw new Error("No user to own the budget, seed the database first.");
 
   // 1. Upsert a cost center per result unit sheet.
@@ -60,14 +61,20 @@ async function main() {
   await buildBudget(prisma, data, { ...base, name, side: "rev" });
 
   const accounts = data.costCenters.reduce((s, c) => s + c.accounts.length, 0);
-  const lines = data.costCenters.reduce((s, c) => s + c.accounts.reduce((t, a) => t + a.lineItems.length, 0), 0);
+  const lines = data.costCenters.reduce(
+    (s, c) => s + c.accounts.reduce((t, a) => t + a.lineItems.length, 0),
+    0,
+  );
   console.log(
     `Imported ${data.year} "${data.previousName}" and "${name}": ` +
-    `${data.costCenters.length} cost centers, ${accounts} accounts, ${lines} line items, ` +
-    `${data.variables.length} variables each.`,
+      `${data.costCenters.length} cost centers, ${accounts} accounts, ${lines} line items, ` +
+      `${data.variables.length} variables each.`,
   );
 }
 
 main()
-  .catch((e) => { console.error(e); process.exit(1); })
+  .catch((e) => {
+    console.error(e);
+    process.exit(1);
+  })
   .finally(() => prisma.$disconnect());

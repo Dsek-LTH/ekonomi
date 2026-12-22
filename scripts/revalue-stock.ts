@@ -99,9 +99,7 @@ async function main() {
     // A product nobody has priced cannot be valued by any of this, and is worth
     // naming: it is the one case where the answer stays zero on purpose.
     if (product.costPriceOre == null || product.costPriceOre === 0) unpriced.push(product.name);
-    console.log(
-      `${product.name}: ${n(changed.length, "rad", "rader")}, ${kr(was)} → ${kr(will)}`,
-    );
+    console.log(`${product.name}: ${n(changed.length, "rad", "rader")}, ${kr(was)} → ${kr(will)}`);
 
     if (!write) continue;
     await prisma.$transaction(async (tx) => {
@@ -130,7 +128,7 @@ async function main() {
     touchedProducts === 0
       ? "\nInget att räkna om. Lagrets värde är redan det reglerna ger."
       : `\n${n(touchedRows, "rad", "rader")} på ${n(touchedProducts, "produkt", "produkter")}. ` +
-        `Lagret: ${kr(before)} → ${kr(after)}.`,
+          `Lagret: ${kr(before)} → ${kr(after)}.`,
   );
   if (unpriced.length > 0) {
     console.log(

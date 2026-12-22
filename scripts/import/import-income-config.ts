@@ -79,7 +79,9 @@ async function main() {
   // typo does not leave the table half-imported.
   for (const [code, prefix] of Object.entries(prefixes)) {
     if (!committees[prefix.name]) {
-      fail(`prefix_mappings["${code}"] routes to committee "${prefix.name}", which is not defined.`);
+      fail(
+        `prefix_mappings["${code}"] routes to committee "${prefix.name}", which is not defined.`,
+      );
     }
   }
 
@@ -88,7 +90,13 @@ async function main() {
   // fatal, it imports without a default, and the treasurer picks one per
   // report, but it is worth saying, since silently dropping it would look like
   // the setting had been imported.
-  const codes = [...new Set(Object.values(committees).map((c) => c.default_cost_center).filter((c) => typeof c === "string"))];
+  const codes = [
+    ...new Set(
+      Object.values(committees)
+        .map((c) => c.default_cost_center)
+        .filter((c) => typeof c === "string"),
+    ),
+  ];
   const found = await prisma.costCenter.findMany({
     where: { code: { in: codes as string[] } },
     select: { id: true, code: true },
@@ -102,7 +110,9 @@ async function main() {
   const renamed: { yaml: string; here: string; name: string }[] = [];
 
   console.log(`Importing from ${path}`);
-  console.log(`  ${Object.keys(committees).length} committees, ${Object.keys(prefixes).length} prefixes`);
+  console.log(
+    `  ${Object.keys(committees).length} committees, ${Object.keys(prefixes).length} prefixes`,
+  );
 
   // YAML committee key → the income profile it ended up on, so the prefix loop
   // below can route by the name the YAML uses even when the profile is filed
@@ -174,7 +184,10 @@ async function main() {
     });
 
     if (normalised === FALLBACK_PREFIX) {
-      const reserv = { incomeFallbackIncomeId: incomeId, incomeFallbackAccount: String(prefix.account) };
+      const reserv = {
+        incomeFallbackIncomeId: incomeId,
+        incomeFallbackAccount: String(prefix.account),
+      };
       await prisma.bookkeepingSettings.upsert({
         where: { id: "singleton" },
         create: { id: "singleton", ...reserv },
@@ -187,7 +200,9 @@ async function main() {
   for (const [amount, message] of Object.entries(fallbacks)) {
     const ore = Number(amount);
     if (!Number.isInteger(ore) || ore <= 0) {
-      console.warn(`  ! skipping swish_amount_fallbacks["${amount}"]: not a positive whole number of öre`);
+      console.warn(
+        `  ! skipping swish_amount_fallbacks["${amount}"]: not a positive whole number of öre`,
+      );
       continue;
     }
     await prisma.swishAmountFallback.upsert({
@@ -201,9 +216,12 @@ async function main() {
 
   const accounts = [...new Set(Object.values(prefixes).map((p) => String(p.account)))];
   const knownAccounts = new Set(
-    (await prisma.account.findMany({ where: { number: { in: accounts } }, select: { number: true } })).map(
-      (a) => a.number,
-    ),
+    (
+      await prisma.account.findMany({
+        where: { number: { in: accounts } },
+        select: { number: true },
+      })
+    ).map((a) => a.number),
   );
   const unknownAccounts = accounts.filter((a) => !knownAccounts.has(a));
 
@@ -220,7 +238,9 @@ async function main() {
     for (const r of renamed) console.log(`    ${r.name.padEnd(24)} ${r.yaml} → kept "${r.here}"`);
   }
 
-  const withoutCostCentre = await prisma.resultUnitIncome.count({ where: { defaultCostCenterId: null } });
+  const withoutCostCentre = await prisma.resultUnitIncome.count({
+    where: { defaultCostCenterId: null },
+  });
   if (withoutCostCentre > 0) {
     console.log(
       `\n  ${withoutCostCentre} verksamhet(er) have no default cost centre. Reports from them start blank,` +
