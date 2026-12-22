@@ -18,11 +18,13 @@ import { NO_PANEL, arrivalAction, type PanelState } from "@/lib/ui/receipt-arriv
 import { Button, PlainButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { MenuItem } from "@/components/ui/menu";
-import { ViewerBar } from "@/components/receipt/viewer-bar";
+import { ViewerBar, type ViewerTool } from "@/components/receipt/viewer-bar";
+import { FLOAT } from "@/components/receipt/viewer-parts";
 import {
-  IconChevronDown,
   IconChevronRight,
+  IconPlus,
   IconReceipt,
+  IconTrash,
   IconUpload,
   IconX,
 } from "@/components/ui/icons";
@@ -33,6 +35,7 @@ import {
   RECEIPT_MAX_FRACTION,
   RECEIPT_MIN_WIDTH,
   RECEIPT_WIDTH_COOKIE,
+  RECEIPT_WIDE_WIDTH_COOKIE,
 } from "@/lib/ui/receipt-panel-cookies";
 
 const RECEIPT_FOLD_MS = 320;
@@ -43,9 +46,8 @@ const MAX_FRACTION = RECEIPT_MAX_FRACTION;
 /** The panel's width for CSS: a share of the frame it lies in, never under MIN_WIDTH. */
 const widthCss = (share: number) => `max(${MIN_WIDTH}px, ${(share * 100).toFixed(2)}%)`;
 
-// 32px, as the viewer's toolbar at the top right (receipt-viewer-impl.tsx), with the same edge and fill.
-const FLOATING_BTN =
-  "flex size-8 items-center justify-center rounded-control border border-border bg-background/90 text-muted shadow-sm backdrop-blur transition-colors hover:bg-hover hover:text-foreground";
+// Floating, as the viewer's own tools (receipt-viewer-impl.tsx), on the same surface.
+const FLOATING_BTN = `flex size-9 items-center justify-center rounded-control text-foreground/60 transition-colors hover:bg-hover hover:text-foreground ${FLOAT}`;
 
 export interface UploadCopy {
   lead?: string;
@@ -68,10 +70,13 @@ type Source = {
   };
   empty?: { title: string; description?: string };
   arrange?: Arrange;
-  /** The page decides when the panel shows, by which documents it gives it (the Inkorg: the one picked). On a phone the
-   *  panel is open exactly while it has documents, and its close button calls this to clear them. On a wide screen it
-   *  opens when the documents change and folds as any other. */
+  /** The page decides when the panel shows, by which documents it gives it (the Inkorg: the one picked). It opens when
+   *  the documents change, and its close button calls this to clear them rather than folding it away, on any screen. */
   onClose?: () => void;
+  /** The document is the page's work (the Inkorg): the panel is wider, at a width of its own. */
+  wide?: boolean;
+  /** Take the shown document away for good (the Inkorg deletes it): a button in the viewer's tools. */
+  remove?: { label: string; busy: boolean; run: () => void };
 };
 
 export interface Arrange {
@@ -89,6 +94,9 @@ type Ctx = {
   /** A share of the frame, 0 to MAX_FRACTION. */
   width: number;
   setWidth: (w: number) => void;
+  /** The same, for a wide source (Source.wide). */
+  wideWidth: number;
+  setWideWidth: (w: number) => void;
   footerSlot: HTMLElement | null;
   setFooterSlot: (el: HTMLElement | null) => void;
   coverSlot: HTMLElement | null;
@@ -146,15 +154,18 @@ const writeCookie = (name: string, value: string) => {
 export function ReceiptPanelProvider({
   defaultCollapsed,
   defaultWidth,
+  defaultWideWidth,
   children,
 }: {
   defaultCollapsed: boolean;
   defaultWidth: number;
+  defaultWideWidth: number;
   children: React.ReactNode;
 }) {
   const [source, setSource] = useState<Source | null>(null);
   const [collapsed, setCollapsedState] = useState(defaultCollapsed);
   const [width, setWidthState] = useState(defaultWidth);
+  const [wideWidth, setWideWidth] = useState(defaultWideWidth);
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
   const [coverSlot, setCoverSlot] = useState<HTMLElement | null>(null);
   const [covers, setCovers] = useState(0);
@@ -184,6 +195,8 @@ export function ReceiptPanelProvider({
       setCollapsed,
       width,
       setWidth,
+      wideWidth,
+      setWideWidth,
       footerSlot,
       setFooterSlot,
       coverSlot,
@@ -201,6 +214,7 @@ export function ReceiptPanelProvider({
       setCollapsed,
       width,
       setWidth,
+      wideWidth,
       footerSlot,
       coverSlot,
       covers,
@@ -229,6 +243,8 @@ export function ReceiptPanelSource({
   emptyDescription,
   arrange,
   onClose,
+  wide = false,
+  remove,
 }: {
   documents?: ViewerDocument[];
   receiptId?: string | null;
@@ -245,8 +261,26 @@ export function ReceiptPanelSource({
   arrange?: Arrange;
   /** See Source.onClose. */
   onClose?: () => void;
+  /** See Source.wide. */
+  wide?: boolean;
+  /** See Source.remove. */
+  remove?: { label: string; busy?: boolean; run: () => void };
 }) {
   const { setSource } = usePanel();
+
+  const removeRef = useRef(remove);
+  useEffect(() => {
+    removeRef.current = remove;
+  });
+  const removeLabel = remove?.label ?? null;
+  const removeBusy = Boolean(remove?.busy);
+  const stableRemove = useMemo(
+    () =>
+      removeLabel === null
+        ? undefined
+        : { label: removeLabel, busy: removeBusy, run: () => removeRef.current?.run() },
+    [removeLabel, removeBusy],
+  );
 
   const arrangeRef = useRef(arrange);
   useEffect(() => {
@@ -308,6 +342,8 @@ export function ReceiptPanelSource({
       empty: emptyTitle ? { title: emptyTitle, description: emptyDescription } : undefined,
       arrange: stableArrange,
       onClose: closable ? stableOnClose : undefined,
+      wide,
+      remove: stableRemove,
     });
     return () => setSource(null);
   }, [
@@ -322,6 +358,8 @@ export function ReceiptPanelSource({
     stableArrange,
     closable,
     stableOnClose,
+    wide,
+    stableRemove,
     setSource,
   ]);
 
@@ -348,11 +386,13 @@ export function ReceiptPanelCover({ children }: { children: React.ReactNode }) {
 
 export function ReceiptPanelColumn() {
   const {
-    source,
+    source: liveSource,
     collapsed,
     setCollapsed,
-    width,
-    setWidth,
+    width: narrowWidth,
+    setWidth: setNarrowWidth,
+    wideWidth,
+    setWideWidth,
     setFooterSlot,
     setCoverSlot,
     covers,
@@ -362,7 +402,20 @@ export function ReceiptPanelColumn() {
   } = usePanel();
   const covered = covers > 0;
   const t = useTranslations("receipt");
+  // A page that closes the panel itself (Source.onClose) takes its source away at once. The last one is held here
+  // while the panel slides out, so it leaves as it came and does not vanish.
+  const [held, setHeld] = useState(liveSource);
+  if (liveSource && liveSource !== held) setHeld(liveSource);
+  const source = liveSource ?? held;
+  // A wide source (the Inkorg) has a width of its own, dragged and kept apart from every other page's.
+  const wide = Boolean(source?.wide);
+  const width = wide ? wideWidth : narrowWidth;
+  const setWidth = wide ? setWideWidth : setNarrowWidth;
+  const widthCookie = wide ? RECEIPT_WIDE_WIDTH_COOKIE : RECEIPT_WIDTH_COOKIE;
   const widthRef = useRef(width);
+  useEffect(() => {
+    widthRef.current = width;
+  }, [width]);
   const fileInput = useRef<HTMLInputElement>(null);
   const [dragging, setDragging] = useState(false);
   const [over, setOver] = useState(false);
@@ -372,7 +425,6 @@ export function ReceiptPanelColumn() {
 
   const [leaving, setLeaving] = useState(false);
   const [entering, setEntering] = useState(false);
-  const [arriving, setArriving] = useState(false);
   const timers = useRef<number[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
 
@@ -381,9 +433,11 @@ export function ReceiptPanelColumn() {
   const awaitingUpload = isAwaitingUpload(source);
   // On a phone a page with onClose decides: open while it gives documents, closed otherwise (no dropzone).
   const owned = narrow && Boolean(source?.onClose);
-  const open = owned
-    ? Boolean(source && source.docs.length > 0)
-    : !collapsed || (awaitingUpload && !narrow);
+  const open = !liveSource
+    ? false
+    : owned
+      ? Boolean(source && source.docs.length > 0)
+      : !collapsed || (awaitingUpload && !narrow);
 
   const was = useRef<PanelState>(NO_PANEL);
   useEffect(() => {
@@ -412,8 +466,10 @@ export function ReceiptPanelColumn() {
     if (seenRequests.current === openRequests) return;
     seenRequests.current = openRequests;
     setLeaving(false);
-    // Already open (another document picked in the Inkorg): nothing to slide in.
-    setEntering(collapsed);
+    // Folded: slide in. Already open (another document picked in the Inkorg) there is nothing to slide, but a slide
+    // already under way is left to run. Picking the first document both starts one (the layout effect below) and
+    // asks to open, and turning it off here stopped it whenever this landed before the start had been painted.
+    setEntering((sliding) => sliding || collapsed);
     setCollapsed(false);
   }, [openRequests, collapsed, setCollapsed]);
 
@@ -428,11 +484,34 @@ export function ReceiptPanelColumn() {
 
   // Opened by the page on a phone (Source.onClose): slide in, as the panel's own opening does. A layout effect, so the
   // starting position is set before the browser paints the panel at its end.
+  // The same on a wide screen for a page that opens and closes it itself (the Inkorg, as a document is picked and put
+  // away). Gone, it slides out with the source held above, which is then let go.
+  const closable = Boolean(source?.onClose);
   const wasOpen = useRef(open);
   useLayoutEffect(() => {
-    if (owned && open && !wasOpen.current) setEntering(true);
+    const before = wasOpen.current;
     wasOpen.current = open;
-  }, [owned, open]);
+    if ((owned || closable) && open && !before) {
+      timers.current.forEach(clearTimeout);
+      setLeaving(false);
+      setEntering(true);
+    }
+    if (!liveSource && held) {
+      // Only a page that closes it slides it out. Leaving any other page, it goes with the page.
+      if (!before || !closable) {
+        setHeld(null);
+        return;
+      }
+      setEntering(false);
+      setLeaving(true);
+      timers.current.push(
+        window.setTimeout(() => {
+          setLeaving(false);
+          setHeld(null);
+        }, RECEIPT_FOLD_MS),
+      );
+    }
+  }, [owned, closable, open, liveSource, held]);
 
   // Two frames, not one: a single rAF can still be coalesced into the commit that
   // mounted the panel, and a browser that has never painted the starting value has
@@ -510,7 +589,7 @@ export function ReceiptPanelColumn() {
       widthRef.current = final;
       setWidth(final);
       setDragging(false);
-      writeCookie(RECEIPT_WIDTH_COOKIE, final.toFixed(3));
+      writeCookie(widthCookie, final.toFixed(3));
     };
     pending.current = widthRef.current;
     window.addEventListener("pointermove", onMove);
@@ -523,20 +602,17 @@ export function ReceiptPanelColumn() {
   const pick = () => fileInput.current?.click();
 
   const foldAway = () => {
-    // The page's to close: it clears the documents, and the panel goes with them.
-    if (owned) {
+    // The page's to close: it clears the documents, and the panel goes with them. Folded instead, its tab would only
+    // bring back a document the reader has put away.
+    if (source.onClose) {
       source.onClose?.();
       return;
     }
     handBackFocus.current = panelRef.current?.contains(document.activeElement) ?? false;
     setEntering(false);
     setLeaving(true);
-    setArriving(true);
     setCollapsed(true);
-    timers.current.push(
-      window.setTimeout(() => setLeaving(false), RECEIPT_FOLD_MS),
-      window.setTimeout(() => setArriving(false), 1100),
-    );
+    timers.current.push(window.setTimeout(() => setLeaving(false), RECEIPT_FOLD_MS));
   };
 
   const unfold = () => {
@@ -582,31 +658,71 @@ export function ReceiptPanelColumn() {
 
   const buttons = (
     <>
-      {(!awaitingUpload || narrow) && (
+      {/* From md the panel is put away by the tab on its edge (edgeTab), clear of the document. */}
+      {narrow && (
         <PlainButton
           onClick={foldAway}
-          title={narrow ? t("close") : t("collapse")}
-          aria-label={narrow ? t("close") : t("collapse")}
+          title={t("close")}
+          aria-label={t("close")}
           aria-expanded
           className={FLOATING_BTN}
         >
-          <IconChevronRight className="hidden size-4 md:block" />
-          <IconX className="size-4 md:hidden" />
-        </PlainButton>
-      )}
-      {upload && source.docs.length > 0 && (
-        <PlainButton
-          onClick={pick}
-          disabled={upload.uploading}
-          title={upload.copy?.addLabel ?? t("replace")}
-          aria-label={upload.copy?.addLabel ?? t("replace")}
-          className={cn(FLOATING_BTN, "disabled:opacity-40")}
-        >
-          {upload.uploading ? <Spinner size="sm" /> : <IconUpload className="size-4" />}
+          <IconX className="size-4" />
         </PlainButton>
       )}
     </>
   );
+
+  // One way to add a file, and where it is goes by how many there are. With one document the strip of documents
+  // is left out, so the document has the panel: adding (and taking it away again, where the page lets it) is in the
+  // viewer's tools. With two or more the strip is there, to pick, order and take away, and its last tile adds.
+  const arrange = source.arrange;
+  const strip = Boolean(arrange) && source.docs.length >= 2;
+  const addLabel = upload?.copy?.addLabel ?? t("replace");
+  const lone = arrange && source.docs.length === 1 ? arrange : null;
+  const removeLabel = t("removeDocumentN", { n: 1 });
+  const act = (key: "add" | "remove") => {
+    if (key === "add") pick();
+    else if (lone) lone.onRemove(lone.keys[0]!);
+    else source.remove?.run();
+  };
+  // The page's own way to take the document away (Source.remove), where arranging does not give one.
+  const removal = !lone && source.remove && source.docs.length > 0 ? source.remove : null;
+  const hostTools: ViewerTool[] = [
+    ...(upload && source.docs.length > 0 && !strip
+      ? [
+          {
+            key: "add",
+            label: addLabel,
+            icon: upload.uploading ? <Spinner size="sm" /> : <IconPlus className="size-4" />,
+            onClick: () => act("add"),
+            disabled: upload.uploading,
+          },
+        ]
+      : []),
+    ...(lone
+      ? [
+          {
+            key: "remove",
+            label: removeLabel,
+            icon: <IconTrash className="size-4" />,
+            onClick: () => act("remove"),
+            disabled: Boolean(lone.disabled) || Boolean(upload?.uploading),
+          },
+        ]
+      : []),
+    ...(removal
+      ? [
+          {
+            key: "remove",
+            label: removal.label,
+            icon: removal.busy ? <Spinner size="sm" /> : <IconTrash className="size-4" />,
+            onClick: () => act("remove"),
+            disabled: removal.busy,
+          },
+        ]
+      : []),
+  ];
 
   // On a phone a bar of its own over the documents rather than buttons floating on them: close, what is shown, and
   // the viewer's ⋯ (receipt-viewer-impl.tsx, PhoneMenu), which also holds adding a file.
@@ -631,12 +747,34 @@ export function ReceiptPanelColumn() {
       <div ref={setBarSlot} className="flex shrink-0 items-center" />
     </div>
   );
+  // The same as the tools, as the phone's menu items. Written out rather than mapped from `hostTools`, whose clicks
+  // reach the file input.
+  const canAdd = Boolean(upload) && source.docs.length > 0 && !strip;
   const barItems =
-    upload && source.docs.length > 0 ? (
-      <MenuItem onClick={pick} disabled={upload.uploading}>
-        <IconUpload className="size-4" />
-        {upload.copy?.addLabel ?? t("replace")}
-      </MenuItem>
+    canAdd || lone || removal ? (
+      <>
+        {canAdd && (
+          <MenuItem onClick={pick} disabled={upload?.uploading}>
+            <IconPlus className="size-4" />
+            {addLabel}
+          </MenuItem>
+        )}
+        {lone && (
+          <MenuItem
+            onClick={() => lone.onRemove(lone.keys[0]!)}
+            disabled={Boolean(lone.disabled) || Boolean(upload?.uploading)}
+          >
+            <IconTrash className="size-4" />
+            {removeLabel}
+          </MenuItem>
+        )}
+        {removal && (
+          <MenuItem onClick={() => removal.run()} disabled={removal.busy}>
+            <IconTrash className="size-4" />
+            {removal.label}
+          </MenuItem>
+        )}
+      </>
     ) : undefined;
 
   const controls = (
@@ -647,10 +785,9 @@ export function ReceiptPanelColumn() {
     </div>
   );
 
-  const arrange = source.arrange;
   const body =
     source.docs.length > 0 ? (
-      arrange ? (
+      arrange && strip ? (
         <>
           <ReceiptViewer
             documents={source.docs}
@@ -718,7 +855,9 @@ export function ReceiptPanelColumn() {
     );
 
   const viewer = (
-    <ViewerBar.Provider value={narrow ? { slot: barSlot, items: barItems } : null}>
+    <ViewerBar.Provider
+      value={narrow ? { slot: barSlot, items: barItems } : { slot: null, tools: hostTools }}
+    >
       {narrow ? phoneBar : controls}
       <div className="relative flex min-h-0 flex-1 flex-col">
         {/* Laid out at full size under a cover, never display: none. A viewer with no size refits when it is shown
@@ -744,7 +883,8 @@ export function ReceiptPanelColumn() {
       <div
         ref={setFooterSlot}
         // On a phone a sheet over the foot of the documents (the Inkorg's form): rounded, lifted, its handle its own.
-        className="relative z-20 shrink-0 border-t border-border bg-background empty:hidden max-md:-mt-3 max-md:rounded-t-panel max-md:border-t-0 max-md:shadow-[0_-8px_24px_-6px_rgb(0_0_0/0.3)]"
+        // From md on the documents' own background with no line above it, as the tools above them are.
+        className="relative z-20 shrink-0 bg-background empty:hidden md:bg-surface max-md:-mt-3 max-md:rounded-t-panel max-md:shadow-[0_-8px_24px_-6px_rgb(0_0_0/0.3)]"
       />
       {upload && (
         <input
@@ -762,33 +902,49 @@ export function ReceiptPanelColumn() {
     </ViewerBar.Provider>
   );
 
-  const tab = (
+  // One tab on the panel's left edge, outside it over the page, for both ways: it puts the panel away, and it is what
+  // the panel leaves on the edge of the screen when it slides out, so the same button brings it back. Nothing swaps
+  // in for it, so nothing flashes or lies over another. A page that closes the panel itself (the Inkorg) has nothing
+  // to bring back: its tab only closes, and has no name, as what it shows is not a receipt.
+  const foldable = !source.onClose;
+  const edgeTab = !narrow && !awaitingUpload && (
     <PlainButton
       ref={tabRef}
-      type="button"
-      onClick={unfold}
-      title={t("expand")}
-      aria-expanded={false}
+      onClick={open ? foldAway : unfold}
+      title={open ? (foldable ? t("collapse") : t("close")) : t("expand")}
+      aria-label={open ? (foldable ? t("collapse") : t("close")) : t("expand")}
+      aria-expanded={open}
       className={cn(
-        "fixed z-30 hidden items-center justify-center gap-2 md:flex print:hidden",
-        "bottom-0 left-0 right-0 rounded-t-panel px-4 pt-4",
-        "md:bottom-auto md:left-auto md:right-0 md:top-1/2 md:-translate-y-1/2",
-        "md:flex-col md:gap-1.5 md:rounded-l-panel md:rounded-tr-none md:px-2.5 md:pb-3.5 md:pt-3.5",
-        // White with a pink edge and icons, the label in ink: the brand pink is too light for text.
-        "border-b-0 border-l-0 border-r-0 border-t border-brand md:border-b md:border-l",
-        "bg-background text-foreground shadow-[var(--shadow-card)] transition-colors hover:bg-action-from/10",
-        arriving && "receipt-tab-arriving",
+        "pointer-events-auto absolute left-0 top-1/2 z-30 flex -translate-x-full -translate-y-1/2 flex-col items-center gap-2 rounded-l-panel px-1.5 py-3 print:hidden",
+        // Edged as the panel is (its border-l), on every side but the one it joins the panel by, where it lies over the
+        // panel's border so the two are one shape. Its shadow is cut off there too, so none falls on the panel.
+        "border border-r-0 border-border bg-background text-foreground transition-colors hover:bg-hover",
+        "shadow-[-2px_0_4px_rgb(0_0_0/0.04),-6px_0_20px_rgb(0_0_0/0.08)] [clip-path:inset(-32px_0_-32px_-32px)]",
       )}
     >
-      <IconReceipt className="size-5 shrink-0 text-brand md:size-4" />
-      <span className="text-sm font-medium leading-none tracking-wide md:text-[11px] md:[writing-mode:vertical-rl]">
-        {t("tab")}
-      </span>
-      <IconChevronDown className="size-4 shrink-0 rotate-180 text-brand md:order-first md:rotate-90" />
+      {foldable && (
+        <>
+          <IconReceipt className="size-4 shrink-0 text-brand" />
+          <span className="text-[11px] font-medium leading-none tracking-wide [writing-mode:vertical-rl]">
+            {t("tab")}
+          </span>
+        </>
+      )}
+      <IconChevronRight
+        className={cn(
+          "size-4 shrink-0 text-brand transition-transform duration-300",
+          !open && "rotate-180",
+        )}
+      />
     </PlainButton>
   );
 
-  const leavingNow = leaving && !open;
+  // Closed by its page, it is leaving from the very render the source went: drawn out of that render, it would come
+  // back already out of sight and slide nowhere.
+  const departing = !liveSource && Boolean(held) && closable;
+  const leavingNow = (leaving || departing) && !open;
+  // Folded away: the panel stays, out of sight past the edge, with only its tab showing.
+  const parked = !open && !leavingNow && Boolean(liveSource) && !narrow && !awaitingUpload;
 
   return (
     <>
@@ -804,10 +960,9 @@ export function ReceiptPanelColumn() {
           )}
         />
       )}
-      {(open || leavingNow) && (
+      {(open || leavingNow || parked) && (
         <aside
           ref={panelRef}
-          inert={leavingNow}
           {...dropHandlers}
           style={{ "--receipt-w": widthCss(width) } as React.CSSProperties}
           className={cn(
@@ -815,7 +970,7 @@ export function ReceiptPanelColumn() {
             "receipt-panel fixed inset-y-0 left-0 right-0 z-40",
             (entering || leavingNow) && "receipt-panel-moving",
             "md:absolute md:left-auto md:z-20 md:w-[var(--receipt-w)] md:max-w-[70vw] md:border-l md:border-t md:border-border",
-            leavingNow
+            leavingNow || parked
               ? "pointer-events-none translate-y-full md:translate-x-full md:translate-y-0"
               : entering && "translate-y-full md:translate-x-full md:translate-y-0",
           )}
@@ -830,10 +985,14 @@ export function ReceiptPanelColumn() {
               dragging ? "bg-accent/40" : "hover:bg-accent/30",
             )}
           />
-          {viewer}
+          {edgeTab}
+          {/* Out of reach while it leaves or lies folded, all but the tab. Kept while folded, not drawn afresh: the
+              documents are where they were when it comes back, with nothing to load. */}
+          <div inert={leavingNow || parked} className="contents">
+            {viewer}
+          </div>
         </aside>
       )}
-      {!open && tab}
     </>
   );
 }

@@ -9,6 +9,8 @@ import {
   receiptWidthFrom,
   RECEIPT_COLLAPSED_COOKIE,
   RECEIPT_WIDTH_COOKIE,
+  RECEIPT_WIDE_WIDTH_COOKIE,
+  RECEIPT_DEFAULT_WIDE_WIDTH,
 } from "@/lib/ui/receipt-panel-cookies";
 import { RoleProvider } from "@/components/shell/role-context";
 import { NotificationBanners, NotificationsProvider } from "@/components/shell/notifications";
@@ -66,6 +68,10 @@ export default async function AppLayout({
   // Read here so the frame renders in its stored shape on first paint.
   const receiptCollapsed = cookieStore.get(RECEIPT_COLLAPSED_COOKIE)?.value === "1";
   const receiptWidth = receiptWidthFrom(cookieStore.get(RECEIPT_WIDTH_COOKIE)?.value);
+  const receiptWideWidth = receiptWidthFrom(
+    cookieStore.get(RECEIPT_WIDE_WIDTH_COOKIE)?.value,
+    RECEIPT_DEFAULT_WIDE_WIDTH,
+  );
 
   return (
     <RoleProvider user={{ ...currentUser, holdsCard }}>
@@ -79,7 +85,11 @@ export default async function AppLayout({
               <SettingsReopener />
             </Suspense>
             <NotificationBanners />
-            <ReceiptPanelProvider defaultCollapsed={receiptCollapsed} defaultWidth={receiptWidth}>
+            <ReceiptPanelProvider
+              defaultCollapsed={receiptCollapsed}
+              defaultWidth={receiptWidth}
+              defaultWideWidth={receiptWideWidth}
+            >
               <GuideProvider seen={guides}>
                 <AppShell
                   fortnox={

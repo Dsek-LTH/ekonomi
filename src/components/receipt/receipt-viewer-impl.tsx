@@ -3,16 +3,7 @@
 // Loaded client-only (via the dynamic wrapper in receipt-viewer.tsx) because pdf.js
 // touches browser globals such as DOMMatrix at import time and can't be evaluated
 // during SSR.
-import {
-  Fragment,
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -20,6 +11,7 @@ import {
   TransformWrapper,
   TransformComponent,
   type ReactZoomPanPinchContentRef,
+  type ReactZoomPanPinchRef,
 } from "react-zoom-pan-pinch";
 import { useTranslations } from "next-intl";
 import {
@@ -31,22 +23,32 @@ import {
   IconMinus,
   IconPlus,
 } from "@/components/ui/icons";
-import { Spinner } from "@/components/ui/spinner";
 import { useFocusTrap } from "@/lib/ui/focus-trap";
 import { useMediaQuery, usePhone } from "@/lib/ui/media";
 import { cn } from "@/lib/ui/utils";
-import { Button, PlainButton } from "@/components/ui/button";
+import { PlainButton } from "@/components/ui/button";
 import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import { ViewerBar } from "./viewer-bar";
+import { PdfStack, type StackControl } from "./pdf-stack";
+import {
+  Caption,
+  LoadFailed,
+  Marks,
+  PdfLoading,
+  RevealContext,
+  TEXT_EXCLUDE,
+  TEXT_SELECTOR,
+  FLOAT,
+  layoutFor,
+  type SheetPosition,
+  type ViewerDocument,
+} from "./viewer-parts";
 
 // The worker is resolved through the bundler so it always matches the installed pdfjs-dist.
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
-
-const TEXT_SELECTOR = ".textLayer span";
-const TEXT_EXCLUDE = "textLayer span";
 
 const RESIZE_SETTLE_MS = 180;
 
@@ -59,269 +61,10 @@ const JUMP_MS = 300;
 
 const JUMP_TOP = 52;
 
-export interface ViewerDocument {
-  src: string;
-  mimeType: string;
-  filename?: string;
-  label?: string;
-  /** The page drawn in the browser (components/typst), shown in place of `src` while it is set. Swapped in place on
-   * every change, with the sheet kept, so the scroll and zoom stay where they were. */
-  svg?: string;
-  /** Boxes drawn over the document, to show where something on it is (the delivery sheet's receipt lines). */
-  marks?: ViewerMark[];
-}
+/** Until when a scroll that a jump starts is not taken as the reader moving to another document. */
+const quietUntil = () => Date.now() + JUMP_MS + 100;
 
-/**
- * A box over a page: its page (from 0) and its corners as shares of the page's width and height, from the top left of
- * the page as it is printed. Drawn inside what is rotated, so it turns and zooms with the page.
- */
-export interface ViewerMark {
-  key: string;
-  page: number;
-  x0: number;
-  y0: number;
-  x1: number;
-  y1: number;
-  /** Any CSS colour. */
-  color: string;
-  /** Picked out: the others fade while one is. */
-  strong?: boolean;
-  /** Called as the pointer goes onto the mark and off it, to pick out what it stands for. */
-  onHover?: (over: boolean) => void;
-  /**
-   * The outline of each printed line it covers, top to bottom: the top and bottom edges of its words, left to right,
-   * in the same shares. The mark is turned and sheared to lie as they do. Without them it is the box.
-   */
-  rows?: { top: [number, number][]; bottom: [number, number][] }[];
-}
-
-/**
- * Boxes that overlap a neighbour above or below (lines printed close, or a box a little generous) are cut where they
- * meet, halfway through the overlap, so each line's box stands apart. A small gap is kept between them.
- */
-function apart(marks: ViewerMark[]): ViewerMark[] {
-  const out = marks.map((m) => ({ ...m })).sort((a, b) => a.y0 - b.y0);
-  const gap = 0.0015;
-  for (let i = 0; i < out.length; i++) {
-    for (let j = i + 1; j < out.length; j++) {
-      const a = out[i]!;
-      const b = out[j]!;
-      const sideBySide = a.x1 <= b.x0 || b.x1 <= a.x0;
-      if (sideBySide || b.y0 >= a.y1) continue;
-      const mid = (b.y0 + Math.min(a.y1, b.y1)) / 2;
-      a.y1 = Math.max(a.y0, mid - gap / 2);
-      b.y0 = Math.min(b.y1, mid + gap / 2);
-    }
-  }
-  return out;
-}
-
-// A little room round the text, so the frame does not cut through its letters. In shares of the page: more along the
-// line, where there is room, than across it, where the next line is.
-const PAD_ALONG = 0.006;
-const PAD_ACROSS = 0.003;
-
-type Pt = [number, number];
-
-/** Pans the viewer to show an element that is out of sight, as a document jump does. Given by the viewer to its marks. */
-const RevealContext = createContext<((el: Element) => void) | null>(null);
-
-/** A mark's printed lines, or its box as one line when it has none (a PDF's, whose lines are straight). */
-function rowsOf(m: ViewerMark): NonNullable<ViewerMark["rows"]> {
-  return m.rows?.length
-    ? m.rows
-    : [
-        {
-          top: [
-            [m.x0, m.y0],
-            [m.x1, m.y0],
-          ],
-          bottom: [
-            [m.x0, m.y1],
-            [m.x1, m.y1],
-          ],
-        },
-      ];
-}
-
-function median(xs: number[]): number {
-  const sorted = [...xs].sort((p, q) => p - q);
-  return sorted[Math.floor(sorted.length / 2)] ?? 0;
-}
-
-/**
- * The way the text lies on the page: the direction of its lines (each line's first word to its last) and of its
- * letters' upright (each word's left edge, top to bottom). The median over every line of every mark, so one odd line
- * does not tilt them. Level and upright on a PDF.
- */
-function axesOf(marks: ViewerMark[]): { along: Pt; across: Pt } {
-  const rows = marks.flatMap(rowsOf);
-  const angle = (from: Pt, to: Pt) => Math.atan2(to[1] - from[1], to[0] - from[0]);
-  const alongAngle = median(rows.map((r) => angle(r.top[0]!, r.top[r.top.length - 1]!)));
-  const acrossAngle = median(rows.flatMap((r) => r.top.map((t, i) => angle(t, r.bottom[i]!))));
-  const along: Pt = [Math.cos(alongAngle), Math.sin(alongAngle)];
-  const across: Pt = [Math.cos(acrossAngle), Math.sin(acrossAngle)];
-  // Two directions near parallel are a misread: level and upright.
-  if (Math.abs(along[0] * across[1] - along[1] * across[0]) < 0.2) {
-    return { along: [1, 0], across: [0, 1] };
-  }
-  return { along, across };
-}
-
-/** Whether `p` is inside the four-cornered `q` (corners in order round it): on the same side of every edge. */
-function inside(p: Pt, q: Pt[]): boolean {
-  let sign = 0;
-  for (let i = 0; i < q.length; i++) {
-    const [x0, y0] = q[i]!;
-    const [x1, y1] = q[(i + 1) % q.length]!;
-    const cross = (x1 - x0) * (p[1] - y0) - (y1 - y0) * (p[0] - x0);
-    if (cross === 0) continue;
-    if (sign === 0) sign = Math.sign(cross);
-    else if (Math.sign(cross) !== sign) return false;
-  }
-  return true;
-}
-
-/**
- * Where a pointer is on a page, as shares of it from its top left as printed: the page's box on screen holds the zoom
- * (a transform on an ancestor) and the turn, and both are taken back out. `turn` is the page's own CSS rotation.
- */
-function onPage(el: HTMLElement, turn: number, clientX: number, clientY: number): Pt {
-  const rect = el.getBoundingClientRect();
-  const w = el.offsetWidth;
-  const h = el.offsetHeight;
-  const scale = rect.width / (turn % 180 === 0 ? w : h);
-  const dx = (clientX - (rect.left + rect.width / 2)) / scale;
-  const dy = (clientY - (rect.top + rect.height / 2)) / scale;
-  const rad = (-turn * Math.PI) / 180;
-  const x = dx * Math.cos(rad) - dy * Math.sin(rad);
-  const y = dx * Math.sin(rad) + dy * Math.cos(rad);
-  return [(x + w / 2) / w, (y + h / 2) / h];
-}
-
-/**
- * The marks on one page, each drawn as a rectangle turned and sheared as the text lies (`axesOf`), so on a photo taken
- * askew the frames run along the printed lines. Each frame holds every corner of its words. Frames that overlap a
- * neighbour across the lines are cut halfway through the overlap (`apart`, in the frames' own terms), so each stands
- * apart.
- *
- * The frames take no pointer themselves, so the page is read, selected and dragged as without them. Which one the
- * pointer is over is worked out here instead: the pointer's place on the page (`onPage`) against the very corners
- * drawn. A browser's own hit test of shapes over a PDF's text layer, inside the zoom's transform, need not agree with
- * what it draws.
- */
-function Marks({ marks, page, turn = 0 }: { marks?: ViewerMark[]; page: number; turn?: number }) {
-  const here = marks?.filter((m) => m.page === page) ?? [];
-  const svgRef = useRef<SVGSVGElement>(null);
-  // The frames as last drawn and the one under the pointer, for the listener, which outlives a render.
-  const drawn = useRef<{ mark: ViewerMark; corners: Pt[] }[]>([]);
-  const over = useRef<ViewerMark | null>(null);
-  const turnRef = useRef(turn);
-  // The latest, for the effect below, which runs only when the picked mark changes: the viewer gives a new function
-  // on every render, and one pan started again and again would never arrive.
-  const revealNow = useContext(RevealContext);
-  const reveal = useRef(revealNow);
-  const shapes = useRef(new Map<string, SVGPolygonElement>());
-
-  const { along, across } = here.length
-    ? axesOf(here)
-    : { along: [1, 0] as Pt, across: [0, 1] as Pt };
-  const det = along[0] * across[1] - along[1] * across[0];
-  // A point in the frames' terms (how far along the lines, how far across them) and back.
-  const into = ([x, y]: Pt): Pt => [
-    (x * across[1] - y * across[0]) / det,
-    (y * along[0] - x * along[1]) / det,
-  ];
-  const back = (a: number, b: number): Pt => [
-    a * along[0] + b * across[0],
-    a * along[1] + b * across[1],
-  ];
-  const frames = apart(
-    here.map((m) => {
-      const coords = rowsOf(m)
-        .flatMap((r) => [...r.top, ...r.bottom])
-        .map(into);
-      return {
-        ...m,
-        x0: Math.min(...coords.map((c) => c[0])) - PAD_ALONG,
-        x1: Math.max(...coords.map((c) => c[0])) + PAD_ALONG,
-        y0: Math.min(...coords.map((c) => c[1])) - PAD_ACROSS,
-        y1: Math.max(...coords.map((c) => c[1])) + PAD_ACROSS,
-      };
-    }),
-  ).map((f) => ({
-    frame: f,
-    corners: [back(f.x0, f.y0), back(f.x1, f.y0), back(f.x1, f.y1), back(f.x0, f.y1)],
-  }));
-
-  useEffect(() => {
-    drawn.current = frames.map((f) => ({ mark: f.frame, corners: f.corners }));
-    turnRef.current = turn;
-    reveal.current = revealNow;
-  });
-
-  const hovers = here.some((m) => m.onHover);
-  useEffect(() => {
-    const el = svgRef.current?.parentElement;
-    if (!el || !hovers) return;
-    const set = (next: ViewerMark | null) => {
-      if (next?.key === over.current?.key) return;
-      over.current?.onHover?.(false);
-      over.current = next;
-      next?.onHover?.(true);
-    };
-    const move = (e: PointerEvent) => {
-      const p = onPage(el, turnRef.current, e.clientX, e.clientY);
-      set(drawn.current.find((f) => f.mark.onHover && inside(p, f.corners))?.mark ?? null);
-    };
-    const leave = () => set(null);
-    el.addEventListener("pointermove", move);
-    el.addEventListener("pointerleave", leave);
-    return () => {
-      el.removeEventListener("pointermove", move);
-      el.removeEventListener("pointerleave", leave);
-      set(null);
-    };
-  }, [hovers]);
-
-  // A mark picked out from elsewhere (its row on the sheet pointed at) is brought into sight. One picked out by the
-  // pointer on the receipt is in sight already, and moving the page under the pointer would pick another.
-  const strongKey = here.find((m) => m.strong)?.key;
-  useEffect(() => {
-    if (!strongKey || over.current?.key === strongKey) return;
-    const el = shapes.current.get(strongKey);
-    if (el) reveal.current?.(el);
-  }, [strongKey]);
-
-  if (here.length === 0) return null;
-  const picked = here.some((m) => m.strong);
-  return (
-    <svg
-      ref={svgRef}
-      aria-hidden
-      className="pointer-events-none absolute inset-0 size-full overflow-visible"
-      viewBox="0 0 1 1"
-      preserveAspectRatio="none"
-    >
-      {frames.map(({ frame: f, corners }) => (
-        <polygon
-          key={f.key}
-          ref={(el) => {
-            if (el) shapes.current.set(f.key, el);
-            else shapes.current.delete(f.key);
-          }}
-          points={corners.map(([x, y]) => `${x},${y}`).join(" ")}
-          className="transition-opacity"
-          // A wash of colour with no edge, like a highlighter, so the text under it reads as before.
-          style={{
-            fill: `color-mix(in srgb, ${f.color} ${f.strong ? 45 : 25}%, transparent)`,
-            opacity: picked && !f.strong ? 0.35 : 1,
-          }}
-        />
-      ))}
-    </svg>
-  );
-}
+export type { ViewerDocument, ViewerMark } from "./viewer-parts";
 
 export interface ReceiptViewerProps {
   /** Merging lays a photographed receipt onto a white A4 sheet: right for the Fortnox file (lib/server/pdf-merge.ts), wrong for reading. */
@@ -348,6 +91,11 @@ export default function ReceiptViewerImpl({
   const [fullscreen, setFullscreen] = useState(false);
 
   const anyPdf = documents.some((d) => d.mimeType === "application/pdf");
+  // A stack of nothing but PDFs is drawn by pdf.js's own page views (pdf-stack.tsx), sharp at any zoom. Anything with
+  // a photo or a page drawn here is laid out below, zoomed as one picture.
+  const pdfOnly = documents.every((d) => d.mimeType === "application/pdf" && !d.svg);
+  const stack = useRef<StackControl>(null);
+  const transform = useRef<ReactZoomPanPinchRef>(null);
   const [pageCounts, setPageCounts] = useState<Record<string, number>>({});
   const reportPages = useCallback((src: string, n: number) => {
     setPageCounts((prev) => {
@@ -374,6 +122,29 @@ export default function ReceiptViewerImpl({
 
   const containerRef = useRef<HTMLDivElement>(null);
   const stackRef = useRef<HTMLDivElement>(null);
+  // Whether the document runs on past the top or the bottom edge, for the shade there (Edges).
+  const [edges, setEdges] = useState({ top: false, bottom: false });
+  const measureEdges = useCallback(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    let top = false;
+    let bottom = false;
+    const sc = root.querySelector<HTMLElement>(".pdf-stack");
+    if (sc) {
+      top = sc.scrollTop > 1;
+      bottom = sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1;
+    } else {
+      const wrap = root.querySelector<HTMLElement>(".react-transform-wrapper");
+      const body = root.querySelector<HTMLElement>(".react-transform-component");
+      if (wrap && body) {
+        const w = wrap.getBoundingClientRect();
+        const b = body.getBoundingClientRect();
+        top = b.top < w.top - 1;
+        bottom = b.bottom > w.bottom + 1;
+      }
+    }
+    setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
+  }, []);
   const sheetRefs = useRef<(HTMLDivElement | null)[]>([]);
   const reportCurrent = useRef<(i: number) => void>(() => {});
   const registerBar = useCallback((set: ((i: number) => void) | null) => {
@@ -495,7 +266,7 @@ export default function ReceiptViewerImpl({
       sheet.getBoundingClientRect().top - wrapper.getBoundingClientRect().top - JUMP_TOP;
     const lowest = Math.min(0, wrapper.clientHeight - content.offsetHeight * state.scale);
     const y = Math.min(0, Math.max(lowest, state.positionY - offset));
-    jumpQuiet.current = Date.now() + JUMP_MS + 100;
+    jumpQuiet.current = quietUntil();
     rotateHold.current = false;
     reportCurrent.current(i);
     ctl.setTransform(state.positionX, y, state.scale, JUMP_MS, "easeOut");
@@ -527,7 +298,7 @@ export default function ReceiptViewerImpl({
       const leftmost = Math.min(0, wrapper.clientWidth - content.offsetWidth * state.scale);
       x = Math.min(0, Math.max(leftmost, state.positionX - dx));
     }
-    jumpQuiet.current = Date.now() + JUMP_MS + 100;
+    jumpQuiet.current = quietUntil();
     ctl.setTransform(x, y, state.scale, JUMP_MS, "easeOut");
   };
 
@@ -557,6 +328,22 @@ export default function ReceiptViewerImpl({
   };
 
   useFocusTrap(fullscreen, containerRef);
+
+  // Sizes change without a scroll: the window, a zoom that resizes the pages, a page that loads in late.
+  useEffect(() => {
+    const root = containerRef.current;
+    if (!root) return;
+    const ro = new ResizeObserver(() => measureEdges());
+    ro.observe(root);
+    const held =
+      root.querySelector(".pdf-stack > *") ?? root.querySelector(".react-transform-component");
+    if (held) ro.observe(held);
+    const frame = requestAnimationFrame(measureEdges);
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(frame);
+    };
+  }, [measureEdges, fullscreen, pdfOnly, documents, zoom, totalPages]);
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -589,7 +376,7 @@ export default function ReceiptViewerImpl({
     };
   }, [fullscreen]);
 
-  const pdfWidth = width ? Math.min(width - 24, 1100) : 600;
+  const { inset, pageWidth: pdfWidth } = layoutFor(width, phone);
 
   const pixelRatio = useMemo(() => {
     if (!anyPdf || !pdfWidth) return undefined;
@@ -601,8 +388,154 @@ export default function ReceiptViewerImpl({
 
   if (documents.length === 0) return null;
 
-  const content = (
+  // Room above and below the stack, for the captions and the jump bar.
+  const stackPad =
+    documents.length > 1
+      ? phone
+        ? bar?.slot
+          ? "pb-4 pt-2"
+          : "pb-4 pt-10"
+        : "pb-14 pt-10"
+      : undefined;
+  const positionOf = (d: ViewerDocument, i: number): SheetPosition | undefined =>
+    documents.length > 1 ? { index: i, total: documents.length, name: docName(d, i) } : undefined;
+  const actionsOf = (d: ViewerDocument, i: number) =>
+    phone ? undefined : (
+      <DocumentActions
+        name={docName(d, i)}
+        onRotate={() => rotate(d)}
+        onDownload={() => download(d)}
+        compact
+      />
+    );
+
+  // What the tools do, to whichever stack is shown.
+  const tools: Tools = {
+    zoomIn: () => (pdfOnly ? stack.current?.zoomIn() : transform.current?.zoomIn()),
+    zoomOut: () => (pdfOnly ? stack.current?.zoomOut() : transform.current?.zoomOut()),
+    reset: () => (pdfOnly ? stack.current?.reset() : transform.current?.resetTransform()),
+    jump: (i) => {
+      if (!pdfOnly) {
+        if (transform.current) jump(transform.current, i);
+        return;
+      }
+      rotateHold.current = false;
+      reportCurrent.current(i);
+      stack.current?.jump(i);
+    },
+  };
+
+  // The tools in a bar of their own above the documents, never over them: zoom and turn, then what the file is for
+  // (download, and what the host adds: add a file, take it away), going full screen at the far end. The words beside
+  // the icons only where the bar has room for them. As tall as the page's tabs beside it (section-nav.tsx, h-11). On the
+  // documents' own background with no line under it: one surface with the viewer, not a bar laid on it.
+  const lone = documents.length === 1 ? documents[0]! : null;
+  const toolbar = phone ? null : (
+    <div
+      role="toolbar"
+      aria-label={t("tools")}
+      className="@container relative z-10 flex h-11 shrink-0 items-center gap-0.5 bg-surface px-1.5"
+    >
+      {lone && (
+        <BarBtn label={t("rotateDoc", { name: docName(lone, 0) })} onClick={() => rotate(lone)}>
+          <RotateIcon />
+        </BarBtn>
+      )}
+      <BarBtn label={t("zoomIn")} onClick={() => tools.zoomIn()}>
+        <IconPlus className="size-4" />
+      </BarBtn>
+      <BarBtn label={t("zoomOut")} onClick={() => tools.zoomOut()}>
+        <IconMinus className="size-4" />
+      </BarBtn>
+      <BarBtn label={t("reset")} onClick={() => tools.reset()}>
+        <ResetIcon />
+      </BarBtn>
+      {/* A lone document has no caption to carry its download, and nothing else it could be about. */}
+      {lone && (
+        <>
+          <span aria-hidden className="mx-1 h-4 w-px bg-border" />
+          <BarBtn
+            label={t("downloadDoc", { name: docName(lone, 0) })}
+            text={t("download")}
+            onClick={() => download(lone)}
+          >
+            <IconDownload className="size-4" />
+          </BarBtn>
+        </>
+      )}
+      {bar?.tools?.map((tool) => (
+        <BarBtn
+          key={tool.key}
+          label={tool.label}
+          text={tool.label}
+          onClick={tool.onClick}
+          disabled={tool.disabled}
+        >
+          {tool.icon}
+        </BarBtn>
+      ))}
+      <span className="flex-1" />
+      <BarBtn
+        label={fullscreen ? t("exitFullscreen") : t("fullscreen")}
+        title={fullscreen ? t("exitFullscreenKey") : t("fullscreenKey")}
+        onClick={() => setFullscreen((v) => !v)}
+      >
+        {fullscreen ? <CloseIcon /> : <ExpandIcon />}
+      </BarBtn>
+    </div>
+  );
+
+  // The phone's menu and the jump bar, the same over either stack.
+  const chrome = (
+    <>
+      {phone ? (
+        <PhoneMenu
+          bar={bar}
+          documents={documents}
+          docName={docName}
+          zoomed={zoom !== 1}
+          onRotate={rotate}
+          onDownload={download}
+          onReset={() => tools.reset()}
+        />
+      ) : null}
+
+      {navigation && <JumpOnRequest request={navigation.jumpTo} onJump={(i) => tools.jump(i)} />}
+      {documents.length > 1 && !navigation && !phone && (
+        <JumpBar
+          items={documents.map((d, i) => ({ key: d.src, name: docName(d, i) }))}
+          onJump={(i) => tools.jump(i)}
+          register={registerBar}
+        />
+      )}
+    </>
+  );
+
+  const content = pdfOnly ? (
+    <>
+      {chrome}
+      <RevealContext.Provider value={(el) => stack.current?.reveal(el)}>
+        <PdfStack
+          documents={documents}
+          phone={phone}
+          coarse={coarse}
+          turns={turns}
+          ctlRef={stack}
+          stackClassName={stackPad}
+          position={positionOf}
+          actions={actionsOf}
+          sheetRef={(i, el) => {
+            sheetRefs.current[i] = el;
+          }}
+          onZoom={setZoom}
+          onPages={reportPages}
+          jumpQuiet={jumpQuiet}
+        />
+      </RevealContext.Provider>
+    </>
+  ) : (
     <TransformWrapper
+      ref={transform}
       minScale={0.5}
       maxScale={10}
       // Up and down only while the page fits the width: there is nothing to the side to pan to. Zoomed in, the page is
@@ -617,6 +550,7 @@ export default function ReceiptViewerImpl({
       customTransform={(x, y, scale) => `translate3d(${x}px, ${y}px, 0) scale(${scale})`}
       // Settled before it reaches state: re-rasterising an A4 page every frame costs too much.
       onTransform={(_ref, state) => {
+        measureEdges();
         const scale = state.scale;
         // Back at the scale we last rendered: any pending settle is aimed at the wrong number.
         if (scale === settledZoom.current) {
@@ -632,63 +566,7 @@ export default function ReceiptViewerImpl({
     >
       {(ctl) => (
         <>
-          {phone ? (
-            <PhoneMenu
-              bar={bar}
-              documents={documents}
-              docName={docName}
-              zoomed={zoom !== 1}
-              onRotate={rotate}
-              onDownload={download}
-              onReset={() => ctl.resetTransform()}
-            />
-          ) : (
-            /* 32px tall, as the panel's own buttons at its top left (FLOATING in receipt-panel.tsx), so the two line up. */
-            <div className="absolute right-2 top-2 z-10 flex h-8 items-center gap-0.5 rounded-control border border-border bg-background/90 px-0.5 shadow-sm backdrop-blur">
-              <ToolBtn label={t("zoomOut")} onClick={() => ctl.zoomOut()}>
-                <IconMinus className="size-4" />
-              </ToolBtn>
-              <ToolBtn label={t("zoomIn")} onClick={() => ctl.zoomIn()}>
-                <IconPlus className="size-4" />
-              </ToolBtn>
-              <ToolBtn label={t("reset")} onClick={() => ctl.resetTransform()}>
-                <ResetIcon />
-              </ToolBtn>
-              {/* A lone document has no caption to carry them, and nothing else they could be about. */}
-              {documents.length === 1 && (
-                <DocumentActions
-                  name={docName(documents[0], 0)}
-                  onRotate={() => rotate(documents[0])}
-                  onDownload={() => download(documents[0])}
-                />
-              )}
-              <span aria-hidden className="mx-1 h-4 w-px bg-border" />
-              <ToolBtn
-                label={fullscreen ? t("exitFullscreen") : t("fullscreen")}
-                title={fullscreen ? t("exitFullscreenKey") : t("fullscreenKey")}
-                onClick={() => setFullscreen((v) => !v)}
-                wide={!fullscreen}
-              >
-                {fullscreen ? (
-                  <CloseIcon />
-                ) : (
-                  <>
-                    <ExpandIcon />
-                    <span className="hidden text-xs font-medium sm:inline">{t("fullscreen")}</span>
-                  </>
-                )}
-              </ToolBtn>
-            </div>
-          )}
-
-          {navigation && <JumpOnRequest request={navigation.jumpTo} onJump={(i) => jump(ctl, i)} />}
-          {documents.length > 1 && !navigation && !phone && (
-            <JumpBar
-              items={documents.map((d, i) => ({ key: d.src, name: docName(d, i) }))}
-              onJump={(i) => jump(ctl, i)}
-              register={registerBar}
-            />
-          )}
+          {chrome}
 
           <RevealContext.Provider value={(el) => reveal(ctl, el)}>
             <TransformComponent
@@ -704,11 +582,8 @@ export default function ReceiptViewerImpl({
             >
               <div
                 ref={stackRef}
-                className={cn(
-                  "flex w-full flex-col items-center gap-10",
-                  documents.length > 1 &&
-                    (phone ? (bar?.slot ? "pb-4 pt-2" : "pb-4 pt-10") : "pb-14 pt-10"),
-                )}
+                className={cn("flex w-full flex-col items-center gap-10", stackPad)}
+                style={inset > 24 ? { paddingInline: (inset - 24) / 2 } : undefined}
               >
                 {documents.map((d, i) => (
                   <div
@@ -721,24 +596,8 @@ export default function ReceiptViewerImpl({
                   >
                     <DocumentSheet
                       doc={d}
-                      position={
-                        documents.length > 1
-                          ? {
-                              index: i,
-                              total: documents.length,
-                              name: docName(d, i),
-                            }
-                          : undefined
-                      }
-                      actions={
-                        phone ? undefined : (
-                          <DocumentActions
-                            name={docName(d, i)}
-                            onRotate={() => rotate(d)}
-                            onDownload={() => download(d)}
-                          />
-                        )
-                      }
+                      position={positionOf(d, i)}
+                      actions={actionsOf(d, i)}
                       width={pdfWidth}
                       pixelRatio={pixelRatio}
                       turn={turns[d.src] ?? 0}
@@ -757,28 +616,107 @@ export default function ReceiptViewerImpl({
 
   if (fullscreen) {
     return createPortal(
-      <div
-        ref={containerRef}
-        onPointerDown={startDrag}
-        className={cn("fixed inset-0 z-100 touch-none overflow-hidden bg-black/90", cursor)}
-      >
-        {content}
+      <div className="fixed inset-0 z-100 flex flex-col bg-black/90">
+        {toolbar}
+        <div
+          ref={containerRef}
+          onPointerDown={startDrag}
+          onScrollCapture={measureEdges}
+          className={cn(
+            "relative min-h-0 flex-1 overflow-hidden",
+            !pdfOnly && "touch-none",
+            cursor,
+          )}
+        >
+          {content}
+          <Edges top={edges.top} bottom={edges.bottom} />
+        </div>
       </div>,
       document.body,
     );
   }
 
   return (
-    <div
-      ref={containerRef}
-      onPointerEnter={() => (hovered.current = true)}
-      onPointerLeave={() => (hovered.current = false)}
-      onPointerDown={startDrag}
-      className={cn("relative touch-none overflow-hidden bg-surface", cursor, className)}
-    >
-      {content}
+    <div className={cn("flex flex-col", className)}>
+      {toolbar}
+      <div
+        ref={containerRef}
+        onPointerEnter={() => (hovered.current = true)}
+        onPointerLeave={() => (hovered.current = false)}
+        onPointerDown={startDrag}
+        onScrollCapture={measureEdges}
+        className={cn(
+          "relative min-h-0 flex-1 overflow-hidden bg-surface",
+          !pdfOnly && "touch-none",
+          cursor,
+        )}
+      >
+        {content}
+        <Edges top={edges.top} bottom={edges.bottom} />
+      </div>
     </div>
   );
+}
+
+/** A soft shade along the top and the bottom of the frame while the document runs on under the bar there, as a list
+ *  scrolled under a sticky head shows. Over the document, never taking a click. */
+function Edges({ top, bottom }: { top: boolean; bottom: boolean }) {
+  const shade =
+    "pointer-events-none absolute inset-x-0 z-20 h-4 from-black/12 to-transparent transition-opacity duration-200 ease-[var(--ease-out-quint)] dark:from-black/45";
+  return (
+    <>
+      <span
+        aria-hidden
+        className={cn(shade, "top-0 bg-linear-to-b", top ? "opacity-100" : "opacity-0")}
+      />
+      <span
+        aria-hidden
+        className={cn(shade, "bottom-0 bg-linear-to-t", bottom ? "opacity-100" : "opacity-0")}
+      />
+    </>
+  );
+}
+
+/** A button in the bar above the documents: its icon, and its word beside it where the bar has room. */
+function BarBtn({
+  children,
+  label,
+  text,
+  title,
+  onClick,
+  disabled,
+}: {
+  children: React.ReactNode;
+  label: string;
+  /** The word shown beside the icon from a wide enough bar. Without one, the icon alone. */
+  text?: string;
+  title?: string;
+  onClick: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <PlainButton
+      onClick={onClick}
+      disabled={disabled}
+      aria-label={label}
+      title={title ?? label}
+      className={cn(
+        "flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-control text-sm text-foreground/70 transition-[color,background-color,scale] hover:bg-hover hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-30",
+        text ? "px-2 @lg:pr-2.5" : "w-8",
+      )}
+    >
+      {children}
+      {text && <span className="hidden whitespace-nowrap @lg:inline">{text}</span>}
+    </PlainButton>
+  );
+}
+
+/** What the toolbar and the jump bar do, to whichever stack is shown. */
+interface Tools {
+  zoomIn: () => void;
+  zoomOut: () => void;
+  reset: () => void;
+  jump: (i: number) => void;
 }
 
 function DocumentSheet({
@@ -792,7 +730,7 @@ function DocumentSheet({
   onPages,
 }: {
   doc: ViewerDocument;
-  position?: { index: number; total: number; name: string };
+  position?: SheetPosition;
   /** This document's own buttons, on its caption. Only drawn with `position`: a lone document's are in the toolbar. */
   actions?: React.ReactNode;
   width: number;
@@ -826,26 +764,7 @@ function DocumentSheet({
 
   return (
     <div className="flex w-full flex-col items-center">
-      {position && (
-        // Lines either side only between documents. Over the first there is nothing to divide, and its line ran just
-        // under the section band's rule beside the panel, two rules a few pixels apart.
-        <div className="mb-3 flex w-full items-center gap-3">
-          <span aria-hidden className={cn("h-px flex-1", position.index > 0 && "bg-border")} />
-          <div className="flex min-w-0 max-w-[85%] items-center gap-2 rounded-control border border-border bg-background py-0.5 pl-3 pr-0.5 text-xs font-medium text-foreground shadow-sm">
-            <span className="shrink-0 tabular-nums text-muted">
-              {position.index + 1}/{position.total}
-            </span>
-            <span className="truncate">{position.name}</span>
-            {actions && (
-              <>
-                <span aria-hidden className="h-4 w-px shrink-0 bg-border" />
-                <span className="flex shrink-0 items-center gap-0.5">{actions}</span>
-              </>
-            )}
-          </div>
-          <span aria-hidden className={cn("h-px flex-1", position.index > 0 && "bg-border")} />
-        </div>
-      )}
+      {position && <Caption position={position} actions={actions} />}
       {doc.svg ? (
         <LiveSheet svg={doc.svg} width={width} turn={turn} />
       ) : isPdf ? (
@@ -856,7 +775,7 @@ function DocumentSheet({
             setNumPages(n);
             onPages(doc.src, n);
           }}
-          loading={<PdfLoading />}
+          loading={<PdfLoading width={width} />}
           error={<LoadFailed onRetry={retry} pdfHref={doc.src} />}
           className="flex flex-col items-center gap-2"
         >
@@ -986,7 +905,12 @@ function JumpBar({
   return (
     // No safe-area inset of its own: the panel around the viewer keeps clear of the
     // home indicator already, and both counting it doubled the gap.
-    <div className="absolute bottom-3 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1 rounded-control border border-border bg-background/90 p-1 shadow-sm backdrop-blur">
+    <div
+      className={cn(
+        "absolute bottom-4 left-1/2 z-10 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-0.5 rounded-panel p-1 nest-panel-1",
+        FLOAT,
+      )}
+    >
       <ToolBtn
         label={t("previousDocument")}
         onClick={() => onJump(shown - 1)}
@@ -999,7 +923,7 @@ function JumpBar({
         <select
           value={shown}
           onChange={(e) => onJump(Number(e.target.value))}
-          className="h-7 max-w-64 min-w-0 cursor-pointer appearance-none truncate rounded-control bg-transparent pl-2 pr-7 text-xs font-medium text-foreground transition-colors hover:bg-hover"
+          className="h-8 max-w-64 min-w-0 cursor-pointer appearance-none truncate rounded-nested bg-transparent pl-3 pr-7 text-xs font-medium text-foreground transition-colors hover:bg-hover"
         >
           {items.map((item, i) => (
             <option key={item.key} value={i}>
@@ -1047,8 +971,8 @@ function PhoneMenu({
       align="end"
       trigger={<IconDots className="size-4" />}
       triggerClassName={cn(
-        "flex size-9 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground",
-        !bar?.slot && "border border-border bg-background/90 shadow-sm backdrop-blur",
+        "flex size-9 items-center justify-center rounded-nested text-muted transition-colors hover:bg-hover hover:text-foreground",
+        !bar?.slot && FLOAT,
       )}
     >
       {documents.map((d, i) => (
@@ -1097,18 +1021,20 @@ function DocumentActions({
   name,
   onRotate,
   onDownload,
+  compact,
 }: {
   name: string;
   onRotate: () => void;
   onDownload: () => void;
+  compact?: boolean;
 }) {
   const t = useTranslations("receipt");
   return (
     <>
-      <ToolBtn label={t("rotateDoc", { name })} onClick={onRotate}>
+      <ToolBtn label={t("rotateDoc", { name })} onClick={onRotate} compact={compact}>
         <RotateIcon />
       </ToolBtn>
-      <ToolBtn label={t("downloadDoc", { name })} onClick={onDownload}>
+      <ToolBtn label={t("downloadDoc", { name })} onClick={onDownload} compact={compact}>
         <IconDownload className="size-4" />
       </ToolBtn>
     </>
@@ -1121,14 +1047,15 @@ function ToolBtn({
   title,
   onClick,
   disabled,
-  wide,
+  compact,
 }: {
   children: React.ReactNode;
   label: string;
   title?: string;
   onClick: () => void;
   disabled?: boolean;
-  wide?: boolean;
+  /** Smaller, on a document's caption. */
+  compact?: boolean;
 }) {
   return (
     <PlainButton
@@ -1137,42 +1064,12 @@ function ToolBtn({
       aria-label={label}
       title={title ?? label}
       className={cn(
-        "flex h-[26px] items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground disabled:opacity-30",
-        wide ? "gap-1.5 px-2 text-foreground" : "w-[26px]",
+        "flex items-center justify-center rounded-nested text-foreground/60 transition-[color,background-color,scale] hover:bg-hover hover:text-foreground active:scale-90 disabled:pointer-events-none disabled:opacity-30",
+        compact ? "size-6" : "size-8",
       )}
     >
       {children}
     </PlainButton>
-  );
-}
-
-function PdfLoading() {
-  const t = useTranslations("receipt");
-  return (
-    <div role="status" className="flex items-center gap-2.5 p-6 text-sm text-muted">
-      <Spinner size="md" />
-      {t("loadingPdf")}
-    </div>
-  );
-}
-
-function LoadFailed({ onRetry, pdfHref }: { onRetry: () => void; pdfHref?: string }) {
-  const t = useTranslations("receipt");
-  return (
-    <div className="flex max-w-xs flex-col items-center gap-2 p-6 text-center">
-      <p className="text-sm font-medium text-foreground">{t("loadFailed")}</p>
-      <p className="text-xs text-muted">{t("loadFailedHint")}</p>
-      <div className="mt-1 flex items-center gap-3">
-        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
-          {t("retry")}
-        </Button>
-        {pdfHref && (
-          <a href={pdfHref} target="_blank" rel="noreferrer" className="text-xs text-accent">
-            {t("pdfFailed")}
-          </a>
-        )}
-      </div>
-    </div>
   );
 }
 
