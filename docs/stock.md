@@ -429,13 +429,15 @@ and different pages. Each is hidden from whoever holds neither capability.
 Alkohollager                                   bar staff (STOCKARE)
   Produkter   /stock/alcohol
   Tillfällen  /stock/alcohol/events, /stock/alcohol/events/[id]
-  Historik    /stock/alcohol/history            view: Rörelser | Statistik
+  Historik    /stock/alcohol/history
+  Statistik   /stock/alcohol/stats
   (Leverans, Inventering and the product page as today, under /stock/alcohol)
 
 Cafélager                                      café staff
   Påfyllning  /stock/cafe/refill
   Produkter   /stock/cafe
-  Historik    /stock/cafe/history               view: Rörelser | Statistik
+  Historik    /stock/cafe/history
+  Statistik   /stock/cafe/stats
 
 Styrelseborder                                 board members, treasurer
   Logga        /board                           board members, treasurer
@@ -826,9 +828,11 @@ below zero, or if a place has since returned what the move gave it.
   top, storage or a place, offering only moves the reader may log. From a
   place the list shows only what it has to give back, with how much. The
   route is kept after saving.
-- **History**: a Plats column and a place filter (`?place=`), shared with
-  Statistik when switching views.
-- **Statistik** (History's other view, a page tab beside Rörelser): laid out
+- **History**: a Plats column and a place filter (`?place=`), named the same
+  on Statistik.
+- **Statistik** (`/stock/[stock]/stats`, its own page beside Historik since
+  2026-12-22; it was a page tab of Historik before, and `?view=stats` links
+  redirect): laid out
   like Utfall & rapporter, with the filters in a panel on the left (sticky on
   desktop, stacked on a phone) and the figures beside it. The period is the
   same picker as Utfall's (components/report-panel.tsx, lib/ui/period.ts):

@@ -10,7 +10,6 @@ import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 
 import { PageShell } from "@/components/page-shell";
-import { historyHref, historyPages } from "./views";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { MultiCombobox } from "@/components/ui/combobox";
 import { Button, PlainButton } from "@/components/ui/button";
@@ -48,7 +47,7 @@ export default function StockStatsClient({
 }) {
   const t = useTranslations("stock");
   const { href } = useStock();
-  const history = href("/history");
+  const statsPath = href("/stats");
   const router = useRouter();
 
   const locale = useLocale();
@@ -61,14 +60,15 @@ export default function StockStatsClient({
     next: Partial<{ from: string; to: string; groups: string[]; tags: string[]; places: string[] }>,
   ) {
     const now = { from, to, groups, tags, places, ...next };
-    const p = new URLSearchParams({ view: "stats" });
+    const p = new URLSearchParams();
     // Always both ends: the movements tab reads an absent date as "no limit", not as the year.
     if (now.from) p.set("from", now.from);
     if (now.to) p.set("to", now.to);
     if (now.groups.length) p.set("groups", now.groups.join(","));
     if (now.tags.length) p.set("tags", now.tags.join(","));
     if (now.places.length) p.set("place", now.places.join(","));
-    router.push(`${history}?${p.toString()}`);
+    const q = p.toString();
+    router.push(q ? `${statsPath}?${q}` : statsPath);
   }
 
   /** The stock's product types as the charts draw them: named, and coloured by their place in the list. */
@@ -134,23 +134,7 @@ export default function StockStatsClient({
       ];
 
   return (
-    <PageShell
-      title={t("history.title")}
-      width="wide"
-      // The other page over the same history, same period and places (./views.ts).
-      pages={historyPages(
-        history,
-        "stats",
-        {
-          label: t("history.viewLabel"),
-          movements: t("history.movements"),
-          stats: t("history.stats"),
-        },
-        from,
-        to,
-        places,
-      )}
-    >
+    <PageShell title={t("stats.title")} width="wide">
       <div className="space-y-5 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
         {/* Under the sticky section band, so the filters stay in view down the figures. */}
         <aside className="lg:sticky lg:top-[4.5rem]">
@@ -214,7 +198,9 @@ export default function StockStatsClient({
                   <Button
                     variant="ghost"
                     size="sm"
-                    onClick={() => router.push(historyHref(history, "stats", from, to))}
+                    onClick={() =>
+                      router.push(`${statsPath}?${new URLSearchParams({ from, to }).toString()}`)
+                    }
                   >
                     {t("stats.clear")}
                   </Button>

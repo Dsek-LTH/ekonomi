@@ -474,6 +474,7 @@
     "failed": "Kunde inte räkna om lagervärdet."
   },
   "stats": {
+    "title": "Statistik",
     "clear": "Rensa",
     "valueTitle": "Lagervärde över tid",
     "valueNow": "Just nu: {value}",
@@ -583,10 +584,7 @@
     "failed": "Kunde inte göra om inventeringen till ett inköp"
   },
   "history": {
-    "title": "Historik",
-    "viewLabel": "Visa",
-    "movements": "Rörelser",
-    "stats": "Statistik"
+    "title": "Historik"
   },
   "expiryUnset": "Ingen framförhållning för bäst före är vald, så inga leveranser bevakas.",
   "expiryUnsetAction": "Välj den under Inställningar → Lager.",

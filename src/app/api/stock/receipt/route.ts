@@ -10,6 +10,7 @@ import { pdfRows, type PdfBox } from "@/lib/server/pdf-text";
 import { markOf, type DocumentMark } from "@/lib/document-marks";
 import { readReceiptPhoto, type ReceiptSource } from "@/lib/server/receipt-ocr";
 import { matchLine, parseReceipt, type Match, type Receipt } from "@/lib/stock/receipt";
+import type { ReadStep } from "@/lib/receipt-read-steps";
 
 /** A receipt is a page or two, or one phone photo. Anything near this is not one. */
 const MAX_BYTES = 15 * 1024 * 1024;
@@ -48,28 +49,83 @@ export async function POST(req: Request) {
   if (file.size === 0 || file.size > MAX_BYTES) return fail(413, "stock.receiptTooLarge");
 
   const bytes = Buffer.from(await file.arrayBuffer());
+  const stockId = g.stock;
+
+  // `?progress=1`: each step as a line of JSON while it is read (lib/receipt-read-steps.ts), then {"result": ...} or
+  // {"error": code}, so the delivery sheet shows where it is. What a step tells is counts and sizes, never the lines.
+  if (new URL(req.url).searchParams.get("progress") === "1") {
+    const encoder = new TextEncoder();
+    const stream = new ReadableStream<Uint8Array>({
+      async start(controller) {
+        const send = (body: unknown) =>
+          controller.enqueue(encoder.encode(`${JSON.stringify(body)}\n`));
+        try {
+          const read = await readReceipt(bytes, stockId, (st) => send(st));
+          if (read.ok) {
+            send({ step: "done" } satisfies ReadStep);
+            send({ result: read.body });
+          } else send({ error: read.code });
+        } catch (e) {
+          console.warn(`[stock-receipt] failed: ${e instanceof Error ? e.name : "unknown"}`);
+          send({ error: "failed" });
+        }
+        controller.close();
+      },
+    });
+    return new Response(stream, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
+    });
+  }
+
+  const read = await readReceipt(bytes, stockId);
+  if (!read.ok) return fail(read.status, read.code);
+  return NextResponse.json(read.body);
+}
+
+type Read = { ok: true; body: ReadReceipt } | { ok: false; status: number; code: string };
+
+/** Read the receipt and match its lines to the stock's products, telling `onStep` how it goes. */
+async function readReceipt(
+  bytes: Buffer,
+  stockId: string,
+  onStep?: (step: ReadStep) => void,
+): Promise<Read> {
+  onStep?.({ step: "received", bytes: bytes.length, kind: PDF(bytes) ? "pdf" : "image" });
   // A PDF by its first bytes, not its claimed type. Anything else is tried as a photo.
   let receipt: Receipt;
   let source: ReceiptSource = "pdf";
   // Where each line of the text is, by its number in the text (ReceiptLine.rows).
   let at: (PdfBox | undefined)[] = [];
-  if (bytes.subarray(0, 5).toString("latin1") === "%PDF-") {
+  if (PDF(bytes)) {
+    onStep?.({ step: "textLayer" });
     const rows = await pdfRows(new Uint8Array(bytes));
+    const words = rows.reduce((n, r) => n + r.text.split(/\s+/).filter(Boolean).length, 0);
+    onStep?.({ step: "textLayerFound", lines: rows.length, words, hidden: false });
     receipt = parseReceipt(rows.map((r) => r.text).join("\n"));
     at = rows.map((r) => r.box);
   } else {
-    const read = await readReceiptPhoto(bytes);
+    const read = await readReceiptPhoto(bytes, onStep);
     if (!read.ok) {
-      if (read.reason === "notImage") return fail(415, "stock.receiptNotReadable");
-      return fail(503, read.reason === "off" ? "stock.receiptPhotoOff" : "stock.receiptOcrDown");
+      onStep?.({ step: "ocrFailed", reason: read.reason });
+      if (read.reason === "notImage")
+        return { ok: false, status: 415, code: "stock.receiptNotReadable" };
+      return {
+        ok: false,
+        status: 503,
+        code: read.reason === "off" ? "stock.receiptPhotoOff" : "stock.receiptOcrDown",
+      };
     }
     receipt = read.receipt;
     at = read.boxes;
     source = "ocr";
   }
 
+  onStep?.({ step: "products" });
   const products = await prisma.stockProduct.findMany({
-    where: { stockId: g.stock },
+    where: { stockId },
     select: {
       id: true,
       name: true,
@@ -95,5 +151,12 @@ export async function POST(req: Request) {
     missedBoxes: receipt.missed.flatMap((r) => markOf([r], at) ?? []),
     dateBox: receipt.dateRow === undefined ? null : markOf([receipt.dateRow], at),
   };
-  return NextResponse.json(body);
+  onStep?.({
+    step: "productsMatched",
+    lines: body.lines.length,
+    matched: body.matches.filter((m) => m.productId).length,
+  });
+  return { ok: true, body };
 }
+
+const PDF = (bytes: Buffer) => bytes.subarray(0, 5).toString("latin1") === "%PDF-";

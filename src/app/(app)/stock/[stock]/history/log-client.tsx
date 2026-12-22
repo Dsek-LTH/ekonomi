@@ -10,7 +10,6 @@ import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
-import { historyPages } from "./views";
 import { Card } from "@/components/ui/card";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import type { Column } from "@/components/ui/data-table";
@@ -248,25 +247,9 @@ export default function StockLogClient({
 
   return (
     // No back link: the log is one of Lager's tabs.
-    <PageShell
-      title={t("history.title")}
-      width="wide"
-      // The other page over the same history, same period and places (./views.ts).
-      pages={historyPages(
-        href("/history"),
-        "movements",
-        {
-          label: t("history.viewLabel"),
-          movements: t("history.movements"),
-          stats: t("history.stats"),
-        },
-        filter.from,
-        filter.to,
-        filter.placeIds,
-      )}
-    >
+    <PageShell title={t("history.title")} width="wide">
       <Card>
-        {/* No header: the tab above names the log. Filters ride the table's toolbar beside the search. */}
+        {/* No header: the title names the log. Filters ride the table's toolbar beside the search. */}
         <ClientDataTable
           columns={columns}
           rows={log}

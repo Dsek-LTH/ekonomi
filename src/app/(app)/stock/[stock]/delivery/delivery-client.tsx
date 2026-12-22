@@ -54,6 +54,9 @@ import { displayableFile } from "@/lib/ui/heic";
 import { dropKeptFiles, keepFile, readKeptFiles } from "@/lib/ui/kept-file";
 import type { ViewerMark } from "@/components/receipt/receipt-viewer";
 import type { ReadReceipt } from "@/app/api/stock/receipt/route";
+import { ReadingStatus } from "@/components/receipt/reading-status";
+import { readSteps } from "@/lib/ui/read-steps";
+import type { ReadStep, TimedStep } from "@/lib/receipt-read-steps";
 
 /** How the purchase was paid, and so which utlägg Spara opens. NONE: a supplier invoice, or an utlägg already made. */
 type PaidWith = "REIMBURSEMENT" | "CARD" | "NONE";
@@ -175,6 +178,7 @@ export default function DeliveryClient({
   costCenters: { code: string; name: string }[];
 }) {
   const t = useTranslations("stock");
+  const tErr = useTranslations("errors");
   const tPay = useTranslations("common.payment");
   const { href, stock } = useStock();
   const router = useRouter();
@@ -254,6 +258,11 @@ export default function DeliveryClient({
   // Matched lines are added to the sheet at once (a sum, so a count typed by hand keeps it). Prices and learnt names
   // are only written to the products at Spara, so a receipt read and thrown away changes nothing.
   const [reading, setReading] = useState(false);
+  // How the reading went, step by step, for the line over the sheet (components/receipt/reading-status.tsx).
+  const [readLog, setReadLog] = useState<{
+    steps: TimedStep[];
+    state: "loading" | "failed" | "read";
+  }>();
   /** A file is being dragged over the empty sheet's drop zone. */
   const [dropping, setDropping] = useState(false);
   const [receipt, setReceipt] = useState<HeldReceipt | null>(null);
@@ -325,15 +334,41 @@ export default function DeliveryClient({
     const form = new FormData();
     form.append("file", file);
     setReading(true);
+    const started = performance.now();
+    setReadLog({
+      steps: [{ step: "upload", sent: 0, total: file.size, at: started }],
+      state: "loading",
+    });
+    const step = (st: ReadStep) =>
+      setReadLog((l) => l && { ...l, steps: [...l.steps, { ...st, at: performance.now() }] });
     try {
-      const read = await mutate<ReadReceipt>(`/api/stock/receipt?stock=${stock}`, {
-        key: "receipt",
-        method: "POST",
-        body: form,
-        refresh: false,
-        error: t("receipt.failed"),
-      });
-      if (!read) return;
+      let read: ReadReceipt;
+      try {
+        const res = await fetch(`/api/stock/receipt?stock=${stock}&progress=1`, {
+          method: "POST",
+          body: form,
+        });
+        // Refused before it was read (too large, no access): the usual error answer, not a stream.
+        if (!res.headers.get("content-type")?.startsWith("application/x-ndjson")) {
+          const code = ((await res.json().catch(() => null)) as { error?: string } | null)?.error;
+          throw new Error(code ?? "failed");
+        }
+        // The server has the file: the first step says sent, the rest come as it reads.
+        setReadLog(
+          (l) =>
+            l && {
+              ...l,
+              steps: l.steps.map((st) => (st.step === "upload" ? { ...st, sent: st.total } : st)),
+            },
+        );
+        read = await readSteps<ReadReceipt>(res, step);
+      } catch (e) {
+        const code = e instanceof Error ? e.message : "failed";
+        setReadLog((l) => l && { ...l, state: "failed" });
+        notify.error(tErr.has(code) ? tErr(code) : t("receipt.failed"));
+        return;
+      }
+      setReadLog((l) => l && { ...l, state: "read" });
       // A sale goes onto a delivery, a return onto a return. One the other way is sent to its own sheet, since it
       // would be booked as the wrong kind here.
       const way: Direction | null =
@@ -848,6 +883,7 @@ export default function DeliveryClient({
           disabled={pending_rows.length === 0 || waiting.length > 0 || splitUnpicked > 0}
           loading={saving}
         >
+          <IconCheck className="size-4" />
           {saveLabel}
         </Button>
       </div>
@@ -1037,7 +1073,9 @@ export default function DeliveryClient({
   // Where the date was read, while the date field still holds it: pointing at the field picks it out on the receipt,
   // and pointing at it there lights the field.
   const dateBox =
-    receipt && receipt.read.dateBox && receipt.read.date === occurredAt ? receipt.read.dateBox : null;
+    receipt && receipt.read.dateBox && receipt.read.date === occurredAt
+      ? receipt.read.dateBox
+      : null;
   if (dateBox) {
     marks.push({
       key: DATE_KEY,
@@ -1083,6 +1121,14 @@ export default function DeliveryClient({
           the work is done: the rows, then what they were bought for and how they were paid, then Spara. Where there is
           room the closing card is beside the rows (sticky). Otherwise it is under them, and the total and Spara ride a
           bar stuck to the bottom while the rows scroll. */}
+      {/* How the receipt's reading went, in one line over the sheet, as on an utlägg (components/receipt/reading-status.tsx). */}
+      {readLog && (
+        <ReadingStatus
+          kind="receipt"
+          docs={[{ src: "receipt", steps: readLog.steps, state: readLog.state }]}
+        />
+      )}
+
       <div className="@container">
         <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
           <Card className="min-w-0 flex-1">
@@ -1433,7 +1479,9 @@ export default function DeliveryClient({
           </Card>
 
           {/* Last in the column, so it stays stuck to the bottom while anything above it is on screen. */}
-          <Card className="sticky bottom-(--tab-bar) z-10 px-inset py-3 @4xl:hidden">{saveBar}</Card>
+          <Card className="sticky bottom-(--tab-bar) z-10 px-inset py-3 @4xl:hidden">
+            {saveBar}
+          </Card>
         </div>
       </div>
 

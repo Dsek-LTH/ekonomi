@@ -1,16 +1,16 @@
 import { requireStockPage } from "@/lib/server/stock-page";
 import { getStockLevels, getStockLog, getStockPlaces } from "@/lib/data/stock";
-import { getStockStats } from "@/lib/data/stock-stats";
-import { getFiscalYear } from "@/lib/server/fiscal-year";
+import { redirect } from "next/navigation";
+import { stockPath } from "@/lib/stock/stocks";
 import { canViewBookkeeping } from "@/lib/domain/permissions";
 import type { StockEntryKind } from "@/lib/domain/types";
 import StockLogClient from "./log-client";
-import StockStatsClient from "./stats-client";
 import { titled } from "@/lib/server/page-title";
 
 export const generateMetadata = titled("stockHistory");
 
-// The stock's history in one of two views (see ./views.ts), all in the address so a view can be sent on.
+// The stock's movements, every filter in the address so a filtered log can be sent on. Statistik is its own page
+// (../stats).
 
 type Params = Record<string, string | string[] | undefined>;
 
@@ -31,31 +31,12 @@ export default async function StockHistoryPage({
   const from = isDate(first(sp.from)) ? (first(sp.from) as string) : undefined;
   const to = isDate(first(sp.to)) ? (first(sp.to) as string) : undefined;
 
+  // Statistik was a view of this page (`?view=stats`) before it became a page of its own: an old link lands there.
   if (first(sp.view) === "stats") {
-    const groups = list(sp.groups);
-    const tags = list(sp.tags);
-    // `place`, as the movements view names it, so a filter survives switching views.
-    const places = list(sp.place);
-    // With no period asked for, the header's räkenskapsår, as Utfall & rapporter opens on.
-    const fiscal = await getFiscalYear();
-    const year = fiscal ? { fromDate: fiscal.fromDate, toDate: fiscal.toDate } : null;
-    const asked = from || to;
-    const period = {
-      from: asked ? from : year?.fromDate,
-      to: asked ? to : year?.toDate,
-    };
-    const stats = await getStockStats({ stock, ...period, groups, tags, places });
-    return (
-      <StockStatsClient
-        stats={stats}
-        from={period.from ?? ""}
-        to={period.to ?? ""}
-        year={year}
-        groups={groups}
-        tags={tags}
-        places={places}
-      />
-    );
+    const p = new URLSearchParams();
+    for (const [k, v] of Object.entries(sp)) if (k !== "view" && typeof v === "string") p.set(k, v);
+    const q = p.toString();
+    redirect(stockPath(stock, "/stats") + (q ? `?${q}` : ""));
   }
 
   const filter = {

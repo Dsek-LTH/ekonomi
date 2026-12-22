@@ -474,6 +474,7 @@
     "failed": "Could not recalculate the stock value."
   },
   "stats": {
+    "title": "Statistics",
     "clear": "Clear",
     "valueTitle": "Stock value over time",
     "valueNow": "Right now: {value}",
@@ -583,10 +584,7 @@
     "failed": "Could not turn the stocktake into a purchase"
   },
   "history": {
-    "title": "History",
-    "viewLabel": "Show",
-    "movements": "Movements",
-    "stats": "Statistics"
+    "title": "History"
   },
   "expiryUnset": "No best-before notice period is chosen, so no deliveries are being watched.",
   "expiryUnsetAction": "Choose it under Settings → Stock.",
