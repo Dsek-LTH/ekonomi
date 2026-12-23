@@ -83,8 +83,8 @@ export async function budgetOptions(): Promise<BudgetOption[]> {
   }));
 }
 
-// Which budget a comparison uses. Any existing budget is honoured. By default this year's locked one,
-// else the most recent, else none.
+// Which budget a comparison uses. Any existing budget is honoured. By default this year's budget in
+// force (the one adopted last), else none.
 export async function resolveBudget(
   calendarYear: number,
   requested?: string | null,
@@ -93,8 +93,7 @@ export async function resolveBudget(
   if (requested && budgets.some((b) => b.id === requested)) return requested;
   const own = budgets.filter((b) => b.year === calendarYear);
   if (own.length === 0) return null;
-  // budgetOptions orders by `adoptedAt` first, as budgetInForce expects.
-  return budgetInForce(own, (b) => b.locked)?.id ?? null;
+  return budgetInForce(own)?.id ?? null;
 }
 
 // One budget per account and cost centre. Amounts are expression strings stored as positive

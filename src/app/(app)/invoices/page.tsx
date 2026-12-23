@@ -4,6 +4,7 @@ import { parseListQuery, type SearchParams } from "@/lib/data/list-query";
 import { canSeeInvoices, canTriageInvoices, canViewBookkeeping } from "@/lib/domain/permissions";
 import { ownedResultUnits } from "@/lib/server/result-units";
 import { fiscalYearWhere, getFiscalYear } from "@/lib/server/fiscal-year";
+import { getInvoiceFilterOptions } from "@/lib/data/list-filter-options";
 import { InvoicesClient } from "./invoices-client";
 import { invoiceDefaultTab, type InvoiceScope } from "./scope";
 import { titled } from "@/lib/server/page-title";
@@ -33,9 +34,11 @@ export default async function InvoicesPage({
   // The räkenskapsår narrows every tab, by invoice date (arrival while none is read).
   const fiscal = await getFiscalYear();
   const opts = { ownUnits: scope === "unit", during: fiscal ? fiscalYearWhere(fiscal) : undefined };
-  const [page, waiting] = await Promise.all([
+  const [page, waiting, filterOptions] = await Promise.all([
     getInvoicePage(user, query, opts),
     getInvoiceWaiting(user, opts),
+    // Konto and projekt are the kontering's, so only on Alla, as on the utlägg list.
+    getInvoiceFilterOptions({ kontering: scope === "all" }),
   ]);
   // Not keyed by scope: a remount would make the scope pill jump instead of slide.
   return (
@@ -45,6 +48,7 @@ export default async function InvoicesPage({
       scope={scope}
       scopes={scopes}
       canCreate={canTriageInvoices(user.capabilities)}
+      filterOptions={filterOptions}
     />
   );
 }

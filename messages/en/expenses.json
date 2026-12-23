@@ -91,6 +91,7 @@
     "verification": "Voucher",
     "bookedBy": "Booked",
     "amendedBy": "Amended",
+    "sentBy": "Exported",
     "amend": "Amend",
     "voucherDate": "Voucher date",
     "voucherText": "Voucher text",

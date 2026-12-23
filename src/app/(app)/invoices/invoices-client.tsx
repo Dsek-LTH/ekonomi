@@ -12,6 +12,8 @@ import type { RowPage } from "@/lib/data/list-query";
 import { formatSEK } from "@/lib/ui/format";
 import type { SupplierInvoiceRow } from "@/lib/data/supplier-invoices";
 import { DueLabel, InvoiceStatusPill, useInvoiceTitle } from "./invoice-bits";
+import { useListFilters } from "@/components/list-filters";
+import type { ListFilterOptions } from "@/lib/domain/list-filters";
 import { INVOICE_TABS, invoiceDefaultTab, type InvoiceScope, type InvoiceTab } from "./scope";
 
 export function InvoicesClient({
@@ -20,6 +22,7 @@ export function InvoicesClient({
   scope,
   scopes,
   canCreate = false,
+  filterOptions,
 }: {
   /** One page, cut by the server (getInvoicePage). */
   page: RowPage<SupplierInvoiceRow>;
@@ -29,12 +32,19 @@ export function InvoicesClient({
   scopes: InvoiceScope[];
   /** Triage makes invoices of what is in the Inkorg. */
   canCreate?: boolean;
+  /** What the Kostnadsställe, Konto and Projekt dropdowns offer. */
+  filterOptions: ListFilterOptions;
 }) {
   const t = useTranslations("invoices");
   const title = useInvoiceTitle();
   // The list's state lives in the URL, because the query behind it runs on the server.
   const controls = useUrlTableControls(page.total, invoiceDefaultTab(scope));
   const setScope = useScopeSwitch(controls.tab, (s) => invoiceDefaultTab(s as InvoiceScope));
+  const filters = useListFilters(filterOptions);
+  // A filter that found nothing reads as a search that found nothing.
+  const narrowed = Boolean(
+    controls.query || controls.amountMin || controls.amountMax || controls.picks.length,
+  );
 
   const tabs: TabFilter = useMemo(
     () =>
@@ -146,6 +156,8 @@ export function InvoicesClient({
           rows={page.rows}
           controls={controls}
           tabs={tabs}
+          filter={filters}
+          amountRange
           // On the list's own toolbar, as Nytt utlägg is.
           action={
             canCreate && (
@@ -159,7 +171,7 @@ export function InvoicesClient({
           rowKey={(r) => r.id}
           rowHref={(r) => `/invoices/${r.id}`}
           // A search that found nothing reads differently from a tab with nothing in it.
-          empty={controls.query ? t("noMatch") : t("empty")}
+          empty={narrowed ? t("noMatch") : t("empty")}
         />
       </Card>
     </PageShell>

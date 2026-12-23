@@ -219,6 +219,7 @@
     "giroInRegister": "In the supplier register",
     "giroNotInRegister": "Does not match the supplier register in Fortnox",
     "bookedBy": "Booked",
+    "sentBy": "Exported",
     "notAllocated": "{unit} has not allocated the invoice yet.",
     "status": "Status",
     "delete": "Delete",

@@ -158,7 +158,7 @@ export default function LedgerClient({
           year: json.year?.id ?? null,
           from: json.period?.from ?? null,
           to: json.period?.to ?? null,
-          // The server resolves which budget was used (the locked one unless asked otherwise).
+          // The server resolves which budget was used (the one adopted last unless asked otherwise).
           budget: json.budget ?? null,
         }));
       } catch (e) {

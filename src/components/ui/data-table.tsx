@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
 import { MultiCombobox } from "./combobox";
 import { EmptyNote } from "./empty-state";
+import { AmountInput } from "./amount-input";
 import { DateInput, FieldAction, FieldGroup } from "./field";
 import { Menu, MenuItem, MenuSeparator } from "./menu";
 import { SearchInput } from "./search-input";
@@ -38,6 +39,8 @@ export type TabFilter = TabOption[];
 export type SelectFilter = {
   label: string;
   options: { value: string; label: string }[];
+  /** A heading the dropdown sits under in the filter panel ("Kontering"). Unset joins the dates and amounts at the top. */
+  group?: string;
 };
 
 /** Several dropdowns along different dimensions. They share one `picks` list, so option values must be unique across them. OR-ed within a filter, AND-ed across. */
@@ -71,6 +74,122 @@ function FilterPicker({
       placeholder={filter.label}
       aria-label={filter.label}
     />
+  );
+}
+
+/**
+ * The filter panel's fields, a label above each, on a grid so they line up in columns. The dates, the amounts and the
+ * ungrouped dropdowns come first; each named group follows under its heading and a rule. A range is one field holding
+ * its two ends. The same fields fill the phone's dialog, a column of them.
+ */
+function FilterFields({
+  filters,
+  controls,
+  hasDate,
+  amountRange,
+  size,
+  className,
+  end,
+}: {
+  filters: SelectFilter[];
+  controls: TableControlState;
+  hasDate: boolean;
+  amountRange: boolean;
+  size?: "sm" | "md";
+  /** The grid's columns. */
+  className: string;
+  /** After the last field, in its own cell (the panel's Rensa). */
+  end?: React.ReactNode;
+}) {
+  const t = useTranslations("common.table");
+  const groups: { label?: string; filters: SelectFilter[] }[] = [];
+  for (const f of filters) {
+    const group = groups.find((g) => g.label === f.group);
+    if (group) group.filters.push(f);
+    else groups.push({ label: f.group, filters: [f] });
+  }
+  // The dates and amounts head the first, unnamed group, whether or not a dropdown joins them.
+  if ((hasDate || amountRange) && (groups.length === 0 || groups[0].label !== undefined)) {
+    groups.unshift({ filters: [] });
+  }
+
+  const pickers = (fs: SelectFilter[]) =>
+    fs.map((f) => (
+      <FieldGroup key={f.label} label={f.label}>
+        <FilterPicker filter={f} controls={controls} size={size} />
+      </FieldGroup>
+    ));
+
+  return (
+    <div className="space-y-4">
+      {groups.map((g, i) => (
+        <section key={g.label ?? ""} aria-label={g.label}>
+          {g.label && (
+            <h3 className="mb-2 flex items-center gap-3 text-xs font-medium text-muted after:flex-1 after:border-t after:border-divider">
+              {g.label}
+            </h3>
+          )}
+          <div className={cn("grid gap-x-6 gap-y-3", className)}>
+            {i === 0 && hasDate && (
+              <FieldGroup label={t("dateRange")}>
+                <div className="flex items-center gap-2">
+                  <DateInput
+                    size={size}
+                    width="full"
+                    tight
+                    className="min-w-0 flex-1"
+                    value={controls.dateFrom}
+                    onChange={(e) => controls.setDateFrom(e.target.value)}
+                    aria-label={t("dateFromTitle")}
+                    placeholder={t("dateFrom")}
+                  />
+                  <span className="text-xs text-muted">-</span>
+                  <DateInput
+                    size={size}
+                    width="full"
+                    tight
+                    className="min-w-0 flex-1"
+                    value={controls.dateTo}
+                    onChange={(e) => controls.setDateTo(e.target.value)}
+                    aria-label={t("dateToTitle")}
+                    placeholder={t("dateTo")}
+                  />
+                </div>
+              </FieldGroup>
+            )}
+            {i === 0 && amountRange && (
+              <FieldGroup label={t("amountRange")}>
+                <div className="flex items-center gap-2">
+                  <AmountInput
+                    size={size}
+                    width="full"
+                    className="min-w-0 flex-1"
+                    value={controls.amountMin}
+                    onChange={controls.setAmountMin}
+                    aria-label={t("amountFrom")}
+                    placeholder={t("dateFrom")}
+                    suffix="kr"
+                  />
+                  <span className="text-xs text-muted">-</span>
+                  <AmountInput
+                    size={size}
+                    width="full"
+                    className="min-w-0 flex-1"
+                    value={controls.amountMax}
+                    onChange={controls.setAmountMax}
+                    aria-label={t("amountTo")}
+                    placeholder={t("dateTo")}
+                    suffix="kr"
+                  />
+                </div>
+              </FieldGroup>
+            )}
+            {pickers(g.filters)}
+            {i === groups.length - 1 && end && <div className="flex items-end">{end}</div>}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }
 
@@ -157,6 +276,7 @@ export function DataTable<T>({
   controls,
   tabs,
   filter,
+  amountRange = false,
   summary,
   action,
   actionPanel,
@@ -179,6 +299,8 @@ export function DataTable<T>({
   controls: ServerControls;
   tabs?: TabFilter;
   filter?: SelectFilters;
+  /** Belopp från and till in the filter row. The server reads them as `min` and `max` (amountRangeFilter in lib/data/list-query.ts). */
+  amountRange?: boolean;
   /** A figure about the whole list (e.g. "Lagervärde 48 312 kr"), at the end of the tab row or toolbar. Never an action: those go in `action`. */
   summary?: React.ReactNode;
   /** The list's own action ("Nytt utlägg"), at the right end of the toolbar. The only place a list's action goes. */
@@ -238,8 +360,12 @@ export function DataTable<T>({
   const [choosing, setChoosing] = useState(false);
   const filters = asFilters(filter);
   const activeFilters =
-    controls.picks.length + (controls.dateFrom ? 1 : 0) + (controls.dateTo ? 1 : 0);
-  const canFilter = filters.length > 0 || hasDate;
+    controls.picks.length +
+    (controls.dateFrom ? 1 : 0) +
+    (controls.dateTo ? 1 : 0) +
+    (controls.amountMin ? 1 : 0) +
+    (controls.amountMax ? 1 : 0);
+  const canFilter = filters.length > 0 || hasDate || amountRange;
   // From sm the filters are a row under the toolbar, behind the Filter button beside the search. Open at first when
   // a filter is already on (a shared link), so what narrows the list is in sight.
   const [filtersOpen, setFiltersOpen] = useState(() => activeFilters > 0);
@@ -304,7 +430,13 @@ export function DataTable<T>({
   );
 
   const hasToolbar =
-    hasText || hasDate || filters.length > 0 || toolbarSummary || action || canChoose;
+    hasText ||
+    hasDate ||
+    amountRange ||
+    filters.length > 0 ||
+    toolbarSummary ||
+    action ||
+    canChoose;
 
   return (
     <>
@@ -347,7 +479,7 @@ export function DataTable<T>({
             {/* sm:contents: below sm one row with the trigger and search; from sm it dissolves. */}
             <div className="flex min-w-0 items-center gap-2 sm:contents">
               {/* With a search the phone's filter is an icon inside its end (below), so the search keeps the row. */}
-              {(filters.length > 0 || hasDate) && !hasText && (
+              {(filters.length > 0 || hasDate || amountRange) && !hasText && (
                 <PlainButton
                   onClick={() => setFiltering(true)}
                   aria-label={t("filters")}
@@ -491,45 +623,22 @@ export function DataTable<T>({
         >
           {/* Clipped while it moves, with a pixel of room above for a field's focus ring. */}
           <div className="min-h-0 overflow-hidden">
-            <div className="flex flex-wrap items-center gap-2 px-inset pb-3 pt-px">
-              {filters.map((f) => (
-                <FilterPicker
-                  key={f.label}
-                  filter={f}
-                  controls={controls}
-                  size="sm"
-                  className="w-52 shrink-0"
-                />
-              ))}
-              {hasDate && (
-                // The two dates stay on one line.
-                <div className="flex items-center gap-2">
-                  <div className="w-40">
-                    <DateInput
-                      size="sm"
-                      value={controls.dateFrom}
-                      onChange={(e) => controls.setDateFrom(e.target.value)}
-                      title={t("dateFromTitle")}
-                      placeholder={t("dateFrom")}
-                    />
-                  </div>
-                  <span className="text-xs text-muted">-</span>
-                  <div className="w-40">
-                    <DateInput
-                      size="sm"
-                      value={controls.dateTo}
-                      onChange={(e) => controls.setDateTo(e.target.value)}
-                      title={t("dateToTitle")}
-                      placeholder={t("dateTo")}
-                    />
-                  </div>
-                </div>
-              )}
-              {activeFilters > 0 && (
-                <Button variant="ghost" size="sm" onClick={controls.clearFilters}>
-                  {t("clearFilters")}
-                </Button>
-              )}
+            <div className="px-inset pb-4 pt-px">
+              <FilterFields
+                filters={filters}
+                controls={controls}
+                hasDate={hasDate}
+                amountRange={amountRange}
+                size="sm"
+                className="grid-cols-2 lg:grid-cols-4"
+                end={
+                  activeFilters > 0 ? (
+                    <Button variant="ghost" size="sm" onClick={controls.clearFilters}>
+                      {t("clearFilters")}
+                    </Button>
+                  ) : undefined
+                }
+              />
             </div>
           </div>
         </div>
@@ -543,34 +652,13 @@ export function DataTable<T>({
         <Modal label={t("filters")} onClose={() => setFiltering(false)} className="max-w-md">
           <ModalHeader title={t("filters")} />
           <ModalBody>
-            {filters.map((f) => (
-              <FieldGroup key={f.label} label={f.label}>
-                <FilterPicker filter={f} controls={controls} />
-              </FieldGroup>
-            ))}
-            {hasDate && (
-              <FieldGroup label={t("dateRange")}>
-                <div className="flex items-center gap-2">
-                  <div className="min-w-0 flex-1">
-                    <DateInput
-                      value={controls.dateFrom}
-                      onChange={(e) => controls.setDateFrom(e.target.value)}
-                      aria-label={t("dateFromTitle")}
-                      placeholder={t("dateFrom")}
-                    />
-                  </div>
-                  <span className="text-xs text-muted">-</span>
-                  <div className="min-w-0 flex-1">
-                    <DateInput
-                      value={controls.dateTo}
-                      onChange={(e) => controls.setDateTo(e.target.value)}
-                      aria-label={t("dateToTitle")}
-                      placeholder={t("dateTo")}
-                    />
-                  </div>
-                </div>
-              </FieldGroup>
-            )}
+            <FilterFields
+              filters={filters}
+              controls={controls}
+              hasDate={hasDate}
+              amountRange={amountRange}
+              className="grid-cols-1"
+            />
           </ModalBody>
           <ModalFooter>
             <Button variant="ghost" onClick={controls.clearFilters} disabled={activeFilters === 0}>

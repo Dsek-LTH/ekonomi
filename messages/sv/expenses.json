@@ -91,6 +91,7 @@
     "verification": "Verifikation",
     "bookedBy": "Konterad",
     "amendedBy": "Ändrad",
+    "sentBy": "Bokförd",
     "amend": "Ändra",
     "voucherDate": "Verifikationsdatum",
     "voucherText": "Verifikationstext",

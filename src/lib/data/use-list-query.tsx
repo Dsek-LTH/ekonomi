@@ -14,6 +14,7 @@ import {
   type PageSize,
   type SortDir,
 } from "./list-query";
+import { isAmountInput, parseSEK, sekToInput } from "@/lib/domain/money";
 
 export { PAGE_SIZES };
 export type { PageSize, SortDir };
@@ -32,8 +33,13 @@ type BaseControls = {
   setDateFrom: (v: string) => void;
   dateTo: string;
   setDateTo: (v: string) => void;
+  /** The amount range as typed ("1 250,00"). Empty is open-ended. */
+  amountMin: string;
+  setAmountMin: (v: string) => void;
+  amountMax: string;
+  setAmountMax: (v: string) => void;
   /**
-   * Picks and the date range back to resting state in one move. On a URL-backed list each setter is a
+   * Picks, the date range and the amount range back to resting state in one move. On a URL-backed list each setter is a
    * navigation, and `commit` reads the address as it stands, so separate writes would undo each other.
    */
   clearFilters: () => void;
@@ -67,6 +73,8 @@ type TableControlDefaults = {
   query?: string;
   dateFrom?: string;
   dateTo?: string;
+  amountMin?: string;
+  amountMax?: string;
   pageSize?: PageSize;
   page?: number;
   sortKey?: string | null;
@@ -80,6 +88,8 @@ const defaultTableControls: Required<TableControlDefaults> = {
   query: "",
   dateFrom: "",
   dateTo: "",
+  amountMin: "",
+  amountMax: "",
   pageSize: DEFAULT_PAGE_SIZE,
   page: 0,
   sortKey: null,
@@ -94,6 +104,8 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
   const [query, setQueryRaw] = useState(d.query);
   const [dateFrom, setDateFromRaw] = useState(d.dateFrom);
   const [dateTo, setDateToRaw] = useState(d.dateTo);
+  const [amountMin, setAmountMinRaw] = useState(d.amountMin);
+  const [amountMax, setAmountMaxRaw] = useState(d.amountMax);
   const [pageSize, setPageSizeRaw] = useState<PageSize>(d.pageSize);
   const [page, setPage] = useState(d.page);
   const [sortKey, setSortKey] = useState<string | null>(d.sortKey);
@@ -111,6 +123,8 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
   const setQuery = withReset(setQueryRaw);
   const setDateFrom = withReset(setDateFromRaw);
   const setDateTo = withReset(setDateToRaw);
+  const setAmountMin = withReset(setAmountMinRaw);
+  const setAmountMax = withReset(setAmountMaxRaw);
   const setPageSize = withReset(setPageSizeRaw);
   const setView = withReset(setViewRaw);
   const clearFilters = () => {
@@ -118,6 +132,8 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
     setPicksRaw([]);
     setDateFromRaw("");
     setDateToRaw("");
+    setAmountMinRaw("");
+    setAmountMaxRaw("");
   };
 
   const toggleSort = (key: string) => {
@@ -143,6 +159,10 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
     setDateFrom,
     dateTo,
     setDateTo,
+    amountMin,
+    setAmountMin,
+    amountMax,
+    setAmountMax,
     clearFilters,
     pageSize,
     setPageSize,
@@ -164,6 +184,12 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
 const SEARCH_DEBOUNCE_MS = 300;
 
 const always = () => true;
+const same = (v: string) => v;
+/** An amount with a digit in it, or nothing at all. "12," is still being typed but already says 12. */
+const amountOrEmpty = (v: string) => v === "" || (isAmountInput(v) && /\d/.test(v));
+/** "1 250,50" as the URL holds it, "1250.5". */
+const amountToUrl = (v: string) => (v === "" ? "" : String(parseSEK(v)));
+const amountFromUrl = (v: string) => (v === "" ? "" : sekToInput(Number(v)));
 
 /** A whole date, or nothing at all. Anything in between is still being typed. */
 const wholeOrEmpty = (v: string) => v === "" || isWholeDate(v);
@@ -176,9 +202,20 @@ const wholeOrEmpty = (v: string) => v === "" || isWholeDate(v);
 function useUrlDraft(
   committed: string,
   commit: (value: string) => void,
-  { ready, debounceMs = 0 }: { ready: (value: string) => boolean; debounceMs?: number },
+  {
+    ready,
+    debounceMs = 0,
+    encode = same,
+    decode = same,
+  }: {
+    ready: (value: string) => boolean;
+    debounceMs?: number;
+    /** The draft as the URL holds it, where the two differ ("1 250,00" is "1250"). */
+    encode?: (value: string) => string;
+    decode?: (committed: string) => string;
+  },
 ): [string, (value: string) => void] {
-  const [draft, setDraft] = useState(committed);
+  const [draft, setDraft] = useState(() => decode(committed));
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   // What we last wrote, to tell the URL moving on its own from moving because of us.
   const ours = useRef(committed);
@@ -187,9 +224,10 @@ function useUrlDraft(
   useEffect(() => {
     if (committed !== ours.current) {
       ours.current = committed;
-      setDraft(committed);
+      setDraft(decode(committed));
     }
-  }, [committed]);
+    // `decode` is a module-level function at every call site, so it never changes.
+  }, [committed, decode]);
 
   useEffect(() => () => clearTimeout(timer.current), []);
 
@@ -198,8 +236,11 @@ function useUrlDraft(
     clearTimeout(timer.current);
     if (!ready(value)) return;
     const write = () => {
-      ours.current = value;
-      commit(value);
+      // "12" left as "12,00" says the same thing: no trip to the server for it.
+      const next = encode(value);
+      if (next === ours.current) return;
+      ours.current = next;
+      commit(next);
     };
     if (debounceMs) timer.current = setTimeout(write, debounceMs);
     else write();
@@ -209,7 +250,20 @@ function useUrlDraft(
 }
 
 // Every parameter `listQueryToSearch` can write, so `commit` knows which are the list's to rewrite.
-const LIST_KEYS = ["page", "size", "tab", "picks", "view", "q", "from", "to", "sort", "dir"];
+const LIST_KEYS = [
+  "page",
+  "size",
+  "tab",
+  "picks",
+  "view",
+  "q",
+  "from",
+  "to",
+  "min",
+  "max",
+  "sort",
+  "dir",
+];
 
 export function useUrlTableControls(
   total: number,
@@ -255,9 +309,18 @@ export function useUrlTableControls(
   });
   const [dateFrom, setDateFrom] = useUrlDraft(q.from, set("from"), { ready: wholeOrEmpty });
   const [dateTo, setDateTo] = useUrlDraft(q.to, set("to"), { ready: wholeOrEmpty });
+  // Typed like the search, so asked once typing stops.
+  const amountDraft = {
+    ready: amountOrEmpty,
+    debounceMs: SEARCH_DEBOUNCE_MS,
+    encode: amountToUrl,
+    decode: amountFromUrl,
+  };
+  const [amountMin, setAmountMin] = useUrlDraft(q.min, set("min"), amountDraft);
+  const [amountMax, setAmountMax] = useUrlDraft(q.max, set("max"), amountDraft);
 
-  // Clearing the dates in the URL is the URL moving on its own, which re-seeds the drafts.
-  const clearFilters = () => commit({ picks: [], from: "", to: "", page: 0 });
+  // Clearing the dates and amounts in the URL is the URL moving on its own, which re-seeds the drafts.
+  const clearFilters = () => commit({ picks: [], from: "", to: "", min: "", max: "", page: 0 });
 
   const toggleSort = (key: string) => {
     // Re-clicking the active column flips it; a new column starts ascending.
@@ -276,6 +339,10 @@ export function useUrlTableControls(
     setDateFrom,
     dateTo,
     setDateTo,
+    amountMin,
+    setAmountMin,
+    amountMax,
+    setAmountMax,
     clearFilters,
     pageSize: q.pageSize,
     setPageSize: set("pageSize"),

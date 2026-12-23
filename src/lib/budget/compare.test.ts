@@ -5,6 +5,7 @@ import {
   joinSnapshots,
   lineKeys,
   sheetTotals,
+  snapshotTotals,
   type CompareAccount,
   type Snapshot,
 } from "./compare";
@@ -318,5 +319,28 @@ describe("budgetLabel", () => {
   it("names the financial year, not the year it was adopted in", () => {
     const budget = { year: 2026, name: "Ursprunglig", adoptedAt: "2025-11-14" };
     expect(budgetLabel(budget)).toBe("2026 - Ursprunglig");
+  });
+});
+
+describe("snapshotTotals", () => {
+  it("adds every sheet's income and cost, and a missing figure as nothing", () => {
+    const b = side("b", [
+      {
+        key: "SEX01",
+        name: "Sexet",
+        resultUnit: null,
+        accounts: [account("3010", "INCOME", 5000), account("4010", "COST", 3000)],
+      },
+      {
+        key: "NÄRU",
+        name: "Näringslivet",
+        resultUnit: null,
+        accounts: [
+          account("3010", "INCOME", 2000),
+          { ...account("5460", "COST", 0), total: undefined },
+        ],
+      },
+    ]);
+    expect(snapshotTotals(b)).toEqual({ income: 7000, cost: 3000, result: 4000 });
   });
 });

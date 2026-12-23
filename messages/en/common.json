@@ -42,6 +42,12 @@
     "STYRELSE": "Board member",
     "REVISOR": "Auditor"
   },
+  "listFilter": {
+    "costCenter": "Cost centre",
+    "account": "Account",
+    "project": "Project",
+    "kontering": "Booking"
+  },
   "table": {
     "tabsLabel": "Filter",
     "empty": "No results.",
@@ -55,6 +61,9 @@
     "filtersDone": "Done",
     "clearFilters": "Clear",
     "dateRange": "Date",
+    "amountFrom": "Amount from",
+    "amountTo": "Amount to",
+    "amountRange": "Amount",
     "showing": "Showing {from}-{to} of {total}",
     "prevPage": "Previous page",
     "nextPage": "Next page",
@@ -165,10 +174,7 @@
     "debit": "Debit",
     "credit": "Credit",
     "debitShort": "Dr",
-    "creditShort": "Cr",
-    "inFortnox": "In Fortnox as <n>{number}</n>",
-    "sentOn": "{date}",
-    "sentOnBy": "{date} by {name}"
+    "creditShort": "Cr"
   },
   "settingsForm": {
     "save": "Save",

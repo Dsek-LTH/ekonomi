@@ -52,18 +52,23 @@ describe("effectiveKind", () => {
 });
 
 describe("budgetInForce", () => {
-  const b = (id: string, locked = false) => ({ id, locked });
-  const isLocked = (x: { locked: boolean }) => x.locked;
+  const b = (id: string, adoptedAt: string | null = null) => ({ id, adoptedAt });
 
-  it("takes the locked budget wherever it is in the year", () => {
-    expect(budgetInForce([b("a", true), b("b")], isLocked)?.id).toBe("a");
+  it("takes the one adopted last, wherever it is in the list", () => {
+    expect(budgetInForce([b("vtm", "2026-11-27"), b("delta", "2026-10-10")])?.id).toBe("vtm");
+    expect(budgetInForce([b("delta", "2026-10-10"), b("vtm", "2026-11-27")])?.id).toBe("vtm");
   });
 
-  it("falls back to the last in the section's order", () => {
-    expect(budgetInForce([b("a"), b("b")], isLocked)?.id).toBe("b");
+  it("never takes a draft, however late it was made", () => {
+    expect(budgetInForce([b("delta", "2026-10-10"), b("draft")])?.id).toBe("delta");
   });
 
-  it("has nothing for a year with no budgets", () => {
-    expect(budgetInForce([], isLocked)).toBeUndefined();
+  it("has nothing for a year with nothing adopted", () => {
+    expect(budgetInForce([b("draft")])).toBeUndefined();
+    expect(budgetInForce([])).toBeUndefined();
+  });
+
+  it("takes the later of two adopted the same day", () => {
+    expect(budgetInForce([b("a", "2026-05-01"), b("b", "2026-05-01")])?.id).toBe("b");
   });
 });

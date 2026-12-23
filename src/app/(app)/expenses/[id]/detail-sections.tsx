@@ -16,6 +16,7 @@ import { PersonName } from "@/components/ui/avatar";
 import {
   AllocationTable,
   AttestedBy,
+  FortnoxLine,
   InspectorSection,
   LABEL,
   StripCell,
@@ -28,10 +29,19 @@ import {
 export function FactStrip({ expense }: { expense: Expense }) {
   const t = useTranslations("expenses.detail");
   const { date } = useFormat();
+  const verification = expense.verification;
   return (
     <div className="grid grid-cols-2 border-t border-divider first:border-t-0 sm:grid-cols-4">
       <StripCell label={t("status")}>
-        <StatusPill status={expense.status} />
+        <span className="flex min-w-0 items-center gap-2">
+          <StatusPill status={expense.status} />
+          <FortnoxLine
+            number={verification?.fortnoxLabel}
+            hint={
+              verification?.fortnoxLabel && `${t("exportedToFortnox")} ${verification.fortnoxLabel}`
+            }
+          />
+        </span>
       </StripCell>
       <StripCell label={t("amount")}>
         <Amount value={expense.grossAmount} size="md" signed />
@@ -233,12 +243,12 @@ export function VerificationSection({
   const t = useTranslations("expenses.detail");
   const { date, list } = useFormat();
   const people = bookingPeople(revisions);
-  const ownText = (d: string | undefined) =>
-    d && d.trim() !== verification.description.trim() ? d : undefined;
   // The last export that stood: one undone since does not count.
   const sent = verification.fortnoxLabel
     ? revisions.findLast((r) => r.action === "EXPORTED")
     : undefined;
+  const ownText = (d: string | undefined) =>
+    d && d.trim() !== verification.description.trim() ? d : undefined;
 
   // Laid out as the levfaktura's (VoucherSection in components/record-card.tsx).
   const facts: VoucherFact[] = [
@@ -252,13 +262,6 @@ export function VerificationSection({
   return (
     <VoucherSection
       title={t("verification")}
-      number={verification.fortnoxLabel}
-      numberHint={
-        verification.fortnoxLabel
-          ? `${t("exportedToFortnox")} ${verification.fortnoxLabel}`
-          : undefined
-      }
-      sent={sent && { date: verification.exportedAt ?? sent.date, by: sent.actor }}
       facts={facts}
       action={
         canEdit ? (
@@ -283,6 +286,15 @@ export function VerificationSection({
               { label: t("bookedBy"), name: people.booker, date: people.at },
               ...(people.amenders.length > 0
                 ? [{ label: t("amendedBy"), name: list(people.amenders) }]
+                : []),
+              ...(sent?.actor
+                ? [
+                    {
+                      label: t("sentBy"),
+                      name: sent.actor,
+                      date: verification.exportedAt ?? sent.date,
+                    },
+                  ]
                 : []),
             ]
           : []

@@ -3,6 +3,7 @@ import { getExpensePage, type ExpenseListScope } from "@/lib/data/expenses";
 import { parseListQuery, type SearchParams } from "@/lib/data/list-query";
 import { getReviewQueue } from "@/lib/data/review-queue";
 import { getExpenseTabCounts } from "@/lib/data/nav-counts";
+import { getExpenseFilterOptions } from "@/lib/data/list-filter-options";
 import {
   canBookkeep,
   canViewBookkeeping,
@@ -49,10 +50,12 @@ export default async function ExpensesPage({
   // The räkenskapsår narrows every tab.
   const fiscal = await getFiscalYear();
   const during = fiscal ? fiscalYearWhere(fiscal) : undefined;
-  const [page, queue, waiting] = await Promise.all([
+  const [page, queue, waiting, filterOptions] = await Promise.all([
     getExpensePage(user, listScope, query, { during }),
     books ? getReviewQueue(user, { during }) : null,
     getExpenseTabCounts(user, scope, fiscal),
+    // Konto and projekt are the kontering's, so only on Alla, where the list is the bookkeeping's.
+    getExpenseFilterOptions({ kontering: scope === "all" }),
   ]);
 
   return (
@@ -62,6 +65,7 @@ export default async function ExpensesPage({
       scope={scope}
       scopes={scopes}
       ownBooked={queue?.ownIds ?? []}
+      filterOptions={filterOptions}
       canRemind={canSendReminders(user.capabilities)}
     />
   );

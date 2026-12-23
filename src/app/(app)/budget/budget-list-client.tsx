@@ -1,46 +1,49 @@
 "use client";
 
 import { useRef, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
-import { type Column } from "@/components/ui/data-table";
-import { ClientDataTable } from "@/components/ui/client-data-table";
-import { IconButton } from "@/components/ui/icon-button";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Menu, MenuItem, MenuLabel, MenuNote, MenuSeparator } from "@/components/ui/menu";
-import { useTableControls } from "@/lib/data/use-list-query";
 import { useRole } from "@/components/shell/role-context";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { PageShell } from "@/components/page-shell";
-import {
-  IconCompare,
-  IconCopy,
-  IconDots,
-  IconPlus,
-  IconTrash,
-  IconUpload,
-} from "@/components/ui/icons";
+import { IconCompare, IconDots, IconPlus, IconUpload } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
-import { Checkbox } from "@/components/ui/checkbox";
+import { Amount } from "@/components/ui/amount";
+import { EmptyNote } from "@/components/ui/empty-state";
+import { LABEL } from "@/components/record-card";
 import { isAdmin } from "@/lib/domain/permissions";
+import { oreToSEK } from "@/lib/domain/money";
 import { useProgressRouter } from "@/components/shell/route-progress";
-import { cn } from "@/lib/ui/utils";
+import { useFormat } from "@/lib/ui/use-format";
 import type { BudgetSummary } from "@/lib/data/budget";
+import type { Totals } from "@/lib/budget/compare";
 import { budgetInForce } from "@/lib/budget";
-import { EditableText } from "@/components/ui/editable-text";
+import { PlainButton } from "@/components/ui/button";
+import { DateInput } from "@/components/ui/field";
+import { isCompleteDate } from "@/lib/domain/date";
+import { Checkbox } from "@/components/ui/checkbox";
+import { SearchInput } from "@/components/ui/search-input";
+import { foldForSearch } from "@/lib/domain/search";
 
-// Budgets are siblings (several may share a year), so the list is flat. Rows arrive from the
-// page's Server Component and writes refresh through `useMutation`.
+// A year's budgets are versions of one plan: the first adopted, a VTM's revision, a draft not yet decided. So the list
+// is the year's sequence. The budget in force on top with its figures, the others under it newest first, each set
+// against the one it followed. Budgets arrive from the page's Server Component and writes refresh through `useMutation`.
 export function BudgetListClient({
   budgets,
   year,
+  totals,
 }: {
   /** Every budget, for comparing and copying across years. The table shows only `year`'s. */
   budgets: BudgetSummary[];
   /** The header's räkenskapsår as a calendar year. Null before any year is synced (all listed). */
   year: number | null;
+  /** Intäkter, kostnader and resultat in öre, for the budgets on show (snapshotTotals). */
+  totals: Record<string, Totals>;
 }) {
   const router = useProgressRouter();
   const t = useTranslations("budget.list");
@@ -51,26 +54,12 @@ export function BudgetListClient({
   const { pending, mutate } = useMutation();
   const notify = useNotify();
   const fileRef = useRef<HTMLInputElement>(null);
-  const controls = useTableControls({ sortKey: "year", sortDir: "desc" });
-
-  // Which budgets the compare view opens with: any of them against any other, across years.
+  // Ticked to be compared, any of them against any other. The compare view takes more from its own picker, across years.
   const [picked, setPicked] = useState<string[]>([]);
-
+  const [query, setQuery] = useState("");
   // A new budget is for the year being looked at.
   const thisYear = year ?? new Date().getFullYear();
   const shown = year == null ? budgets : budgets.filter((b) => b.year === year);
-
-  // Each year's budget in force (budgetInForce, the ledger comparison's default), tagged Aktiv.
-  // `budgets` arrives in the section's order, which the rule reads.
-  const active = new Set(
-    [...new Set(budgets.map((b) => b.year))].flatMap((y) => {
-      const inForce = budgetInForce(
-        budgets.filter((b) => b.year === y),
-        (b) => b.lockedAt !== null,
-      );
-      return inForce ? [inForce.id] : [];
-    }),
-  );
 
   // The day the möte adopted it, edited here rather than on the budget's page. Emptying it means
   // "never adopted". The year follows the date. Admin only, on an unlocked budget (the PATCH's
@@ -174,138 +163,6 @@ export function BudgetListClient({
     setPicked((p) => p.filter((id) => id !== b.id));
   }
 
-  const toggle = (id: string) =>
-    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
-
-  const columns: Column<BudgetSummary>[] = [
-    {
-      key: "compare",
-      header: "",
-      className: "w-10 align-middle",
-      // Behind the list's Välj on a phone, so the row is one tap that opens the budget.
-      mobile: "select",
-      cell: (b) => (
-        // `z-10`: the row is a link whose `before:` overlay DataTable stretches over the row,
-        // and this cell is earlier in tree order, so without it ticking opened the budget.
-        <Checkbox
-          className="z-10"
-          checked={picked.includes(b.id)}
-          onChange={() => toggle(b.id)}
-          label={t("compareAria", { year: b.year, name: b.name })}
-        />
-      ),
-    },
-    {
-      key: "year",
-      mobile: "meta",
-      header: t("colYear"),
-      value: (b) => b.year,
-      sortable: true,
-      searchable: true,
-      className: "w-24 whitespace-nowrap",
-      cell: (b) => <span className="text-sm font-medium tabular-nums">{b.year}</span>,
-    },
-    {
-      // Sortable and searchable on the date itself ("2026-04" narrows to a month). A draft sorts
-      // as the empty string.
-      key: "adoptedAt",
-      mobile: "meta",
-      header: t("colAdopted"),
-      value: (b) => b.adoptedAt ?? "",
-      sortable: true,
-      searchable: true,
-      className: "w-36 whitespace-nowrap",
-      // Read only on a phone: a date field inside a row that opens on a tap was hit by mistake.
-      mobileCell: (b) => b.adoptedAt ?? t("notAdopted"),
-      cell: (b) =>
-        admin && !b.lockedAt ? (
-          // `relative z-10`: above the row link's `before:` overlay, as the checkbox is.
-          <EditableText
-            className="relative z-10 text-sm text-muted"
-            value={b.adoptedAt ?? ""}
-            type="date"
-            label={t("changeAdoptedAt", { year: b.year, name: b.name })}
-            placeholder={t("adoptedPlaceholder")}
-            onSave={(value) => saveAdoptedAt(b, value)}
-          />
-        ) : b.adoptedAt ? (
-          <span className="text-sm tabular-nums text-muted">{b.adoptedAt}</span>
-        ) : (
-          <span className="text-sm text-muted">{t("notAdopted")}</span>
-        ),
-    },
-    {
-      key: "name",
-      header: t("colBudget"),
-      value: (b) => b.name,
-      sortable: true,
-      searchable: true,
-      mobile: "title",
-      cell: (b) => (
-        <p className="flex items-center gap-2 truncate text-sm font-medium">
-          {b.name}
-          {active.has(b.id) && (
-            <Tag tone="success" size="sm" title={t("activeHint", { year: b.year })}>
-              {t("active")}
-            </Tag>
-          )}
-          {b.lockedAt && (
-            <Tag tone="purple" size="sm">
-              {t("locked")}
-            </Tag>
-          )}
-        </p>
-      ),
-    },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      mobile: "actions",
-      className: "whitespace-nowrap",
-      // One ⋯ on a phone, so the row keeps its width for the name.
-      mobileCell: (b) =>
-        admin ? (
-          <Menu
-            label={t("actionsMenu")}
-            iconOnly
-            variant="ghost"
-            size="sm"
-            icon={<IconDots className="size-4" />}
-          >
-            <MenuItem onClick={() => copyBudget(b, `copy-${b.id}`)}>{t("copy")}</MenuItem>
-            <MenuItem onClick={() => deleteBudget(b)} disabled={b.lockedAt !== null}>
-              {t("deleteBudget")}
-            </MenuItem>
-          </Menu>
-        ) : null,
-      cell: (b) => (
-        <div className="relative flex items-center justify-end gap-2">
-          {admin && (
-            <>
-              <IconButton
-                label={t("copy")}
-                onClick={() => copyBudget(b, `copy-${b.id}`)}
-                loading={pending === `copy-${b.id}`}
-              >
-                <IconCopy className="size-4" />
-              </IconButton>
-              <IconButton
-                label={t("deleteBudget")}
-                tone="danger"
-                onClick={() => deleteBudget(b)}
-                loading={pending === b.id}
-                disabled={b.lockedAt !== null}
-              >
-                <IconTrash className="size-4" />
-              </IconButton>
-            </>
-          )}
-        </div>
-      ),
-    },
-  ];
-
   // Ny budget's choices, in the toolbar's menu and the phone's floating +.
   const newItems = (
     <>
@@ -332,8 +189,175 @@ export function BudgetListClient({
     </>
   );
 
+  // Each year on show as its sequence (yearSequence). Only before a räkenskapsår is synced are there several years.
+  const years = [...new Set(shown.map((b) => b.year))].sort((a, b) => b - a);
+  const sequences = years.map((y) => yearSequence(shown.filter((b) => b.year === y)));
+  const inForceNow = sequences[0]?.inForce;
+
+  const menuFor = (b: BudgetSummary) =>
+    admin ? (
+      // `relative z-10`: above the card's link overlay, as every control on it is. `-my-1.5`: a 32px button on the
+      // name's 20px line.
+      <span className="relative z-10 -my-1.5 shrink-0">
+        <Menu
+          label={t("actionsMenu")}
+          iconOnly
+          variant="ghost"
+          size="sm"
+          icon={<IconDots className="size-4" />}
+          loading={pending === b.id || pending === `copy-${b.id}`}
+        >
+          <MenuItem onClick={() => copyBudget(b, `copy-${b.id}`)}>{t("copy")}</MenuItem>
+          <MenuItem onClick={() => deleteBudget(b)} disabled={b.lockedAt !== null}>
+            {t("deleteBudget")}
+          </MenuItem>
+        </Menu>
+      </span>
+    ) : null;
+
+  // The day the möte adopted it, as text. An admin changes it in place on an unlocked budget (AdoptedDate).
+  const adopted = (b: BudgetSummary) => (
+    <AdoptedDate
+      value={b.adoptedAt}
+      editable={admin && !b.lockedAt}
+      label={t("changeAdoptedAt", { year: b.year, name: b.name })}
+      onSave={(value) => saveAdoptedAt(b, value)}
+    />
+  );
+
+  const tags = (b: BudgetSummary) => (
+    <>
+      {b.lockedAt && (
+        <Tag tone="purple" size="sm">
+          {t("locked")}
+        </Tag>
+      )}
+      {!b.adoptedAt && (
+        <Tag tone="neutral" size="sm">
+          {t("draft")}
+        </Tag>
+      )}
+    </>
+  );
+
+  const toggle = (id: string) =>
+    setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
+  // `relative z-10`: above the card's link overlay, so ticking does not open the budget.
+  const pick = (b: BudgetSummary) => (
+    <Checkbox
+      className="relative z-10"
+      checked={picked.includes(b.id)}
+      onChange={() => toggle(b.id)}
+      label={t("compareAria", { year: b.year, name: b.name })}
+    />
+  );
+
+  const titleLink = (b: BudgetSummary) => (
+    // The whole card or row opens the budget: the link's overlay covers it, the controls stand above it.
+    <Link
+      href={`/budget/${b.id}`}
+      className="truncate before:absolute before:inset-0 hover:underline"
+    >
+      {b.name}
+    </Link>
+  );
+
+  // The checkbox on the name's line, the adopted date under the name: every card starts the same way.
+  const identity = (b: BudgetSummary, lead: boolean) => (
+    <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5">
+      {pick(b)}
+      <p
+        className={`flex min-w-0 items-center gap-2 font-semibold ${lead ? "text-base" : "text-sm"}`}
+      >
+        {titleLink(b)}
+        {tags(b)}
+      </p>
+      <div className="col-start-2 min-w-0">{adopted(b)}</div>
+    </div>
+  );
+
+  // A budget as a small card: who it is, and its resultat at the foot. The other versions and the search's hits.
+  const versionCard = (b: BudgetSummary) => {
+    const figures = totals[b.id];
+    return (
+      <li key={b.id} className="min-w-0">
+        <Card className="relative flex h-full flex-col gap-4 px-inset py-4 transition-colors hover:bg-surface/40">
+          <div className="flex items-start gap-2">
+            <div className="min-w-0 flex-1">{identity(b, false)}</div>
+            {menuFor(b)}
+          </div>
+          {/* Under the name, past the checkbox, and at the foot of the card whatever the name's length. */}
+          {figures && (
+            <dl className="mt-auto pl-7">
+              <Figure label={t("result")} ore={figures.result} />
+            </dl>
+          )}
+        </Card>
+      </li>
+    );
+  };
+
+  // A search looks through every year's budgets, by name or year: the header's year has only two or three.
+  const q = foldForSearch(query.trim());
+  const hits = q
+    ? budgets.filter((b) => foldForSearch(b.name).includes(q) || String(b.year).includes(q))
+    : null;
+
   return (
-    <PageShell title={t("title")}>
+    <PageShell
+      title={t("title")}
+      // A centred column, so the cards and the toolbar's buttons end together rather than at the screen's edge.
+      width="content"
+    >
+      {/* The list's toolbar, as on the other lists: the search at the start, comparing and Ny budget at the end. Under a
+      section's tabs the page header has no room for them. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <SearchInput
+          className="w-full sm:w-72"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("searchPlaceholder")}
+          aria-label={t("searchPlaceholder")}
+        />
+        <div className="ml-auto">
+          <div className="flex items-center gap-2">
+            <span className="flex" data-tour="budget-compare">
+              {/* With some ticked, those. With none, the compare view opens on the budget in force, and more are added there. */}
+              <ButtonLink
+                variant="secondary"
+                size="sm"
+                href={
+                  picked.length > 0
+                    ? `/budget/compare?b=${picked.join(",")}`
+                    : inForceNow
+                      ? `/budget/compare?b=${inForceNow.id}`
+                      : "/budget/compare"
+                }
+                aria-label={
+                  picked.length >= 2 ? t("compareCount", { count: picked.length }) : t("compare")
+                }
+              >
+                <IconCompare className="size-4" />
+                <span className="max-sm:hidden">
+                  {picked.length >= 2 ? t("compareCount", { count: picked.length }) : t("compare")}
+                </span>
+              </ButtonLink>
+            </span>
+            {admin && (
+              <span className="flex" data-tour="budget-new">
+                <Menu
+                  label={t("new")}
+                  icon={<IconPlus className="size-4" />}
+                  compact
+                  loading={pending === "create" || pending === "import"}
+                >
+                  {newItems}
+                </Menu>
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
       <input
         ref={fileRef}
         type="file"
@@ -344,71 +368,156 @@ export function BudgetListClient({
           if (f) importCsv(f);
         }}
       />
-      <Card>
-        <ClientDataTable
-          columns={columns}
-          rows={shown}
-          controls={controls}
-          action={
-            <div className="flex items-center gap-2">
-              {/* On a phone only once two are picked under Välj (in the ⋯): before that it has nothing to do. */}
-              <span
-                className={cn("flex", picked.length < 2 && "max-md:hidden")}
-                data-tour="budget-compare"
-              >
-                {picked.length >= 2 ? (
-                  <ButtonLink
-                    variant="secondary"
-                    size="sm"
-                    href={`/budget/compare?b=${picked.join(",")}`}
-                    aria-label={t("compareCount", { count: picked.length })}
-                  >
-                    <IconCompare className="size-4" />
-                    <span className="max-sm:hidden">
-                      {t("compareCount", { count: picked.length })}
-                    </span>
-                  </ButtonLink>
-                ) : (
-                  <Button
-                    variant="secondary"
-                    size="sm"
-                    disabled
-                    title={t("compareHint")}
-                    aria-label={t("compare")}
-                  >
-                    <IconCompare className="size-4" />
-                    <span className="max-sm:hidden">{t("compare")}</span>
-                  </Button>
-                )}
-              </span>
-              {admin && (
-                <span className="flex" data-tour="budget-new">
-                  <Menu
-                    label={t("new")}
-                    icon={<IconPlus className="size-4" />}
-                    compact
-                    loading={pending === "create"}
-                  >
-                    {newItems}
-                  </Menu>
-                </span>
+
+      {hits && (
+        <div>
+          <h2 className={`${LABEL} mb-2`}>{t("searchResults", { count: hits.length })}</h2>
+          {hits.length > 0 ? (
+            <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">{hits.map(versionCard)}</ul>
+          ) : (
+            <Card>
+              <EmptyNote>{t("emptyNoMatch")}</EmptyNote>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {!hits && sequences.length === 0 && (
+        <Card>
+          <EmptyNote size="page">
+            {budgets.length === 0 ? t("emptyNone") : t("emptyYear", { year: String(thisYear) })}
+          </EmptyNote>
+        </Card>
+      )}
+
+      {!hits &&
+        sequences.map(({ year: y, inForce, others }) => {
+          const head = inForce && totals[inForce.id];
+          return (
+            <section key={y} className="space-y-4" aria-label={String(y)}>
+              {sequences.length > 1 && (
+                <h2 className="text-base font-semibold tabular-nums">{y}</h2>
               )}
-            </div>
-          }
-          // Icons on a phone, at the end of the search's row.
-          compactAction
-          searchPlaceholder={t("searchPlaceholder")}
-          rowKey={(b) => b.id}
-          rowHref={(b) => `/budget/${b.id}`}
-          empty={
-            budgets.length === 0
-              ? t("emptyNone")
-              : shown.length === 0
-                ? t("emptyYear", { year: String(thisYear) })
-                : t("emptyNoMatch")
-          }
-        />
-      </Card>
+
+              {inForce && (
+                <div>
+                  {/* Which budget the ledger is compared against, said once above it rather than as a tag on it. */}
+                  <h2 className={`${LABEL} mb-2`} title={t("activeHint", { year: y })}>
+                    {t("current")}
+                  </h2>
+                  {/* Its own row: who it is at the start, the three figures at the end, the menu last. */}
+                  <Card className="relative transition-colors hover:bg-surface/40">
+                    <div className="flex flex-wrap items-start gap-x-10 gap-y-4 px-inset py-4">
+                      <div className="min-w-0 flex-1 basis-60">{identity(inForce, true)}</div>
+                      {head && (
+                        <dl className="flex flex-wrap gap-x-10 gap-y-3 pl-7 sm:pl-0">
+                          <Figure label={t("income")} ore={head.income} />
+                          <Figure label={t("cost")} ore={head.cost} />
+                          <Figure label={t("result")} ore={head.result} />
+                        </dl>
+                      )}
+                      {menuFor(inForce)}
+                    </div>
+                  </Card>
+                </div>
+              )}
+
+              {others.length > 0 && (
+                <div>
+                  <h2 className={`${LABEL} mb-2`}>{t("otherVersions")}</h2>
+                  {/* A card each, side by side: the versions are looked over, not read down. */}
+                  <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {others.map(versionCard)}
+                  </ul>
+                </div>
+              )}
+            </section>
+          );
+        })}
     </PageShell>
   );
+}
+
+/** One headline figure, its label above it. */
+function Figure({ label, ore }: { label: string; ore: number }) {
+  return (
+    <div className="min-w-0">
+      <dt className={LABEL}>{label}</dt>
+      <dd className="font-medium tabular-nums">
+        <Amount value={oreToSEK(ore)} size="md" />
+      </dd>
+    </div>
+  );
+}
+
+/**
+ * The adopted date as text, "Antagen 10 okt. 2026" or "Inte antagen". Where it may be changed the text is a button that
+ * becomes the date field. A whole date saves at once, an emptied field saves "not adopted", Escape leaves it as it was.
+ */
+function AdoptedDate({
+  value,
+  editable,
+  label,
+  onSave,
+}: {
+  value: string | null;
+  editable: boolean;
+  label: string;
+  onSave: (value: string) => Promise<boolean>;
+}) {
+  const t = useTranslations("budget.list");
+  const { date } = useFormat();
+  const [editing, setEditing] = useState(false);
+  const [draft, setDraft] = useState(value ?? "");
+  const text = value ? t("adoptedOn", { date: date(value) }) : t("adoptedPlaceholder");
+
+  if (!editable) return <span className="text-sm text-muted">{text}</span>;
+  if (!editing) {
+    return (
+      <PlainButton
+        className="relative z-10 text-sm text-muted underline-offset-2 hover:text-foreground hover:underline"
+        aria-label={label}
+        onClick={() => {
+          setDraft(value ?? "");
+          setEditing(true);
+        }}
+      >
+        {text}
+      </PlainButton>
+    );
+  }
+  const save = async (next: string) => {
+    if (next !== (value ?? "")) await onSave(next);
+    setEditing(false);
+  };
+  return (
+    <span className="relative z-10 inline-flex w-40">
+      <DateInput
+        size="sm"
+        width="full"
+        autoFocus
+        value={draft}
+        aria-label={label}
+        onChange={(e) => {
+          setDraft(e.target.value);
+          if (isCompleteDate(e.target.value)) void save(e.target.value);
+        }}
+        onBlur={() => (draft === "" ? void save("") : setEditing(false))}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setEditing(false);
+        }}
+      />
+    </span>
+  );
+}
+
+/**
+ * One year's budgets as a sequence: the one in force (budgetInForce), then the others, adopted ones newest first and
+ * drafts last. `budgets` is in the section's order (adopted date, then created, drafts last; lib/data/budget.ts).
+ */
+function yearSequence(budgets: BudgetSummary[]) {
+  const inForce = budgetInForce(budgets);
+  const adopted = budgets.filter((b) => b.adoptedAt && b !== inForce);
+  const drafts = budgets.filter((b) => !b.adoptedAt);
+  return { year: budgets[0].year, inForce, others: [...adopted.reverse(), ...drafts] };
 }

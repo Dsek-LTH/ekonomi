@@ -34,6 +34,7 @@ import type { FortnoxStatus } from "@/lib/domain/types";
 import type { SupplierInvoiceView } from "@/lib/data/supplier-invoices";
 import {
   AllocationTable,
+  FortnoxLine,
   AttestedBy,
   InspectorSection,
   StripCell,
@@ -544,6 +545,25 @@ function MoveSection({
   );
 }
 
+/** The voucher's number in Fortnox beside the status once exported. */
+function InvoiceFortnoxLine({ invoice }: { invoice: SupplierInvoiceView }) {
+  const t = useTranslations("invoices.record");
+  const { date } = useFormat();
+  return (
+    <FortnoxLine
+      number={invoice.fortnoxGivenNumber}
+      hint={
+        invoice.fortnoxGivenNumber
+          ? t("fortnoxLine", {
+              number: invoice.fortnoxGivenNumber,
+              date: invoice.exportedAt ? date(invoice.exportedAt) : "-",
+            })
+          : undefined
+      }
+    />
+  );
+}
+
 function FactStrip({ invoice }: { invoice: SupplierInvoiceView }) {
   const t = useTranslations("invoices.field");
   const tRecord = useTranslations("invoices.record");
@@ -552,7 +572,10 @@ function FactStrip({ invoice }: { invoice: SupplierInvoiceView }) {
     // Where it stands first, as on an utlägg. First in the card, it drops its top rule and takes the card's top corners.
     <div className="grid grid-cols-2 border-t border-divider first:border-t-0 sm:grid-cols-4">
       <StripCell label={tRecord("status")}>
-        <InvoiceStatusPill status={invoice.status} />
+        <span className="flex min-w-0 items-center gap-2">
+          <InvoiceStatusPill status={invoice.status} />
+          <InvoiceFortnoxLine invoice={invoice} />
+        </span>
         <WaitingOn invoice={invoice} />
       </StripCell>
       <StripCell label={t("amount")} truncate>
@@ -711,16 +734,6 @@ function BookingSection({ invoice, can }: WorkspaceProps) {
   return (
     <VoucherSection
       title={t("booking")}
-      number={invoice.fortnoxGivenNumber}
-      numberHint={
-        invoice.fortnoxGivenNumber
-          ? t("fortnoxLine", {
-              number: invoice.fortnoxGivenNumber,
-              date: invoice.exportedAt ? date(invoice.exportedAt) : "-",
-            })
-          : undefined
-      }
-      sent={sent && { date: invoice.exportedAt ?? sent.date, by: sent.actor }}
       facts={facts}
       action={
         can.canBook ? (
@@ -732,6 +745,9 @@ function BookingSection({ invoice, can }: WorkspaceProps) {
       lines={lines}
       people={[
         ...(booked ? [{ label: t("bookedBy"), name: booked.actor ?? "-", date: booked.date }] : []),
+        ...(sent
+          ? [{ label: t("sentBy"), name: sent.actor ?? "-", date: invoice.exportedAt ?? sent.date }]
+          : []),
       ]}
     />
   );

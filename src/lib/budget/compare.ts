@@ -254,3 +254,16 @@ export function sheetTotals(sheet: JoinedSheet, side: number): Totals {
 }
 
 export const ZERO_TOTALS: Totals = { income: 0, cost: 0, result: 0 };
+
+/** A whole budget's intäkter, kostnader and resultat, over every sheet, in öre. The budget list's headline figures. */
+export function snapshotTotals(snapshot: Snapshot): Totals {
+  let income = 0,
+    cost = 0;
+  for (const sheet of snapshot.sheets) {
+    for (const a of sheet.accounts) {
+      if (a.kind === "INCOME") income += a.total ?? 0;
+      else cost += a.total ?? 0;
+    }
+  }
+  return { income, cost, result: income - cost };
+}

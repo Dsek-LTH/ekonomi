@@ -98,20 +98,21 @@ export function AllocationTable({ caption, lines }: { caption: string; lines: Al
   const total = lines.reduce((sum, l) => sum + (l.amount ?? 0), 0);
 
   return (
-    <section className="border-t border-divider px-inset pb-2 pt-4">
+    // 12px above the header and under the last row's text, as in the voucher section.
+    <section className="border-t border-divider px-inset pb-1 pt-3">
       <table className="w-full table-fixed text-sm">
         <caption className="sr-only">{caption}</caption>
         <thead>
           <tr className="text-left">
-            <th className={cn(LABEL, "pb-2 pr-3")}>{t("costCenter")}</th>
-            <th className={cn(LABEL, "w-32 pb-2 text-right")}>{t("amount")}</th>
-            <th className={cn(LABEL, "hidden w-[38%] pb-2 pl-6 sm:table-cell")}>{t("attest")}</th>
+            <th className={cn(LABEL, "pb-1 pr-3")}>{t("costCenter")}</th>
+            <th className={cn(LABEL, "w-32 pb-1 text-right")}>{t("amount")}</th>
+            <th className={cn(LABEL, "hidden w-[38%] pb-1 pl-6 sm:table-cell")}>{t("attest")}</th>
           </tr>
         </thead>
         <tbody>
-          {lines.map((l) => (
+          {lines.map((l, i) => (
             <Fragment key={l.id}>
-              <tr className="border-t border-divider align-top">
+              <tr className={cn("align-top", i > 0 && "border-t border-divider")}>
                 <td className="pb-0.5 pr-3 pt-2 sm:pb-2">
                   <div className="truncate">
                     <span className="font-medium tabular-nums">{l.costCenterCode}</span>
@@ -170,76 +171,77 @@ export interface VoucherLine {
 /**
  * A voucher's lines laid out as a ledger prints them. Below sm, debit and credit become one amount
  * with the side written beside it. The project column shows only when a line has one.
+ * Inset, so its rules stop where the allocation table's do rather than at the card's edge.
  */
 export function VoucherTable({ lines }: { lines: VoucherLine[] }) {
   const t = useTranslations("common.voucher");
   const hasProject = lines.some((l) => l.project);
 
   return (
-    <table className="w-full table-fixed text-sm">
-      <thead>
-        <tr className="text-left">
-          <th className={cn(LABEL, "w-16 pb-2 pl-inset")}>{t("account")}</th>
-          <th className={cn(LABEL, "pb-2 pl-3")}>{t("accountName")}</th>
-          <th className={cn(LABEL, "hidden w-20 pb-2 pl-3 sm:table-cell")}>
-            {t("costCenterShort")}
-          </th>
-          {hasProject && (
-            <th className={cn(LABEL, "hidden w-16 pb-2 pl-3 sm:table-cell")}>
-              {t("projectShort")}
+    <div className="px-inset">
+      <table className="w-full table-fixed text-sm">
+        <thead>
+          <tr className="text-left">
+            <th className={cn(LABEL, "w-16 pb-1")}>{t("account")}</th>
+            <th className={cn(LABEL, "pb-1 pl-3")}>{t("accountName")}</th>
+            <th className={cn(LABEL, "hidden w-20 pb-1 pl-3 sm:table-cell")}>
+              {t("costCenterShort")}
             </th>
-          )}
-          <th className={cn(LABEL, "w-28 pb-2 pl-3 pr-inset text-right sm:hidden")}>
-            {t("amount")}
-          </th>
-          <th className={cn(LABEL, "hidden w-28 pb-2 pl-3 text-right sm:table-cell")}>
-            {t("debit")}
-          </th>
-          <th className={cn(LABEL, "hidden w-28 pb-2 pl-3 pr-inset text-right sm:table-cell")}>
-            {t("credit")}
-          </th>
-        </tr>
-      </thead>
-      <tbody>
-        {lines.map((l) => (
-          <tr key={l.key} className="border-t border-divider align-top">
-            <td className="py-2 pl-inset font-medium tabular-nums">{l.account}</td>
-            <td className="py-2 pl-3">
-              <span className="block truncate">{l.accountName}</span>
-              {l.costCenter && (
-                <span className="block text-xs text-muted sm:hidden">{l.costCenter}</span>
-              )}
-              {l.project && (
-                <span className="block text-xs text-muted sm:hidden">
-                  {t("projectShort")} {l.project}
-                </span>
-              )}
-              {l.note && <span className="block truncate text-xs text-muted">{l.note}</span>}
-            </td>
-            <td className="hidden py-2 pl-3 tabular-nums text-muted sm:table-cell">
-              {l.costCenter}
-            </td>
             {hasProject && (
-              <td className="hidden py-2 pl-3 tabular-nums text-muted sm:table-cell">
-                {l.project}
-              </td>
+              <th className={cn(LABEL, "hidden w-16 pb-1 pl-3 sm:table-cell")}>
+                {t("projectShort")}
+              </th>
             )}
-            <td className="whitespace-nowrap py-2 pl-3 pr-inset text-right tabular-nums sm:hidden">
-              <Amount value={l.debit || l.credit} />
-              <span className="ml-1.5 text-xs text-muted">
-                {l.debit ? t("debitShort") : t("creditShort")}
-              </span>
-            </td>
-            <td className="hidden whitespace-nowrap py-2 pl-3 text-right tabular-nums sm:table-cell">
-              {l.debit ? <Amount value={l.debit} /> : null}
-            </td>
-            <td className="hidden whitespace-nowrap py-2 pl-3 pr-inset text-right tabular-nums sm:table-cell">
-              {l.credit ? <Amount value={l.credit} /> : null}
-            </td>
+            <th className={cn(LABEL, "w-28 pb-1 pl-3 text-right sm:hidden")}>{t("amount")}</th>
+            <th className={cn(LABEL, "hidden w-28 pb-1 pl-3 text-right sm:table-cell")}>
+              {t("debit")}
+            </th>
+            <th className={cn(LABEL, "hidden w-28 pb-1 pl-3 text-right sm:table-cell")}>
+              {t("credit")}
+            </th>
           </tr>
-        ))}
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          {lines.map((l, i) => (
+            <tr key={l.key} className={cn("align-top", i > 0 && "border-t border-divider")}>
+              <td className="py-2 font-medium tabular-nums">{l.account}</td>
+              <td className="py-2 pl-3">
+                <span className="block truncate">{l.accountName}</span>
+                {l.costCenter && (
+                  <span className="block text-xs text-muted sm:hidden">{l.costCenter}</span>
+                )}
+                {l.project && (
+                  <span className="block text-xs text-muted sm:hidden">
+                    {t("projectShort")} {l.project}
+                  </span>
+                )}
+                {l.note && <span className="block truncate text-xs text-muted">{l.note}</span>}
+              </td>
+              <td className="hidden py-2 pl-3 tabular-nums text-muted sm:table-cell">
+                {l.costCenter}
+              </td>
+              {hasProject && (
+                <td className="hidden py-2 pl-3 tabular-nums text-muted sm:table-cell">
+                  {l.project}
+                </td>
+              )}
+              <td className="whitespace-nowrap py-2 pl-3 text-right tabular-nums sm:hidden">
+                <Amount value={l.debit || l.credit} />
+                <span className="ml-1.5 text-xs text-muted">
+                  {l.debit ? t("debitShort") : t("creditShort")}
+                </span>
+              </td>
+              <td className="hidden whitespace-nowrap py-2 pl-3 text-right tabular-nums sm:table-cell">
+                {l.debit ? <Amount value={l.debit} /> : null}
+              </td>
+              <td className="hidden whitespace-nowrap py-2 pl-3 text-right tabular-nums sm:table-cell">
+                {l.credit ? <Amount value={l.credit} /> : null}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
@@ -259,94 +261,79 @@ export interface VoucherPerson {
   date?: string;
 }
 
+/** The number a voucher was given in Fortnox, beside the status in a card's fact strip. Who sent it is in the
+ * voucher section's people line. Nothing before it is sent. */
+export function FortnoxLine({ number, hint }: { number?: string | null; hint?: string }) {
+  if (!number) return null;
+  return (
+    <span title={hint} className="truncate text-sm font-medium tabular-nums">
+      {number}
+    </span>
+  );
+}
+
 /**
- * A kontering as it was written and sent, as one section of the card. Shared by utlägg and levfakturor.
- * Where it stands in Fortnox sits beside the caption, so that never takes a row of its own. Under it the
- * facts as label and value pairs (two to a row from sm, one below), then the lines and who konterade.
+ * A kontering as it was written, as one section of the card. Shared by utlägg and levfakturor.
+ * The facts as label and value pairs (two to a row from sm, one below) open it, with the action beside
+ * the first row, then the lines and who konterade. Where it stands in Fortnox is FortnoxLine, in the fact strip.
  */
 export function VoucherSection({
   title,
-  number,
-  numberHint,
-  sent,
   facts = [],
   action,
   lines,
   people = [],
 }: {
   title: string;
-  /** The number Fortnox gave it, once sent. */
-  number?: string | null;
-  numberHint?: string;
-  /** When it went to Fortnox, and who sent it. */
-  sent?: { date: string; by?: string | null } | null;
   facts?: VoucherFact[];
   action?: React.ReactNode;
   lines: VoucherLine[];
   people?: VoucherPerson[];
 }) {
-  const t = useTranslations("common.voucher");
   const { date } = useFormat();
-  // "I Fortnox som 457", then when and by whom it went there.
-  const fortnox = number && (
-    <span title={numberHint} className="tabular-nums">
-      {t.rich("inFortnox", {
-        number,
-        n: (chunks) => <span className="font-medium">{chunks}</span>,
-      })}
-    </span>
-  );
-  const sentText =
-    sent &&
-    (sent.by
-      ? t("sentOnBy", { date: date(sent.date), name: sent.by })
-      : t("sentOn", { date: date(sent.date) }));
-  // Beside the section's title from sm; on a phone the send moves to a line under it.
-  const status = fortnox && (
-    <>
-      {fortnox}
-      {sentText && <span className="hidden text-muted sm:inline">, {sentText}</span>}
-    </>
-  );
-  const statusLine = sentText && (
-    <p className="-mt-1 mb-2 px-inset text-xs text-muted sm:hidden">{sentText}</p>
-  );
+  const hasFacts = facts.length > 0;
 
   return (
+    // With facts the title is for screen readers only: the facts head the section instead of a row of its own.
     <InspectorSection
-      title={title}
-      aside={status}
+      title={hasFacts ? undefined : title}
+      action={hasFacts ? undefined : action}
       flush
       endsInTable={people.length === 0}
-      action={action}
     >
-      {statusLine}
-      {facts.length > 0 && (
-        // Two pairs to a row from sm, a divider between rows and none between the columns: the gap
-        // holds the columns apart. Inset so no rule reaches the card's edge.
-        <dl className="mx-inset mb-3 grid gap-x-8 text-sm sm:grid-cols-2">
-          {facts.map((f) => (
-            <div
-              key={f.label}
-              className="flex min-w-0 items-baseline gap-4 border-t border-divider py-2 first:border-t-0 sm:nth-2:border-t-0"
-            >
-              <dt className={cn(LABEL, "w-28 shrink-0")}>{f.label}</dt>
-              <dd className="flex min-w-0 flex-1 items-baseline gap-2">
-                <span className={cn("min-w-0 truncate tabular-nums", f.mono && "font-mono")}>
-                  {f.value}
-                </span>
-                {f.note && <span className="shrink-0 text-xs">{f.note}</span>}
-              </dd>
-            </div>
-          ))}
-        </dl>
+      {hasFacts && (
+        <>
+          <h2 className="sr-only">{title}</h2>
+          {/* 12px from the rule above to the first row's text and from the last row's text to the rule below: the rows' own padding is for the dividers between them. */}
+          <div className="mx-inset -mt-3 mb-1 flex items-start gap-3">
+            {/* Two pairs to a row from sm, a divider between rows and none between the columns: the gap
+            holds the columns apart. */}
+            <dl className="grid min-w-0 flex-1 gap-x-8 text-sm sm:grid-cols-2">
+              {facts.map((f) => (
+                <div
+                  key={f.label}
+                  className="flex min-w-0 items-baseline gap-4 border-t border-divider py-2 first:border-t-0 sm:nth-2:border-t-0"
+                >
+                  <dt className={cn(LABEL, "w-28 shrink-0")}>{f.label}</dt>
+                  <dd className="flex min-w-0 flex-1 items-baseline gap-2">
+                    <span className={cn("min-w-0 truncate tabular-nums", f.mono && "font-mono")}>
+                      {f.value}
+                    </span>
+                    {f.note && <span className="shrink-0 text-xs">{f.note}</span>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            {/* Centred on the first row: 36px tall, the button 32px from sm and 36px below. */}
+            {action && <div className="shrink-0 sm:pt-0.5">{action}</div>}
+          </div>
+          {/* A rule over the table's header so the lines read as their own block. */}
+          <div className="mx-inset mb-3 border-t border-divider" />
+        </>
       )}
-      {/* With facts above, a rule over the table's header so the lines read as their own block. */}
-      <div className={cn(facts.length > 0 && "border-t border-divider pt-3")}>
-        <VoucherTable lines={lines} />
-      </div>
+      <VoucherTable lines={lines} />
       {people.length > 0 && (
-        <dl className="flex flex-wrap gap-x-8 gap-y-1 border-t border-divider px-inset pt-3 text-xs">
+        <dl className="mx-inset flex flex-wrap gap-x-8 gap-y-1 border-t border-divider pt-3 text-xs">
           {people.map((p) => (
             <div key={p.label} className="flex items-baseline gap-2">
               <dt className={LABEL}>{p.label}</dt>

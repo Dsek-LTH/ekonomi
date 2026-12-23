@@ -11,6 +11,8 @@ import { canRemindAboutExpense } from "@/lib/domain/reminders";
 import { IconCheck, IconDownload } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column, type TabFilter } from "@/components/ui/data-table";
+import { useListFilters } from "@/components/list-filters";
+import type { ListFilterOptions } from "@/lib/domain/list-filters";
 import { useScopeSwitch, useUrlTableControls } from "@/lib/data/use-list-query";
 import {
   expenseAmountColumn,
@@ -36,6 +38,7 @@ export function ExpensesClient({
   scopes,
   ownBooked,
   canRemind,
+  filterOptions,
 }: {
   page: RowPage<Expense>;
   /** What waits on the reader under each tab, for its pink count. See
@@ -50,6 +53,8 @@ export function ExpensesClient({
   ownBooked: string[];
   /** Holds SEND_REMINDERS, so the rows can be ticked and reminded about. */
   canRemind: boolean;
+  /** What the Kostnadsställe, Konto and Projekt dropdowns offer. An empty one is left out. */
+  filterOptions: ListFilterOptions;
 }) {
   const t = useTranslations("expenses");
   const tPayment = useTranslations("common.payment");
@@ -113,8 +118,16 @@ export function ExpensesClient({
   // "Nothing here at all" differs from "nothing matching", asked of the controls since the row count can't tell.
   // The scope is not in this. Only Mina draws it; elsewhere an empty list is just done.
   const narrowed = Boolean(
-    controls.query || controls.dateFrom || controls.dateTo || controls.tab !== "all",
+    controls.query ||
+    controls.dateFrom ||
+    controls.dateTo ||
+    controls.amountMin ||
+    controls.amountMax ||
+    controls.picks.length ||
+    controls.tab !== "all",
   );
+
+  const filters = useListFilters(filterOptions);
 
   const columns: Column<Expense>[] = useMemo(
     () => [
@@ -235,6 +248,8 @@ export function ExpensesClient({
           rows={page.rows}
           controls={controls}
           tabs={tabs}
+          filter={filters}
+          amountRange
           // On the list's own toolbar: it adds a row to what is below it.
           action={<NewExpenseMenu variant="primary" compact />}
           // On a phone the + at the end of the search's row.

@@ -5,6 +5,7 @@ import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { idsMatching } from "@/lib/server/search";
+import { invoiceFilterWhere, invoiceSearchExtras } from "./list-filters";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import {
   costCentreWhereForPrefixes,
@@ -221,13 +222,27 @@ async function invoiceListWhere(q: ListQuery): Promise<Prisma.SupplierInvoiceWhe
   const and: Prisma.SupplierInvoiceWhereInput[] = [];
   const statuses = INVOICE_TAB_STATUSES[q.tab];
   if (statuses) and.push({ status: { in: statuses } });
+  and.push(...invoiceFilterWhere(q));
+  // Also the number Fortnox gave it and the amount (invoiceSearchExtras).
   if (q.q) {
-    const columns = ["reference", "description", "supplierName", "invoiceNumber"] as const;
+    const columns = [
+      "reference",
+      "description",
+      "supplierName",
+      "invoiceNumber",
+      "fortnoxGivenNumber",
+    ] as const;
+    const [own, receivers, units] = await Promise.all([
+      idsMatching("SupplierInvoice", columns, q.q),
+      idsMatching("User", ["name"], q.q),
+      idsMatching("ResultUnit", ["name"], q.q),
+    ]);
     and.push({
       OR: [
-        { id: { in: await idsMatching("SupplierInvoice", columns, q.q) } },
-        { receivedById: { in: await idsMatching("User", ["name"], q.q) } },
-        { resultUnitId: { in: await idsMatching("ResultUnit", ["name"], q.q) } },
+        { id: { in: own } },
+        { receivedById: { in: receivers } },
+        { resultUnitId: { in: units } },
+        ...invoiceSearchExtras(q.q),
       ],
     });
   }

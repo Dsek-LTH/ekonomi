@@ -16,9 +16,16 @@ const SEARCHABLE = {
   User: ["name", "email"],
   OutboundEmail: ["subject"],
   Expense: ["title", "reference"],
+  Verification: ["description"],
   ResultUnit: ["name"],
   ResultUnitIncome: ["properName"],
-  SupplierInvoice: ["reference", "description", "supplierName", "invoiceNumber"],
+  SupplierInvoice: [
+    "reference",
+    "description",
+    "supplierName",
+    "invoiceNumber",
+    "fortnoxGivenNumber",
+  ],
   BankTransaction: ["description"],
 } as const;
 

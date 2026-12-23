@@ -219,6 +219,7 @@
     "giroInRegister": "Finns i leverantörsregistret",
     "giroNotInRegister": "Stämmer inte med leverantörsregistret i Fortnox",
     "bookedBy": "Konterad",
+    "sentBy": "Bokförd",
     "notAllocated": "{unit} har inte fördelat fakturan än.",
     "status": "Status",
     "delete": "Radera",

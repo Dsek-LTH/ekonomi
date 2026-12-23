@@ -32,10 +32,17 @@ export function sheetName(
 }
 
 /**
- * The budget in force for a year, the one a comparison with the ledger uses by default: the
- * locked one, failing that the last in the section's order (adopted date, then created, drafts
- * last). `budgets` is one year's, already in that order (lib/data/budget.ts).
+ * The budget in force for a year, the one a comparison with the ledger uses by default: the one adopted
+ * last, by its adopted date (YYYY-MM-DD). Locking plays no part, and a draft is never in force, so a year
+ * with nothing adopted has none. Two adopted the same day: the later in `budgets` (created later, in
+ * the order of lib/data/budget.ts).
  */
-export function budgetInForce<T>(budgets: readonly T[], locked: (b: T) => boolean): T | undefined {
-  return budgets.find(locked) ?? budgets[budgets.length - 1];
+export function budgetInForce<T extends { adoptedAt: string | null }>(
+  budgets: readonly T[],
+): T | undefined {
+  let latest: T | undefined;
+  for (const b of budgets) {
+    if (b.adoptedAt && (!latest || b.adoptedAt >= latest.adoptedAt!)) latest = b;
+  }
+  return latest;
 }

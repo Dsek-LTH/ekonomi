@@ -43,6 +43,7 @@ import {
   type SortDir,
 } from "./list-query";
 import { isoDate } from "./shared";
+import { expenseFilterWhere, expenseSearchExtras } from "./list-filters";
 import { RECEIPT_ORDER } from "./receipt-order";
 import type { ExpenseFingerprint } from "@/lib/domain/duplicates";
 
@@ -297,19 +298,29 @@ async function listScopeWhere(
 async function listQueryWhere(q: ListQuery): Promise<Prisma.ExpenseWhereInput[]> {
   const and: Prisma.ExpenseWhereInput[] = [];
 
-  // The tab is a stage (one or more statuses); the dropdown's picks are not read here.
+  // The tab is a stage (one or more statuses).
   const statuses = STATUS_TAB[q.tab];
   if (statuses?.length) and.push({ status: { in: statuses } });
 
   const date = dateRangeFilter(q, { dateOnly: true });
   if (date) and.push({ purchaseDate: date });
 
+  and.push(...expenseFilterWhere(q));
+
   // Searchable columns asked of the database, ignoring case and accents.
+  // Also the voucher's text, its Fortnox number ("A-486") and the amount (expenseSearchExtras).
   if (q.q) {
+    const [own, submitters, vouchers] = await Promise.all([
+      idsMatching("Expense", ["title", "reference"], q.q),
+      idsMatching("User", ["name"], q.q),
+      idsMatching("Verification", ["description"], q.q),
+    ]);
     and.push({
       OR: [
-        { id: { in: await idsMatching("Expense", ["title", "reference"], q.q) } },
-        { submitterId: { in: await idsMatching("User", ["name"], q.q) } },
+        { id: { in: own } },
+        { submitterId: { in: submitters } },
+        { verification: { is: { id: { in: vouchers } } } },
+        ...expenseSearchExtras(q.q),
       ],
     });
   }
