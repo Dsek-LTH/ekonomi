@@ -3,6 +3,9 @@
   "description": "Sign in with your D-sektionen account to continue",
   "seoDescription": "Sign in to D-sektionen's finance system for expenses, receipts, budgets and bookkeeping.",
   "loginPrompt": "Continue with your D-sektionen account",
+  "flipCoin": "Flip the coin",
+  "coin": { "front": "D-sektionen Finance", "back": "No receipt, no money", "unit": "Krona" },
+  "microprint": "No receipt, no money. If you can read this you should be bookkeeping instead.",
   "errors": {
     "denied": "Sign-in was refused. Your account has no student id.",
     "unknownUser": "No such user. Has the database been seeded (pnpm db:seed)?",

@@ -808,42 +808,17 @@
   animation: skeleton-sweep 1.6s linear infinite;
 }
 
-/* The login page's glow (login-client.tsx): seven soft patches of the brand
-   pink and the guild's purple drifting behind the card. Three paths, each run
-   at its own length and some reversed, so no two patches move together and the
-   canvas between them opens and closes. Held still under reduced motion by the
-   rule further down, where the patches rest and cover most of the page. */
-@keyframes login-drift-a {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  33% {
-    transform: translate(28%, 18%) scale(1.15);
-  }
-  66% {
-    transform: translate(-12%, 30%) scale(0.9);
+/* The login page's banknote (banknote-pattern.tsx): the line tint slides by
+   one of its two tiles and the rosette turns. Transforms only, on whole
+   pictures, so neither is redrawn while it moves. */
+@keyframes login-tint-slide {
+  to {
+    transform: translateX(-50%);
   }
 }
-@keyframes login-drift-b {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1);
-  }
-  50% {
-    transform: translate(-32%, -20%) scale(1.2);
-  }
-}
-@keyframes login-drift-c {
-  0%,
-  100% {
-    transform: translate(0, 0) scale(1.05);
-  }
-  25% {
-    transform: translate(20%, -25%) scale(0.85);
-  }
-  75% {
-    transform: translate(-25%, 15%) scale(1.15);
+@keyframes login-rosette-turn {
+  to {
+    transform: rotate(360deg);
   }
 }
 
