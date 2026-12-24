@@ -3,6 +3,7 @@
 // What both of the viewer's ways of showing documents use: the marks over a page, a document's caption in a stack, and
 // the states of a PDF that is loading or failed. The PDF stack (pdf-stack.tsx) and the stack of anything else
 // (receipt-viewer-impl.tsx) each lay these out in their own way.
+import { IconSync } from "@/components/ui/icons";
 import { createContext, useContext, useEffect, useRef } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -309,8 +310,14 @@ export function LoadFailed({ onRetry, pdfHref }: { onRetry: () => void; pdfHref?
       <p className="text-sm font-medium text-foreground">{t("loadFailed")}</p>
       <p className="text-xs text-muted">{t("loadFailedHint")}</p>
       <div className="mt-1 flex items-center gap-3">
-        <Button type="button" variant="secondary" size="sm" onClick={onRetry}>
-          {t("retry")}
+        <Button
+          phoneIcon={t("retry")}
+          type="button"
+          variant="secondary"
+          size="sm"
+          onClick={onRetry}
+        >
+          <IconSync className="size-4" />
         </Button>
         {pdfHref && (
           <a href={pdfHref} target="_blank" rel="noreferrer" className="text-xs text-accent">

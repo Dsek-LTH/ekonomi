@@ -5,7 +5,7 @@ import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Field, Textarea } from "@/components/ui/field";
-import { IconAlert, IconCheck } from "@/components/ui/icons";
+import { IconAlert, IconCheck, IconX } from "@/components/ui/icons";
 import { cn } from "@/lib/ui/utils";
 import { DialogLayer } from "@/components/ui/modal";
 
@@ -145,8 +145,13 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               </div>
             )}
             <div className="mt-5 flex justify-end gap-2.5">
-              <Button variant="secondary" size="sm" onClick={() => settle(false)}>
-                {pending.cancelLabel ?? t("cancel")}
+              <Button
+                iconOnly={pending.cancelLabel ?? t("cancel")}
+                variant="secondary"
+                size="sm"
+                onClick={() => settle(false)}
+              >
+                <IconX className="size-4" />
               </Button>
               <Button
                 // Focus belongs in the comment box when there is one.

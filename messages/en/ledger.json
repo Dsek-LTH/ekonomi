@@ -197,7 +197,6 @@
     "priorAccumulated": "Year to date, prior year",
     "priorDiff": "Change vs prior year"
   },
-  "export": "Export",
   "exportPdf": "PDF",
   "exportCsvExcel": "CSV (Excel)",
   "parameters": "Options"

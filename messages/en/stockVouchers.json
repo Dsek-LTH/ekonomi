@@ -5,7 +5,7 @@
   "setUp": "To the settings",
   "uncertain": "The voucher for {date} was sent by {name} but Fortnox never gave a clear answer. Nothing more can be booked until it is settled.",
   "inProgress": "{name} is booking {date} right now.",
-  "resolve": "Check in Fortnox",
+  "resolve": "Check",
   "resolveFailed": "Could not check in Fortnox",
   "resolvedFound": "The voucher was in Fortnox as {label}",
   "resolvedReleased": "The voucher was not in Fortnox. What was on it is waiting again.",
@@ -57,7 +57,7 @@
     "agrees": "Agrees",
     "stale": "A voucher has been sent since the ledger was fetched. Sync with Fortnox before booking the difference.",
     "dateLabel": "Voucher date",
-    "action": "Book the difference",
+    "action": "Book",
     "confirmTitle": "Book the difference against Fortnox?",
     "confirmMessage": "A voucher dated {date} brings the stock accounts in Fortnox to the stock's value. The difference is booked against the stocktake difference account."
   },

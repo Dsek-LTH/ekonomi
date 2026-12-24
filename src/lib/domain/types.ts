@@ -10,7 +10,8 @@ export type Capability = Schema.Capability;
 
 export type PaymentType = Schema.PaymentType;
 
-export type ClosingCheck = Schema.ClosingCheck;
+export type ClosingArea = Schema.ClosingArea;
+export type ClosingStage = Schema.ClosingStage;
 
 export type NotificationKind = Schema.NotificationKind;
 

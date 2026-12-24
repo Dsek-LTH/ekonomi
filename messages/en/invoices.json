@@ -18,6 +18,7 @@
   },
   "col": {
     "reference": "No.",
+    "supplier": "Supplier",
     "unit": "Result unit",
     "dueDate": "Due",
     "status": "Status",
@@ -191,12 +192,13 @@
     "rounding": "Rounding",
     "roundingHint": "The rounding is booked on its own account. The cost rows are the invoice's lines as printed.",
     "roundingInvalid": "The rounding can be at most 0.99 kr either way.",
-    "save": "Save booking",
+    "save": "Save",
     "giroAtSend": "You will confirm the number again when the invoice is sent to Fortnox.",
     "duplicateLocal": "Already here as",
     "duplicateOpen": "another invoice",
     "duplicateFortnox": "Already in Fortnox as supplier invoice {number}.",
-    "duplicateUnchecked": "Could not check in Fortnox whether the invoice is already there."
+    "duplicateUnchecked": "Could not check in Fortnox whether the invoice is already there.",
+    "sendBackShort": "Send back"
   },
   "record": {
     "more": "More",
@@ -216,8 +218,6 @@
     "rebook": "Change booking",
     "booking": "Booking",
     "fortnoxLine": "Supplier invoice {number} in Fortnox, created {date}",
-    "giroInRegister": "In the supplier register",
-    "giroNotInRegister": "Does not match the supplier register in Fortnox",
     "bookedBy": "Booked",
     "sentBy": "Exported",
     "notAllocated": "{unit} has not allocated the invoice yet.",
@@ -272,7 +272,7 @@
     "created": "The invoice is created",
     "more": "More details",
     "new": "New invoice",
-    "createFrom": "Create invoice",
+    "createFrom": "Create",
     "missing": "Missing",
     "readFound": "{count, plural, one {# detail filled in} other {# details filled in}} from the invoice",
     "moreDetails": "More details",

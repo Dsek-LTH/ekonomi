@@ -27,6 +27,7 @@ export function MobileNav({
   open,
   onClose,
   overview,
+  leaderboard,
   inbox = null,
   groups,
   settings,
@@ -38,6 +39,8 @@ export function MobileNav({
   open: boolean;
   onClose: () => void;
   overview: NavItem;
+  /** Översikt's second page, a tab in its band from md. */
+  leaderboard: NavItem;
   /** The Inkorg, under Översikt, for those who sort it. */
   inbox?: NavItem | null;
   groups: NavGroup[];
@@ -89,7 +92,8 @@ export function MobileNav({
       inert={!open}
       className={cn(
         // Down to the tab bar, which stays over it: Mer closes the sheet again, a tab goes straight to its section.
-        "fixed inset-x-0 top-0 bottom-(--tab-bar) z-40 flex flex-col bg-canvas transition-transform duration-200 ease-out md:hidden print:hidden",
+        // z-[31]: over the page's docked bars (z-30), under the tab bar (z-[32]) it slides up from behind.
+        "fixed inset-x-0 top-0 bottom-(--tab-bar) z-[31] flex flex-col bg-canvas transition-transform duration-200 ease-out md:hidden print:hidden",
         "pt-[env(safe-area-inset-top)]",
         open ? "translate-y-0" : "translate-y-[calc(100%+var(--tab-bar))]",
       )}
@@ -100,7 +104,7 @@ export function MobileNav({
         <p className="min-w-0 flex-1 truncate text-sm font-semibold">D-sektionen</p>
         <PlainButton
           onClick={onClose}
-          className="-me-1 rounded-control px-2 py-1.5 text-sm font-semibold text-accent transition-colors active:bg-accent-soft"
+          className="-me-1 rounded-full px-2 py-1.5 text-sm font-semibold text-accent transition-colors active:bg-accent-soft"
         >
           {t("doneMenu")}
         </PlainButton>
@@ -129,6 +133,7 @@ export function MobileNav({
 
         <div className={CARD}>
           {navRow(overview)}
+          {navRow(leaderboard)}
           {inbox && navRow(inbox)}
         </div>
 

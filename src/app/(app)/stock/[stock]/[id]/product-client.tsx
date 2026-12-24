@@ -20,6 +20,8 @@ import {
   IconPlus,
   IconTrash,
   IconUndo,
+  IconChecklist,
+  IconCheck,
 } from "@/components/ui/icons";
 import {
   PurchaseDialog,
@@ -65,7 +67,6 @@ export default function StockProductClient({
   expiryUnset,
   knownTags,
   canManage,
-  board,
 }: {
   product: StockLevelDto;
   events: ProductEventDto[];
@@ -79,8 +80,6 @@ export default function StockProductClient({
   canManage: boolean;
   /** No notice period has been chosen, so no checks are raised at all. */
   expiryUnset: boolean;
-  /** What the board pays for it, in a stock the board takes from. `linked` when the reader may open the price list. */
-  board: { priceOre: number | null; linked: boolean } | null;
 }) {
   const t = useTranslations("stock");
   const { href, traits } = useStock();
@@ -193,6 +192,7 @@ export default function StockProductClient({
               {t("products.purchase")}
             </Button>
             <Button size="sm" variant="secondary" onClick={() => setCounting(true)}>
+              <IconChecklist className="size-4" />
               {t("products.stocktake")}
             </Button>
             <Menu
@@ -371,25 +371,6 @@ export default function StockProductClient({
                   )
                 }
               />
-              {board && (
-                <Detail
-                  label={t("product.boardPrice")}
-                  value={
-                    <>
-                      {board.priceOre == null ? (
-                        <span className="text-muted">{t("product.noBoardPrice")}</span>
-                      ) : (
-                        formatOreKr(board.priceOre, { decimals: 2 })
-                      )}
-                      {board.linked && (
-                        <Link href="/board/prices" className="ml-2 text-xs font-normal link">
-                          {t("product.boardPrices")}
-                        </Link>
-                      )}
-                    </>
-                  }
-                />
-              )}
               <Detail
                 label={t("product.alcoholPerKrona")}
                 value={
@@ -808,9 +789,11 @@ function CheckTable({
                   onClick={() => onCheck(check.entryId)}
                   loading={pending === check.entryId}
                 >
+                  <IconCheck className="size-4" />
                   {t("expiry.checked")}
                 </Button>
                 <Button size="sm" variant="ghost" onClick={onWriteOff}>
+                  <IconTrash className="size-4" />
                   {t("products.spoilage")}
                 </Button>
               </div>

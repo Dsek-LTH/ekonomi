@@ -11,9 +11,9 @@ const TONES: Record<Tone, string> = {
 };
 
 const SIZES = {
-  xs: "rounded-control p-0.5",
-  sm: "rounded-control p-1",
-  md: "rounded-control p-1.5",
+  xs: "rounded-full p-0.5",
+  sm: "rounded-full p-1",
+  md: "rounded-full p-1.5",
 };
 
 export function IconButton({

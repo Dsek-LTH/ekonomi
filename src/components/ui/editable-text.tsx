@@ -166,7 +166,7 @@ export function EditableText({
               "rounded-none outline-none! hover:shadow-[inset_0_-1px_0_var(--color-faint)]",
               "focus:text-foreground focus:shadow-[inset_0_-2px_0_var(--color-action-from)]",
             )
-          : cn("hover:border-border hover:bg-hover", "focus:border-border focus:bg-background"),
+          : "field-ring hover:border-border hover:bg-hover",
         // No spinners: they would appear on hover and reflow the line.
         "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
         type !== "text" && "tabular-nums",
@@ -182,7 +182,7 @@ export function EditableText({
       tabIndex={-1}
       aria-hidden
       onClick={() => inputRef.current?.focus()}
-      className="shrink-0 rounded-control p-0.5 text-muted transition-colors duration-150 hover:bg-hover hover:text-foreground"
+      className="shrink-0 rounded-full p-0.5 text-muted transition-colors duration-150 hover:bg-hover hover:text-foreground"
     >
       <IconPencil className="size-[0.9em]" />
     </PlainButton>

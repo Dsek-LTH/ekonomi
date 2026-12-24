@@ -311,15 +311,15 @@ export function BudgetListClient({
     >
       {/* The list's toolbar, as on the other lists: the search at the start, comparing and Ny budget at the end. Under a
       section's tabs the page header has no room for them. */}
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         <SearchInput
-          className="w-full sm:w-72"
+          className="min-w-0 flex-1 sm:w-72 sm:flex-none"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchPlaceholder")}
         />
-        <div className="ml-auto">
+        <div className="ml-auto shrink-0">
           <div className="flex items-center gap-2">
             <span className="flex" data-tour="budget-compare">
               {/* With some ticked, those. With none, the compare view opens on the budget in force, and more are added there. */}
@@ -333,14 +333,13 @@ export function BudgetListClient({
                       ? `/budget/compare?b=${inForceNow.id}`
                       : "/budget/compare"
                 }
+                phoneIcon={picked.length >= 2 ? undefined : t("compare")}
                 aria-label={
-                  picked.length >= 2 ? t("compareCount", { count: picked.length }) : t("compare")
+                  picked.length >= 2 ? t("compareCount", { count: picked.length }) : undefined
                 }
               >
                 <IconCompare className="size-4" />
-                <span className="max-sm:hidden">
-                  {picked.length >= 2 ? t("compareCount", { count: picked.length }) : t("compare")}
-                </span>
+                {picked.length >= 2 && <span className="tabular-nums">{picked.length}</span>}
               </ButtonLink>
             </span>
             {admin && (
@@ -348,6 +347,7 @@ export function BudgetListClient({
                 <Menu
                   label={t("new")}
                   icon={<IconPlus className="size-4" />}
+                  phoneIcon
                   compact
                   loading={pending === "create" || pending === "import"}
                 >
@@ -400,17 +400,18 @@ export function BudgetListClient({
               )}
 
               {inForce && (
-                <div>
+                <div className="@container">
                   {/* Which budget the ledger is compared against, said once above it rather than as a tag on it. */}
                   <h2 className={`${LABEL} mb-2`} title={t("activeHint", { year: y })}>
                     {t("current")}
                   </h2>
-                  {/* Its own row: who it is at the start, the three figures at the end, the menu last. */}
+                  {/* With room, one row: who it is, the three figures, the menu last. Without, the menu stays on the name's
+                  line and the figures take a line of their own under it. */}
                   <Card className="relative transition-colors hover:bg-surface/40">
-                    <div className="flex flex-wrap items-start gap-x-10 gap-y-4 px-inset py-4">
-                      <div className="min-w-0 flex-1 basis-60">{identity(inForce, true)}</div>
+                    <div className="flex flex-wrap items-start gap-x-2 gap-y-4 px-inset py-4 @4xl:gap-x-10">
+                      <div className="min-w-0 flex-1">{identity(inForce, true)}</div>
                       {head && (
-                        <dl className="flex flex-wrap gap-x-10 gap-y-3 pl-7 sm:pl-0">
+                        <dl className="order-last flex basis-full flex-col gap-y-1.5 pl-7 sm:flex-row sm:flex-wrap sm:gap-x-10 @4xl:order-none @4xl:basis-auto @4xl:pl-0">
                           <Figure label={t("income")} ore={head.income} />
                           <Figure label={t("cost")} ore={head.cost} />
                           <Figure label={t("result")} ore={head.result} />
@@ -438,10 +439,10 @@ export function BudgetListClient({
   );
 }
 
-/** One headline figure, its label above it. */
+/** One headline figure: its label above it, or on a phone at the start of its line with the figure at the end. */
 function Figure({ label, ore }: { label: string; ore: number }) {
   return (
-    <div className="min-w-0">
+    <div className="min-w-0 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4">
       <dt className={LABEL}>{label}</dt>
       <dd className="font-medium tabular-nums">
         <Amount value={oreToSEK(ore)} size="md" />

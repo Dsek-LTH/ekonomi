@@ -41,7 +41,7 @@ type Requirement = "required" | "optional";
 
 // No focus styling here: the app draws one ring from globals.css.
 const CONTROL =
-  "w-full border border-border-control bg-background text-sm text-foreground placeholder:text-muted transition-[color,background-color] duration-150 disabled:bg-surface disabled:text-muted disabled:cursor-not-allowed";
+  "field-fill w-full text-sm text-foreground placeholder:text-muted transition-[color,background-color] duration-150 disabled:text-muted disabled:cursor-not-allowed";
 
 // "md" is the form control; "sm" the compact one. Exported so the combobox shares the same strings.
 export type ControlSize = "sm" | "md";
@@ -263,8 +263,9 @@ export function FieldAction({
       {...props}
       className={cn(
         // `-mr-1.5`: the field's 10px padding less 6px, so the gap to the border is the same at the end as above and below.
-        "-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-mark text-muted transition-colors sm:size-6",
-        "hover:bg-hover hover:text-foreground focus-visible:outline focus-visible:outline-1 focus-visible:outline-[var(--color-ring)]",
+        "-mr-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors sm:size-6",
+        // See-through, so it shows on the field's own tint, which is about as grey as bg-hover.
+        "hover:bg-foreground/10 hover:text-foreground",
         "disabled:pointer-events-none disabled:opacity-40",
         // The icon is always 16px, whatever is passed: a larger one is what pushed the old buttons over the border.
         "[&_svg]:size-4",
@@ -341,7 +342,7 @@ export function DateInput({
           : suffixBox(size),
         "relative min-w-fit",
         FIELD_WIDTH[width],
-        disabled && "cursor-not-allowed bg-surface text-muted",
+        disabled && "cursor-not-allowed text-muted",
         className,
       )}
     >

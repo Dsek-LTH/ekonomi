@@ -28,7 +28,7 @@ export function ThemeToggle({ round = false }: { round?: boolean }) {
       title={t("toggle")}
       aria-label={t("toggle")}
       className={cn(
-        "relative flex size-9 items-center justify-center overflow-hidden border border-border-control bg-background text-muted transition-colors hover:bg-hover hover:text-foreground",
+        "relative flex size-9 items-center justify-center overflow-hidden control-fill text-muted transition-colors hover:text-foreground",
         round ? "rounded-full" : "rounded-control",
       )}
     >

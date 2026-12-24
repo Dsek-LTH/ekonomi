@@ -6,7 +6,8 @@
     "nocard": "No card",
     "all": "All"
   },
-  "pickCsv": "Pick a CSV file",
+  "pickCsv": "CSV",
+  "uploadCsv": "Upload CSV",
   "importFailed": "The import failed",
   "importDone": "Import complete",
   "summary": {

@@ -863,6 +863,7 @@ export default function NewExpenseClient({
                     allocations={allocations}
                     docLabel={(i) => documents[i]?.label ?? ""}
                     reading={receiptRows.reading}
+                    statusAbove
                     failed={receiptRows.failed}
                     hovered={receiptRows.hovered}
                     onHover={receiptRows.setHovered}

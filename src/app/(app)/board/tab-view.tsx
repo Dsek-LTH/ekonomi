@@ -1,19 +1,23 @@
 "use client";
 
-// A member's running tab, drawn the same on Mina uttag and on the treasury's page for one person: the facts strip,
-// the open tab (one row per product, opening into when each was taken), and the tabs already invoiced.
+// One person's tab in two cards: what is open now, with the sum and the way to invoice it, and the history under it
+// (the invoices made, or who did what).
+import { IconTrash, IconSend } from "@/components/ui/icons";
 import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 
-import { LABEL, StripCell } from "@/components/record-card";
+import { LABEL } from "@/components/record-card";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Amount } from "@/components/ui/amount";
 import { Button } from "@/components/ui/button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import type { Column } from "@/components/ui/data-table";
+import { FilterTabs } from "@/components/ui/filter-tabs";
 import { Tag } from "@/components/ui/status-pill";
-import type { BoardWithdrawalDto, ClosedTabDto } from "@/lib/data/board";
+import type { BoardEventDto, BoardWithdrawalDto, ClosedTabDto } from "@/lib/data/board";
 import { useTableControls } from "@/lib/data/use-list-query";
 import { formatOreKr } from "@/lib/ui/format";
 import { useFormat } from "@/lib/ui/use-format";
@@ -41,24 +45,6 @@ export function useRemoveWithdrawal() {
   };
 }
 
-/** What is owed, since when, and how many withdrawals it is, as the record pages' fact strip. */
-export function TabFacts({ open }: { open: BoardWithdrawalDto[] }) {
-  const t = useTranslations("board.tab");
-  const { date } = useFormat();
-  const since = open.at(-1)?.date;
-  return (
-    <Card className="overflow-hidden">
-      <div className="grid grid-cols-2 sm:grid-cols-3">
-        <StripCell label={t("owed")} className="col-span-2 sm:col-span-1">
-          <Amount value={kronor(open.reduce((sum, w) => sum + w.amountOre, 0))} size="md" />
-        </StripCell>
-        <StripCell label={t("since")}>{since ? date(since) : "-"}</StripCell>
-        <StripCell label={t("count")}>{t("units", { count: open.length })}</StripCell>
-      </div>
-    </Card>
-  );
-}
-
 interface ProductLine {
   name: string;
   qty: number;
@@ -80,7 +66,7 @@ export function OpenTab({
   mayRemove: (w: BoardWithdrawalDto) => boolean;
   /** Said when nothing is open. */
   empty: string;
-  /** The tab's own action, at the end of the card's header. */
+  /** The tab's own action, beside the sum. */
   action?: React.ReactNode;
 }) {
   const t = useTranslations("board.tab");
@@ -88,6 +74,7 @@ export function OpenTab({
   const { date } = useFormat();
   const controls = useTableControls({ sortKey: "amount", sortDir: "desc" });
   const remove = useRemoveWithdrawal();
+  const since = open.at(-1)?.date;
 
   const lines = [
     ...open
@@ -148,8 +135,19 @@ export function OpenTab({
 
   return (
     <Card>
-      {/* The action in the header and no summary, so the table draws no toolbar row: the total is in the fact strip. */}
-      <CardHeader title={t("open")} action={action} />
+      {/* The sum and the action in the header and no summary, so the table draws no toolbar row. */}
+      <CardHeader
+        title={t("open")}
+        subtitle={since && t("since", { date: date(since) })}
+        action={
+          <div className="ml-auto flex items-center gap-4">
+            {since && (
+              <Amount value={kronor(open.reduce((sum, w) => sum + w.amountOre, 0))} size="md" />
+            )}
+            {action}
+          </div>
+        }
+      />
       <ClientDataTable
         columns={columns}
         rows={lines}
@@ -168,12 +166,13 @@ export function OpenTab({
                 </span>
                 {mayRemove(w) && (
                   <Button
+                    iconOnly={tb("remove")}
                     size="sm"
                     variant="ghost"
                     loading={remove.pending === `remove:${w.id}`}
                     onClick={() => remove.run(w)}
                   >
-                    {tb("remove")}
+                    <IconTrash className="size-4" />
                   </Button>
                 )}
               </li>
@@ -186,20 +185,109 @@ export function OpenTab({
   );
 }
 
-/** The tabs already invoiced, newest first, each opening into its lines. */
-export function ClosedTabs({
+/** The history under the open tab, one card: the invoices made, or the log of who did what. Which one is in the address. */
+export function TabHistory({
   closed,
+  events,
   resend,
 }: {
   closed: ClosedTabDto[];
+  events: BoardEventDto[];
   /** For the treasurer, who may send an invoice that has not reached Fortnox again: what can be picked then. */
   resend?: ResendOptions;
 }) {
+  const t = useTranslations("board");
+  const router = useProgressRouter();
+  const pathname = usePathname();
+  const view = useSearchParams().get("view") === "events" ? "events" : "invoices";
+  return (
+    <Card>
+      <div className="px-inset pt-2">
+        <FilterTabs
+          options={[
+            { value: "invoices", label: t("tab.closed") },
+            { value: "events", label: t("events.title") },
+          ]}
+          value={view}
+          onChange={(v) =>
+            router.replace(v === "events" ? `${pathname}?view=events` : pathname, { scroll: false })
+          }
+          aria-label={t("tab.history")}
+        />
+      </div>
+      {view === "events" ? (
+        <TabLog events={events} />
+      ) : (
+        <ClosedTabs closed={closed} resend={resend} />
+      )}
+    </Card>
+  );
+}
+
+/** The tab's log: who wrote down or took back what, and when. What somebody else did is marked. */
+function TabLog({ events }: { events: BoardEventDto[] }) {
+  const t = useTranslations("board.events");
+  const { date, dateTime } = useFormat();
+  const controls = useTableControls();
+
+  const columns: Column<BoardEventDto>[] = [
+    {
+      key: "at",
+      header: t("col.at"),
+      className: "tabular-nums whitespace-nowrap",
+      mobile: "meta",
+      cell: (e) => <span className="text-muted">{dateTime(e.at)}</span>,
+    },
+    {
+      key: "who",
+      header: t("col.who"),
+      mobile: "meta",
+      cell: (e) => (e.own ? e.actorName : <Tag tone="blue">{e.actorName}</Tag>),
+    },
+    {
+      key: "what",
+      header: t("col.what"),
+      mobile: "title",
+      cell: (e) => (
+        <span className={e.kind === "REMOVED" ? "text-danger" : undefined}>
+          {t(`kind.${e.kind}`, { count: e.qty, product: e.productName })}
+        </span>
+      ),
+    },
+    {
+      key: "taken",
+      header: t("col.taken"),
+      className: "tabular-nums whitespace-nowrap",
+      mobile: "hide",
+      cell: (e) => <span className="text-muted">{date(e.takenOn)}</span>,
+    },
+    {
+      key: "amount",
+      header: t("col.amount"),
+      align: "right",
+      mobile: "trailing",
+      cell: (e) => <Amount value={kronor(e.amountOre)} className="font-normal" />,
+    },
+  ];
+
+  return (
+    <ClientDataTable
+      columns={columns}
+      rows={events}
+      controls={controls}
+      rowKey={(e) => e.id}
+      empty={t("none")}
+      quietWhenShort
+    />
+  );
+}
+
+/** The tabs already invoiced, newest first, each opening into its lines. */
+function ClosedTabs({ closed, resend }: { closed: ClosedTabDto[]; resend?: ResendOptions }) {
   const t = useTranslations("board.tab");
   const { date } = useFormat();
   const [resending, setResending] = useState<ClosedTabDto | null>(null);
   const controls = useTableControls({ sortKey: "date", sortDir: "desc" });
-  if (closed.length === 0) return null;
 
   const columns: Column<ClosedTabDto>[] = [
     {
@@ -261,6 +349,7 @@ export function ClosedTabs({
             cell: (c) =>
               !c.documentNumber && (
                 <Button
+                  iconOnly={t("resend")}
                   size="sm"
                   variant="secondary"
                   onClick={(e) => {
@@ -268,7 +357,7 @@ export function ClosedTabs({
                     setResending(c);
                   }}
                 >
-                  {t("resend")}
+                  <IconSend className="size-4" />
                 </Button>
               ),
           } satisfies Column<ClosedTabDto>,
@@ -277,13 +366,14 @@ export function ClosedTabs({
   ];
 
   return (
-    <Card>
-      <CardHeader title={t("closed")} />
+    <>
       <ClientDataTable
         columns={columns}
         rows={closed}
         controls={controls}
         rowKey={(c) => c.id}
+        empty={t("noneClosed")}
+        quietWhenShort
         expansion={(c) => (
           <ul className="divide-y divide-divider py-1 text-xs">
             {c.lines.map((l, i) => (
@@ -302,6 +392,6 @@ export function ClosedTabs({
       {resending && resend && (
         <ResendDialog invoice={resending} options={resend} onClose={() => setResending(null)} />
       )}
-    </Card>
+    </>
   );
 }

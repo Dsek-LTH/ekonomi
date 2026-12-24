@@ -475,6 +475,7 @@ function GroupTable({
             aria-label={t("groups.newPlaceholder")}
           />
           <Button
+            phoneIcon={t("groups.add")}
             variant="secondary"
             size="sm"
             disabled={name.trim() === ""}
@@ -482,7 +483,6 @@ function GroupTable({
             onClick={add}
           >
             <IconPlus className="size-4" />
-            {t("groups.add")}
           </Button>
         </div>
       )}

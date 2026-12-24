@@ -21,10 +21,6 @@ describe("fiscalYearApplies", () => {
     }
   });
 
-  it("does not apply to the bokslut template, which is the same every year", () => {
-    expect(fiscalYearApplies("/closing/template")).toBe(false);
-  });
-
   it("does not apply to pages outside the books", () => {
     expect(fiscalYearApplies("/stock")).toBe(false);
     expect(fiscalYearApplies("/faq")).toBe(false);

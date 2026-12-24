@@ -11,7 +11,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { EditableText } from "@/components/ui/editable-text";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
-import { IconCheck, IconCopy, IconDots, IconLink, IconTrash } from "@/components/ui/icons";
+import { IconCheck, IconCopy, IconDots, IconLink, IconTrash, IconX } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import { useConfirm } from "@/components/confirm-dialog";
 import { sheetName } from "@/lib/budget";
@@ -88,7 +88,7 @@ export function SheetMenu({
           // A small mark of its own, not a ghost button: a 32px fill filled the row and its grey sat on the
           // selection's pink. A tint of ink reads on both the pink and the white.
           trigger={<IconDots className="size-4" />}
-          triggerClassName="flex size-6 items-center justify-center rounded-control text-muted transition-colors hover:bg-foreground/[0.07] hover:text-foreground aria-expanded:bg-foreground/[0.07] aria-expanded:text-foreground"
+          triggerClassName="flex size-6 items-center justify-center rounded-full text-muted transition-colors hover:bg-foreground/[0.07] hover:text-foreground aria-expanded:bg-foreground/[0.07] aria-expanded:text-foreground"
         >
           <MenuItem onClick={() => setLinking(true)}>
             <IconLink className="size-4 shrink-0" />
@@ -171,8 +171,8 @@ function LinkDialog({
       </div>
       <ModalFooter>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {tCommon("cancel")}
+          <Button iconOnly={tCommon("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} loading={saving} disabled={value === (linked?.id ?? "")}>
             <IconCheck className="size-4" />

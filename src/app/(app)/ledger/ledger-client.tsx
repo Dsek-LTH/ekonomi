@@ -7,17 +7,10 @@ import { useNotify } from "@/components/shell/notifications";
 import { resolveApiError } from "@/lib/ui/api-error";
 import { useFillViewport } from "@/lib/ui/use-fill-viewport";
 import { useQuery } from "@/components/shell/use-query";
-import { Menu, MenuItem } from "@/components/ui/menu";
-import {
-  IconChart,
-  IconChevronDown,
-  IconDownload,
-  IconFilter,
-  IconViewTable,
-} from "@/components/ui/icons";
+import { MenuItem } from "@/components/ui/menu";
+import { IconChart, IconChevronDown, IconFilter, IconViewTable } from "@/components/ui/icons";
 import { PlainButton } from "@/components/ui/button";
 import { EmptyNote, EmptyState } from "@/components/ui/empty-state";
-import { ViewToggle } from "@/components/ui/view-toggle";
 import { SkeletonSheet } from "@/components/ui/skeleton";
 
 import type { FortnoxStatus } from "@/lib/domain/types";
@@ -33,7 +26,9 @@ import {
 } from "./report-table";
 import { ReportCharts, type TrendResponse } from "./report-charts";
 import { ReportPrint } from "./report-print";
-import { downloadCsv, reportToCsv } from "./report-view";
+import { reportToCsv } from "./report-view";
+import { downloadCsv } from "@/lib/ui/csv";
+import { PanelTools } from "@/components/report-panel";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
 import {
@@ -413,43 +408,26 @@ export default function LedgerClient({
           >
             {/* The panel's toolbar: period as table or charts, and Export (toggle hidden for a balansrapport so the menu does
               not move). PDF goes through the browser's print dialog; CSV is the table's rows. */}
-            <div className="mb-3 flex items-center justify-between gap-3" data-tour="ledger-tools">
-              <Menu
-                label={t("export")}
-                icon={<IconDownload className="size-4" />}
-                variant="secondary"
-                size="sm"
-                align="start"
-              >
-                <MenuItem onClick={() => window.print()}>{t("exportPdf")}</MenuItem>
-                {!charting && report && report.groups.length > 0 && (
-                  <MenuItem onClick={exportCsv}>{t("exportCsvExcel")}</MenuItem>
-                )}
-              </Menu>
-              <div className={cn(isBalance && "invisible")} inert={isBalance}>
-                <ViewToggle
-                  aria-label={t("charts.view")}
-                  value={mode}
-                  options={[
-                    {
-                      value: "TABLE",
-                      label: t("charts.table"),
-                      icon: IconViewTable,
-                    },
-                    {
-                      value: "CHART",
-                      label: t("charts.diagram"),
-                      icon: IconChart,
-                    },
-                  ]}
-                  onChange={setMode}
-                />
-              </div>
-            </div>
+            <PanelTools
+              data-tour="ledger-tools"
+              view={mode}
+              onView={setMode}
+              viewLabel={t("charts.view")}
+              viewHidden={isBalance}
+              views={[
+                { value: "TABLE", label: t("charts.table"), icon: IconViewTable },
+                { value: "CHART", label: t("charts.diagram"), icon: IconChart },
+              ]}
+            >
+              <MenuItem onClick={() => window.print()}>{t("exportPdf")}</MenuItem>
+              {!charting && report && report.groups.length > 0 && (
+                <MenuItem onClick={exportCsv}>{t("exportCsvExcel")}</MenuItem>
+              )}
+            </PanelTools>
             <PlainButton
               onClick={() => setParamsOpen((o) => !o)}
               aria-expanded={paramsOpen}
-              className="mb-3 flex h-10 w-full items-center gap-2 rounded-control border border-border bg-background px-3 text-sm font-medium lg:hidden"
+              className="mb-3 flex h-10 w-full items-center gap-2 rounded-full control-fill px-3 text-sm font-medium lg:hidden"
             >
               <IconFilter className="size-4 text-muted" />
               <span className="flex-1 text-left">{t("parameters")}</span>

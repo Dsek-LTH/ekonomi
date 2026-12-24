@@ -8,9 +8,9 @@ import { MultiCombobox } from "./combobox";
 import { EmptyNote } from "./empty-state";
 import { AmountInput } from "./amount-input";
 import { DateInput, FieldAction, FieldGroup } from "./field";
-import { Menu, MenuItem, MenuSeparator } from "./menu";
+import { Menu } from "./menu";
 import { SearchInput } from "./search-input";
-import { IconCheck, IconChevronLeft, IconChevronRight, IconDots, IconFilter } from "./icons";
+import { IconCheck, IconChevronLeft, IconChevronRight, IconDots, IconFilter, IconX } from "./icons";
 import { FilterTabs, PILL_COUNT } from "./filter-tabs";
 import { IconButton } from "./icon-button";
 import { Button, SOFT_FILL, PlainButton } from "./button";
@@ -227,12 +227,11 @@ const FROM_CLS = { lg: "hidden lg:table-cell", xl: "hidden xl:table-cell" } as c
 //   status   - a tag opposite the second line. One column.
 //   actions  - a button at the right-hand end, for the one thing a row is
 //              waiting on ("Redovisa"). Rarely more than one.
-//   select   - a checkbox for picking rows to act on together. Shown only after the
-//              list's Välj button, when tapping a row ticks it instead of opening it.
 //   hide     - not on a phone. The default: everything else is on the page the
-//              row opens, or in the table on a wider screen.
+//              row opens, or in the table on a wider screen. Picking rows to act on
+//              together is one of those: it is a desk job.
 // Unset means hide. If no column claims title, the first one is used.
-type MobileSlot = "title" | "trailing" | "meta" | "status" | "actions" | "select" | "hide";
+type MobileSlot = "title" | "trailing" | "meta" | "status" | "actions" | "hide";
 
 const alignCls = (a?: Column<unknown>["align"]) =>
   a === "right" ? "text-right" : a === "center" ? "text-center" : "text-left";
@@ -247,7 +246,6 @@ type MobileGroups<T> = {
   meta: Column<T>[];
   status: Column<T>[];
   actions: Column<T>[];
-  select: Column<T>[];
 };
 
 function mobileSlots<T>(cols: Column<T>[]): MobileGroups<T> {
@@ -263,7 +261,6 @@ function mobileSlots<T>(cols: Column<T>[]): MobileGroups<T> {
     meta: inSlot("meta"),
     status: inSlot("status"),
     actions: inSlot("actions"),
-    select: inSlot("select"),
   };
 }
 
@@ -283,6 +280,7 @@ export function DataTable<T>({
   compactAction = false,
   phoneMenu,
   searchPlaceholder,
+  searchAction,
   rowKey,
   rowClassName,
   rowHref,
@@ -310,10 +308,12 @@ export function DataTable<T>({
   /** `action` is a button or two that draw as icons below sm: on a phone it joins the search's row instead of taking
    *  a row of its own, so the list's head is one row shorter. */
   compactAction?: boolean;
-  /** MenuItems for the phone's ⋯ beside the search, under Välj: what `action` holds besides its main step (a
+  /** MenuItems for the phone's ⋯ beside the search: what `action` holds besides its main step (a
    *  download), which the caller hides below md. */
   phoneMenu?: React.ReactNode;
   searchPlaceholder?: string;
+  /** A FieldAction at the search's end (a barcode scanner). Only for a list with no filters, whose icon has that place. */
+  searchAction?: React.ReactNode;
   rowKey: (row: T) => string;
   rowClassName?: (row: T) => string | undefined;
   /** Where a row goes when opened: the title becomes a real link (keyboard, new tab) and the whole row stays clickable. */
@@ -356,8 +356,6 @@ export function DataTable<T>({
   // Below sm the narrowing folds into one button with a count badge (so a forgotten filter stays visible); the search stays out. From sm the controls sit in the row.
   const [filtering, setFiltering] = useState(false);
   // On a phone a row is one tap that opens it. Picking rows is a mode of its own, behind Välj.
-  const canChoose = slots.select.length > 0;
-  const [choosing, setChoosing] = useState(false);
   const filters = asFilters(filter);
   const activeFilters =
     controls.picks.length +
@@ -376,14 +374,10 @@ export function DataTable<T>({
     <div
       data-tour="list-action"
       className={cn(
-        // `list-action`: its primary button is the white pill with its icon in a pink disc, as every primary is.
+        // `list-action`: its primary button is the grey pill with a pink icon, as every primary is.
         "list-action",
         "flex items-center gap-2 sm:order-5 sm:[&>*]:flex-none",
-        // The list's action is a pill on every page, among the pills of its toolbar (search, Filter, tabs). Set here
-        // rather than on each page's button, so none is left square. Menus and dialogs it opens are portalled to
-        // <body>, out of this box, so they keep their own corners.
-        "[&_a]:rounded-full [&_button]:rounded-full",
-        compactAction ? "shrink-0" : "[&>*]:flex-1",
+        compactAction ? "shrink-0" : "[&>*:not([data-icon-only])]:flex-1",
         !toolbarSummary && "sm:ml-auto",
       )}
     >
@@ -400,6 +394,7 @@ export function DataTable<T>({
               key={c.key}
               sortKey={c.key}
               controls={controls}
+              arrowFirst={c.align === "right"}
               className={cn(
                 TH,
                 alignCls(c.align),
@@ -430,23 +425,23 @@ export function DataTable<T>({
   );
 
   const hasToolbar =
-    hasText ||
-    hasDate ||
-    amountRange ||
-    filters.length > 0 ||
-    toolbarSummary ||
-    action ||
-    canChoose;
+    hasText || hasDate || amountRange || filters.length > 0 || toolbarSummary || action;
 
   return (
     <>
       {/* From md the tabs and the toolbar share one line, tabs at the start and the search, Filter and the action at
           the end, as on GitHub and Linear: a row of its own for a search was mostly empty. Where the two do not fit,
-          the toolbar wraps to a line of its own under the tabs, still at the end. */}
-      <div className={cn(hasTabs && "md:flex md:flex-wrap md:items-center md:gap-x-4 md:px-inset")}>
+          the tabs give way and scroll sideways (FilterTabs), down to about a tab and a half. With a summary beside
+          the tabs there is no room to give, so there the toolbar wraps to a line of its own, still at the end. */}
+      <div
+        className={cn(
+          hasTabs && "md:flex md:items-center md:gap-x-4 md:px-inset",
+          hasTabs && !!summary && "md:flex-wrap",
+        )}
+      >
         {hasTabs && (
           // No rule under the row: the head's rule is the list's one line.
-          <div className="flex flex-wrap items-center justify-between gap-x-4 px-inset md:max-w-full md:px-0">
+          <div className="flex flex-wrap items-center justify-between gap-x-4 px-inset md:min-w-0 md:max-w-full md:px-0">
             <div className="min-w-0" data-tour="stage-tabs">
               <FilterTabs
                 options={tabs.map((o) => ({
@@ -473,7 +468,9 @@ export function DataTable<T>({
           <div
             className={cn(
               "flex flex-col gap-2 px-inset py-3 sm:flex-row sm:flex-wrap sm:items-center",
-              hasTabs && "md:ml-auto md:px-0 md:py-2",
+              hasTabs && "md:ml-auto md:justify-end md:px-0 md:py-2",
+              // Its full width before the tabs get theirs, less the tabs' least room (12rem and the gap).
+              hasTabs && !summary && "md:max-w-[calc(100%-13rem)] md:shrink-0",
             )}
           >
             {/* sm:contents: below sm one row with the trigger and search; from sm it dissolves. */}
@@ -485,10 +482,10 @@ export function DataTable<T>({
                   aria-label={t("filters")}
                   title={t("filters")}
                   className={cn(
-                    "flex h-9 shrink-0 items-center gap-1.5 rounded-control border px-3 text-sm font-medium transition-colors sm:hidden",
+                    "flex h-9 shrink-0 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors sm:hidden",
                     activeFilters > 0
                       ? cn("border-transparent", SOFT_FILL)
-                      : "border-border bg-background text-muted",
+                      : "control-fill text-muted",
                   )}
                 >
                   <IconFilter className="size-4" />
@@ -499,7 +496,7 @@ export function DataTable<T>({
               {hasText && (
                 <SearchInput
                   // A search's width, after the filters. It does not grow with the page: past this a box only gets emptier.
-                  className="min-w-0 flex-1 sm:order-1 sm:w-72 sm:flex-none"
+                  className="min-w-0 flex-1 sm:order-1 sm:w-56 sm:flex-none"
                   value={controls.query}
                   placeholder={searchPlaceholder ?? t("searchPlaceholder")}
                   onChange={(e) => controls.setQuery(e.target.value)}
@@ -527,7 +524,9 @@ export function DataTable<T>({
                           <span className="absolute right-1 top-1 size-2 rounded-full bg-action-from" />
                         )}
                       </FieldAction>
-                    ) : undefined
+                    ) : (
+                      searchAction
+                    )
                   }
                 />
               )}
@@ -544,7 +543,7 @@ export function DataTable<T>({
                     activeFilters > 0 ? "pr-1.75" : "pr-3.5",
                     filtersOpen || activeFilters > 0
                       ? cn("border-transparent", SOFT_FILL)
-                      : "border-border-control bg-background text-muted hover:text-foreground",
+                      : "control-fill text-muted hover:text-foreground",
                   )}
                 >
                   <IconFilter className="size-4" />
@@ -557,39 +556,20 @@ export function DataTable<T>({
                 </PlainButton>
               )}
 
-              {/* The phone's ⋯: Välj and what the list holds besides its main step. While choosing, Klar instead. */}
-              {(canChoose || phoneMenu) && !choosing && (
+              {/* The phone's ⋯: what the list holds besides its main step. No ⋯ where that is nothing. */}
+              {phoneMenu && (
                 <Menu
                   label={t("moreActions")}
                   align="end"
                   trigger={<IconDots className="size-4" />}
-                  // Hidden and pushed on the wrapper, the row's flex item: on the button it left an empty slot.
-                  className={cn("shrink-0 md:hidden", !hasText && "ml-auto")}
-                  triggerClassName="flex size-9 items-center justify-center rounded-control border border-border bg-background text-muted"
+                  // Round, as the search and the + on either side of it. Hidden and pushed on the wrapper, the
+                  // row's flex item: on the button it left an empty slot.
+                  // After the search (sm:order-1) from sm too, where the row dissolves and an item with no order comes first.
+                  className={cn("shrink-0 sm:order-3 md:hidden", !hasText && "ml-auto")}
+                  triggerClassName="flex size-9 items-center justify-center rounded-full control-fill text-muted"
                 >
-                  {canChoose && (
-                    <MenuItem onClick={() => setChoosing(true)}>
-                      <IconCheck className="size-4" />
-                      {t("choose")}
-                    </MenuItem>
-                  )}
-                  {canChoose && phoneMenu && <MenuSeparator />}
                   {phoneMenu}
                 </Menu>
-              )}
-
-              {canChoose && choosing && (
-                <PlainButton
-                  onClick={() => setChoosing(!choosing)}
-                  aria-pressed={choosing}
-                  className={cn(
-                    "flex h-9 shrink-0 items-center rounded-control border border-transparent px-3 text-sm font-medium transition-colors md:hidden",
-                    SOFT_FILL,
-                    !hasText && "ml-auto",
-                  )}
-                >
-                  {t("chooseDone")}
-                </PlainButton>
               )}
 
               {action && compactAction && actionBox}
@@ -633,8 +613,13 @@ export function DataTable<T>({
                 className="grid-cols-2 lg:grid-cols-4"
                 end={
                   activeFilters > 0 ? (
-                    <Button variant="ghost" size="sm" onClick={controls.clearFilters}>
-                      {t("clearFilters")}
+                    <Button
+                      iconOnly={t("clearFilters")}
+                      variant="ghost"
+                      size="sm"
+                      onClick={controls.clearFilters}
+                    >
+                      <IconX className="size-4" />
                     </Button>
                   ) : undefined
                 }
@@ -661,8 +646,13 @@ export function DataTable<T>({
             />
           </ModalBody>
           <ModalFooter>
-            <Button variant="ghost" onClick={controls.clearFilters} disabled={activeFilters === 0}>
-              {t("clearFilters")}
+            <Button
+              iconOnly={t("clearFilters")}
+              variant="ghost"
+              onClick={controls.clearFilters}
+              disabled={activeFilters === 0}
+            >
+              <IconX className="size-4" />
             </Button>
             <Button onClick={() => setFiltering(false)}>
               <IconCheck className="size-4" />
@@ -707,7 +697,6 @@ export function DataTable<T>({
                     href={rowHref?.(row)}
                     scroll={rowScroll}
                     onClick={onRowClick && ((e) => onRowClick(row, e))}
-                    choosing={choosing}
                   />
                   {under && (
                     <PlainButton
@@ -777,7 +766,7 @@ export function DataTable<T>({
                                 <PlainButton
                                   onClick={() => toggle(key)}
                                   aria-expanded={open}
-                                  className="relative z-10 -ml-1 shrink-0 rounded-control p-0.5 text-muted hover:bg-hover hover:text-foreground"
+                                  className="relative z-10 -ml-1 shrink-0 rounded-full p-0.5 text-muted hover:bg-hover hover:text-foreground"
                                 >
                                   <IconChevronRight
                                     className={cn(
@@ -833,7 +822,6 @@ function MobileRow<T>({
   href,
   scroll = true,
   onClick,
-  choosing,
 }: {
   row: T;
   slots: MobileGroups<T>;
@@ -841,8 +829,6 @@ function MobileRow<T>({
   href?: string;
   scroll?: boolean;
   onClick?: (e: React.MouseEvent) => void;
-  /** Välj is on: the row ticks its checkbox when tapped, and opens nothing. */
-  choosing: boolean;
 }) {
   const cell = (c: Column<T>) => (c.mobileCell ?? c.cell)(row);
   const filled = (cols: Column<T>[]) =>
@@ -851,44 +837,24 @@ function MobileRow<T>({
   const status = filled(slots.status);
   const actions = filled(slots.actions);
   const trailing = filled(slots.trailing);
-  const select = choosing ? filled(slots.select) : [];
-  // While choosing, a row that cannot be picked is only read.
-  const link = choosing ? undefined : href;
 
   const title = slots.title && cell(slots.title);
   return (
-    // eslint-disable-next-line jsx-a11y/click-events-have-key-events
     <div
       className={cn(
         // min-h, not a height: a long headline may wrap.
         "flex min-h-16 items-center gap-3 px-inset py-3",
-        (link || select.length > 0) && "relative cursor-pointer active:bg-surface",
-        choosing && select.length === 0 && "opacity-50",
+        href && "relative cursor-pointer active:bg-surface",
         className,
       )}
-      // The whole row is the checkbox's target, so a thumb need not find the box. The box itself still works.
-      onClick={
-        select.length > 0
-          ? (e) => {
-              const box = e.currentTarget.querySelector<HTMLInputElement>("input[type=checkbox]");
-              if (box && !box.contains(e.target as Node) && !(e.target as Element).closest("label"))
-                box.click();
-            }
-          : undefined
-      }
     >
-      {select.map(([c, node]) => (
-        <div key={c.key} className="shrink-0">
-          {node}
-        </div>
-      ))}
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-3">
           {/* The headline is the link and covers the row; actions sit above it (later stacking). */}
           <div className="min-w-0 flex-1 truncate text-sm font-medium *:truncate">
-            {link ? (
+            {href ? (
               <Link
-                href={link}
+                href={href}
                 scroll={scroll}
                 onClick={onClick}
                 className="before:absolute before:inset-0"
@@ -928,7 +894,7 @@ function MobileRow<T>({
         )}
       </div>
 
-      {actions.length > 0 && !choosing && (
+      {actions.length > 0 && (
         <div className="relative flex shrink-0 items-center gap-1">
           {actions.map(([c, node]) => (
             <div key={c.key}>{node}</div>
@@ -937,7 +903,7 @@ function MobileRow<T>({
       )}
 
       {/* A phone has no hover to show this opens; dropped where the row has actions. */}
-      {link && actions.length === 0 && (
+      {href && actions.length === 0 && (
         <IconChevronRight aria-hidden className="size-4 shrink-0 text-faint" />
       )}
     </div>
@@ -948,9 +914,12 @@ function SortableHeader({
   children,
   sortKey: key,
   controls,
+  arrowFirst = false,
   className,
 }: {
   children: React.ReactNode;
+  /** On a right-aligned column: the arrow before the word, so the word ends where the figures under it do. */
+  arrowFirst?: boolean;
   sortKey: string;
   controls: Pick<TableControlState, "sortKey" | "sortDir" | "toggleSort">;
   className?: string;
@@ -965,13 +934,17 @@ function SortableHeader({
       {/* A button, not the cell: a <th> with onClick has no tab stop or Enter. */}
       <PlainButton
         onClick={() => controls.toggleSort(key)}
-        className="inline-flex cursor-pointer items-center whitespace-nowrap"
+        className="-mx-1.5 inline-flex cursor-pointer items-center whitespace-nowrap rounded-control px-1.5 py-0.5"
       >
         {children}
         {/* Decoration, transparent on unsorted columns to keep width; aria-sort carries the meaning. */}
         <span
           aria-hidden="true"
-          className={cn("ml-1 text-[10px]", active ? "text-accent" : "text-transparent")}
+          className={cn(
+            "text-[10px]",
+            arrowFirst ? "order-first mr-1" : "ml-1",
+            active ? "text-accent" : "text-transparent",
+          )}
         >
           {controls.sortDir === "asc" ? "▲" : "▼"}
         </span>

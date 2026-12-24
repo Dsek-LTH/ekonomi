@@ -772,9 +772,8 @@ export default function EventClient({
                       align="left"
                     />
                   </div>
-                  <Button variant="secondary" onClick={scan} title={t("event.sheet.scan")}>
+                  <Button phoneIcon={t("event.sheet.scan")} variant="secondary" onClick={scan}>
                     <IconScan className="size-4" />
-                    <span className="hidden sm:inline">{t("event.sheet.scanShort")}</span>
                   </Button>
                 </div>
               )}
@@ -1109,6 +1108,7 @@ export default function EventClient({
                 <div className="flex items-center gap-2">
                   {changed.length > 0 && (
                     <Button variant="secondary" onClick={discard} disabled={pending !== null}>
+                      <IconX className="size-4" />
                       {t("event.sheet.discard")}
                     </Button>
                   )}

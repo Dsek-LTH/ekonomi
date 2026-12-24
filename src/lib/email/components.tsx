@@ -87,7 +87,7 @@ function Inline({ children }: { children: ReactNode }) {
   );
 }
 
-// The app's old primary button (.action-fill): e-mail cannot draw the app's pill with its pink disc. Outlook and older Gmail drop the gradient and keep the flat pink. Taller than 32px for phones.
+// The app's old primary button (.action-fill): e-mail cannot draw the app's pill with its pink icon. Outlook and older Gmail drop the gradient and keep the flat pink. Taller than 32px for phones.
 // The label is ink, as in the app: white on the brand pink is 2.5:1.
 function ActionButton({ link }: { link: Link }) {
   return (

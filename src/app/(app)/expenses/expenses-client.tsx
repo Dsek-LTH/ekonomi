@@ -85,6 +85,7 @@ export function ExpensesClient({
             const files = ticked.reduce((n, e) => n + e.receipts.length, 0);
             return files > 0 ? (
               <Button
+                phoneIcon={t("downloadPickedReceipts", { count: files })}
                 variant={main ? "primary" : "secondary"}
                 onClick={() => {
                   window.location.href = `/api/expenses/receipts?ids=${ticked
@@ -94,7 +95,6 @@ export function ExpensesClient({
                 }}
               >
                 <IconDownload className="size-4" />
-                {t("downloadPickedReceipts", { count: files })}
               </Button>
             ) : null;
           }
@@ -132,12 +132,10 @@ export function ExpensesClient({
   const columns: Column<Expense>[] = useMemo(
     () => [
       picks.column,
-      // Verifikation, Typ and Attest show from xl. Below it the first two fold into the title's
+      // Löpnr, Typ and Attest show from xl. Below it the first two fold into the title's
       // second line and Attest is on the utlägg's page, so a narrow laptop does not side scroll.
-      // The number speaks for itself, so no heading on screen. Kept for screen readers.
       {
-        ...expenseReferenceColumn(t("col.verification")),
-        header: <span className="sr-only">{t("col.verification")}</span>,
+        ...expenseReferenceColumn(t("col.reference")),
         from: "xl",
       },
       expenseTitleColumn(t("col.title"), {
@@ -251,7 +249,7 @@ export function ExpensesClient({
           filter={filters}
           amountRange
           // On the list's own toolbar: it adds a row to what is below it.
-          action={<NewExpenseMenu variant="primary" compact />}
+          action={<NewExpenseMenu variant="primary" phoneIcon compact />}
           // On a phone the + at the end of the search's row.
           compactAction
           searchPlaceholder={t("searchPlaceholder")}

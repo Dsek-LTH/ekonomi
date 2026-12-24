@@ -21,7 +21,7 @@ import type { IncomeReportRow } from "@/lib/data/income";
 import type { DayVoucher, LineFindings } from "./voucher-draft";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
 import { cn } from "@/lib/ui/utils";
-import { IconBook, IconCheck } from "@/components/ui/icons";
+import { IconBook, IconCheck, IconX, IconUndo, IconPencil } from "@/components/ui/icons";
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
 
@@ -187,8 +187,13 @@ export function VoucherCard({
             {editBlocker && (
               <span className="text-xs text-warning">{t(`manual.blocker.${editBlocker}`)}</span>
             )}
-            <Button variant="secondary" onClick={() => setEditing(null)} disabled={saving}>
-              {t("manual.cancel")}
+            <Button
+              iconOnly={t("manual.cancel")}
+              variant="secondary"
+              onClick={() => setEditing(null)}
+              disabled={saving}
+            >
+              <IconX className="size-4" />
             </Button>
             <Button
               loading={saving}
@@ -222,11 +227,18 @@ export function VoucherCard({
           <div className="flex items-center gap-2">
             {report.manual && (
               <Button size="sm" variant="ghost" onClick={onReset} loading={saving}>
+                <IconUndo className="size-4" />
                 {t("manual.reset")}
               </Button>
             )}
-            <Button size="sm" variant="secondary" onClick={startEditing} disabled={saving}>
-              {t("manual.edit")}
+            <Button
+              iconOnly={t("manual.edit")}
+              size="sm"
+              variant="secondary"
+              onClick={startEditing}
+              disabled={saving}
+            >
+              <IconPencil className="size-4" />
             </Button>
           </div>
         }

@@ -56,7 +56,7 @@ model Stock {
   countDiffCostCenter   CostCenter? @relation("StockCountDiffCostCenter", fields: [countDiffCostCenterId], references: [id], onDelete: SetNull)
   countDiffCostCenterId String?
 
-  /// What the board took, at cost, and what it is invoiced for, at board price.
+  /// What the board took, at cost, and what it is invoiced for.
   boardCostAccount       String?
   boardCostCenter        CostCenter? @relation("StockBoardCostCenter", fields: [boardCostCenterId], references: [id], onDelete: SetNull)
   boardCostCenterId      String?
@@ -254,7 +254,7 @@ enum StockEntryKind {
   /// café. What `CHECKOUT` would be without a night to belong to. Priced at the
   /// moving average like any removal.
   ISSUE
-  /// Taken by a board member, who is invoiced for it at board price at year
+  /// Taken by a board member, who is invoiced for it at cost price at year
   /// end (see BoardWithdrawal). It leaves the stock at cost like any removal,
   /// and is its own kind because the books charge it somewhere else.
   WITHDRAWAL
@@ -372,10 +372,9 @@ model StockProduct {
   /// cannot both end up in the list.
   tags String[] @default([])
 
-  entries     StockEntry[]
-  changes     StockChange[]
-  edits       StockProductChange[]
-  boardPrices BoardPrice[]
+  entries StockEntry[]
+  changes StockChange[]
+  edits   StockProductChange[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

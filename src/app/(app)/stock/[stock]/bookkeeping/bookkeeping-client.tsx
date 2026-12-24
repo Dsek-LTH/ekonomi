@@ -31,7 +31,7 @@ import { stockPath, type StockSlug } from "@/lib/stock/stocks";
 import { formatOreKr } from "@/lib/ui/format";
 import { cn } from "@/lib/ui/utils";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
-import { IconBook } from "@/components/ui/icons";
+import { IconBook, IconSync, IconUndo } from "@/components/ui/icons";
 
 type Tab = "due" | "sent";
 
@@ -190,6 +190,7 @@ export default function BookkeepingClient({
                   loading={pending === `resolve:${v.id}`}
                   onClick={() => resolve(v)}
                 >
+                  <IconSync className="size-4" />
                   {t("resolve")}
                 </Button>
               )}
@@ -316,6 +317,7 @@ export default function BookkeepingClient({
                 loading={pending === "reconcile"}
                 onClick={reconcile}
               >
+                <IconBook className="size-4" />
                 {t("recon.action")}
               </Button>
             </div>
@@ -422,6 +424,7 @@ export default function BookkeepingClient({
                             loading={pending === "corrections"}
                             onClick={() => sendCorrections(corrections)}
                           >
+                            <IconBook className="size-4" />
                             {t("send")}
                           </Button>
                         ) : null
@@ -454,12 +457,13 @@ export default function BookkeepingClient({
                     </div>
                     {canUndo && (
                       <Button
+                        iconOnly={t("undo")}
                         size="sm"
                         variant="ghost"
                         loading={pending === `undo:${v.id}`}
                         onClick={() => undo(v)}
                       >
-                        {t("undo")}
+                        <IconUndo className="size-4" />
                       </Button>
                     )}
                   </li>
@@ -492,12 +496,13 @@ export default function BookkeepingClient({
                         <td className="px-inset py-2 text-right">
                           {canUndo && (
                             <Button
+                              iconOnly={t("undo")}
                               size="sm"
                               variant="ghost"
                               loading={pending === `undo:${v.id}`}
                               onClick={() => undo(v)}
                             >
-                              {t("undo")}
+                              <IconUndo className="size-4" />
                             </Button>
                           )}
                         </td>

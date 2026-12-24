@@ -235,7 +235,7 @@
     "stale": "Raderna har ändrats sedan konteringen gjordes för hand. Spara den igen eller återställ den innan du bokför.",
     "text": "Text",
     "cancel": "Avbryt",
-    "save": "Spara kontering",
+    "save": "Spara",
     "saveFailed": "Kunde inte spara konteringen.",
     "saved": "Konteringen sparades.",
     "resetDone": "Konteringen följer raderna igen.",
@@ -253,8 +253,8 @@
     "swish": "Swish"
   },
   "bulk": {
-    "book": "Kontera {count, plural, one {# klar dag} other {# klara dagar}}",
-    "export": "Granska och bokför {count, plural, one {# dag} other {# dagar}}",
+    "book": "Kontera {count}",
+    "export": "Bokför {count}",
     "bookDone": "{count} av {total} dagar konterade.",
     "exportDone": "{count} av {total} dagar bokförda i Fortnox."
   },

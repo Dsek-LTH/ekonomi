@@ -783,10 +783,7 @@ export default function BudgetClient({
                   <Button
                     size="sm"
                     variant="secondary"
-                    pill
-                    aria-label={tAlloc("add")}
-                    title={tAlloc("add")}
-                    className="w-8 px-0!"
+                    iconOnly={tAlloc("add")}
                     loading={addingCc}
                     disabled={!addCcId}
                     onClick={async () => {

@@ -144,7 +144,7 @@ export function NotificationBanners() {
                   <Link
                     href={n.action.href}
                     onClick={() => list.dismiss(n.id)}
-                    className="mt-2 inline-flex h-7 items-center rounded-control border border-current/30 px-2.5 text-xs font-medium transition hover:bg-current/10"
+                    className="mt-2 inline-flex h-7 items-center rounded-full border border-current/30 px-2.5 text-xs font-medium transition hover:bg-current/10"
                   >
                     {n.action.label}
                   </Link>
@@ -153,7 +153,7 @@ export function NotificationBanners() {
               <PlainButton
                 onClick={() => list.dismiss(n.id)}
                 aria-label={tCommon("close")}
-                className="-mr-1 -mt-0.5 rounded-control p-1 opacity-70 transition hover:opacity-100"
+                className="-mr-1 -mt-0.5 rounded-full p-1 opacity-70 transition hover:opacity-100"
               >
                 <IconX className="size-4" />
               </PlainButton>

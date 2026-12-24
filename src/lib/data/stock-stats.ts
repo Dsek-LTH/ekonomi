@@ -4,7 +4,8 @@ import "server-only";
 // table). Pricing: lib/stock/value.ts.
 import { prisma } from "@/lib/server/db";
 import { getStockGroups, getStockLevels, type StockLevelDto } from "./stock";
-import type { DrinkCategory, StockEntryKind } from "@/lib/domain/types";
+import type { DrinkCategory } from "@/lib/domain/types";
+import { buildStockReport, type StockReport } from "@/lib/stock/report";
 import { hasTag } from "@/lib/stock/tags";
 import { stockholmDay, today } from "@/lib/domain/date";
 import { STOCKS, type StockSlug } from "@/lib/stock/stocks";
@@ -38,45 +39,6 @@ export interface StatsGroup {
   category?: DrinkCategory;
 }
 
-interface GroupHolding {
-  groupId: string;
-  valueOre: number;
-  units: number;
-  /** Null when nobody has said how much a unit holds. */
-  litres: number | null;
-  products: number;
-}
-
-interface PeriodFlow {
-  purchasedOre: number;
-  /**
-   * Checkouts net of returns (a checkout is a crate carried to a bar, half comes home unopened).
-   * Spill is excluded: the four figures divide the period between them.
-   */
-  consumedOre: number;
-  /**
-   * Stock destroyed at a pub plus in the cellar. Only the cellar half carries a figure: a pub spill was
-   * already taken off the shelf and charged at checkout, so pricing it again would charge twice (see `consumedOre`).
-   */
-  wastedOre: number;
-  /**
-   * Net shelf change from stocktakes (COUNT, a physical finding) and corrections (CORRECTION, a fix to an
-   * earlier entry), kept together so the four figures divide the period. Labelled "justeringar".
-   */
-  adjustmentOre: number;
-}
-
-interface ProductMover {
-  id: string;
-  name: string;
-  groupId: string;
-  /** Öre that left the shelf through this product in the period and did not come back, positive. Narrowed to places, what they took net. */
-  outOre: number;
-  /** Units, the same way. */
-  outUnits: number;
-  valueOre: number;
-}
-
 /** What one place took and brought back in the period, over the products the filter keeps. Both positive. */
 export interface PlaceTotals {
   id: string;
@@ -91,15 +53,16 @@ export interface StockStats {
   /** The stock's product types, in the order every chart stacks and lists them. */
   groups: StatsGroup[];
   points: ValuePoint[];
-  holdings: GroupHolding[];
-  flow: PeriodFlow;
-  movers: ProductMover[];
+  /** What the shelf of the products the filter keeps was worth at the end of the period. */
+  valueOre: number;
+  /** Per product what came in and went out, or, narrowed to places, what those took. */
+  report: StockReport;
   /** Every place of a stock with places, with what it took in the period. Empty in a stock without them. */
   places: PlaceTotals[];
-  /** The same, summed over the places the page is narrowed to. Null when it is not narrowed to any. */
-  placeFlow: Omit<PlaceTotals, "id" | "name" | "costCenterCode"> | null;
   /** Every tag any product carries, not only those surviving the filter, or narrowing would leave nothing to widen with. */
   tags: string[];
+  /** The day the shelf's value is true on, when the period ended before today. Null means now. */
+  asOf: string | null;
   /** The whole shelf, whatever the filter says. */
   wholeShelfOre: number;
 }
@@ -107,26 +70,6 @@ export interface StockStats {
 /** The calendar day a movement belongs to, in Stockholm, not UTC (UTC "now" is yesterday for two hours of every Swedish evening; lib/domain/date.ts). */
 const day = (d: Date): string => stockholmDay.format(d);
 
-/**
- * Stock destroyed anywhere. Only SPOILAGE brings a value: a WASTE's cost left at the checkout that
- * carried it out, so counting it again would charge the section twice.
- */
-const destroyed = (kind: StockEntryKind): boolean => kind === "WASTE" || kind === "SPOILAGE";
-
-/**
- * What a movement takes off the shelf for good, positive. A return adds back (out and home again is net
- * nothing). `withSpill` includes spill, for a product's own line; the screen's four figures must not overlap.
- */
-const gone = (kind: StockEntryKind, valueDeltaOre: number, withSpill: boolean): number =>
-  kind === "CHECKOUT" ||
-  kind === "RETURN" ||
-  kind === "ISSUE" ||
-  kind === "WITHDRAWAL" ||
-  (withSpill && destroyed(kind))
-    ? -valueDeltaOre
-    : 0;
-
-/** Everything the statistics page shows, in two queries. The series emits a point on each day something happened. */
 export async function getStockStats(q: StockStatsQuery): Promise<StockStats> {
   // Never past today: a räkenskapsår runs to its last day, and the shelf has no movements yet beyond now.
   const now = today();
@@ -177,9 +120,6 @@ export async function getStockStats(q: StockStatsQuery): Promise<StockStats> {
     : [];
 
   const running = zero();
-  const flow: PeriodFlow = { purchasedOre: 0, consumedOre: 0, wastedOre: 0, adjustmentOre: 0 };
-  const out = new Map<string, number>();
-  const outUnits = new Map<string, number>();
   const byPlace = new Map<string, Omit<PlaceTotals, "id" | "name" | "costCenterCode">>();
 
   /** End-of-day shelf value on each day something happened, and the value going into the window. */
@@ -199,12 +139,6 @@ export async function getStockStats(q: StockStatsQuery): Promise<StockStats> {
     running[group] += e.valueDeltaOre;
     closes.set(date, { ...running });
 
-    // A return to the seller is negative, so it nets off what was bought.
-    if (e.kind === "PURCHASE" || e.kind === "SUPPLIER_RETURN") flow.purchasedOre += e.valueDeltaOre;
-    else if (e.kind === "COUNT" || e.kind === "CORRECTION") flow.adjustmentOre += e.valueDeltaOre;
-    else if (destroyed(e.kind)) flow.wastedOre += -e.valueDeltaOre;
-    flow.consumedOre += gone(e.kind, e.valueDeltaOre, false);
-
     // Only moves carry a place: an ISSUE to it (taken), a RETURN from it (brought back).
     if (e.placeId && (e.kind === "ISSUE" || e.kind === "RETURN")) {
       const totals = byPlace.get(e.placeId) ?? {
@@ -215,14 +149,6 @@ export async function getStockStats(q: StockStatsQuery): Promise<StockStats> {
       side.units += Math.abs(e.units);
       side.valueOre += Math.abs(e.valueDeltaOre);
       byPlace.set(e.placeId, totals);
-    }
-
-    // Narrowed to places, a product's line is what they took net. Otherwise everything that left the shelf.
-    const counts = narrowedTo.size === 0 || (e.placeId !== null && narrowedTo.has(e.placeId));
-    const left = counts ? gone(e.kind, e.valueDeltaOre, true) : 0;
-    if (left !== 0) {
-      out.set(e.productId, (out.get(e.productId) ?? 0) + left);
-      outUnits.set(e.productId, (outUnits.get(e.productId) ?? 0) - e.units);
     }
   }
 
@@ -251,35 +177,19 @@ export async function getStockStats(q: StockStatsQuery): Promise<StockStats> {
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
 
-  const holdings: GroupHolding[] = groups.map((group) => {
-    const rows = kept.filter((p) => p.groupId === group.id);
-    const litres = rows.reduce<number | null>(
-      (sum, p) => (sum == null || p.onHand.totalMl == null ? null : sum + p.onHand.totalMl / 1000),
-      0,
-    );
-    return {
-      groupId: group.id,
-      valueOre: rows.reduce((sum, p) => sum + p.onHand.valueOre, 0),
-      units: rows.reduce((sum, p) => sum + p.onHand.units, 0),
-      litres,
-      products: rows.length,
-    };
+  const report = buildStockReport({
+    groups,
+    products: kept,
+    movements: entries.map((e) => ({
+      productId: e.productId,
+      kind: e.kind,
+      units: e.units,
+      valueDeltaOre: e.valueDeltaOre,
+      placeId: e.placeId,
+      before: q.from !== undefined && day(e.occurredAt) < q.from,
+    })),
+    places: narrowedTo,
   });
-
-  const movers: ProductMover[] = kept
-    .map((p) => ({
-      id: p.id,
-      name: p.name,
-      groupId: p.groupId,
-      outOre: out.get(p.id) ?? 0,
-      outUnits: outUnits.get(p.id) ?? 0,
-      valueOre: p.onHand.valueOre,
-    }))
-    // More came home than went out is a mistake elsewhere, not produced stock: it does not rank. Narrowed to
-    // places, what is on the shelf says nothing about them, so only what they took ranks.
-    .filter((m) => m.outOre > 0 || (narrowedTo.size === 0 && m.valueOre > 0))
-    .sort((a, b) => b.outOre - a.outOre || b.valueOre - a.valueOre)
-    .slice(0, 8);
 
   const empty = () => ({ units: 0, valueOre: 0 });
   // An archived place still shows while it has something in the period: the bill is still its.
@@ -292,29 +202,14 @@ export async function getStockStats(q: StockStatsQuery): Promise<StockStats> {
       taken: byPlace.get(p.id)?.taken ?? empty(),
       returned: byPlace.get(p.id)?.returned ?? empty(),
     }));
-  const picked = places.filter((p) => narrowedTo.has(p.id));
-  const placeFlow = picked.length
-    ? {
-        taken: {
-          units: picked.reduce((n, p) => n + p.taken.units, 0),
-          valueOre: picked.reduce((n, p) => n + p.taken.valueOre, 0),
-        },
-        returned: {
-          units: picked.reduce((n, p) => n + p.returned.units, 0),
-          valueOre: picked.reduce((n, p) => n + p.returned.valueOre, 0),
-        },
-      }
-    : null;
-
   return {
     groups,
     points,
-    holdings,
-    flow,
-    movers,
+    valueOre: kept.reduce((sum, p) => sum + p.onHand.valueOre, 0),
+    report,
     places,
-    placeFlow,
     tags: [...new Set(levels.flatMap((p) => p.tags))].sort((a, b) => a.localeCompare(b, "sv")),
+    asOf: to < now ? to : null,
     wholeShelfOre: levels.reduce((sum, p) => sum + p.onHand.valueOre, 0),
   };
 }

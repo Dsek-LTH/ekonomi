@@ -59,7 +59,7 @@ export function InkorgClient({
   }
 
   return (
-    <PageShell title={t("title")} hideTitle>
+    <PageShell title={t("title")}>
       <ReceiptPanelSource
         onClose={() => setSelectedId(null)}
         // In the document's tools at the top, beside download: what is done to the file, not the next step.

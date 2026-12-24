@@ -1,0 +1,7 @@
+-- AlterEnum
+ALTER TYPE "ClosingCheck" ADD VALUE 'SUPPLIER_INVOICES_EXPORTED';
+ALTER TYPE "ClosingCheck" ADD VALUE 'STOCK_POSTED';
+ALTER TYPE "ClosingCheck" ADD VALUE 'BOARD_INVOICED';
+
+-- AlterTable
+ALTER TABLE "AccountReconciliation" ADD COLUMN "balanceOre" INTEGER;

@@ -17,7 +17,7 @@ import { productDisplayName } from "@/lib/income/product-groups";
 import type { AccountRecord } from "@/lib/domain/types";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
 import { cn } from "@/lib/ui/utils";
-import { IconSwap } from "@/components/ui/icons";
+import { IconSwap, IconX } from "@/components/ui/icons";
 
 export interface AssignRequest {
   lines: { id: string; resultUnitId: string; account?: string }[];
@@ -132,7 +132,7 @@ export function MoveLinesDialog({
                   setAccountFor(Object.fromEntries(lines.map((l) => [l.id, a.account])))
                 }
                 aria-label={t("setAllTo", { account: a.account })}
-                className="rounded-control border border-border px-3 py-1 font-mono text-xs transition hover:border-accent hover:text-accent"
+                className="control-fill rounded-full px-3 py-1 font-mono text-xs transition-colors"
               >
                 {a.account}
                 {a.prefixes.length > 0 && (
@@ -194,8 +194,8 @@ export function MoveLinesDialog({
           {t("movingTotal")} <Amount value={total} />
         </span>
         <div className="flex items-center gap-2.5">
-          <Button variant="secondary" onClick={onCancel}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onCancel}>
+            <IconX className="size-4" />
           </Button>
           <Button
             loading={busy}

@@ -10,7 +10,7 @@ import { useTranslations } from "next-intl";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
 import { useMutation } from "@/components/shell/use-mutation";
-import { IconCheck } from "@/components/ui/icons";
+import { IconCheck, IconX } from "@/components/ui/icons";
 
 // The frame, in CSS px.
 const VIEW = 280;
@@ -222,8 +222,8 @@ export function AvatarDialog({ file, onClose }: { file: File; onClose: () => voi
       <ModalFooter>
         <span />
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} loading={pending === "avatar"} disabled={!img && !broken}>
             <IconCheck className="size-4" />

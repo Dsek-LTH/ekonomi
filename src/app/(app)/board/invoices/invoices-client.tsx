@@ -1,48 +1,30 @@
 "use client";
 
-// Fakturering: one row per person with a tab, what they owe, and the year-end run. A row opens that person's tab.
-import { useState } from "react";
+// Notor: one row per person, what they owe and have been invoiced. Their invoices are on their page, and
+// so is invoicing, one at a time. A row opens that person's tab.
 import { useTranslations } from "next-intl";
 
 import { PageShell } from "@/components/page-shell";
 import { Amount } from "@/components/ui/amount";
 import { UserAvatar } from "@/components/ui/avatar";
-import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import type { Column } from "@/components/ui/data-table";
-import { IconInvoice, IconPlus } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import type { BoardMemberDto } from "@/lib/data/board";
 import { useTableControls } from "@/lib/data/use-list-query";
-import type { BoardInvoicePreview } from "@/lib/server/board-invoices";
 
 import { kronor } from "../tab-view";
-import { InvoiceDialog } from "./invoice-dialog";
 
 export default function InvoicesClient({
   members,
-  invoices,
-  yearLabel,
-  canManage,
 }: {
-  /** Everybody with a tab. */
+  /** Everybody with a tab, or a past one. */
   members: BoardMemberDto[];
-  /** What the year-end run would invoice, and has, per member. */
-  invoices: BoardInvoicePreview[];
-  /** The räkenskapsår picked in the header, which is the year the invoices are for. */
-  yearLabel: string | null;
-  /** The treasurer: may log for anybody and invoice. */
-  canManage: boolean;
 }) {
   const t = useTranslations("board");
   // Who owes the most first.
   const controls = useTableControls({ sortKey: "owed", sortDir: "desc" });
-  /** The year-end run's preview. Null while shut. */
-  const [invoicing, setInvoicing] = useState<BoardInvoicePreview[] | null>(null);
-  const toInvoice = invoices.filter(
-    (m) => m.lines.length > 0 || m.invoices.some((i) => !i.documentNumber),
-  );
   const owed = members.reduce((sum, m) => sum + m.uninvoicedOre, 0);
 
   const columns: Column<BoardMemberDto>[] = [
@@ -92,6 +74,15 @@ export default function InvoicesClient({
         />
       ),
     },
+    {
+      key: "invoiced",
+      header: t("members.col.invoiced"),
+      align: "right",
+      value: (m) => m.invoicedOre,
+      sortable: true,
+      mobile: "hide",
+      cell: (m) => <Amount value={kronor(m.invoicedOre)} className="font-normal text-muted" />,
+    },
   ];
 
   return (
@@ -110,33 +101,9 @@ export default function InvoicesClient({
               <Amount value={kronor(owed)} />
             </>
           }
-          action={
-            canManage && (
-              <div className="flex flex-wrap items-center gap-2">
-                <ButtonLink size="sm" variant="secondary" href="/board">
-                  <IconPlus className="size-4" />
-                  {t("invoices.logFor")}
-                </ButtonLink>
-                {yearLabel && (
-                  <Button
-                    size="sm"
-                    disabled={toInvoice.length === 0}
-                    onClick={() => setInvoicing(toInvoice)}
-                  >
-                    <IconInvoice className="size-4" />
-                    {t("invoice.all", { year: yearLabel })}
-                  </Button>
-                )}
-              </div>
-            )
-          }
           empty={t("members.none")}
         />
       </Card>
-
-      {invoicing && yearLabel && (
-        <InvoiceDialog year={yearLabel} members={invoicing} onClose={() => setInvoicing(null)} />
-      )}
     </PageShell>
   );
 }

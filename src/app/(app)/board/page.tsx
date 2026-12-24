@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 
 import {
   getBoardMembers,
-  getBoardPrices,
+  getBoardProducts,
   getBoardWithdrawals,
   hasWithdrawals,
 } from "@/lib/data/board";
@@ -15,45 +15,41 @@ import WithdrawClient from "./withdraw-client";
 
 export const generateMetadata = titled("board");
 
-// Logga: what a board member took from the café stock, logged on a phone. The treasurer may log it for anybody.
-// Mina uttag (./history) and Fakturering (./invoices) are the rest of Styrelseborder. See docs/stock.md.
-export default async function BoardPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ member?: string }>;
-}) {
+// Logga: what a board member takes from the café stock. The treasurer may log for anybody. What the reader owes is a
+// link to their own page (./invoices/[memberId]). See docs/stock.md.
+export default async function BoardPage() {
   const user = await requireUser();
   const member = hasBoardTab(user.capabilities);
   const manage = canBookkeep(user.capabilities);
+  const ownTab = member || (await hasWithdrawals(user.id));
   if (!member && !manage) {
-    // Nothing to log: to whatever else of the board's tab this reader has.
-    if (await hasWithdrawals(user.id)) redirect("/board/history");
-    redirect(canViewBookkeeping(user.capabilities) ? "/board/invoices" : "/dashboard");
+    if (canViewBookkeeping(user.capabilities)) redirect("/board/invoices");
+    // Somebody who has left the board logs nothing, but still reads their own page.
+    redirect(ownTab ? `/board/invoices/${user.id}` : "/dashboard");
   }
 
-  const [prices, members, logged] = await Promise.all([
-    getBoardPrices(),
+  const [products, members, logged, open] = await Promise.all([
+    getBoardProducts(),
     manage ? getBoardMembers() : [],
-    getBoardWithdrawals({ loggedById: user.id }),
+    manage ? getBoardWithdrawals({ loggedById: user.id }) : [],
+    ownTab ? getBoardWithdrawals({ memberId: user.id, invoiced: false }) : [],
   ]);
 
   return (
     <WithdrawClient
-      // Only what has a price can be taken.
-      products={prices
-        .filter((p) => p.priceOre != null)
-        .map((p) => ({
-          id: p.productId,
-          name: p.name,
-          ean: p.ean,
-          priceOre: p.priceOre!,
-          onHand: p.onHand,
-        }))}
+      products={products}
       members={manage ? members : null}
       self={member ? user.id : null}
-      picked={manage ? ((await searchParams).member ?? null) : null}
-      // What was written down today can still be taken back from here.
-      loggedToday={logged.filter((w) => w.fresh)}
+      // Written down today on somebody else's tab, to take back a slip. The reader's own are on their page.
+      loggedForOthers={logged.filter((w) => w.fresh && w.memberId !== user.id)}
+      tab={
+        ownTab
+          ? {
+              href: `/board/invoices/${user.id}`,
+              owedOre: open.reduce((sum, w) => sum + w.amountOre, 0),
+            }
+          : null
+      }
       today={today()}
     />
   );

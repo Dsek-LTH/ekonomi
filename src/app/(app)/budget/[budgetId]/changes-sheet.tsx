@@ -9,7 +9,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { Field, FieldGroup, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconCheck, IconPlus, IconX } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconX, IconUndo } from "@/components/ui/icons";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Tag } from "@/components/ui/status-pill";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -197,8 +197,8 @@ export function ChangesSheet({
           }
           action={
             canChange && !open ? (
-              <Button size="sm" onClick={() => setOpen(true)}>
-                <IconPlus className="size-4" /> {t("new")}
+              <Button phoneIcon={t("new")} size="sm" onClick={() => setOpen(true)}>
+                <IconPlus className="size-4" />
               </Button>
             ) : undefined
           }
@@ -316,6 +316,7 @@ export function ChangesSheet({
                 })}
               </div>
               <Button
+                phoneIcon={t("addEntry")}
                 size="sm"
                 variant="ghost"
                 className="mt-2"
@@ -323,7 +324,7 @@ export function ChangesSheet({
                   setRows((rs) => [...rs, emptyRow(rs[rs.length - 1]?.costCenterId ?? "")])
                 }
               >
-                <IconPlus className="size-4" /> {t("addEntry")}
+                <IconPlus className="size-4" />
               </Button>
             </FieldGroup>
 
@@ -349,8 +350,8 @@ export function ChangesSheet({
                 )}
               </div>
               <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
-                <Button variant="secondary" onClick={reset}>
-                  {tCommon("cancel")}
+                <Button iconOnly={tCommon("cancel")} variant="secondary" onClick={reset}>
+                  <IconX className="size-4" />
                 </Button>
                 <Button onClick={save} loading={saving} disabled={!canSave}>
                   <IconCheck className="size-4" />
@@ -446,6 +447,7 @@ function ChangeCard({
           </span>
           {canRevoke && (
             <Button size="sm" variant="dangerOutline" onClick={onRevoke}>
+              <IconUndo className="size-4" />
               {t("revoke")}
             </Button>
           )}

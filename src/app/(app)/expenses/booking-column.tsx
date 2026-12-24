@@ -1,5 +1,6 @@
 "use client";
 
+import { IconCheck, IconBook, IconSync } from "@/components/ui/icons";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -87,6 +88,7 @@ export function useBookingColumn(
           <Tooltip label={bookings[e.id] ? bookingHint(bookings[e.id]) : null}>
             {/* White, not pink: one per row of a long list, and the pink is kept for the page's own next step. */}
             <ButtonLink href={`/expenses/${e.id}/book`} size="xs" variant="secondary">
+              <IconCheck className="size-3.5" />
               {t("book")}
               {bookings[e.id] && <span className="sr-only">{bookingHint(bookings[e.id])}</span>}
             </ButtonLink>
@@ -103,6 +105,7 @@ export function useBookingColumn(
               return (
                 <Tooltip label={t("review.ownBooking")}>
                   <Button size="xs" variant="secondary" disabled>
+                    <IconBook className="size-3.5" />
                     {t("review.open")}
                     <span className="sr-only">{`. ${t("review.ownBooking")}`}</span>
                   </Button>
@@ -113,6 +116,7 @@ export function useBookingColumn(
               return (
                 <Tooltip label={exportHint(locked)}>
                   <Button size="xs" variant="secondary" onClick={() => setResolving(e)}>
+                    <IconSync className="size-3.5" />
                     {t("resolveExport")}
                   </Button>
                   <CornerDot tone="danger" />
@@ -125,6 +129,7 @@ export function useBookingColumn(
             return (
               <Tooltip label={hint}>
                 <ButtonLink href={`/expenses/${e.id}`} size="xs" variant="secondary">
+                  <IconBook className="size-3.5" />
                   {t("review.open")}
                   {hint && <span className="sr-only">{hint}</span>}
                 </ButtonLink>

@@ -11,7 +11,7 @@ import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { useMutation } from "@/components/shell/use-mutation";
 import type { CreateStockEvent } from "@/lib/api/schemas/stock";
 import { today } from "@/lib/domain/date";
-import { IconPlus } from "@/components/ui/icons";
+import { IconPlus, IconX } from "@/components/ui/icons";
 
 export function EventDialog({
   onClose,
@@ -66,8 +66,8 @@ export function EventDialog({
       </div>
       <ModalFooter blocker={named ? null : t("event.field.nameRequired")}>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="ghost" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="ghost" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} disabled={!named || !dated || pending !== null}>
             <IconPlus className="size-4" />

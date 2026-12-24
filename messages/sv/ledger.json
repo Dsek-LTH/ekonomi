@@ -197,7 +197,6 @@
     "priorAccumulated": "Ackumulerat föregående år",
     "priorDiff": "Avvikelse mot föregående år"
   },
-  "export": "Exportera",
   "exportPdf": "PDF",
   "exportCsvExcel": "CSV (Excel)",
   "parameters": "Urval"

@@ -15,7 +15,6 @@ import { ClientDataTable, type ClientSelectFilter } from "@/components/ui/client
 import type { Column } from "@/components/ui/data-table";
 import { DateInput } from "@/components/ui/field";
 import { IconBox, IconList, IconPlus, IconSync, IconUndo } from "@/components/ui/icons";
-import { IconButton } from "@/components/ui/icon-button";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
@@ -34,7 +33,7 @@ import { CategoryMark } from "@/components/stock/category-mark";
 import { CATEGORIES } from "@/lib/domain/categories";
 import { BottleLevels } from "@/components/stock/bottle-levels";
 import { LEVELS, bottlesAt } from "@/lib/stock/levels";
-import { Menu, MenuItem } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { ProductDialog } from "./product-dialog";
 import { formatClPerKrona, formatLitres, formatOreKr } from "@/lib/ui/format";
 
@@ -98,7 +97,6 @@ export default function StockClient({
     router.push(!value || value === today ? href() : `${href()}?date=${value}`);
 
   // Moving average cost across the whole shelf, summed from the rows the list is drawn from.
-  const totalValueOre = levels.reduce((sum, l) => sum + l.onHand.valueOre, 0);
   // A product needs a look when its log does not add up, something may be past its best, or its barcode has a wrong check digit.
   const needsLook = (p: StockLevelDto) =>
     p.impossible || checks[p.id] !== undefined || badBarcode(p);
@@ -400,24 +398,6 @@ export default function StockClient({
             },
           ]}
           filter={filters}
-          // The sum of the Värde column (that day's value on a past day), beside the rows it totals.
-          summary={
-            <>
-              <span className="text-muted">{t("asOf.value")}</span>
-              <span className="font-semibold tabular-nums">{formatOreKr(totalValueOre)}</span>
-              {/* Beside the figure it repairs. It cannot re-price the shelf: each row carries the cost it was booked at. See the route. */}
-              {canManage && (
-                <IconButton
-                  label={t("revalue.action")}
-                  title={t("revalue.action")}
-                  loading={pending === "revalue"}
-                  onClick={revalue}
-                >
-                  <IconSync className="size-4" />
-                </IconButton>
-              )}
-            </>
-          }
           rowKey={(p) => p.id}
           // The row opens the product; everything you can do to one lives there.
           rowHref={(p) => href(`/${p.id}`)}
@@ -429,7 +409,11 @@ export default function StockClient({
                 {/* The sheets that write to every product at once, under one "Registrera", beside "new product" because they are not about one product. */}
                 {/* On a phone these are in the ⋯ beside the search (phoneMenu). */}
                 <span className="max-md:hidden">
-                  <Menu label={t("register.label")} variant="secondary">
+                  <Menu
+                    label={t("register.label")}
+                    icon={<IconList className="size-4" />}
+                    variant="secondary"
+                  >
                     <MenuItem onClick={() => router.push(href("/delivery"))}>
                       <IconBox className="size-4" />
                       {t("delivery.open")}
@@ -442,11 +426,16 @@ export default function StockClient({
                       <IconList className="size-4" />
                       {t("stocktakeSheet.open")}
                     </MenuItem>
+                    <MenuSeparator />
+                    {/* Repairs the stock's value (Statistik). It cannot re-price the shelf: each row carries the cost it was booked at. See the route. */}
+                    <MenuItem onClick={revalue} disabled={pending === "revalue"}>
+                      <IconSync className="size-4" />
+                      {t("revalue.action")}
+                    </MenuItem>
                   </Menu>
                 </span>
-                <Button onClick={() => setAdding(true)} aria-label={t("products.new")}>
+                <Button phoneIcon={t("products.new")} onClick={() => setAdding(true)} compact>
                   <IconPlus className="size-4" />
-                  <span className="max-sm:hidden">{t("products.new")}</span>
                 </Button>
               </div>
             ) : undefined
@@ -467,6 +456,12 @@ export default function StockClient({
                 <MenuItem onClick={() => router.push(href("/stocktake"))}>
                   <IconList className="size-4" />
                   {t("stocktakeSheet.open")}
+                </MenuItem>
+                <MenuSeparator />
+                {/* Repairs the stock's value (Statistik). It cannot re-price the shelf: each row carries the cost it was booked at. See the route. */}
+                <MenuItem onClick={revalue} disabled={pending === "revalue"}>
+                  <IconSync className="size-4" />
+                  {t("revalue.action")}
                 </MenuItem>
               </>
             ) : undefined

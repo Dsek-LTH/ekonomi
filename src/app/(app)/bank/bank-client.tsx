@@ -255,7 +255,7 @@ export default function BankClient({
                       }}
                     />
 
-                    {/* The format help is the "?" at the button's end. */}
+                    {/* The format help is the "?" at the button's end, from sm. */}
                     <InfoButton
                       pill
                       hintLabel={t("csvHelp.label")}
@@ -276,11 +276,11 @@ export default function BankClient({
                         size="sm"
                         loading={importing}
                         onClick={() => fileRef.current?.click()}
-                        pill
-                        className="pr-9"
+                        phoneIcon={t("pickCsv")}
+                        aria-label={t("uploadCsv")}
+                        className="sm:pr-9"
                       >
                         <IconUpload className="size-4" />
-                        {t("pickCsv")}
                       </Button>
                     </InfoButton>
                   </>
@@ -288,6 +288,8 @@ export default function BankClient({
               </>
             )
           }
+          // On a phone the upload icon at the end of the search's row.
+          compactAction
           searchPlaceholder={t("searchPlaceholder")}
           rowKey={(tx) => tx.id}
           empty={t("noMatch")}
@@ -396,7 +398,7 @@ function CardCell({
       size="sm"
       className="md:w-40"
       // On a phone a word opposite the row's second line: a 44px control overlapped the rows.
-      buttonClassName="md:h-6 md:rounded-control md:border md:border-border-control md:bg-background md:px-2"
+      buttonClassName="md:h-6 md:rounded-control md:field-fill md:px-2"
       chevronClassName="text-accent md:text-faint"
       allowClear
       disabled={busy}

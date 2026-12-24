@@ -370,7 +370,7 @@ async function main() {
   // What other features record against users, units and products. Each of these refuses to let its user or unit go
   // first, so a dev database that has used the board tab, kundfakturor, Intäkter or stock settings could not be reseeded.
   await prisma.boardWithdrawal.deleteMany();
-  await prisma.boardPrice.deleteMany();
+  await prisma.boardEvent.deleteMany();
   await prisma.customerInvoice.deleteMany(); // cascades → lines
   await prisma.stockVoucher.deleteMany(); // cascades → posting lines, its verifications
   await prisma.incomeReport.deleteMany(); // cascades → lines, its verifications

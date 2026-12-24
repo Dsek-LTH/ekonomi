@@ -17,7 +17,7 @@ export function CheckMark({
   return (
     <span
       aria-hidden
-      // For finding the drawn box from outside (the budget sheet suppresses its focus ring).
+      // For finding the drawn box from outside (globals.css tints it on focus, and the budget sheet suppresses that).
       data-check=""
       className={cn(
         "flex size-4 shrink-0 items-center justify-center rounded-mark border transition-colors",
@@ -72,12 +72,8 @@ export function Checkbox({
         }}
         className="peer sr-only"
       />
-      {/* The app's one focus ring (see globals.css), on the square standing in for the input. */}
-      <CheckMark
-        on={checked}
-        mixed={indeterminate}
-        className="peer-focus-visible:outline peer-focus-visible:outline-1 peer-focus-visible:outline-offset-1 peer-focus-visible:outline-[var(--color-ring)]"
-      />
+      {/* The square stands in for the input, its focus tint too (globals.css, by data-check). */}
+      <CheckMark on={checked} mixed={indeterminate} />
       {children && <span className="ml-2.5 text-sm">{children}</span>}
     </label>
   );

@@ -299,6 +299,7 @@ function IncomeSettings({
               />
             </div>
             <Button
+              phoneIcon={t("fallbacks.add")}
               size="sm"
               variant="secondary"
               onClick={addFallback}
@@ -306,7 +307,6 @@ function IncomeSettings({
               disabled={!newFallback.amount.trim() || !newFallback.message.trim()}
             >
               <IconPlus className="size-4" />
-              {t("fallbacks.add")}
             </Button>
           </li>
         </ul>

@@ -1,5 +1,6 @@
 import type { LedgerReport, ReportAccount, ResultColumn } from "./report-types";
 import { RESULT_COLUMNS } from "./report-types";
+import { toCsv } from "@/lib/ui/csv";
 
 // The figure a line is read by: period movement on a result report, closing balance on a balance one.
 export const rowValue = (a: ReportAccount, isBalance: boolean) =>
@@ -18,14 +19,6 @@ export function formatPercent(fraction: number | null, digits = 1): string {
   if (fraction == null || !Number.isFinite(fraction)) return "";
   return `${(fraction * 100).toFixed(digits).replace(".", ",").replace("-", "−")} %`;
 }
-
-// Excel in a Swedish locale expects ";" between fields and "," inside numbers,
-// and needs the BOM to read non-ASCII letters as anything but mojibake.
-const cell = (v: string | number | null | undefined): string => {
-  if (v == null) return "";
-  const s = typeof v === "number" ? v.toFixed(2).replace(".", ",") : v;
-  return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 type Labels = (key: string) => string;
 
@@ -86,8 +79,8 @@ export function reportToCsv(
     ...(showDiff ? [t("csv.difference")] : []),
   ];
 
-  const lines = [head.map(cell).join(";")];
-  const push = (cells: (string | number | null)[]) => lines.push(cells.map(cell).join(";"));
+  const lines: (string | number | null)[][] = [head];
+  const push = (cells: (string | number | null)[]) => lines.push(cells);
 
   for (const g of report.groups) {
     const cc = opts.specified
@@ -109,14 +102,5 @@ export function reportToCsv(
     ...figures(report, report.total),
   ]);
 
-  return `﻿${lines.join("\r\n")}\r\n`;
-}
-
-export function downloadCsv(filename: string, csv: string) {
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  return toCsv(lines);
 }

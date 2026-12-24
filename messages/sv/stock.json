@@ -327,9 +327,6 @@
     "abv": "Alkoholhalt",
     "unitCost": "Inköpspris exkl. pant",
     "deposit": "Pant",
-    "boardPrice": "Styrelsepris",
-    "noBoardPrice": "Inget, styrelsen kan inte ta ut den",
-    "boardPrices": "Priser",
     "alcoholPerKrona": "Alkohol per krona",
     "totalVolume": "Total volym",
     "searchEvents": "Sök tillfälle…",
@@ -414,10 +411,9 @@
       "swapCancel": "Avbryt bytet",
       "onShelf": "{count} i lager",
       "showLevel": "Lägg till en rad för flaskor på {level} %",
-      "total": "Totalt för kvällen",
-      "scanShort": "Skanna"
+      "total": "Totalt för kvällen"
     },
-    "continue": "Fortsätt registrera",
+    "continue": "Fortsätt",
     "open": "Öppna",
     "noneBooked": "inget bokfört",
     "noMatch": "Inga tillfällen matchar sökningen.",
@@ -462,7 +458,6 @@
   },
   "asOf": {
     "label": "Per datum",
-    "value": "Lagervärde",
     "today": "Visa i dag"
   },
   "revalue": {
@@ -475,25 +470,12 @@
   },
   "stats": {
     "title": "Statistik",
-    "clear": "Rensa",
     "valueTitle": "Lagervärde över tid",
-    "valueNow": "Just nu: {value}",
-    "valueOfWhole": "{shown} av hela lagrets {whole}",
+    "valueNow": "Just nu",
+    "valueOn": "Den {date}",
+    "valueOfWhole": "av hela lagrets {whole}",
     "chartAlt": "Lagervärdet över tid, staplat per dryckesslag.",
     "total": "Totalt",
-    "flowTitle": "Under perioden",
-    "flow": {
-      "purchased": "Inköpt",
-      "consumed": "Förbrukat",
-      "wasted": "Spill",
-      "adjusted": "Justeringar",
-      "taken": "Tagit",
-      "returned": "Tillbaka",
-      "net": "Netto"
-    },
-    "mixTitle": "Fördelning nu",
-    "moversTitle": "Mest omsatta produkter",
-    "nothing": "Ingenting har rört sig i den här perioden.",
     "category": {
       "OL": "Öl",
       "OVRIG_JASTDRYCK": "Övrig jästdryck",
@@ -501,9 +483,40 @@
       "SPRITDRYCK": "Spritdryck",
       "ALKOHOLDRYCKSLIKNANDE": "Alkoholdrycksliknande preparat"
     },
-    "placeFlowTitle": "Platsernas uttag",
-    "placeMoversTitle": "Vad platserna tagit",
-    "placesTitle": "Per plats"
+    "placesTitle": "Per plats",
+    "report": {
+      "title": "Under perioden",
+      "placeTitle": "Vad platserna tagit",
+      "product": "Produkt",
+      "total": "Totalt",
+      "nothing": "Ingenting har rört sig i den här perioden.",
+      "show": "Visa i",
+      "kronor": "Kronor",
+      "units": "Antal",
+      "pdfFailed": "Kunde inte skapa PDF-filen.",
+      "openProduct": "Visa produkten",
+      "col": {
+        "opening": "Ingående",
+        "purchased": "Inköpt",
+        "consumed": "Förbrukat",
+        "wasted": "Spill",
+        "adjusted": "Justeringar",
+        "closing": "Utgående",
+        "taken": "Tagit",
+        "returned": "Tillbaka",
+        "net": "Netto"
+      },
+      "group": "Slag",
+      "openGroup": "Visa produkterna",
+      "clear": "Rensa",
+      "pdf": "PDF",
+      "csv": "CSV (Excel)"
+    },
+    "view": {
+      "label": "Vy",
+      "summary": "Sammanfattning",
+      "products": "Produkter"
+    }
   },
   "ml": "{ml} ml",
   "expiry": {
@@ -513,7 +526,7 @@
     "flagSoon": "Kolla om {days} d",
     "flagOver": "Kolla datum",
     "rowHint": "Levererat {delivered}. Håller ungefär till {date} enligt produktens hållbarhet.",
-    "checked": "Kollat, ser bra ut",
+    "checked": "Kollat",
     "checkedDone": "Noterat att du kollat. Vi frågar igen om ett tag.",
     "checkFailed": "Kunde inte notera kontrollen",
     "title": "Bäst före",
@@ -589,6 +602,12 @@
   "expiryUnset": "Ingen framförhållning för bäst före är vald, så inga leveranser bevakas.",
   "expiryUnsetAction": "Välj den under Inställningar → Lager.",
   "move": {
+    "col": {
+      "product": "Produkt",
+      "inStorage": "I Mauer",
+      "at": "Hos {place}",
+      "qty": "Antal"
+    },
     "title": "Flytta varor",
     "from": "Från",
     "to": "Till",

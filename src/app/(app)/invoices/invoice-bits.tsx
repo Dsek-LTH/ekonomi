@@ -25,18 +25,22 @@ export function DueLabel({
   dueDate,
   className,
   spelled = false,
+  done = false,
 }: {
   dueDate: string | null;
   className?: string;
   spelled?: boolean;
+  /** Sent to Fortnox, where it is paid: the date asks nothing of anybody here, so it is the date alone. */
+  done?: boolean;
 }) {
   const t = useTranslations("invoices.due");
   const { date } = useFormat();
   const days = daysUntilDue(dueDate || null, today());
   if (days == null) return <span className={cn("text-muted", className)}>{t("none")}</span>;
-  const tone = dueTone(days);
-  const hint =
-    days < 0
+  const tone = done ? "plain" : dueTone(days);
+  const hint = done
+    ? undefined
+    : days < 0
       ? t("overdue", { days: -days })
       : days === 0
         ? t("today")

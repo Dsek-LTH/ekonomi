@@ -58,9 +58,12 @@ export function InvoicesClient({
   );
 
   const columns: Column<SupplierInvoiceRow>[] = [
+    // As on the utlägg list: the title takes the width the others leave, and each of those is as wide as what it holds.
+    // Below xl the number is on the invoice's page.
     {
       key: "reference",
       header: t("col.reference"),
+      from: "xl",
       mobile: "hide",
       value: (r) => r.reference ?? "",
       sortable: true,
@@ -72,22 +75,14 @@ export function InvoicesClient({
       key: "description",
       header: t("col.description"),
       mobile: "title",
-      value: (r) =>
-        [
-          r.description ?? "",
-          r.supplierName ?? "",
-          r.invoiceNumber ?? "",
-          r.receivedByName ?? "",
-        ].join(" "),
+      className: "w-full max-w-0",
+      value: (r) => [r.description ?? "", r.invoiceNumber ?? "", r.receivedByName ?? ""].join(" "),
       sortable: true,
       searchable: true,
       cell: (r) =>
         r.description ? (
-          <span className="block min-w-0">
-            <span className="block truncate font-medium">{r.description}</span>
-            {r.supplierName && (
-              <span className="block truncate text-xs text-muted">{r.supplierName}</span>
-            )}
+          <span className="block truncate font-medium" title={r.description}>
+            {r.description}
           </span>
         ) : (
           <span className="block truncate text-muted">
@@ -97,13 +92,38 @@ export function InvoicesClient({
       mobileCell: (r) => title(r),
     },
     {
+      key: "supplier",
+      header: t("col.supplier"),
+      mobile: "hide",
+      value: (r) => r.supplierName ?? "",
+      searchable: true,
+      className: "whitespace-nowrap",
+      cell: (r) =>
+        r.supplierName ? (
+          <span className="block max-w-56 truncate" title={r.supplierName}>
+            {r.supplierName}
+          </span>
+        ) : (
+          <span className="text-muted">-</span>
+        ),
+    },
+    {
       key: "unit",
       header: t("col.unit"),
+      from: "lg",
       mobile: "meta",
       value: (r) => r.resultUnitName ?? "",
       sortable: true,
       searchable: true,
-      cell: (r) => r.resultUnitName ?? <span className="text-muted">-</span>,
+      className: "whitespace-nowrap",
+      cell: (r) =>
+        r.resultUnitName ? (
+          <span className="block max-w-48 truncate text-muted" title={r.resultUnitName}>
+            {r.resultUnitName}
+          </span>
+        ) : (
+          <span className="text-muted">-</span>
+        ),
     },
     {
       key: "dueDate",
@@ -111,13 +131,15 @@ export function InvoicesClient({
       mobile: "meta",
       value: (r) => r.dueDate,
       sortable: true,
-      cell: (r) => <DueLabel dueDate={r.dueDate || null} />,
+      className: "whitespace-nowrap",
+      cell: (r) => <DueLabel dueDate={r.dueDate || null} done={r.status === "EXPORTED"} />,
     },
     {
       key: "status",
       header: t("col.status"),
       mobile: "status",
       value: (r) => r.status,
+      className: "whitespace-nowrap",
       cell: (r) => <InvoiceStatusPill status={r.status} />,
     },
     {
@@ -161,12 +183,13 @@ export function InvoicesClient({
           // On the list's own toolbar, as Nytt utlägg is.
           action={
             canCreate && (
-              <ButtonLink href="/invoices/new" size="sm">
+              <ButtonLink href="/invoices/new" size="sm" phoneIcon={t("new.new")} compact>
                 <IconPlus className="size-4" />
-                {t("new.new")}
               </ButtonLink>
             )
           }
+          // On a phone the + at the end of the search's row.
+          compactAction
           searchPlaceholder={t("searchPlaceholder")}
           rowKey={(r) => r.id}
           rowHref={(r) => `/invoices/${r.id}`}

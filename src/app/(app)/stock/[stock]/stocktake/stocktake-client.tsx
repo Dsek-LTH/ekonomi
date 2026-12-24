@@ -250,9 +250,8 @@ export default function StocktakeClient({
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <Button variant="secondary" size="sm" onClick={scan}>
+          <Button phoneIcon={t("scan.action")} variant="secondary" size="sm" onClick={scan}>
             <IconScan className="size-4" />
-            {t("scan.action")}
           </Button>
           <Checkbox
             checked={onlyDiffering}
@@ -290,7 +289,7 @@ export default function StocktakeClient({
                   )
                   .join(", ");
                 const box =
-                  "h-11 w-full rounded-control border border-border-control bg-background px-2 text-center text-base tabular-nums placeholder:text-muted";
+                  "field-ring h-11 w-full rounded-control field-fill px-2 text-center text-base tabular-nums placeholder:text-muted";
                 return (
                   <li key={p.id} className={cn("px-inset py-3", isCounted && "bg-accent-soft/20")}>
                     <div className="flex items-start justify-between gap-3">

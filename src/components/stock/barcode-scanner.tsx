@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, PlainButton } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { IconCameraFlip, IconSearch } from "@/components/ui/icons";
+import { IconCameraFlip, IconSearch, IconX } from "@/components/ui/icons";
 import { Modal, ModalHeader } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
@@ -281,7 +281,7 @@ export function BarcodeScanner({
               disabled={!ready}
               aria-label={t("scan.flip")}
               title={t("scan.flip")}
-              className="absolute right-2 top-2 rounded-control bg-black/50 p-2 text-white backdrop-blur transition hover:bg-black/70 disabled:opacity-40"
+              className="absolute right-2 top-2 rounded-full bg-black/50 p-2 text-white backdrop-blur transition hover:bg-black/70 disabled:opacity-40"
             >
               <IconCameraFlip className="size-5" />
             </PlainButton>
@@ -319,8 +319,8 @@ export function BarcodeScanner({
         </Field>
       </div>
       <div className="flex shrink-0 justify-end gap-2 border-t border-border px-inset py-3">
-        <Button variant="ghost" onClick={onCancel}>
-          {t("cancel")}
+        <Button iconOnly={t("cancel")} variant="ghost" onClick={onCancel}>
+          <IconX className="size-4" />
         </Button>
         <Button onClick={submit} disabled={typedCode.trim() === ""}>
           <IconSearch className="size-4" />

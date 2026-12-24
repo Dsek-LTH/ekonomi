@@ -1,10 +1,15 @@
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 
 import { getActiveAccounts } from "@/lib/data/accounts";
-import { getBoardMembers, getBoardWithdrawals, getClosedTabs } from "@/lib/data/board";
+import {
+  getBoardEvents,
+  getBoardMembers,
+  getBoardWithdrawals,
+  getClosedTabs,
+} from "@/lib/data/board";
 import { getCostCenters } from "@/lib/data/cost-centers";
-import { canBookkeep, canViewBookkeeping } from "@/lib/domain/permissions";
-import { requirePage } from "@/lib/server/current-user";
+import { canBookkeep, canViewBookkeeping, hasBoardTab } from "@/lib/domain/permissions";
+import { requireUser } from "@/lib/server/current-user";
 import { previewBoardInvoices } from "@/lib/server/board-invoices";
 import { getFiscalYear } from "@/lib/server/fiscal-year";
 import { titled } from "@/lib/server/page-title";
@@ -14,22 +19,27 @@ import MemberClient from "./member-client";
 
 export const generateMetadata = titled("boardInvoices");
 
-// One person's tab, as the treasury sees it: the same receipt as their Mina uttag, and "Fakturera nu" for somebody
-// leaving the board before the year's end.
+// One person's tab: what is open, what has been invoiced and who did what. Read by the treasury and by the person.
+// The treasurer invoices from here, one person at a time.
 export default async function BoardMemberPage({
   params,
 }: {
   params: Promise<{ memberId: string }>;
 }) {
-  const user = await requirePage(canViewBookkeeping);
+  const user = await requireUser();
   const { memberId } = await params;
+  const treasury = canViewBookkeeping(user.capabilities);
+  const own = memberId === user.id;
+  // A member reads their own page and nobody else's.
+  if (!treasury && !own) redirect("/dashboard");
   const year = await getFiscalYear();
   const manage = canBookkeep(user.capabilities);
-  const [members, open, closed, invoices, accounts, costCenters] = await Promise.all([
-    getBoardMembers(),
+  const [members, open, closed, events, invoices, accounts, costCenters] = await Promise.all([
+    getBoardMembers({ past: true }),
     getBoardWithdrawals({ memberId, invoiced: false }),
     getClosedTabs(memberId),
-    year ? previewBoardInvoices(year) : [],
+    getBoardEvents(memberId),
+    treasury && year ? previewBoardInvoices(year) : [],
     manage ? getActiveAccounts() : [],
     manage ? getCostCenters() : [],
   ]);
@@ -45,9 +55,13 @@ export default async function BoardMemberPage({
       member={member}
       open={open}
       closed={closed}
+      events={events}
       preview={preview ?? null}
       yearLabel={year ? fiscalYearLabel(year) : null}
       canManage={manage}
+      own={own}
+      // Up is the list for the treasury and Logga for a member. Somebody who has left has neither.
+      back={treasury ? "/board/invoices" : hasBoardTab(user.capabilities) ? "/board" : undefined}
       resend={{
         accountOptions: accounts.map((a) => ({
           value: a.number,

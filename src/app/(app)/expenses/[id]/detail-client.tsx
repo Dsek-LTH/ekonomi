@@ -35,7 +35,7 @@ import { useLiveBookkeeping } from "../use-live-bookkeeping";
 import { useBookingPresence } from "@/components/shell/use-booking-presence";
 import { useConfirm } from "@/components/confirm-dialog";
 import { PersonName } from "@/components/ui/avatar";
-import { IconChevronLeft } from "@/components/ui/icons";
+import { IconChevronLeft, IconX } from "@/components/ui/icons";
 
 /** What bokföring needs to know, worked out on the server (bookkeepingReview in page.tsx). */
 export interface BookkeepingReview {
@@ -319,8 +319,14 @@ function BankSection({
   if (matched) {
     // In the allocation table's columns, but drawn as a statement line on a tinted ground so the bank's figure is told from ours at once.
     const remove = canMatch ? (
-      <Button variant="secondary" size="xs" loading={matching} onClick={() => onMatch(null)}>
-        {t("removeMatch")}
+      <Button
+        iconOnly={t("removeMatch")}
+        variant="secondary"
+        size="xs"
+        loading={matching}
+        onClick={() => onMatch(null)}
+      >
+        <IconX className="size-3.5" />
       </Button>
     ) : null;
     const when = (

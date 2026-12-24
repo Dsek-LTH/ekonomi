@@ -58,7 +58,7 @@ export function InfoHint({
         onClick={() => (open ? setOpen(false) : show())}
         className={
           triggerClassName ??
-          "flex size-7 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground focus-visible:bg-hover focus-visible:text-foreground"
+          "flex size-7 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
         }
       >
         <IconHelp className="size-4" />
@@ -90,7 +90,7 @@ export function InfoHint({
  * A button with its explanation at its end: the "?" sits inside the button's right edge, so the two read as one
  * control. Laid over the button, not in it (a button may not hold another): pressing the label is the button,
  * hovering or pressing the "?" opens the hint. The "?" is rounded concentrically with the button (rounded-nested),
- * 4px in from its edge.
+ * 4px in from its edge. Dropped below sm, where the button is its icon alone (`phoneIcon`) and has no room for it.
  */
 export function InfoButton({
   hint,
@@ -105,7 +105,7 @@ export function InfoButton({
   hint: React.ReactNode;
   /** The "?"'s accessible name. */
   hintLabel: string;
-  /** The button, with room at its end for the "?" (`pr-9`). */
+  /** The button, with room at its end for the "?" (`sm:pr-9`). */
   children: React.ReactNode;
   className?: string;
 }) {
@@ -113,11 +113,11 @@ export function InfoButton({
     <span className={cn("relative inline-flex nest-control-1", className)}>
       {children}
       {/* Its own box: InfoHint's `relative` would beat an `absolute` passed to it. */}
-      <span className="absolute inset-y-0 right-1 flex items-center">
+      <span className="absolute inset-y-0 right-1 flex items-center max-sm:hidden">
         <InfoHint
           label={hintLabel}
           triggerClassName={cn(
-            "flex size-6 items-center justify-center text-current opacity-70 transition hover:bg-black/10 hover:opacity-100 focus-visible:bg-black/10 focus-visible:opacity-100",
+            "flex size-6 items-center justify-center text-current opacity-70 transition hover:bg-black/10 hover:opacity-100 focus-visible:opacity-100",
             pill ? "rounded-full" : "rounded-nested",
           )}
         >

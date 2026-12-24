@@ -32,7 +32,7 @@
   "unknownPaymentAccount": "Betalningskontot {account} finns inte i kontoplanen. Rätta det under Inställningar → Utlägg innan du konterar.",
   "sum": "Summa",
   "differenceLabel": "Differens",
-  "saveChanges": "Spara ändringar",
+  "saveChanges": "Spara",
   "book": "Kontera",
   "unknownAccounts": "Följande konton finns inte i kontoplanen: {list}. Lägg upp dem eller välj andra först.",
   "unknownCostCenters": "Följande kostnadsställen finns inte: {list}. Välj andra först.",

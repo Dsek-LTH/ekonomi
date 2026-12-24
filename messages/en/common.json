@@ -68,9 +68,7 @@
     "prevPage": "Previous page",
     "nextPage": "Next page",
     "expand": "Show the rows behind",
-    "moreActions": "More actions",
-    "choose": "Select",
-    "chooseDone": "Done"
+    "moreActions": "More actions"
   },
   "error": {
     "action": "The action failed",
@@ -197,5 +195,6 @@
   "draft": {
     "restored": "Your unsaved changes have been brought back.",
     "discard": "Start over"
-  }
+  },
+  "export": "Export"
 }

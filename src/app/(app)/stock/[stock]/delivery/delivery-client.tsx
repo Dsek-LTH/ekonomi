@@ -875,6 +875,7 @@ export default function DeliveryClient({
       <div className="flex items-center gap-2">
         {pending_rows.length > 0 && (
           <Button variant="secondary" onClick={discard} disabled={saving}>
+            <IconX className="size-4" />
             {t("delivery.discard")}
           </Button>
         )}
@@ -1194,13 +1195,12 @@ export default function DeliveryClient({
                             {/* The product is not in the stock yet: made from the line, with what the receipt says
                                 filled in. */}
                             <Button
+                              iconOnly={t("receipt.createFor", { name: line.name })}
                               variant="secondary"
                               size="sm"
                               onClick={() => createFor(i)}
-                              aria-label={t("receipt.createFor", { name: line.name })}
                             >
                               <IconPlus className="size-4" />
-                              <span className="hidden @2xl:inline">{t("receipt.create")}</span>
                             </Button>
                           </div>
                         </td>
@@ -1359,7 +1359,7 @@ export default function DeliveryClient({
                           {/* Always visible on a phone, which has no hover; from md it appears with the row. */}
                           <PlainButton
                             onClick={() => drop(id)}
-                            className="shrink-0 rounded-control p-0.5 text-muted transition-opacity hover:text-foreground md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
+                            className="shrink-0 rounded-full p-0.5 text-muted transition-opacity hover:text-foreground md:opacity-0 md:focus-visible:opacity-100 md:group-hover:opacity-100"
                             aria-label={t("delivery.remove")}
                           >
                             <IconX className="size-4" />

@@ -36,7 +36,7 @@
     "submitter": "Inlämnad av",
     "status": "Status",
     "attest": "Attest",
-    "verification": "Verifikat",
+    "reference": "Löpnr",
     "amount": "Belopp"
   },
   "attest": {
@@ -107,7 +107,7 @@
     "book": "Kontera",
     "fortnoxNotConnected": "Fortnox är inte anslutet. Anslut det under Bokföring först.",
     "fortnoxNotSignedIn": "Du är inte inloggad mot Fortnox. Logga in via din profil, så går det att bokföra.",
-    "submit": "Skicka in för attest",
+    "submit": "Skicka in",
     "approve": "Attestera",
     "approveAll": "Attestera alla ({count})",
     "withdrawRow": "Dra tillbaka",
@@ -151,7 +151,7 @@
     "deadlineWaiver": "Dispens från redovisningsfristen",
     "deadlineWaiverGranted": "{name} beviljade dispens {date}.",
     "deadlineWaiverPending": "Utlägget är äldre än redovisningsfristen. Bevilja dispens om det ska tas emot ändå, annars går det inte att skicka in.",
-    "remind": "Skicka påminnelse",
+    "remind": "Påminn",
     "reminderTo": "Till {names}",
     "review": "Granska och bokför",
     "corrected": {
@@ -233,7 +233,7 @@
     "payoutMissing": "Lägg till konto i Min profil",
     "attestBy": "Attesteras av",
     "resubmit": "Skicka in igen",
-    "submit": "Skicka in för attest",
+    "submit": "Skicka in",
     "claim": "Vad gäller det?",
     "claimOption": {
       "card": "Sektionskort",

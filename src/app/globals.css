@@ -41,9 +41,7 @@
    stand on it. --report-account and --report-fig: the ledger report's columns (ledger/report-table.tsx), the account's
    floor and each figure's width. */
 :root {
-  /* The bar floats: 3.5rem over a gap to the screen's foot of 12px, or the home indicator where that is taller. */
-  --tab-bar-gap: max(0.75rem, env(safe-area-inset-bottom));
-  --tab-bar: calc(3.5rem + var(--tab-bar-gap));
+  --tab-bar: calc(3.5rem + env(safe-area-inset-bottom));
   --report-account: 9.5rem;
   --report-fig: 8.5rem;
 }
@@ -77,6 +75,37 @@
    A pill in a pill needs none of this: an inner pill with the same gap on
    every side is concentric on its own, so both stay `rounded-full`. Only the
    gap has to be the same on every side (the counts in filter-tabs.tsx). */
+/* A field at rest: a soft tint and no edge, a step darker under the pointer. The tint is see-through, so it reads as one
+   step on whatever it lies on. Typing in it adds the line (.field-ring, under Focus). The edge is there but transparent,
+   so nothing moves when it shows. A locked field is the other way round, an edge and no tint, so it is never taken for
+   one to type in. */
+@utility field-fill {
+  border: 1px solid transparent;
+  background-color: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  &:hover {
+    background-color: color-mix(in srgb, var(--color-foreground) 9%, transparent);
+  }
+  &:disabled,
+  &:has(> :is(input, textarea):disabled) {
+    border-color: var(--color-border);
+    background-color: transparent;
+  }
+  @media (prefers-contrast: more) {
+    border-color: var(--color-border-control);
+  }
+}
+/* A button, or a list's Filter, at rest: the field's tint and no edge. The main button has the same tint
+   (.action-pill), and its pink icon is what sets it apart. */
+@utility control-fill {
+  border: 1px solid transparent;
+  background-color: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  &:hover {
+    background-color: color-mix(in srgb, var(--color-foreground) 9%, transparent);
+  }
+  @media (prefers-contrast: more) {
+    border-color: var(--color-border-control);
+  }
+}
 @utility nest-panel-* {
   --nest-radius: var(--radius-panel);
   --nest-gap: --spacing(--value(number));
@@ -705,47 +734,56 @@
   }
 }
 
-/* The primary button (`primary` in ui/button.tsx), as a list's own action first was: a white pill with a hairline,
-   as the search beside it, and its first icon in a pink circle, the disc itself the mark (a pink icon alone on white
-   is 2.4:1, under the 3:1 an icon needs). Every primary button carries an icon for it. The disc is 24px in the 32px
-   pill, 4px from its edge on every side, so the two curves are concentric (16px and 2px in the 24px xs pill).
-   Unlayered, so it wins over the button's utilities. A disabled one is grey with a grey disc. */
+/* The primary button (`primary` in ui/button.tsx): a pill with the same tint as the search and the
+   buttons beside it (field-fill, control-fill), no edge, and its first icon in the brand pink. Every primary button carries an icon for it. The pink is 2.4:1 on white, under the 3:1
+   an icon needs, so the icon never speaks alone: a label stands beside it, or an aria-label where it is compact, and
+   its line is heavier than an icon's elsewhere. Disabled, it is grey.
+   Unlayered, so it wins over the button's utilities. */
 .action-pill {
-  background: var(--color-background);
-  border-color: var(--color-border-control);
+  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  border-color: transparent;
   color: var(--color-foreground);
   transition: background-color 150ms var(--ease-out-quint);
 }
 .action-pill:not(:disabled):hover {
-  background: var(--color-hover);
+  background: color-mix(in srgb, var(--color-foreground) 9%, transparent);
 }
-.action-pill:has(> svg:first-child),
-.action-pill:has(> span > span > svg:first-child) {
-  padding-left: 3px; /* 4px from the outer edge, less the 1px border */
+/* Fainter with muted text when it cannot be pressed. Not while busy: that is not unavailable. */
+.action-pill:disabled:not([aria-busy]) {
+  background: color-mix(in srgb, var(--color-foreground) 3%, transparent);
+  color: var(--color-muted);
+}
+@media (prefers-contrast: more) {
+  .action-pill {
+    border-color: var(--color-border-control);
+  }
 }
 .action-pill > svg:first-child,
 .action-pill > span > span > svg:first-child {
-  box-sizing: content-box;
-  padding: 4px;
-  border-radius: 9999px;
-  background: var(--color-brand);
-  /* The mark is cut out of the disc: drawn in the button's own fill, so the white shows through, and it follows the
-     hover. Not ink on pink: a solid dark mark read as a second one on the disc. */
-  color: var(--color-background);
-  transition: color 150ms var(--ease-out-quint);
-}
-.action-pill:not(:disabled):hover > svg:first-child {
-  color: var(--color-hover);
-}
-.action-pill[data-size="xs"]:has(> svg:first-child) {
-  padding-left: 1px;
-}
-.action-pill[data-size="xs"] > svg:first-child {
-  padding: 2px;
+  color: var(--color-brand);
+  stroke-width: 2.4;
 }
 .action-pill:disabled > svg:first-child {
-  background: var(--color-border-control);
-  color: var(--color-surface);
+  color: inherit;
+}
+/* Its icon alone, below sm (`compact` on Menu and ButtonLink, the stock's Ny produkt): a large pink mark with no
+   fill. Still 36px to tap, as tall as the search. Pulled out at the sides, so the mark and not its empty box lines
+   up with the card's content. */
+@media (width < 40rem) {
+  .action-pill[data-compact] {
+    width: 2.25rem;
+    margin-inline: -0.25rem -0.5rem;
+    vertical-align: top; /* else a menu box keeps room for text under it, and it sits 1px high */
+    padding: 0;
+    background: transparent;
+    border-color: transparent;
+  }
+  .action-pill[data-compact] > svg:first-child {
+    width: 1.75rem;
+    height: 1.75rem;
+    flex-shrink: 0;
+    stroke-width: 2;
+  }
 }
 
 /* A block standing in for content that hasn't arrived. The surface fill is what
@@ -945,14 +983,10 @@ summary {
 }
 
 /* ── Focus ───────────────────────────────────────────────────────
-   ONE focus ring for the whole app: 1.5px of the ring colour, sitting just off
-   the element rather than on its edge. On a filled control an on-the-edge ring
-   reads as part of the fill. Fields are the exception and draw it on their
-   border (see .field-ring below). A focused input, button, link and combobox all
-   look the same, and nothing else marks focus: no border colour change, no soft
-   halo. Fields used to add both on top of this and the same field then read as
-   one, two or three lines depending on how it had been styled and whether it
-   was reached by mouse or keyboard.
+   Focus is a grey tint, on fields and on everything pressed (both below). What
+   a tint cannot show on (a cell of a typed grid, a picture) has one
+   thin ring instead, sitting just off the element. Nothing else marks focus:
+   no border colour change, no soft halo.
 
    These rules are deliberately OUTSIDE Tailwind's layers, so they beat every
    utility: `focus:outline-none`, `focus:ring-2`, `focus:border-accent` and
@@ -977,43 +1011,46 @@ summary {
 }
 
 /* A field assembled from a wrapper and a bare input (a fixed prefix beside an
-   editable rest, say): the ring belongs around the whole thing, so the wrapper
-   draws it and the input inside is stopped from drawing a second one.
+   editable rest, say): the focus belongs to the whole thing, so the wrapper
+   shows it (the tint below) and the input inside draws nothing.
 
    The text only. A box like this can also hold a button (the scanner in the
    barcode field, the sign toggle on an amount) and that is a separate stop on
-   the way through the form. Ringing the box for it drew exactly what the box
+   the way through the form. Marking the box for it drew exactly what the box
    already looked like with the text focused, so tabbing onto the button
    appeared to do nothing at all and the button read as unreachable. It gets a
-   ring of its own instead, pulled inside its edge so it is not clipped by a box
-   with `overflow-hidden` and does not sit on top of the box's border. */
-.focus-ring-within:has(:is(input, textarea):focus-visible) {
-  outline: 1px solid var(--color-ring);
-  outline-offset: 1px;
-}
+   tint of its own instead, as every button does (below). */
 .focus-ring-within :is(input, textarea):focus-visible {
   outline: none;
 }
-.focus-ring-within :is(button, a, [tabindex]):focus-visible {
-  outline-offset: -1.5px;
-}
 
-/* A field's ring sits ON its border rather than a pixel outside it: the
-   outline covers the 1px edge exactly, so focusing a field reads as its edge
-   darkening. Off the edge it drew a second line with a hairline of white
-   between the two, which looked like a box around a box. Buttons keep the
-   offset above, where a ring on the edge would read as part of the fill.
+/* The active field is tinted, with no line: darker than under the pointer, as the tint alone says where the keyboard is.
+   Muted text (the placeholder) is lifted a step, to stay readable on it. Where a tint is not enough, in a system's
+   high-contrast mode or with more contrast asked for, the line is back, on the field's edge.
    `.field-ring` is on every field from CONTROL_SIZES in ui/field.tsx. */
 .field-ring:focus-visible,
-.field-ring.focus-ring-within:has(:is(input, textarea):focus-visible) {
-  outline-offset: -1px;
+.focus-ring-within:has(:is(input, textarea):focus-visible),
+.field-ring[data-search-open] {
+  --color-muted: color-mix(in srgb, var(--color-foreground) 70%, var(--color-background));
+  background-color: color-mix(in srgb, var(--color-foreground) 15%, var(--color-background));
+  outline: none;
+}
+[data-combobox-search]:focus-visible {
+  --color-muted: color-mix(in srgb, var(--color-foreground) 70%, var(--color-background));
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  .field-ring:focus-visible,
+  .focus-ring-within:has(:is(input, textarea):focus-visible),
+  .field-ring[data-search-open] {
+    outline: 1px solid var(--color-ring);
+    outline-offset: -1px;
+  }
 }
 
 /* A combobox whose field has turned into its search (ui/combobox.tsx). The
-   caret is in an input laid over the trigger, and the trigger draws the ring
-   for it, so the ring has the trigger's own corners and sits where its own
-   would: on a field's border, inside a table cell's edge. The input draws
-   none, or there would be two. */
+   caret is in an input laid over the trigger, and the trigger shows the
+   focus for it: a field by its tint (above), a table cell by a ring inside its
+   edge. The input draws none, or there would be two. */
 [data-search-open] {
   outline: 1px solid var(--color-ring);
   outline-offset: 1px;
@@ -1021,11 +1058,99 @@ summary {
 .focus-inset[data-search-open] {
   outline-offset: -1.5px;
 }
-.field-ring[data-search-open] {
-  outline-offset: -1px;
-}
 [data-combobox-search]:focus-visible {
   outline: none;
+}
+
+/* Fields in an open list (the kostnadsfördelning, components/allocation-editor.tsx) have no box of their own, so the
+   active one's tint is kept a little inside its row's rules. Only as columns, from the container's xl. */
+@container (width >= 36rem) {
+  .focus-fills .field-ring {
+    height: 2rem;
+    margin-block: 0.375rem;
+    border-radius: var(--radius-control);
+  }
+  /* The picker's fill keeps clear of the dot before it, and its text stays over the button's label under the list. */
+  .focus-fills [aria-haspopup="listbox"],
+  .focus-fills [data-combobox-search] {
+    padding-left: 0.375rem;
+  }
+}
+/* The list's own buttons (remove) are grey under the pointer too, as its fields are. */
+.focus-fills button:not(.field-ring):hover {
+  background-color: var(--color-hover);
+}
+
+/* Everything pressed (buttons, tabs, column headings, menu rows, links) is tinted when focused, not ringed. A ring
+   round a small thing read as a box, and a row that scrolls sideways cut it off at the end. The tint is a layer over
+   the element's own fill (an image, not the background colour), so a chosen tab stays pink under it. No outline at all
+   rather than a transparent one: a button animates its outline, so it flashed on its way to nothing.
+   The ring stays on a cell of a typed grid (.focus-inset, .budget-grid) and on a button that is a picture, which would
+   cover the tint (.focus-line). Where a tint is not enough, as for the fields above, the line is back. */
+:is(button, a, summary):not(
+    .field-ring,
+    .focus-inset,
+    .focus-line,
+    .budget-grid :is(td, th) *
+  ):focus-visible {
+  --focus-tint: color-mix(in srgb, var(--color-foreground) 15%, transparent);
+  background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
+  outline: none;
+}
+:is(button, a, summary).text-muted:focus-visible {
+  color: var(--color-foreground);
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  :is(button, a, summary):not(
+      .field-ring,
+      .focus-inset,
+      .focus-line,
+      .budget-grid :is(td, th) *
+    ):focus-visible {
+    outline: 1px solid var(--color-ring);
+    outline-offset: -1px;
+  }
+}
+
+/* A link or a button that is only a word has no padding for its tint, which cut close to the letters: 3px of the same
+   tint round it, taking no room, with round corners. */
+:is(a, button):is(.link, .underline, .hover\:underline):focus-visible {
+  border-radius: var(--radius-mark);
+  box-shadow: 0 0 0 3px var(--focus-tint);
+}
+
+/* A tab over a line (the section band's, page-tabs.tsx): the tint is a pill round its icon and word, clear of the line.
+   Over the whole tab it was a square block standing on it. With no top or bottom given, the pill is centred on the
+   tab's content by the flex row it is in, whatever the padding under it. */
+.tab-line {
+  position: relative;
+  isolation: isolate;
+}
+.tab-line:focus-visible {
+  background-image: none !important; /* over the rule above, whose :not() weighs more */
+}
+.tab-line:focus-visible::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset-inline: 0.125rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  background-color: var(--focus-tint);
+}
+
+/* A tick box: the same tint in the square and 4px round it, since the square alone is too small to be found by it. The
+   shadow is a flat edge, no blur, and is not animated. */
+input:focus-visible + [data-check] {
+  --focus-tint: color-mix(in srgb, var(--color-foreground) 15%, transparent);
+  background-image: linear-gradient(var(--focus-tint), var(--focus-tint));
+  box-shadow: 0 0 0 4px var(--focus-tint);
+}
+@media (forced-colors: active), (prefers-contrast: more) {
+  input:focus-visible + [data-check] {
+    outline: 1px solid var(--color-ring);
+    outline-offset: 1px;
+  }
 }
 
 /* Subtle, unobtrusive scrollbars */
@@ -1034,37 +1159,35 @@ summary {
   scrollbar-color: var(--color-scrollbar) transparent;
 }
 
-/* Phone only. A tab row that runs past its edge fades out on that side, so
+/* A tab row that runs past its edge fades out on that side, so
  * the tab cut in half reads as "there is more this way" rather than as a
  * broken label, and it draws no scrollbar, the fade being the cue instead.
  * Used by the tab rows (filter-tabs.tsx, page-tabs.tsx, the section tabs).
  * The ends are set by useScrollStrip (lib/ui/scroll-strip.ts), which marks
  * the sides that have more to show. The mask is on the scrolling box, not on
  * what scrolls in it, so the fade stays at the edge while the tabs move under
- * it. From md the rows fit, and anything that does not keeps the thin
- * scrollbar every other box has. */
-@media (width < 48rem) {
-  .scroll-strip {
-    --fade-start: 0px;
-    --fade-end: 0px;
-    scrollbar-width: none;
-    mask-image: linear-gradient(
-      to right,
-      transparent,
-      #000 var(--fade-start),
-      #000 calc(100% - var(--fade-end)),
-      transparent
-    );
-  }
-  .scroll-strip::-webkit-scrollbar {
-    display: none;
-  }
-  .scroll-strip[data-more-start] {
-    --fade-start: 1.5rem;
-  }
-  .scroll-strip[data-more-end] {
-    --fade-end: 1.5rem;
-  }
+ * it. The same at every width: a list's tabs also scroll on a narrow
+ * desktop window, beside the search (data-table.tsx). */
+.scroll-strip {
+  --fade-start: 0px;
+  --fade-end: 0px;
+  scrollbar-width: none;
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    #000 var(--fade-start),
+    #000 calc(100% - var(--fade-end)),
+    transparent
+  );
+}
+.scroll-strip::-webkit-scrollbar {
+  display: none;
+}
+.scroll-strip[data-more-start] {
+  --fade-start: 1.5rem;
+}
+.scroll-strip[data-more-end] {
+  --fade-end: 1.5rem;
 }
 
 /* The theme switch (lib/ui/theme-transition.ts). The browser photographs the
@@ -1289,6 +1412,8 @@ summary {
   outline: none;
 }
 .budget-grid :is(td, th) input:focus-visible + [data-check] {
+  background-image: none;
+  box-shadow: none;
   outline: none;
 }
 /* …except a field that merely happens to sit in the sheet. The comment box on
@@ -1297,7 +1422,7 @@ summary {
 .budget-grid td.sheet-field:focus-within {
   outline: none;
 }
-.budget-grid td.sheet-field :is(input, textarea):focus-visible {
+.budget-grid td.sheet-field :is(input, textarea):not(.field-ring):focus-visible {
   outline: 1.5px solid var(--color-ring);
   outline-offset: 1px;
 }

@@ -2,6 +2,7 @@
 
 // One sent mail: who it went to, what happened to it, and the mail itself. A page in the overlay, reached from the
 // log here and from a member's page (docs/settings.md).
+import { IconSync } from "@/components/ui/icons";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -60,6 +61,7 @@ export function EmailClient({
           <Tag tone={STATUS_TONE[row.status]}>{t(`status.${row.status}`)}</Tag>
           {row.status !== "SENT" && (
             <Button size="sm" variant="secondary" loading={pending === "retry"} onClick={retry}>
+              <IconSync className="size-4" />
               {t("retry")}
             </Button>
           )}

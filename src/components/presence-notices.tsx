@@ -9,7 +9,7 @@ import { useRole } from "@/components/shell/role-context";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { useFormat } from "@/lib/ui/use-format";
 import type { PresentUser } from "@/lib/domain/presence";
-import { IconSync } from "@/components/ui/icons";
+import { IconSync, IconX } from "@/components/ui/icons";
 
 /** Which record the copy names: an utlägg (book.presence) or a levfaktura (invoices.presence). */
 type Copy = "book.presence" | "invoices.presence";
@@ -57,8 +57,8 @@ export function UpdatedElsewhere({
       <Notice tone="danger">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {t("staleBanner")}
-          <Button size="sm" variant="secondary" onClick={reload}>
-            {t("reload")}
+          <Button phoneIcon={t("reload")} size="sm" variant="secondary" onClick={reload}>
+            <IconSync className="size-4" />
           </Button>
         </span>
       </Notice>
@@ -71,8 +71,13 @@ export function UpdatedElsewhere({
           <ModalFooter>
             <span />
             <div className="flex gap-2.5">
-              <Button variant="secondary" size="sm" onClick={() => setOpen(false)}>
-                {t("close")}
+              <Button
+                iconOnly={t("close")}
+                variant="secondary"
+                size="sm"
+                onClick={() => setOpen(false)}
+              >
+                <IconX className="size-4" />
               </Button>
               <Button autoFocus size="sm" onClick={reload}>
                 <IconSync className="size-4" />

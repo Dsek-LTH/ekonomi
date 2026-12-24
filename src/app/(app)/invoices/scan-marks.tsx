@@ -74,9 +74,9 @@ export function useScanMarks(documents: readonly { where: Where }[]): ScanMarks 
             onMouseLeave: () => leave(f),
             // Lit on the control's own outline, in its mark's colour: the box it is typed in, not the cell around it.
             className: cn(
-              "scroll-my-24 [&_.border-border-control]:transition-[border-color,box-shadow]",
+              "scroll-my-24 [&_.field-fill]:transition-[border-color,box-shadow]",
               pointed === f &&
-                "[&_.border-border-control]:border-(--scan) [&_.border-border-control]:ring-1 [&_.border-border-control]:ring-(--scan)",
+                "[&_.field-fill]:border-(--scan) [&_.field-fill]:ring-1 [&_.field-fill]:ring-(--scan)",
             ),
             style: pointed === f ? ({ "--scan": colourOf(f) } as CSSProperties) : undefined,
           }

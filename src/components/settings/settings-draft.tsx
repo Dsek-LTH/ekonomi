@@ -25,7 +25,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useNotify } from "@/components/shell/notifications";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { Button } from "@/components/ui/button";
-import { IconCheck } from "@/components/ui/icons";
+import { IconCheck, IconUndo } from "@/components/ui/icons";
 
 // ── Drafts ────────────────────────────────────────────────────────
 
@@ -248,8 +248,14 @@ export function SettingsForm({ children }: { children: React.ReactNode }) {
   const bar = (
     <div className="flex h-14 items-center justify-end gap-2 border-t border-border bg-background px-4 sm:px-8">
       {dirty && <p className="mr-auto truncate text-sm text-muted">{t("unsaved")}</p>}
-      <Button variant="secondary" size="sm" disabled={!dirty || saving} onClick={reset}>
-        {t("reset")}
+      <Button
+        iconOnly={t("reset")}
+        variant="secondary"
+        size="sm"
+        disabled={!dirty || saving}
+        onClick={reset}
+      >
+        <IconUndo className="size-4" />
       </Button>
       <Button size="sm" disabled={!dirty} loading={saving} onClick={save}>
         <IconCheck className="size-4" />

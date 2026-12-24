@@ -23,7 +23,6 @@
     "bookInvoice": "Bokför faktura",
     "closing": "Bokslut",
     "closingAccounts": "Bokslut - Konton",
-    "closingTemplate": "Bokslut - Mall",
     "closingVouchers": "Bokslut - Verifikat",
     "closingVoucher": "Bokslut - Verifikat",
     "stock": "Produkter",
@@ -51,9 +50,7 @@
     "stockMove": "Flytta varor",
     "stockVouchers": "Bokföring",
     "board": "Logga uttag",
-    "boardPrices": "Styrelsepriser",
-    "boardHistory": "Mina uttag",
-    "boardInvoices": "Fakturering",
+    "boardInvoices": "Notor",
     "expenseSettings": "Bokföring & milersättning",
     "leaderboard": "Topplista"
   }

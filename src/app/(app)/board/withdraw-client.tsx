@@ -1,7 +1,7 @@
 "use client";
 
-// Logga: the same sheet as Flytta, with the board price on each row and the sum on the button. What is typed is
-// kept in the browser until it is saved, like Flytta's. Below it what the reader wrote down today, to take back a slip.
+// Logga: a table of the café products with a stepper each, and a link to what the reader owes. The sum and the button come up
+// from the foot once something is picked. What is picked is kept in the browser until it is saved.
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -11,34 +11,30 @@ import { PageShell } from "@/components/page-shell";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { BarcodeScanner } from "@/components/stock/barcode-scanner";
-import { SearchScanRow, StepperRow } from "@/components/stock/product-stepper";
+import { ScanAction, Stepper } from "@/components/stock/product-stepper";
 import { Amount } from "@/components/ui/amount";
-import { Button } from "@/components/ui/button";
+import { Button, ButtonLink, PlainButton } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ClientDataTable } from "@/components/ui/client-data-table";
 import { Combobox } from "@/components/ui/combobox";
-import { DateInput, Field } from "@/components/ui/field";
+import type { Column } from "@/components/ui/data-table";
+import { DateInput } from "@/components/ui/field";
 import type { CreateBoardWithdrawal } from "@/lib/api/schemas/board";
-import type { BoardMemberDto, BoardWithdrawalDto } from "@/lib/data/board";
+import type { BoardMemberDto, BoardProductDto, BoardWithdrawalDto } from "@/lib/data/board";
+import { useTableControls } from "@/lib/data/use-list-query";
 import { useFormat } from "@/lib/ui/use-format";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
 
 import { kr, kronor, useRemoveWithdrawal } from "./tab-view";
-import { foldForSearch } from "@/lib/domain/search";
-import { IconCheck } from "@/components/ui/icons";
-
-interface Product {
-  id: string;
-  name: string;
-  ean?: string;
-  priceOre: number;
-  onHand: number;
-}
+import { isCompleteDate } from "@/lib/domain/date";
+import { cn } from "@/lib/ui/utils";
+import { EmptyState } from "@/components/ui/empty-state";
+import { IconCalendar, IconCheck, IconReceipt, IconTrash } from "@/components/ui/icons";
 
 interface Draft {
   member: string;
   /** Units per product. A product at nothing is not in here. */
   qty: Record<string, number>;
-  occurredAt: string;
   /** This submit's key, kept with the draft so a retry after a lost answer is the same submit. */
   batchId: string;
 }
@@ -47,26 +43,28 @@ export default function WithdrawClient({
   products,
   members,
   self,
-  picked,
-  loggedToday,
+  loggedForOthers,
+  tab,
   today,
 }: {
-  products: Product[];
+  products: BoardProductDto[];
   /** The board, for the treasurer to pick whose tab. Null for a member logging their own. */
   members: BoardMemberDto[] | null;
   /** The reader, when they hold a tab of their own. */
   self: string | null;
-  /** Whose tab, when the page was opened for somebody (a person's page under Fakturering). */
-  picked: string | null;
-  /** What the reader wrote down today, for themselves or anybody. */
-  loggedToday: BoardWithdrawalDto[];
+  /** What the reader wrote down today on other people's tabs. */
+  loggedForOthers: BoardWithdrawalDto[];
+  /** The reader's own page and what they owe, or null when they have no tab. */
+  tab: { href: string; owedOre: number } | null;
   today: string;
 }) {
   const t = useTranslations("board");
   const router = useRouter();
   const notify = useNotify();
   const { pending, mutate } = useMutation();
-  const [query, setQuery] = useState("");
+  const ts = useTranslations("stock.stepper");
+  // No order of its own: the products come by name, with those there are none left of last.
+  const controls = useTableControls({ pageSize: 50 });
   const [scanning, setScanning] = useState(false);
   const remove = useRemoveWithdrawal();
   const { date } = useFormat();
@@ -74,19 +72,16 @@ export default function WithdrawClient({
   const [draft, setDraft] = useLocalDraft<Draft>("board:withdraw:draft", {
     member: self ?? "",
     qty: {},
-    occurredAt: today,
     batchId: "",
   });
-  // Opened for somebody, that person until another is picked. Else the draft's, read through the list since it can
-  // name somebody gone from the board.
-  const [pick, setPick] = useState(picked);
-  const known = (id: string | null) => members?.some((m) => m.id === id) ?? false;
+  // Not in the draft: a day kept from last time would be logged on without anybody having picked it.
+  const [day, setDay] = useState(today);
+  const [picksDay, setPicksDay] = useState(false);
+  // The draft's is read through the list, since it can name somebody gone from the board.
   const member = members
-    ? known(pick)
-      ? pick!
-      : known(draft.member)
-        ? draft.member
-        : ""
+    ? members.some((m) => m.id === draft.member)
+      ? draft.member
+      : ""
     : (self ?? "");
 
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
@@ -110,10 +105,57 @@ export default function WithdrawClient({
     .filter((l) => l.qty > 0);
   const total = lines.reduce((sum, l) => sum + l.qty * byId.get(l.productId)!.priceOre, 0);
 
-  const q = foldForSearch(query.trim());
-  const shown = q
-    ? products.filter((p) => foldForSearch(p.name).includes(q) || p.ean?.includes(q))
-    : products;
+  const unitsOf = (p: BoardProductDto) => Math.min(draft.qty[p.id] ?? 0, Math.max(0, p.onHand));
+  const stepper = (p: BoardProductDto, compact: boolean) => (
+    <Stepper
+      name={p.name}
+      units={unitsOf(p)}
+      max={p.onHand}
+      onChange={(units) => set(p.id, units)}
+      compact={compact}
+    />
+  );
+  const noneLeft = <span className="text-warning">{ts("noneLeft")}</span>;
+
+  const columns: Column<BoardProductDto>[] = [
+    {
+      key: "product",
+      header: t("withdraw.col.product"),
+      // The barcode too, so a typed or pasted one finds its product.
+      value: (p) => `${p.name} ${p.ean ?? ""}`,
+      sortable: true,
+      searchable: true,
+      mobile: "title",
+      cell: (p) => <span className="font-medium">{p.name}</span>,
+    },
+    {
+      key: "price",
+      header: t("withdraw.col.price"),
+      align: "right",
+      value: (p) => p.priceOre,
+      sortable: true,
+      mobile: "meta",
+      cell: (p) => <Amount value={kronor(p.priceOre)} />,
+      mobileCell: (p) => (p.onHand <= 0 ? noneLeft : kr(p.priceOre)),
+    },
+    {
+      key: "onHand",
+      header: t("withdraw.col.onHand"),
+      align: "right",
+      value: (p) => p.onHand,
+      sortable: true,
+      cell: (p) => (p.onHand <= 0 ? noneLeft : <span className="text-muted">{p.onHand}</span>),
+    },
+    {
+      key: "qty",
+      header: t("withdraw.col.qty"),
+      align: "center",
+      className: "w-48",
+      mobile: "actions",
+      cell: (p) => stepper(p, true),
+      mobileCell: (p) => stepper(p, false),
+    },
+  ];
 
   // Matched here, not by the stock's lookup, which a board member may not read. A scanned can goes up by one.
   function scanned(ean: string) {
@@ -127,10 +169,10 @@ export default function WithdrawClient({
   }
 
   async function save() {
-    if (lines.length === 0 || !member) return;
+    if (lines.length === 0 || !member || !isCompleteDate(day)) return;
     const body: CreateBoardWithdrawal = {
       batchId: draft.batchId || crypto.randomUUID(),
-      occurredAt: draft.occurredAt || today,
+      occurredAt: day,
       lines,
       memberId: members ? member : undefined,
     };
@@ -142,73 +184,97 @@ export default function WithdrawClient({
     });
     if (done === null) return;
     // The member is kept: the treasurer logging a pile of slips is most likely on the same person.
-    setDraft((d) => ({ ...d, member, qty: {}, batchId: "", occurredAt: today }));
+    setDraft((d) => ({ ...d, member, qty: {}, batchId: "" }));
+    setDay(today);
+    setPicksDay(false);
+    controls.setQuery("");
     notify.success(t("saved", { amount: kr(total) }));
     router.refresh();
   }
 
+  const picking = lines.length > 0;
+
   return (
-    <PageShell title={t("log.title")} width="form">
+    <PageShell title={t("log.title")} width="content">
       {/* Room at the bottom for the bar that carries the button, which is docked on a phone. */}
-      <div className="space-y-4 pb-28 md:pb-0">
-        {members && (
-          <Field label={t("withdraw.member")}>
-            <Combobox
-              value={member}
-              onChange={(next) => {
-                setPick(null);
-                setDraft((d) => ({ ...d, member: next }));
-              }}
-              options={members.map((m) => ({ value: m.id, label: m.name }))}
-              placeholder={t("withdraw.pickMember")}
-              aria-label={t("withdraw.member")}
-              searchable
+      <div className={cn("space-y-6", picking && "pb-28 md:pb-0")}>
+        <section className="space-y-3">
+          {(tab || (members && products.length > 0)) && (
+            <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm">
+              {members && products.length > 0 && (
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="text-muted">{t("withdraw.for")}</span>
+                  <div className="w-56 min-w-0">
+                    <Combobox
+                      size="sm"
+                      value={member}
+                      onChange={(next) => setDraft((d) => ({ ...d, member: next }))}
+                      options={members.map((m) => ({ value: m.id, label: m.name }))}
+                      placeholder={t("withdraw.pickMember")}
+                      aria-label={t("withdraw.member")}
+                      searchable
+                    />
+                  </div>
+                </div>
+              )}
+              {tab && (
+                <ButtonLink href={tab.href} variant="secondary" size="sm" className="ml-auto">
+                  <IconReceipt className="size-4" />
+                  {tab.owedOre > 0 ? (
+                    <span>
+                      {t.rich("withdraw.owed", {
+                        amount: kr(tab.owedOre),
+                        b: (text) => <span className="font-semibold tabular-nums">{text}</span>,
+                      })}
+                    </span>
+                  ) : (
+                    t("log.ownTab")
+                  )}
+                </ButtonLink>
+              )}
+            </div>
+          )}
+
+          {products.length === 0 ? (
+            <EmptyState
+              title={t("withdraw.noProducts")}
+              action={
+                members ? (
+                  <ButtonLink href="/stock/cafe" variant="secondary">
+                    {t("withdraw.openStock")}
+                  </ButtonLink>
+                ) : undefined
+              }
             />
-          </Field>
-        )}
+          ) : (
+            <Card>
+              <ClientDataTable
+                columns={columns}
+                rows={products}
+                controls={controls}
+                rowKey={(p) => p.id}
+                rowClassName={(p) => (unitsOf(p) > 0 ? "bg-surface/60" : undefined)}
+                searchPlaceholder={t("withdraw.search")}
+                searchAction={<ScanAction onScan={() => setScanning(true)} />}
+                empty={t("withdraw.noMatch")}
+              />
+            </Card>
+          )}
+        </section>
 
-        <SearchScanRow
-          query={query}
-          onQuery={setQuery}
-          placeholder={t("withdraw.search")}
-          onScan={() => setScanning(true)}
-        />
-
-        {/* With nothing to list there is no card: the sentence stands on the page. */}
-        {shown.length === 0 ? (
-          <p className="py-6 text-center text-sm text-muted">
-            {products.length === 0 ? t("withdraw.noProducts") : t("withdraw.noMatch")}
-          </p>
-        ) : (
-          <Card>
-            <ul className="divide-y divide-divider">
-              {shown.map((p) => (
-                <StepperRow
-                  key={p.id}
-                  name={p.name}
-                  detail={kr(p.priceOre)}
-                  units={Math.min(draft.qty[p.id] ?? 0, p.onHand)}
-                  max={p.onHand}
-                  onChange={(units) => set(p.id, units)}
-                />
-              ))}
-            </ul>
-          </Card>
-        )}
-
-        {loggedToday.length > 0 && (
+        {loggedForOthers.length > 0 && (
           <section className="space-y-2">
-            <h2 className="text-sm font-medium text-muted">{t("log.today")}</h2>
+            <h2 className="text-sm font-medium text-muted">{t("log.todayForOthers")}</h2>
             <Card>
               <ul className="divide-y divide-divider">
-                {loggedToday.map((w) => (
+                {loggedForOthers.map((w) => (
                   <li key={w.id} className="flex items-center gap-3 px-inset py-2.5 text-sm">
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{w.productName}</p>
                       <p className="truncate text-xs text-muted">
                         {[
                           t("tab.units", { count: w.qty }),
-                          w.memberId !== self && w.memberName,
+                          w.memberName,
                           w.date !== today && date(w.date),
                         ]
                           .filter(Boolean)
@@ -218,12 +284,13 @@ export default function WithdrawClient({
                     <Amount value={kronor(w.amountOre)} />
                     {!w.invoiced && (
                       <Button
+                        iconOnly={t("remove")}
                         variant="ghost"
                         size="sm"
                         loading={remove.pending === `remove:${w.id}`}
                         onClick={() => remove.run(w)}
                       >
-                        {t("remove")}
+                        <IconTrash className="size-4" />
                       </Button>
                     )}
                   </li>
@@ -234,38 +301,46 @@ export default function WithdrawClient({
         )}
       </div>
 
-      {/* The one button, docked within a thumb's reach on a phone. */}
-      <PinnedBar phone="dock">
-        <div className="mx-auto flex max-w-xl items-center gap-3 md:max-w-none">
-          {/* In a fixed box: the field is full width by default, and in this row it took the button's room. */}
-          <div className="w-40 shrink-0">
-            <DateInput
-              size="sm"
-              value={draft.occurredAt || today}
-              max={today}
-              onChange={(e) => setDraft((d) => ({ ...d, occurredAt: e.target.value }))}
-              aria-label={t("withdraw.date")}
-            />
+      {/* Nothing to say until something is picked. Docked within a thumb's reach on a phone. */}
+      {picking && (
+        <PinnedBar phone="dock">
+          <div className="flex items-center gap-3">
+            {picksDay || day !== today ? (
+              // In a fixed box: the field is full width by default, and in this row it took the button's room.
+              <div className="w-40 shrink-0">
+                <DateInput
+                  size="sm"
+                  value={day}
+                  max={today}
+                  onChange={(e) => setDay(e.target.value)}
+                  aria-label={t("withdraw.date")}
+                />
+              </div>
+            ) : (
+              <PlainButton
+                onClick={() => setPicksDay(true)}
+                title={t("withdraw.changeDate")}
+                className="flex shrink-0 items-center gap-1.5 text-sm text-muted hover:text-foreground"
+              >
+                <IconCalendar className="size-4" />
+                {t("withdraw.today")}
+              </PlainButton>
+            )}
+            <Amount value={kronor(total)} size="md" className="ml-auto shrink-0" />
+            <Button
+              className="min-w-0 shrink"
+              disabled={!member || !isCompleteDate(day)}
+              loading={pending === "save"}
+              onClick={save}
+            >
+              <IconCheck className="size-4" />
+              <span className="truncate">
+                {member ? t("withdraw.save") : t("withdraw.pickMember")}
+              </span>
+            </Button>
           </div>
-          {/* The sum beside the button, so the button keeps a short label on a narrow phone. */}
-          <Amount value={kronor(total)} size="md" className="ml-auto shrink-0" />
-          <Button
-            className="min-w-0 flex-1 md:flex-none"
-            disabled={lines.length === 0 || !member}
-            loading={pending === "save"}
-            onClick={save}
-          >
-            <IconCheck className="size-4" />
-            <span className="truncate">
-              {lines.length === 0
-                ? t("withdraw.saveEmpty")
-                : !member
-                  ? t("withdraw.pickMember")
-                  : t("withdraw.save")}
-            </span>
-          </Button>
-        </div>
-      </PinnedBar>
+        </PinnedBar>
+      )}
 
       {scanning && <BarcodeScanner onCode={scanned} onCancel={() => setScanning(false)} />}
     </PageShell>

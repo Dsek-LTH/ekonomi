@@ -327,9 +327,6 @@
     "abv": "Strength",
     "unitCost": "Cost price excl. deposit",
     "deposit": "Deposit",
-    "boardPrice": "Board price",
-    "noBoardPrice": "None, the board cannot take it",
-    "boardPrices": "Prices",
     "alcoholPerKrona": "Alcohol per krona",
     "totalVolume": "Total volume",
     "searchEvents": "Search occasions…",
@@ -414,10 +411,9 @@
       "swapCancel": "Cancel the switch",
       "onShelf": "{count} in stock",
       "showLevel": "Add a row for bottles at {level} %",
-      "total": "Total for the night",
-      "scanShort": "Scan"
+      "total": "Total for the night"
     },
-    "continue": "Continue registering",
+    "continue": "Continue",
     "open": "Open",
     "noneBooked": "nothing booked",
     "noMatch": "No events match the search.",
@@ -462,7 +458,6 @@
   },
   "asOf": {
     "label": "As of",
-    "value": "Stock value",
     "today": "Show today"
   },
   "revalue": {
@@ -475,25 +470,12 @@
   },
   "stats": {
     "title": "Statistics",
-    "clear": "Clear",
     "valueTitle": "Stock value over time",
-    "valueNow": "Right now: {value}",
-    "valueOfWhole": "{shown} of the whole shelf's {whole}",
+    "valueNow": "Right now",
+    "valueOn": "On {date}",
+    "valueOfWhole": "of the whole shelf's {whole}",
     "chartAlt": "The stock value over time, stacked by drink type.",
     "total": "Total",
-    "flowTitle": "In the period",
-    "flow": {
-      "purchased": "Purchased",
-      "consumed": "Consumed",
-      "wasted": "Spill",
-      "adjusted": "Adjustments",
-      "taken": "Taken",
-      "returned": "Returned",
-      "net": "Net"
-    },
-    "mixTitle": "The mix now",
-    "moversTitle": "Most moved products",
-    "nothing": "Nothing moved in this period.",
     "category": {
       "OL": "Beer",
       "OVRIG_JASTDRYCK": "Other fermented drinks",
@@ -501,9 +483,40 @@
       "SPRITDRYCK": "Spirits",
       "ALKOHOLDRYCKSLIKNANDE": "Alcohol-like preparations"
     },
-    "placeFlowTitle": "Taken by places",
-    "placeMoversTitle": "What the places took",
-    "placesTitle": "By place"
+    "placesTitle": "By place",
+    "report": {
+      "title": "In the period",
+      "placeTitle": "What the places took",
+      "product": "Product",
+      "total": "Total",
+      "nothing": "Nothing moved in this period.",
+      "show": "Show in",
+      "kronor": "Kronor",
+      "units": "Units",
+      "pdfFailed": "Could not make the PDF.",
+      "openProduct": "Open the product",
+      "col": {
+        "opening": "Opening",
+        "purchased": "Purchased",
+        "consumed": "Consumed",
+        "wasted": "Spill",
+        "adjusted": "Adjustments",
+        "closing": "Closing",
+        "taken": "Taken",
+        "returned": "Returned",
+        "net": "Net"
+      },
+      "group": "Type",
+      "openGroup": "Show the products",
+      "clear": "Clear",
+      "pdf": "PDF",
+      "csv": "CSV (Excel)"
+    },
+    "view": {
+      "label": "View",
+      "summary": "Summary",
+      "products": "Products"
+    }
   },
   "ml": "{ml} ml",
   "expiry": {
@@ -513,7 +526,7 @@
     "flagSoon": "Check in {days} d",
     "flagOver": "Check dates",
     "rowHint": "Delivered {delivered}. Keeps until roughly {date}, going by the product's shelf life.",
-    "checked": "Checked, looks fine",
+    "checked": "Checked",
     "checkedDone": "Noted that you looked. We will ask again in a while.",
     "checkFailed": "Could not record the check",
     "title": "Best before",
@@ -589,6 +602,12 @@
   "expiryUnset": "No best-before notice period is chosen, so no deliveries are being watched.",
   "expiryUnsetAction": "Choose it under Settings → Stock.",
   "move": {
+    "col": {
+      "product": "Product",
+      "inStorage": "In Mauer",
+      "at": "At {place}",
+      "qty": "Quantity"
+    },
     "title": "Move stock",
     "from": "From",
     "to": "To",

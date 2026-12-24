@@ -320,10 +320,9 @@ export default function DayClient({
                 <Menu
                   label={t("actions.more")}
                   variant="secondary"
-                  pill
                   disabled={busy}
-                  compact
-                  icon={lead ? <IconDots className="size-4 sm:hidden" /> : undefined}
+                  iconOnly
+                  icon={<IconDots className="size-4" />}
                   className="shrink-0"
                 >
                   {menu.map((a, i) => (

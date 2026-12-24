@@ -20,6 +20,7 @@ export function ReceiptRowsList({
   hovered,
   onHover,
   onAssign,
+  statusAbove = false,
   kind = "receipt",
 }: {
   rows: ListedReceiptRow[];
@@ -31,6 +32,8 @@ export function ReceiptRowsList({
   hovered: string | null;
   onHover: (key: string | null) => void;
   onAssign: (keys: readonly string[], to: string | null) => void;
+  /** The page follows this reading in its ReadingStatus, so nothing is said here while it runs. */
+  statusAbove?: boolean;
   /** Whose rows: a receipt's (an utlägg) or an invoice's (a levfaktura). */
   kind?: "receipt" | "invoice";
 }) {
@@ -42,6 +45,7 @@ export function ReceiptRowsList({
   const nameOf = (a: AllocationRow, i: number) => a.costCenterCode || t("rowNumber", { n: i + 1 });
 
   if (rows.length === 0) {
+    if (reading && statusAbove) return null;
     if (!reading && !failed)
       return <p className="mt-3 text-sm text-muted">{t("rowsNone", { kind })}</p>;
     return (

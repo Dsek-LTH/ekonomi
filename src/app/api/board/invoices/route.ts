@@ -1,6 +1,5 @@
-// The board's year-end invoices. GET is what the button would do, per member. POST does it: one customer
-// invoice per member in Fortnox, as an utkast, written with the bookkeeper's own login, to the Fortnox customer
-// picked for each.
+// The board's invoices. GET is what there is to invoice, per member. POST invoices one of them: a customer invoice in
+// Fortnox, as an utkast, written with the bookkeeper's own login, to the Fortnox customer picked.
 
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -9,7 +8,7 @@ import { parseBody } from "@/lib/api/parse";
 import { Id, NonEmpty } from "@/lib/api/schemas/common";
 import { canBookkeep, canViewBookkeeping } from "@/lib/domain/permissions";
 import { userToken } from "@/lib/fortnox/export";
-import { previewBoardInvoices, runBoardInvoices } from "@/lib/server/board-invoices";
+import { invoiceBoardMember, previewBoardInvoices } from "@/lib/server/board-invoices";
 import { getFiscalYear } from "@/lib/server/fiscal-year";
 
 export const maxDuration = 300;
@@ -23,11 +22,11 @@ export async function GET() {
   return NextResponse.json({ year, members: await previewBoardInvoices(year) });
 }
 
-/** `memberIds` narrows the run to some members: "Fakturera nu" for somebody who is leaving the board. */
+/** One person at a time. There is no run for the whole board. */
 const Body = z.object({
-  memberIds: z.array(Id).min(1).max(200).optional(),
-  /** Fortnox customer number per member id. Customers are added in Fortnox, never here. */
-  customers: z.record(Id, NonEmpty).default({}),
+  memberId: Id,
+  /** The Fortnox customer number. Customers are added in Fortnox, never here. */
+  customer: NonEmpty,
 });
 
 export async function POST(req: Request) {
@@ -43,12 +42,12 @@ export async function POST(req: Request) {
   const auth = await userToken(g.actor.id);
   if (!auth.ok) return auth.res;
 
-  const result = await runBoardInvoices(
+  const result = await invoiceBoardMember(
     year,
     g.actor.id,
     auth.token,
-    parsed.data.customers,
-    parsed.data.memberIds,
+    parsed.data.memberId,
+    parsed.data.customer,
   );
   if ("error" in result) return fail(409, result.error);
   return NextResponse.json(result);

@@ -32,7 +32,7 @@
   "unknownPaymentAccount": "The payment account {account} is not in the chart of accounts. Fix it under Settings → Expenses before booking.",
   "sum": "Total",
   "differenceLabel": "Difference",
-  "saveChanges": "Save changes",
+  "saveChanges": "Save",
   "book": "Book",
   "unknownAccounts": "These accounts are not in the chart of accounts: {list}. Add them, or pick others, before booking.",
   "unknownCostCenters": "These cost centres do not exist: {list}. Pick others before booking.",

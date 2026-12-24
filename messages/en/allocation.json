@@ -7,9 +7,7 @@
   "unit": "kr",
   "removeRow": "Remove row",
   "add": "Add cost center",
-  "split": "Split across several cost centres",
   "comment": "Comment",
-  "difference": "Difference",
   "rowsReading": "Reading the {kind, select, invoice {invoice’s} other {receipt’s}} rows…",
   "rowsFailed": "The {kind, select, invoice {invoice’s} other {receipt’s}} rows could not be read. Fill in the amounts yourself.",
   "rowsNone": "No rows were found on the {kind, select, invoice {invoice} other {receipt}}. Fill in the amounts yourself.",
@@ -22,5 +20,8 @@
   "rowsWithVat": "with VAT",
   "rowsRate": "+{rate} % VAT",
   "rowsVatShare": "+ VAT",
-  "rowsNet": "{net} without VAT"
+  "rowsNet": "{net} without VAT",
+  "allGiven": "Everything is distributed",
+  "leftToGive": "{amount} left to distribute",
+  "tooMuch": "{amount} too much"
 }

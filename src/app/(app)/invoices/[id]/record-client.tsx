@@ -10,13 +10,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Notice, type IssueItem } from "@/components/ui/notice";
 import { Tooltip } from "@/components/ui/tooltip";
 import {
-  IconAlert,
   IconBook,
   IconCheck,
   IconChevronLeft,
   IconDots,
   IconHierarchy,
   IconShare,
+  IconPencil,
 } from "@/components/ui/icons";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
@@ -54,7 +54,7 @@ import {
 } from "../invoice-shared";
 import type { WorkspaceData } from "../load";
 
-// The lead button's icon, for an action whose menu item has none: the primary button carries one in its pink disc.
+// The lead button's icon, for an action whose menu item has none: the primary button carries one, in pink.
 const LEAD_ICONS: Record<string, React.ReactNode> = {
   allocate: <IconHierarchy className="size-4" />,
   book: <IconBook className="size-4" />,
@@ -458,7 +458,7 @@ function RecordActions({
       a.key,
     );
   const lead = quiet(primary) ? null : primary;
-  // The primary button carries an icon in its pink disc. The menu keeps its own, so the lead's is chosen here.
+  // The primary button carries a pink icon. The menu keeps its own, so the lead's is chosen here.
   const leadIcon = lead && (lead.icon ?? LEAD_ICONS[lead.key] ?? <IconCheck className="size-4" />);
   const menu = lead ? rest : [primary, ...rest];
 
@@ -488,10 +488,9 @@ function RecordActions({
         <Menu
           label={t("more")}
           variant="secondary"
-          pill
           disabled={busy}
-          compact
-          icon={lead ? <IconDots className="size-4 sm:hidden" /> : undefined}
+          iconOnly
+          icon={<IconDots className="size-4" />}
           className={cn("shrink-0", !lead && "ml-auto")}
         >
           {menu.map((a, i) => (
@@ -587,7 +586,7 @@ function FactStrip({ invoice }: { invoice: SupplierInvoiceView }) {
       </StripCell>
       <StripCell label={t("dueDate")} truncate>
         {invoice.dueDate ? (
-          <DueLabel dueDate={invoice.dueDate} spelled />
+          <DueLabel dueDate={invoice.dueDate} spelled done={invoice.status === "EXPORTED"} />
         ) : (
           <span className="text-muted">-</span>
         )}
@@ -681,22 +680,8 @@ function BookingSection({ invoice, can }: WorkspaceProps) {
   const booked = last("BOOKED");
   const sent = invoice.status === "EXPORTED" ? last("EXPORTED") : undefined;
 
-  // A giro the Fortnox register has for this supplier gets a check; one it does not, a warning.
-  const mismatch = invoice.register ? giroMismatch(invoice, invoice.register) : null;
-  const giroNote = (field: "bankgiro" | "plusgiro") =>
-    !invoice.register ? undefined : mismatch?.field === field ? (
-      <span className="inline-flex items-center gap-1 font-medium text-warning">
-        <IconAlert className="size-3.5" />
-        {t("giroNotInRegister")}
-      </span>
-    ) : (
-      <span title={t("giroInRegister")} className="inline-flex text-success">
-        <IconCheck className="size-3.5" />
-        <span className="sr-only">{t("giroInRegister")}</span>
-      </span>
-    );
-
-  // Read across in pairs from sm: who and which invoice, when and how it is paid.
+  // Read across in pairs from sm: who and which invoice, when and how it is paid. No giro: what matters is one that
+  // differs from Fortnox's register, and that is said before sending (useSendIssues, send).
   const facts: VoucherFact[] = [
     { label: tField("supplierName"), value: invoice.supplierName ?? "-" },
     {
@@ -706,26 +691,6 @@ function BookingSection({ invoice, can }: WorkspaceProps) {
     },
     { label: tField("invoiceDate"), value: invoice.invoiceDate ? date(invoice.invoiceDate) : "-" },
     { label: tField("ocr"), value: invoice.ocr ?? "-", mono: Boolean(invoice.ocr) },
-    ...(invoice.bankgiro
-      ? [
-          {
-            label: tField("bankgiro"),
-            value: invoice.bankgiro,
-            mono: true,
-            note: giroNote("bankgiro"),
-          },
-        ]
-      : []),
-    ...(invoice.plusgiro
-      ? [
-          {
-            label: tField("plusgiro"),
-            value: invoice.plusgiro,
-            mono: true,
-            note: giroNote("plusgiro"),
-          },
-        ]
-      : []),
     ...(invoice.yourReference
       ? [{ label: tField("yourReference"), value: invoice.yourReference }]
       : []),
@@ -737,8 +702,13 @@ function BookingSection({ invoice, can }: WorkspaceProps) {
       facts={facts}
       action={
         can.canBook ? (
-          <ButtonLink href={`/invoices/${invoice.id}/book`} variant="secondary" size="sm">
-            {t("rebook")}
+          <ButtonLink
+            iconOnly={t("rebook")}
+            href={`/invoices/${invoice.id}/book`}
+            variant="secondary"
+            size="sm"
+          >
+            <IconPencil className="size-4" />
           </ButtonLink>
         ) : undefined
       }

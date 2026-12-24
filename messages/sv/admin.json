@@ -155,7 +155,8 @@
     "suggestAll": "Alla förslag",
     "suggestFailed": "Kunde inte spara kortnamnen",
     "suggestBlocked": "Välj minst ett förslag, och ge varje valt ett namn.",
-    "suggestNone": "Alla kostnadsställen som kan få ett kortnamn har redan ett."
+    "suggestNone": "Alla kostnadsställen som kan få ett kortnamn har redan ett.",
+    "suggestShort": "Kortnamn"
   },
   "resultUnits": {
     "title": "Resultatenheter",
@@ -190,8 +191,8 @@
     "inactive": "Inaktiva",
     "income": {
       "section": "Försäljning",
-      "enable": "Slå på försäljning",
-      "remove": "Stäng av försäljning",
+      "enable": "Slå på",
+      "remove": "Stäng av",
       "removeTitle": "Ta bort intäktsinställningarna för {name}?",
       "removeBody": "Produktprefixen och verifikationstexten tas bort. Resultatenheten, dess kostnadsställen och ansvariga finns kvar. Har enheten bokförda rapporter avslutas den i stället.",
       "description": "Verifikationstext",
@@ -244,7 +245,7 @@
     "connected": "Anslutet{company}",
     "refreshFailed": "Fortnox vägrade förnya anslutningen {time}: {error}. Inget hämtas från Fortnox förrän den är ansluten igen.",
     "reconnect": "Anslut igen",
-    "connect": "Anslut Fortnox",
+    "connect": "Anslut",
     "connectHint": "Anslut sektionens Fortnox-konto för att kunna exportera och synka. Kräver att du är systemadministratör i Fortnox.",
     "disconnect": "Koppla från",
     "disconnectTitle": "Koppla från Fortnox?",
@@ -478,7 +479,7 @@
       "countDiffCostCenterId": "Kontot väljs per produkttyp ovan.",
       "boardCostAccount": "Det styrelsen tar ut lämnar lagret till inköpspris och kostnadsförs här.",
       "boardCostCenterId": "Frivilligt.",
-      "boardSalesAccount": "Krediteras på fakturan till varje ledamot vid årets slut, till styrelsepris.",
+      "boardSalesAccount": "Krediteras på fakturan till varje ledamot vid årets slut, till inköpspris.",
       "boardSalesCostCenterId": "Frivilligt.",
       "voucherSeries": "Serien lagrets dagliga verifikationer skickas till i Fortnox.",
       "postingStartsOn": "Första dagen som ger ett verifikat. Lämna tomt så länge lagervärdet inte ska bokföras."
@@ -540,7 +541,7 @@
     },
     "viewHtml": "Som mejl",
     "viewText": "Som text",
-    "retry": "Försök igen nu",
+    "retry": "Försök igen",
     "retried": "Mejlet ligger i kö igen.",
     "retryFailed": "Kunde inte lägga mejlet i kö igen",
     "testTitle": "Skicka testmejl",
@@ -555,7 +556,7 @@
       "connected": "Kopplad till {address}.",
       "connectedBy": "Kopplad till {address} av {name} {when}.",
       "notConnected": "Inte kopplad. Inga mejl läses förrän någon loggar in som {address}.",
-      "connect": "Koppla inkorgen",
+      "connect": "Koppla",
       "reconnect": "Koppla om",
       "disconnect": "Koppla från",
       "disconnectConfirm": "Inga mejl till {address} läses medan inkorgen är frånkopplad. När den kopplas igen läses det som kommit under tiden, upp till en vecka bakåt.",

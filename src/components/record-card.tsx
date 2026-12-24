@@ -245,13 +245,12 @@ export function VoucherTable({ lines }: { lines: VoucherLine[] }) {
   );
 }
 
-/** One fact about the voucher, as a label and its value. `note` follows the value, small (a check, a warning). */
+/** One fact about the voucher, as a label and its value. */
 export interface VoucherFact {
   label: string;
   value: React.ReactNode;
   /** Numbers read off and typed elsewhere, in a fixed-width face. */
   mono?: boolean;
-  note?: React.ReactNode;
 }
 
 /** Who did a step on it. `date` is left out when several people share the step. */
@@ -319,7 +318,6 @@ export function VoucherSection({
                     <span className={cn("min-w-0 truncate tabular-nums", f.mono && "font-mono")}>
                       {f.value}
                     </span>
-                    {f.note && <span className="shrink-0 text-xs">{f.note}</span>}
                   </dd>
                 </div>
               ))}

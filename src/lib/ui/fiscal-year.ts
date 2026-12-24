@@ -22,8 +22,8 @@ export function fiscalYearLabel(y: FiscalYear): string {
 }
 
 /**
- * The pages the year narrows; elsewhere the picker is greyed out. The bokslut template under /closing is an exception,
- * and the Inkorg stays in because invoices made from it are made in the year.
+ * The pages the year narrows; elsewhere the picker is greyed out. The Inkorg is
+ * in because invoices made from it are made in the year.
  */
 const APPLIES = [
   "/dashboard",
@@ -36,10 +36,9 @@ const APPLIES = [
   "/ledger",
   "/closing",
 ];
-const EXCEPT = ["/closing/template"];
 
 export function fiscalYearApplies(path: string): boolean {
-  return owningRoute(path, EXCEPT) === null && owningRoute(path, APPLIES) !== null;
+  return owningRoute(path, APPLIES) !== null;
 }
 
 /** Whether a `YYYY-MM-DD` (or ISO timestamp) falls in the year. For browser-side lists; the server uses lib/server/fiscal-year.ts. */

@@ -170,7 +170,7 @@ export function DashboardClient({
               </Link>
             )}
           </div>
-          <NewExpenseMenu size="sm" />
+          <NewExpenseMenu size="sm" phoneIcon />
         </div>
         <InstallHint />
         {payoutMissing && (

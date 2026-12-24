@@ -2,7 +2,7 @@
 
 // Flytta: stock carried between storage and the stock's places, logged on a phone. A refill is storage to a fridge,
 // a committee taking sodas for a shift is storage to its place, and what it brings back is its place to wherever it
-// is put. One list, the usual products on top, a stepper each, and one button. Nothing is written until the button,
+// is put. One table, the usual products on top, a stepper each, and one button. Nothing is written until the button,
 // and what is typed is kept in the browser until it has been, so a dead spot between the shelves loses nothing.
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,18 +12,21 @@ import { PinnedBar } from "@/components/action-bar";
 import { PageShell } from "@/components/page-shell";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
-import { SearchScanRow, StepperRow } from "@/components/stock/product-stepper";
+import { ScanAction, Stepper } from "@/components/stock/product-stepper";
 import { useProductScan } from "@/components/stock/use-product-scan";
 import { useStock } from "@/components/stock/stock-context";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { ClientDataTable } from "@/components/ui/client-data-table";
 import { Combobox } from "@/components/ui/combobox";
+import type { Column } from "@/components/ui/data-table";
 import { DateInput, Field } from "@/components/ui/field";
 import type { CreateStockMove } from "@/lib/api/schemas/stock";
 import type { MoveBatchDto, MoveProductDto, StockPlaceDto } from "@/lib/data/stock";
+import { useTableControls } from "@/lib/data/use-list-query";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
-import { foldForSearch } from "@/lib/domain/search";
-import { IconSwap } from "@/components/ui/icons";
+import { isCompleteDate } from "@/lib/domain/date";
+import { IconSwap, IconUndo } from "@/components/ui/icons";
 
 /** Storage, called Mauer, in the pickers. Not a place: it is what the log's sum is, and nobody holds it. */
 const STORAGE = "storage";
@@ -33,7 +36,6 @@ interface Draft {
   to: string;
   /** Units per product. A product at nothing is not in here. */
   qty: Record<string, number>;
-  occurredAt: string;
   /** This submit's key, kept with the draft so a retry after a lost answer is the same submit. */
   batchId: string;
 }
@@ -57,16 +59,19 @@ export default function MoveClient({
   const router = useRouter();
   const notify = useNotify();
   const { pending, mutate } = useMutation();
-  const [query, setQuery] = useState("");
+  const ts = useTranslations("stock.stepper");
+  // No order of its own: the products come with the ones moved most on top.
+  const controls = useTableControls({ pageSize: 50 });
 
   const firstMine = places.find((p) => p.mine)?.id ?? "";
   const [draft, setDraft] = useLocalDraft<Draft>(`stock:move:draft:${stock}`, {
     from: STORAGE,
     to: firstMine,
     qty: {},
-    occurredAt: today,
     batchId: "",
   });
+  // Not in the draft: a day kept from last time would be logged on without anybody having picked it.
+  const [day, setDay] = useState(today);
 
   // The same rule as canMoveBetween: one end must be a place the reader holds (a keeper holds them all).
   const mine = (id: string) => places.some((p) => p.id === id && p.mine);
@@ -103,6 +108,7 @@ export default function MoveClient({
   /** A new "Från" holds different figures, so what was typed against the old one goes. */
   function pickFrom(next: string) {
     if (next === from) return;
+    controls.setPage(0);
     const nextTo = allowed(next, to) ? to : (ends.find((id) => allowed(next, id)) ?? "");
     setDraft((d) => ({ ...d, from: next, to: nextTo, qty: {}, batchId: "" }));
   }
@@ -117,11 +123,55 @@ export default function MoveClient({
   const totalUnits = lines.reduce((sum, l) => sum + l.units, 0);
 
   // From a place, only what it has to give back is listed.
-  const q = foldForSearch(query.trim());
   const offered = from === STORAGE ? products : products.filter((p) => maxOf(p) > 0);
-  const shown = q
-    ? offered.filter((p) => foldForSearch(p.name).includes(q) || p.ean?.includes(q))
-    : offered;
+  const unitsOf = (p: MoveProductDto) => Math.min(draft.qty[p.id] ?? 0, Math.max(0, maxOf(p)));
+  const stepper = (p: MoveProductDto, compact: boolean) => (
+    <Stepper
+      name={p.name}
+      units={unitsOf(p)}
+      max={maxOf(p)}
+      onChange={(units) => set(p.id, units)}
+      compact={compact}
+    />
+  );
+  const noneLeft = <span className="text-warning">{ts("noneLeft")}</span>;
+
+  const columns: Column<MoveProductDto>[] = [
+    {
+      key: "product",
+      header: t("col.product"),
+      // The barcode too, so a typed or pasted one finds its product.
+      value: (p) => `${p.name} ${p.ean ?? ""}`,
+      sortable: true,
+      searchable: true,
+      mobile: "title",
+      cell: (p) => <span className="font-medium">{p.name}</span>,
+    },
+    {
+      key: "held",
+      header: from === STORAGE ? t("col.inStorage") : t("col.at", { place: nameOf(from) }),
+      align: "right",
+      value: maxOf,
+      sortable: true,
+      mobile: "meta",
+      cell: (p) => (maxOf(p) <= 0 ? noneLeft : <span className="text-muted">{maxOf(p)}</span>),
+      mobileCell: (p) =>
+        maxOf(p) <= 0
+          ? noneLeft
+          : from === STORAGE
+            ? t("onHand", { units: maxOf(p) })
+            : t("taken", { units: maxOf(p), place: nameOf(from) }),
+    },
+    {
+      key: "qty",
+      header: t("col.qty"),
+      align: "center",
+      className: "w-48",
+      mobile: "actions",
+      cell: (p) => stepper(p, true),
+      mobileCell: (p) => stepper(p, false),
+    },
+  ];
 
   // A scanned can goes up by one, like a tap on the stepper.
   const { scan, overlay } = useProductScan({
@@ -139,7 +189,7 @@ export default function MoveClient({
       from: from === STORAGE ? null : from,
       to: to === STORAGE ? null : to,
       batchId: draft.batchId || newBatchId(),
-      occurredAt: draft.occurredAt || today,
+      occurredAt: isCompleteDate(day) ? day : today,
       lines,
     };
     const done = await mutate<{ written: number }>("/api/stock/moves", {
@@ -150,7 +200,8 @@ export default function MoveClient({
     });
     if (!done) return;
     // The route is kept: the next move from the same shift is most likely the same one.
-    setDraft((d) => ({ ...d, qty: {}, batchId: "", occurredAt: today }));
+    setDraft((d) => ({ ...d, qty: {}, batchId: "" }));
+    setDay(today);
     notify.success(t("saved", { units: totalUnits, to: nameOf(to) }));
     router.refresh();
   }
@@ -201,38 +252,23 @@ export default function MoveClient({
           </div>
         )}
 
-        <SearchScanRow query={query} onQuery={setQuery} placeholder={t("search")} onScan={scan} />
-
         <Card>
-          {shown.length === 0 ? (
-            <p className="px-inset py-6 text-center text-sm text-muted">
-              {products.length === 0
+          <ClientDataTable
+            columns={columns}
+            rows={offered}
+            controls={controls}
+            rowKey={(p) => p.id}
+            rowClassName={(p) => (unitsOf(p) > 0 ? "bg-surface/60" : undefined)}
+            searchPlaceholder={t("search")}
+            searchAction={<ScanAction onScan={scan} />}
+            empty={
+              products.length === 0
                 ? t("noProducts")
                 : offered.length === 0
                   ? t("nothingTaken", { place: nameOf(from) })
-                  : t("noMatch")}
-            </p>
-          ) : (
-            <ul className="divide-y divide-divider">
-              {shown.map((p) => {
-                const max = maxOf(p);
-                return (
-                  <StepperRow
-                    key={p.id}
-                    name={p.name}
-                    units={Math.min(draft.qty[p.id] ?? 0, max)}
-                    max={max}
-                    detail={
-                      from === STORAGE
-                        ? t("onHand", { units: max })
-                        : t("taken", { units: max, place: nameOf(from) })
-                    }
-                    onChange={(units) => set(p.id, units)}
-                  />
-                );
-              })}
-            </ul>
-          )}
+                  : t("noMatch")
+            }
+          />
         </Card>
 
         {batches.length > 0 && (
@@ -259,12 +295,13 @@ export default function MoveClient({
                       <p>{b.lines.map((l) => `${l.units} ${l.name}`).join(", ")}</p>
                     </div>
                     <Button
+                      iconOnly={t("undo")}
                       variant="secondary"
                       size="sm"
                       loading={pending === `undo:${b.batchId}`}
                       onClick={() => undo(b)}
                     >
-                      {t("undo")}
+                      <IconUndo className="size-4" />
                     </Button>
                   </li>
                 ))}
@@ -281,9 +318,9 @@ export default function MoveClient({
           <div className="w-40 shrink-0">
             <DateInput
               size="sm"
-              value={draft.occurredAt || today}
+              value={day}
               max={today}
-              onChange={(e) => setDraft((d) => ({ ...d, occurredAt: e.target.value }))}
+              onChange={(e) => setDay(e.target.value)}
               aria-label={t("date")}
             />
           </div>

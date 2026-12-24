@@ -25,7 +25,7 @@ export type Collections = {
 
 // `relative`: the pill is laid over the track. On a phone the options share the leftover width (flex-auto) so "Min resultatenhet" stays on one line.
 const TRACK =
-  "relative inline-flex rounded-full border border-border-control bg-surface p-0.5 max-md:flex max-md:w-full";
+  "relative inline-flex rounded-full border border-transparent bg-surface p-0.5 max-md:flex max-md:w-full";
 
 // A pill in a pill: both fully round, so the curves run parallel at any height. Round is the shape of choosing what you
 // see (as ViewToggle), so a switch between views is never taken for a button (globals.css, the radius note).

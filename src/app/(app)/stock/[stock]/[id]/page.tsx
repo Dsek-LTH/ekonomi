@@ -1,8 +1,6 @@
 import { notFound } from "next/navigation";
 import { requireStockPage } from "@/lib/server/stock-page";
-import { canManageStock, canViewBookkeeping, hasBoardTab } from "@/lib/domain/permissions";
-import { getBoardPrice } from "@/lib/data/board";
-import { STOCKS } from "@/lib/stock/stocks";
+import { canManageStock } from "@/lib/domain/permissions";
 import {
   getProductCellar,
   getProductEvents,
@@ -26,7 +24,7 @@ export default async function StockProductPage({
 
   // From the same loader as the list, so a product reads the same in both.
   // Two histories: nights it went out to, and what was done to it in the cellar.
-  const [levels, events, cellar, movements, checks, boardPrice] = await Promise.all([
+  const [levels, events, cellar, movements, checks] = await Promise.all([
     getStockLevels(stock),
     getProductEvents(id),
     getProductCellar(id),
@@ -34,7 +32,6 @@ export default async function StockProductPage({
     getProductMovementCount(id),
     // The whole schedule, not just what is owed: the page lists what is coming too.
     getProductChecks(stock, id),
-    STOCKS[stock].allowsBoardWithdrawals ? getBoardPrice(id) : null,
   ]);
 
   const product = levels.find((p) => p.id === id);
@@ -51,15 +48,6 @@ export default async function StockProductPage({
       // Tags the rest of the shelf uses, for the edit dialog's tag picker.
       knownTags={tagsInUse(levels)}
       canManage={canManageStock(user.capabilities, stock)}
-      board={
-        STOCKS[stock].allowsBoardWithdrawals
-          ? {
-              priceOre: boardPrice,
-              // The price list is the board's and the treasury's. Café staff see the price without the link.
-              linked: hasBoardTab(user.capabilities) || canViewBookkeeping(user.capabilities),
-            }
-          : null
-      }
     />
   );
 }

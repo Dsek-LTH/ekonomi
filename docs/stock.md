@@ -80,7 +80,7 @@ Decided with the skattmästare 2026-11-11, and not verifiable from the code:
 - The section is not VAT registered. Stock is valued at the price paid
   including moms, and the board's invoices carry no moms.
 - The board takes from the café stock only.
-- A board invoice is a sale: it credits a revenue account at board price, and
+- A board invoice is a sale: it credits a revenue account at cost price, and
   the cost stays where the daily voucher put it.
 - The stock account follows the product type, not the stock. Alcohol has four
   (beer, cider, wine, spirits), alkoholdrycksliknande is a fifth type of its
@@ -249,13 +249,9 @@ it is computed from the log each time it is shown.
 ### New: the board's tab
 
 ```
-BoardPrice
-  id, productId, priceOre, validFrom (Date), createdById, createdAt
-  @@unique([productId, validFrom])        append-only, the table is its own history
-
 BoardWithdrawal
   id, entryId (unique, the WITHDRAWAL StockEntry), memberId (User)
-  qty, unitPriceOre                        the board price on the day, captured
+  qty, unitPriceOre                        the cost price when logged, captured
   loggedById                               differs from memberId when the treasurer logs for somebody
   customerInvoiceLineId?                   set once invoiced, and the row is locked from then on
 
@@ -405,9 +401,9 @@ on it.
 3. Open the reconciliation. Whatever still separates the Fortnox balance from
    the app's value is booked with one `RECONCILIATION` voucher dated the
    balance day, one line per stock account. For the café this should be zero.
-4. The bokslut checklist ticks `STOCKTAKE_AT_YEAR_END` per stock,
-   `STOCK_POSTED` (no day waiting in the year and the balances agree) and
-   `BOARD_INVOICED`.
+4. The bokslut page's Lager card shows a stock not counted near the year's
+   end and the days still to post, and Styrelsens uttag what is left to
+   invoice. Both are marked done by hand.
 
 The manual year-end lagerjustering is no longer made.
 
@@ -441,10 +437,8 @@ Cafélager                                      café staff
 
 Styrelseborder                                 board members, treasurer
   Logga        /board                           board members, treasurer
-  Mina uttag   /board/history                   board members
-  Fakturering  /board/invoices                  bookkeepers
+  Notor        /board/invoices                  bookkeepers
     /board/invoices/[memberId]                  one person's tab
-  Priser       /board/prices                    treasurer only
 
 Bokföring
   Lagervärde  /stock-vouchers/alcohol, /stock-vouchers/cafe   (now /stock/[stock]/bookkeeping, see Status)
@@ -468,36 +462,34 @@ Bokföring
   or levfaktura.
 - **Logga** (board member, treasurer). Logging and invoicing are separate
   pages, so logging is fast: `/board` opens straight on the sheet, with the
-  same search, scan and stepper rows as Flytta
-  (`components/stock/product-stepper.tsx`) and the same docked button, only
-  with products that have a board price, showing the price. Below it what the
-  reader logged today with "Ta bort". The treasurer picks whose tab. The scan matches the barcode
+  same scanner and stepper as Flytta
+  (`components/stock/product-stepper.tsx`), here in the shared table with price
+  and what is in stock, and the same docked button, only
+  with products that have a cost price, which is what the board pays (decided
+  2026-12-23, there is no price list of its own). The sum and the button show
+  once something is picked. Below it what the treasurer logged for others today. The treasurer picks whose tab. The scan matches the barcode
   in the browser, since a board member cannot read the stock's own lookup.
-- **Mina uttag** (board member). A running tab, built from the record
-  pages' parts (`board/tab-view.tsx`): a fact strip (Att betala, Öppen sedan,
-  Uttag), the open tab as a table with one row per product that opens into
-  each time it was taken (where today's can be taken back), and Tidigare
-  notor, one row per invoice opening into its lines. A member who has left
-  the board still reaches this page while it holds rows.
-- **Fakturering** (bookkeepers). Per person: a table with one row per member
+  "Att betala" at the top opens the reader's own page,
+  `/board/invoices/[memberId]`: the open tab with one row per product that
+  opens into each time it was taken (where today's can be taken back),
+  Tidigare fakturor, one row per invoice, and Händelser: who logged or took back
+  what (`BoardEvent`, append-only). A member who has left the board is sent
+  there from `/board` while their tab holds rows.
+- **Notor** (bookkeepers, called Fakturering until 2026-12-23). Past
+  invoices are on each person's page only. People who have left stay in the
+  table as long as they have a history. Per person: a table with one row per member
   (avatar, a "Har lämnat styrelsen" tag, open withdrawals, what they owe),
-  who owes most first, searchable, with the total as its summary. The
-  toolbar's buttons are "Logga åt någon" and "Fakturera styrelsen {year}". A
-  row opens `/board/invoices/[memberId]`: the same fact strip, open tab and earlier tabs as
-  the member's own Mina uttag, with "Logga uttag" (Logga with the member
-  picked) and "Fakturera nu" for somebody leaving before the year's end.
-- **Priser** (treasurer). One row per café product: cost today, board price,
-  valid from. Editing a price adds a `BoardPrice` row. A board price below
-  the product's cost is marked with a warning, and can still be saved. The history of a
-  product's prices opens from the row.
+  who owes most first, searchable, with the total as its summary. A row opens `/board/invoices/[memberId]`: the same page as the member's own, with
+  "Fakturera" beside the sum. Two cards: the open tab with its sum, and the
+  history, which switches between Fakturor and Händelser (`?view=events`). Invoicing is one person at a time
+  (decided 2026-12-23), and logging for somebody is done on Logga.
 - **Lagervärde** (bookkeepers). Per stock, the days waiting with their amount,
   corrections marked. Toolbar: "Bokför N dagar". Above the table, the
   reconciliation band: app value, Fortnox balance, difference, and "Öppna
   avstämning". The day page shows the voucher lines exactly as they will be
   sent, and under them the movements that make them up, per product.
 - **Översikt**. Bookkeepers get one grouped row per stock, "N lagerdagar att
-  bokföra". A board member sees their balance. Near year end the treasurer
-  gets "Fakturera styrelsen".
+  bokföra". A board member sees their balance.
 - **Inställningar -> Lager**. The `Stock` settings above, per stock, and
   its groups with their accounts.
 
@@ -520,9 +512,8 @@ mean the capability of that stock.
 | `POST /api/stock/refills` | `{ stock, batchId, occurredAt, lines[{ productId, units }] }`, writes `ISSUE` rows in one transaction, replays the products | `CAFE_STOCK_REFILL` or manage |
 | `DELETE /api/stock/refills/[batchId]` | Undo a batch, audited | its author the same day, else manage |
 | `GET /api/board/withdrawals?scope=&tab=` | The caller's, or everyone's | `BOARD_TAB` or own rows / `BOOKKEEPING` |
-| `POST /api/board/withdrawals` | `{ batchId, lines[{ productId, qty }], memberId? }`. Writes the `WITHDRAWAL` entry and the `BoardWithdrawal` with the price valid on the day. `memberId` only for the treasurer | `BOARD_TAB` / `BOOKKEEPING` |
+| `POST /api/board/withdrawals` | `{ batchId, lines[{ productId, qty }], memberId? }`. Writes the `WITHDRAWAL` entry and the `BoardWithdrawal` with the cost price as it stands. `memberId` only for the treasurer | `BOARD_TAB` / `BOOKKEEPING` |
 | `PATCH, DELETE /api/board/withdrawals/[id]` | Change quantity or remove, until invoiced | the member the same day, else `BOOKKEEPING` |
-| `GET, POST /api/board/prices` | The price list, and a new price from a date | `BOARD_TAB` to read / `BOOKKEEPING` |
 | `GET /api/stock-vouchers?stock=&tab=` | Days waiting (computed) and vouchers posted | `BOOKKEEPING_VIEW` |
 | `GET /api/stock-vouchers/[stock]/[date]` | The lines and the movements behind them, with a fingerprint | `BOOKKEEPING_VIEW` |
 | `POST /api/stock-vouchers/[stock]/[date]/export` | Freeze and send one day. Body carries the fingerprint the caller saw | `BOOKKEEPING` + Fortnox login |
@@ -532,7 +523,7 @@ mean the capability of that stock.
 | `GET /api/stock-vouchers/[stock]/reconciliation` | App value, Fortnox balance, and the alcohol purchase matching | `BOOKKEEPING_VIEW` |
 | `POST /api/stock-vouchers/[stock]/opening`, `.../reconcile` | The `OPENING` and `RECONCILIATION` vouchers | `BOOKKEEPING` + Fortnox login |
 | `GET /api/board/invoices?year=` | Preview: per member, lines and total, and what blocks each | `BOOKKEEPING_VIEW` |
-| `POST /api/board/invoices` | `{ year, memberIds? }`. Creates the invoices and sends each to Fortnox. The one button | `BOOKKEEPING` + Fortnox login |
+| `POST /api/board/invoices` | `{ memberId, customer }`. Creates one person's invoice and sends it to Fortnox | `BOOKKEEPING` + Fortnox login |
 | `POST /api/board/invoices/[id]/export` | Retry one that failed | same |
 
 No cron route is needed for posting, since a waiting day is computed on read.
@@ -587,9 +578,8 @@ minus already posted", a second run for a posted day computes zero.
 
 ### Board invoices
 
-"Fakturera styrelsen {year}" opens a preview: each member with uninvoiced
-withdrawals dated in the year, their lines grouped by product and price, the
-total, and anything missing. On confirm, per member and independently:
+"Fakturera" on a person's page opens a preview: their uninvoiced withdrawals
+dated in the year, grouped by product and price, and the total. On confirm:
 
 1. Create the `CustomerInvoice` and its lines, and point the withdrawals at
    them. From here they are locked.
@@ -597,8 +587,7 @@ total, and anything missing. On confirm, per member and independently:
    preview. The picker reads Fortnox's customer register (service token) and
    suggests the customer used last time, else the only one with the member's
    email or exact name. The app never creates customers: a missing one is
-   added in Fortnox first, then the list is fetched again. The run does
-   nothing until every member has a customer.
+   added in Fortnox first, then the list is fetched again.
 3. Look for an invoice already carrying this `CustomerInvoice` id as its
    external reference. Found means adopt it.
 4. Create the invoice in Fortnox as an utkast, not booked and not sent: one
@@ -607,13 +596,15 @@ total, and anything missing. On confirm, per member and independently:
    levfaktura utkast.
 
 The same claim states apply, so pressing the button twice, or again after a
-failure, only sends what has not gone. An invoice that does not reach Fortnox
-stays, with its withdrawals locked, and shows as "Inte bekräftad av Fortnox"
-under Tidigare notor. The next run sends it again, or the treasurer sends it
-from its row on the member's page (`POST /api/board/invoices/[id]/send`),
-which does the same steps 2 to 4. Before sending it opens a dialog with the
-invoice's customer, sales account, cost centre and invoice date, so whatever Fortnox
-refused can be changed first. A refusal is shown in the dialog. A withdrawal logged after the run goes on a
+failure, only sends what has not gone. When Fortnox refuses, nothing was made
+there, so the invoice is dropped and its withdrawals go back to the open tab.
+The dialog says what Fortnox answered and stays open for another try. Only when
+it is not known whether the invoice got there (no answer, a 5xx) does it stay,
+with its withdrawals locked, as "Inte bekräftad av Fortnox" under Fakturor. The
+next run looks for it in Fortnox before it sends again, or the treasurer sends
+it from its row (`POST /api/board/invoices/[id]/send`), where the customer,
+sales account, cost centre and invoice date can be changed first.
+A withdrawal logged after the run goes on a
 second invoice (`sequence` 2) the next time the button is pressed.
 
 ## 7. Permissions and audit
@@ -624,7 +615,7 @@ second invoice (`sequence` 2) the next time the button is pressed.
 | Café workers | `ORDINARIE` in a café group | `CAFE_STOCK_REFILL` |
 | Café leads | `CAFE_STOCKARE` | `CAFE_STOCK_VIEW`, `CAFE_STOCK_REFILL`, `CAFE_STOCK_MANAGE` |
 | Board members | `STYRELSE` | `BOARD_TAB` |
-| Treasury | existing | both views, `BOOKKEEPING` for prices, posting and invoicing, `FORTNOX_LOGIN` to send |
+| Treasury | existing | both views, `BOOKKEEPING` for posting and invoicing, `FORTNOX_LOGIN` to send |
 | Revisorer | `REVISOR` | every view, `BOOKKEEPING_VIEW` |
 
 Keeping the stock and posting it stay with different people, as today:
@@ -637,7 +628,6 @@ Audit trail:
 - Every entry written, changed or removed: `StockChange` (already there,
   now also for `ISSUE` and `WITHDRAWAL`).
 - Product edits: `StockProductChange`.
-- Board prices: `BoardPrice` is append-only with its author.
 - A withdrawal logged for somebody else: `loggedById`.
 - What was posted and why: `StockPostingLine` with `forDate`, the
   `Verification` with its Fortnox number, who claimed and sent it, and the
@@ -677,7 +667,7 @@ Only the current year is imported, from the last stocktake. Older years are
 already closed in the books and add nothing the count does not replace.
 
 **The board's Excel.** This year's rows are imported the same way as
-`WITHDRAWAL` entries with the board price that applied, so one year-end run
+`WITHDRAWAL` entries with the price that applied, so one year-end run
 covers the whole year. If the sheet is too loose for that, the alternative is
 to invoice the Excel part by hand one last time and start the tab empty.
 
@@ -704,7 +694,7 @@ Calls made, with the alternative:
 6. **A member edits their own withdrawal the same day only.** After that the
    treasurer does.
 7. **A departing member is invoiced at year end with everybody else**, with
-   "Fakturera nu" for when you would rather not wait. Roles only refresh at
+   or sooner from their page when you would rather not wait. Roles only refresh at
    sign-in, so "has left" can lag for somebody who never logs in again.
 8. **Fortnox customers are created by the app.** This departs from the
    supplier rule (registers are kept in Fortnox only). A member is a person
@@ -733,7 +723,6 @@ per stock.
       migration seeds no groups for the new roles.
 - [ ] Which roles may log a refill (`CAFE_STOCK_REFILL`). Inställningar ->
       Roller.
-- [ ] Board prices per product. Styrelsekonto -> Priser.
 
 Todo, not a setting:
 
@@ -825,7 +814,8 @@ below zero, or if a place has since returned what the move gave it.
 ### Pages and API
 
 - **Flytta varor** (`/stock/cafe/move`, replaces Påfyllning). Från and Till at the
-  top, storage or a place, offering only moves the reader may log. From a
+  top, storage or a place, offering only moves the reader may log. The products are the shared
+  table, as on Logga, with what Från holds and a stepper per row. From a
   place the list shows only what it has to give back, with how much. The
   route is kept after saving.
 - **History**: a Plats column and a place filter (`?place=`), named the same
@@ -839,10 +829,20 @@ below zero, or if a place has since returned what the move gave it.
   the whole räkenskapsår, one of its months, or dates of one's own, opening
   on the header's year. Then a Plats filter beside type and tag,
   and a "Per plats" card with each place's net for the period (a row narrows
-  the page to it). Narrowed to places, the period card shows Tagit,
-  Tillbaka and Netto, and the product list ranks what those places took, in
-  units and value. The shelf-value chart and Fördelning nu stay the shelf's,
-  since a place holds nothing. This replaced a "Platser i år" card at the
+  the page to it). Under the shelf-value
+  chart (with the total at the end of the period) is the report, a table
+  that adds up (since 2026-12-23): Ingående, Inköpt, Förbrukat, Spill,
+  Justeringar, Utgående, per product type with its products and a total
+  (`lib/stock/report.ts`). A click on a heading ranks every product by that
+  figure. It counts kronor or whole units (`?unit=units`), and downloads as a
+  PDF of the same view, period and filters (`/api/stock/stats/report`,
+  `lib/stock/typst`). Narrowed to places, its columns are Tagit, Tillbaka and
+  Netto. The chart stays the shelf's, since a place holds nothing.
+  The panel's toolbar is Utfall's (`PanelTools`): Exportera (PDF or CSV) and
+  a switch for the view: Sammanfattning (the value, the
+  chart, a row per product type, Per plats) or Produkter (`?view=products`,
+  the table with every product). A type in the summary opens its products.
+  This replaced a "Platser i år" card at the
   foot of the stock page (2026-11-18), which sat under every product.
 - **Inställningar -> Lager -> Platser**: add, rename, cost centre, groups
   (picked from the groups members hold, or typed), archive and restore. A

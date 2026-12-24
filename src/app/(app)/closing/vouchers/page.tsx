@@ -1,6 +1,6 @@
 import { requirePage } from "@/lib/server/current-user";
 import { canViewBookkeeping } from "@/lib/domain/permissions";
-import { reviewPassFor } from "@/lib/closing/review";
+import { REVIEW_PASSES, reviewPassFor } from "@/lib/closing/review";
 import { getClosingVoucherPage } from "@/lib/data/closing";
 import { parseListQuery, type SearchParams } from "@/lib/data/list-query";
 import ClosingVouchersClient from "./vouchers-client";
@@ -21,9 +21,11 @@ export default async function ClosingVouchersPage({
 
   // The review filter asks about the viewer's own pass; someone in neither (the chair) sees what the revisorer have done.
   const ownPass = reviewPassFor(user.capabilities);
-  const filterPass = ownPass ?? "AUDITOR";
+  // A link from the checklist names the pass it counted.
+  const params = await searchParams;
+  const filterPass = REVIEW_PASSES.find((p) => p === params.pass) ?? ownPass ?? "AUDITOR";
 
-  const query = parseListQuery(await searchParams);
+  const query = parseListQuery(params);
   const { page, counts, progress } = await getClosingVoucherPage(year, query, filterPass);
   return (
     <ClosingVouchersClient

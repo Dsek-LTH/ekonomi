@@ -326,10 +326,10 @@ function ComboboxBase({
           align === "center" ? "justify-center text-center" : "justify-between gap-1.5 text-left",
           buttonClassName ??
             (variant === "cell"
-              ? cn(CONTROL_SIZES.sm, "border border-border-control bg-background", CONTROL_CELL)
+              ? cn(CONTROL_SIZES.sm, "field-fill", CONTROL_CELL)
               : pill
-                ? "field-ring h-9 rounded-full border border-border-control bg-background pl-3.5 pr-3 sm:h-8"
-                : cn(CONTROL_SIZES[size], "border border-border-control bg-background")),
+                ? "field-ring h-9 rounded-full field-fill pl-3.5 pr-3 sm:h-8"
+                : cn(CONTROL_SIZES[size], "field-fill")),
           invalid && "text-danger",
         )}
       >
@@ -412,7 +412,7 @@ function ComboboxBase({
                     close();
                     triggerRef.current?.focus();
                   }}
-                  className="-mr-2 rounded-control px-2 py-1.5 text-base font-medium text-accent"
+                  className="-mr-2 rounded-full px-2 py-1.5 text-base font-medium text-accent"
                 >
                   {multiple ? t("done") : t("cancel")}
                 </PlainButton>
@@ -437,7 +437,7 @@ function ComboboxBase({
                   placeholder={searchPlaceholder ?? t("searchPlaceholder")}
                   // 16px on a phone: iOS zooms in on smaller fields.
                   className={cn(
-                    "w-full rounded-control border border-border-control bg-background",
+                    "field-ring w-full rounded-control field-fill",
                     phone ? "h-11 px-3 text-base" : "h-8 px-2.5 text-sm",
                   )}
                 />

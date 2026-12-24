@@ -7,7 +7,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Issue, Notice } from "@/components/ui/notice";
-import { IconCheck, IconChevronLeft } from "@/components/ui/icons";
+import { IconCheck, IconChevronLeft, IconUndo } from "@/components/ui/icons";
 import { useRole } from "@/components/shell/role-context";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -417,6 +417,7 @@ export default function BookExpenseClient({
               <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
                 {tDraft("restored")}
                 <Button size="sm" variant="secondary" onClick={startOver}>
+                  <IconUndo className="size-4" />
                   {tDraft("discard")}
                 </Button>
               </span>
@@ -455,7 +456,7 @@ export default function BookExpenseClient({
                 </Field>
                 <Field label={t("voucherText")} requirement="optional">
                   {/* Prefix and input are one field, so the ring goes round the pair (focus-ring-within, globals.css). */}
-                  <div className="focus-ring-within flex h-9 w-full items-center rounded-control border border-border-control bg-background px-2.5 text-sm sm:h-8">
+                  <div className="field-ring focus-ring-within flex h-9 w-full items-center rounded-control field-fill px-2.5 text-sm sm:h-8">
                     {/* The prefix width is out of our hands: it truncates instead of widening the box. */}
                     <span
                       className="min-w-0 truncate font-medium text-muted"

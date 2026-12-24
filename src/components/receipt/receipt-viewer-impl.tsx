@@ -22,6 +22,7 @@ import {
   IconDownload,
   IconMinus,
   IconPlus,
+  IconX,
 } from "@/components/ui/icons";
 import { useFocusTrap } from "@/lib/ui/focus-trap";
 import { useMediaQuery, usePhone } from "@/lib/ui/media";
@@ -480,7 +481,7 @@ export default function ReceiptViewerImpl({
         title={fullscreen ? t("exitFullscreenKey") : t("fullscreenKey")}
         onClick={() => setFullscreen((v) => !v)}
       >
-        {fullscreen ? <CloseIcon /> : <ExpandIcon />}
+        {fullscreen ? <IconX className="size-4" /> : <ExpandIcon />}
       </BarBtn>
     </div>
   );
@@ -701,7 +702,7 @@ function BarBtn({
       aria-label={label}
       title={title ?? label}
       className={cn(
-        "flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-control text-sm text-foreground/70 transition-[color,background-color,scale] hover:bg-hover hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-30",
+        "flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full text-sm text-foreground/70 transition-[color,background-color,scale] hover:bg-hover hover:text-foreground active:scale-95 disabled:pointer-events-none disabled:opacity-30",
         text ? "px-2 @lg:pr-2.5" : "w-8",
       )}
     >
@@ -971,7 +972,7 @@ function PhoneMenu({
       align="end"
       trigger={<IconDots className="size-4" />}
       triggerClassName={cn(
-        "flex size-9 items-center justify-center rounded-nested text-muted transition-colors hover:bg-hover hover:text-foreground",
+        "flex size-9 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground",
         !bar?.slot && FLOAT,
       )}
     >
@@ -1064,7 +1065,7 @@ function ToolBtn({
       aria-label={label}
       title={title ?? label}
       className={cn(
-        "flex items-center justify-center rounded-nested text-foreground/60 transition-[color,background-color,scale] hover:bg-hover hover:text-foreground active:scale-90 disabled:pointer-events-none disabled:opacity-30",
+        "flex items-center justify-center rounded-full text-foreground/60 transition-[color,background-color,scale] hover:bg-hover hover:text-foreground active:scale-90 disabled:pointer-events-none disabled:opacity-30",
         compact ? "size-6" : "size-8",
       )}
     >
@@ -1079,7 +1080,7 @@ const ResetIcon = () => (
     className="size-4"
     fill="none"
     stroke="currentColor"
-    strokeWidth="2"
+    strokeWidth="1.8"
     strokeLinecap="round"
     strokeLinejoin="round"
   >
@@ -1094,7 +1095,7 @@ const RotateIcon = () => (
     className="size-4"
     fill="none"
     stroke="currentColor"
-    strokeWidth="2"
+    strokeWidth="1.8"
     strokeLinecap="round"
     strokeLinejoin="round"
   >
@@ -1110,24 +1111,10 @@ const ExpandIcon = () => (
     className="size-4"
     fill="none"
     stroke="currentColor"
-    strokeWidth="2"
+    strokeWidth="1.8"
     strokeLinecap="round"
     strokeLinejoin="round"
   >
     <path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3m8 0h3a2 2 0 0 0 2-2v-3" />
-  </svg>
-);
-
-const CloseIcon = () => (
-  <svg
-    viewBox="0 0 24 24"
-    className="size-4"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <path d="M18 6 6 18M6 6l12 12" />
   </svg>
 );

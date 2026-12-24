@@ -17,12 +17,12 @@ export function Menu({
   icon,
   variant = "primary",
   size = "md",
-  pill,
   disabled,
   loading = false,
   align = "end",
   compact = false,
   iconOnly = false,
+  phoneIcon = false,
   accessibleName,
   trigger,
   triggerClassName,
@@ -35,13 +35,13 @@ export function Menu({
   icon?: React.ReactNode;
   variant?: React.ComponentProps<typeof Button>["variant"];
   size?: React.ComponentProps<typeof Button>["size"];
-  /** A round trigger, beside a primary button (always a pill) on a record's title line: Mer. */
-  pill?: boolean;
   disabled?: boolean;
-  /** Below sm, show the icon alone (label stays the accessible name). */
+  /** For a list's own +, with `phoneIcon`: below sm a large bare mark, with no outline (globals.css). */
   compact?: boolean;
-  /** The icon alone at every width, for a menu that belongs to a row. */
+  /** The icon alone in a circle (label is the tooltip and the accessible name): new, more, download. */
   iconOnly?: boolean;
+  /** The icon alone on a phone, with the label from sm (Button's `phoneIcon`). */
+  phoneIcon?: boolean;
   /** Accessible name where the drawn label leans on context ("Räkenskapsår 2026"). */
   accessibleName?: string;
   /** An action picked here is still running: the trigger carries the spinner. */
@@ -89,7 +89,10 @@ export function Menu({
   const WANTED = 220;
 
   // No `cap`: WANTED is the flip threshold, not a ceiling.
-  const panelStyle = () => placeAnchored(rect, { wanted: WANTED, align });
+  // Lined up with the trigger's end the panel grows to the left. Where the trigger is so near the left edge that the
+  // panel's least width (min-w-56, and the window's 8px) does not fit, it grows to the right instead of off the screen.
+  const side = align === "end" && rect && !narrow && rect.right < 232 ? "start" : align;
+  const panelStyle = () => placeAnchored(rect, { wanted: WANTED, align: side });
 
   useEscape(open, () => {
     setOpen(false);
@@ -117,25 +120,25 @@ export function Menu({
           ref={triggerRef}
           variant={variant}
           size={size}
-          pill={pill}
           disabled={disabled}
           loading={loading}
           aria-haspopup="menu"
           aria-expanded={shown}
-          aria-label={accessibleName ?? (compact || iconOnly ? label : undefined)}
-          title={compact || iconOnly ? label : undefined}
+          iconOnly={iconOnly ? label : undefined}
+          phoneIcon={phoneIcon ? label : undefined}
+          {...(accessibleName && { "aria-label": accessibleName })}
+          compact={compact}
           onClick={toggle}
           // The wrapper decides the width, so a stretched wrapper stretches the trigger.
-          className="w-full"
+          className={iconOnly || phoneIcon ? undefined : "w-full"}
         >
           {icon}
-          {!iconOnly && <span className={cn(compact && "hidden sm:inline")}>{label}</span>}
-          {!iconOnly && (
+          {!iconOnly && !phoneIcon && <span>{label}</span>}
+          {!iconOnly && !phoneIcon && (
             <IconChevronDown
               className={cn(
                 "size-4 transition-transform duration-200 ease-[var(--ease-out-quint)]",
                 shown && "rotate-180",
-                compact && "hidden sm:block",
               )}
             />
           )}

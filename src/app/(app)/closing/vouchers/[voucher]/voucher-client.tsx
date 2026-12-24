@@ -25,7 +25,7 @@ import type { VoucherFlag } from "@/lib/closing/flags";
 import { useFormat } from "@/lib/ui/use-format";
 import { EvidenceTag } from "../../evidence-cell";
 import { ReviewTag } from "../../review-tag";
-import { IconCheck } from "@/components/ui/icons";
+import { IconCheck, IconReceipt, IconIncome, IconSend } from "@/components/ui/icons";
 
 // Written out so the messages test finds every key (src/i18n/messages.test.ts).
 const FLAG_HINT: Record<VoucherFlag, string> = {
@@ -213,6 +213,7 @@ export default function ClosingVoucherClient({
                   <span className="text-muted"> {t("receipts", { count: e.receipts })}</span>
                 </p>
                 <ButtonLink href={`/expenses/${e.id}`} size="sm" variant="secondary">
+                  <IconReceipt className="size-4" />
                   {t("openExpense")}
                 </ButtonLink>
               </div>
@@ -225,6 +226,7 @@ export default function ClosingVoucherClient({
                   size="sm"
                   variant="secondary"
                 >
+                  <IconIncome className="size-4" />
                   {t("openIncome")}
                 </ButtonLink>
               </div>
@@ -280,13 +282,14 @@ export default function ClosingVoucherClient({
               />
               <div>
                 <Button
+                  iconOnly={t("commentSend")}
                   type="submit"
                   size="sm"
                   variant="secondary"
                   loading={pending === "comment"}
                   disabled={!draft.trim()}
                 >
-                  {t("commentSend")}
+                  <IconSend className="size-4" />
                 </Button>
               </div>
             </form>

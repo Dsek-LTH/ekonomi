@@ -18,7 +18,7 @@ import type { NotificationKind } from "@/lib/domain/types";
 import type { EmailFilter, EmailLogPage, EmailLogRow, EmailStatus } from "@/lib/data/emails";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
-import { IconMail } from "@/components/ui/icons";
+import { IconMail, IconChevronDown } from "@/components/ui/icons";
 
 // Mirrors EMAIL_LOG_PAGE in lib/data/emails.ts, which is server-only.
 const PAGE = 50;
@@ -112,12 +112,13 @@ export function EmailLog({ recipient }: { recipient?: { id: string; name: string
       {data?.more && (
         <div className="flex justify-center">
           <Button
+            iconOnly={t("loadMore")}
             variant="secondary"
             size="sm"
             loading={loading}
             onClick={() => setTake(take + PAGE)}
           >
-            {t("loadMore")}
+            <IconChevronDown className="size-4" />
           </Button>
         </div>
       )}

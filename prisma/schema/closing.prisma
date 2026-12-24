@@ -83,78 +83,55 @@ model VoucherComment {
 // the handbook; each year gets its own copy to tick off, and what that year
 // learned is written back as a note to the next one.
 
-/// Which of the app's own facts decides an item, where the app can tell. An
-/// item with one is done when the check passes, and cannot be ticked by hand:
-/// a tick that says "every utlägg is exported" while three are not would be the
-/// checklist lying. See lib/closing/checks.ts.
-enum ClosingCheck {
-  EXPENSES_EXPORTED
-  CARD_PURCHASES_ACCOUNTED
-  INCOME_EXPORTED
-  LEDGER_SYNCED
-  STOCKTAKE_AT_YEAR_END
-  BALANCES_RECONCILED
-  TREASURY_REVIEWED
-  AUDITORS_REVIEWED
+/// The parts of the bokslut that happen in the app. Each year has one task per
+/// area, shown as a card with what the app counts as left of it.
+enum ClosingArea {
+  EXPENSES
+  CARDS
+  SUPPLIER_INVOICES
+  INCOME
+  BOARD
+  STOCK
+  RECONCILIATION
+  REVIEW
 }
 
-model ChecklistTemplateItem {
-  id String @id @default(cuid())
-
-  title String
-  /// How to do it: where to click in Fortnox, which document is needed, what
-  /// went wrong last time. Plain text, written for somebody doing it once a year.
-  howTo String @default("")
-
-  /// Who usually does it. A hint, not a gate: anybody who works the books can
-  /// tick any item.
-  ownerRole     Role?
-  /// When it is due, in days from the last day of the financial year. Negative
-  /// is before it. Null for no particular day.
-  dueOffsetDays Int?
-  check         ClosingCheck?
-
-  sortOrder Int     @default(0)
-  /// Retired rather than deleted, so a year that used it still says where its
-  /// item came from.
-  active    Boolean @default(true)
-
-  items ChecklistItem[]
-
-  updatedAt DateTime @updatedAt
+enum ClosingStage {
+  TODO
+  DOING
+  DONE
 }
 
-// One year's copy of a template item. Copied rather than referred to, because
-// the template will be edited after this year is done, and this year's
-// checklist must keep saying what this year was asked to do.
-model ChecklistItem {
+// One thing to do for a year's bokslut: an area of the app, or a todo somebody
+// wrote. The stage is always set by a person. What the app counts is shown
+// beside it and never decides it.
+//
+// There is no template. A year starts as a copy of the one before, so the
+// guide a skattmästare improves is the one the next skattmästare gets.
+model ClosingTask {
   id String @id @default(cuid())
 
   financialYear Int // FortnoxFinancialYear.id
 
-  template   ChecklistTemplateItem? @relation(fields: [templateId], references: [id], onDelete: SetNull)
-  templateId String?
+  /// Null for a todo. An area's title is the app's own and is not stored.
+  area  ClosingArea?
+  title String       @default("")
 
-  title     String
-  howTo     String        @default("")
-  ownerRole Role?
-  dueDate   DateTime?     @db.Date
-  check     ClosingCheck?
-  sortOrder Int           @default(0)
+  /// How to do it. Copied to next year.
+  guide String @default("")
+  /// What happened this year. Not copied: next year shows it as last year's.
+  note  String @default("")
 
-  /// Ticked by hand. Never set on an item with a `check`.
-  doneAt   DateTime?
-  doneBy   User?     @relation("ChecklistItemDoneBy", fields: [doneById], references: [id], onDelete: SetNull)
-  doneById String?
+  stage     ClosingStage @default(TODO)
+  sortOrder Int          @default(0)
 
-  /// What was done this year, for anybody reading the bokslut afterwards.
-  note           String @default("")
-  /// What the next person should know. Shown on next year's copy of the same
-  /// template item.
-  noteToNextYear String @default("")
+  /// The same task the year before.
+  copiedFrom   ClosingTask?  @relation("ClosingTaskCopy", fields: [copiedFromId], references: [id], onDelete: SetNull)
+  copiedFromId String?
+  copies       ClosingTask[] @relation("ClosingTaskCopy")
 
-  @@index([financialYear, sortOrder])
-  @@index([templateId])
+  @@unique([financialYear, area])
+  @@index([copiedFromId])
 }
 
 // "Avstämt i Fortnox": the reconciliation itself is done in Fortnox, and this
@@ -167,6 +144,10 @@ model AccountReconciliation {
   reconciledBy   User?    @relation("AccountReconciler", fields: [reconciledById], references: [id], onDelete: SetNull)
   reconciledById String?
   note           String   @default("")
+  /// The closing balance it was marked at, in öre. A different one in the ledger
+  /// now means something was booked since, and the account needs another look.
+  /// Null on marks from before this was kept, which cannot be told.
+  balanceOre     Int?
 
   @@id([financialYear, account])
 }

@@ -1,28 +1,31 @@
 "use client";
 
-// The shelf as a period: what it was worth, what it is made of and what went through it, read off the same log as the list.
+// The shelf as a period: what it was worth, and per product what went through it (report-card.tsx), read off the same log as the list.
 // Laid out like Utfall & rapporter: what the figures are of in a panel on the left (the same period picker, then type,
 // tag and place), the figures beside it. On a phone the panel stacks above.
+import { IconChart, IconViewTable } from "@/components/ui/icons";
 import { useStock } from "@/components/stock/stock-context";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useLocale, useTranslations } from "next-intl";
-import Link from "next/link";
 
+import { useNotify } from "@/components/shell/notifications";
 import { PageShell } from "@/components/page-shell";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { MultiCombobox } from "@/components/ui/combobox";
-import { Button, PlainButton } from "@/components/ui/button";
-import { PanelField, PanelRow, PeriodRow } from "@/components/report-panel";
+import { PlainButton } from "@/components/ui/button";
+import { PanelField, PanelRow, PanelTools, PeriodRow } from "@/components/report-panel";
 import { periodOptions, type PeriodYear } from "@/lib/ui/period";
+import { ReportCard } from "./report-card";
+import { MenuItem } from "@/components/ui/menu";
+import { stockReportCsv } from "@/lib/stock/report-csv";
+import { downloadBlob, downloadCsv } from "@/lib/ui/csv";
 import { StockValueChart } from "@/components/stock/value-chart";
 import type { PlaceTotals, StockStats } from "@/lib/data/stock-stats";
 import { groupColor } from "@/lib/ui/chart-colors";
 import { cn } from "@/lib/ui/utils";
-import { formatNumber, formatOreKr } from "@/lib/ui/format";
-
-/** Already litres, not millilitres: these come out of the stats query summed. */
-const formatLitreCount = (litres: number) => formatNumber(litres, 0, 1);
+import { useFormat } from "@/lib/ui/use-format";
+import { formatOreKr } from "@/lib/ui/format";
 
 export default function StockStatsClient({
   stats,
@@ -32,6 +35,8 @@ export default function StockStatsClient({
   groups,
   tags,
   places,
+  inUnits,
+  byProduct,
 }: {
   stats: StockStats;
   /** The period shown, as the server settled it: the header's räkenskapsår while nobody has picked one. */
@@ -44,22 +49,46 @@ export default function StockStatsClient({
   tags: string[];
   /** The places the page is narrowed to, by id. */
   places: string[];
+  /** The table opens on units rather than kronor. */
+  inUnits: boolean;
+  /** The page opens on every product rather than the summary. */
+  byProduct: boolean;
 }) {
   const t = useTranslations("stock");
-  const { href } = useStock();
+  const { href, stock } = useStock();
   const statsPath = href("/stats");
   const router = useRouter();
 
   const locale = useLocale();
   const tPeriod = useTranslations("common.period");
+  const { date } = useFormat();
   // The reader typed a date: the picker says "Anpassat intervall" even where the dates happen to match a month.
   const [custom, setCustom] = useState(false);
+  const notify = useNotify();
+  const [drawing, setDrawing] = useState(false);
 
-  /** Every filter is a parameter, so changing one is a navigation. Empty means absent. */
-  function ask(
-    next: Partial<{ from: string; to: string; groups: string[]; tags: string[]; places: string[] }>,
-  ) {
-    const now = { from, to, groups, tags, places, ...next };
+  const [units, setUnits] = useState(inUnits);
+  const [products, setProducts] = useState(byProduct);
+  // Back and Forward bring another address's view: follow it, during render so no stale frame is drawn.
+  const [asked, setAsked] = useState({ inUnits, byProduct });
+  if (asked.inUnits !== inUnits || asked.byProduct !== byProduct) {
+    setAsked({ inUnits, byProduct });
+    setUnits(inUnits);
+    setProducts(byProduct);
+  }
+
+  type Asked = {
+    from: string;
+    to: string;
+    groups: string[];
+    tags: string[];
+    places: string[];
+    units: boolean;
+    products: boolean;
+  };
+  /** The page's address, with `next` changed. Every filter is a parameter; empty means absent. */
+  function params(next: Partial<Asked> = {}): string {
+    const now = { from, to, groups, tags, places, units, products, ...next };
     const p = new URLSearchParams();
     // Always both ends: the movements tab reads an absent date as "no limit", not as the year.
     if (now.from) p.set("from", now.from);
@@ -67,18 +96,54 @@ export default function StockStatsClient({
     if (now.groups.length) p.set("groups", now.groups.join(","));
     if (now.tags.length) p.set("tags", now.tags.join(","));
     if (now.places.length) p.set("place", now.places.join(","));
-    const q = p.toString();
-    router.push(q ? `${statsPath}?${q}` : statsPath);
+    if (now.units) p.set("unit", "units");
+    if (now.products) p.set("view", "products");
+    return p.toString();
   }
+  const ask = (next: Partial<Asked>) => {
+    const q = params(next);
+    router.push(q ? `${statsPath}?${q}` : statsPath);
+  };
+  // The figures are already here whichever way they are drawn, so the address follows without asking the server again.
+  const redraw = (next: { units?: boolean; products?: boolean }) => {
+    if (next.units !== undefined) setUnits(next.units);
+    if (next.products !== undefined) setProducts(next.products);
+    window.history.replaceState(null, "", `${statsPath}?${params(next)}`);
+  };
+
+  /** The view on screen as a PDF, same period and filters. */
+  async function exportPdf() {
+    setDrawing(true);
+    try {
+      const res = await fetch(`/api/stock/stats/report?stock=${stock}&${params()}`);
+      if (!res.ok) throw new Error(String(res.status));
+      const name = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "")?.[1];
+      downloadBlob(name ?? "lagerrapport.pdf", await res.blob());
+    } catch {
+      notify.error(t("stats.report.pdfFailed"));
+    } finally {
+      setDrawing(false);
+    }
+  }
+
+  /** The table on screen as a sheet. */
+  const exportCsv = () =>
+    downloadCsv(
+      `lagerrapport-${stock}-${from}--${to}.csv`,
+      stockReportCsv(stats.report, {
+        inUnits: units,
+        byProduct: products,
+        t: (key) => t(`stats.report.${key}` as Parameters<typeof t>[0]),
+      }),
+    );
 
   /** The stock's product types as the charts draw them: named, and coloured by their place in the list. */
   const series = stats.groups.map((g, i) => ({ id: g.id, name: g.name, color: groupColor(g, i) }));
-  const byId = new Map(series.map((s) => [s.id, s]));
 
-  const shown = stats.holdings.reduce((sum, h) => sum + h.valueOre, 0);
   const narrowed = groups.length > 0 || tags.length > 0;
   // The period is not a filter: Rensa keeps it.
-  const filtering = narrowed || places.length > 0;
+  const clear =
+    narrowed || places.length > 0 ? () => ask({ groups: [], tags: [], places: [] }) : undefined;
 
   const choice = year
     ? periodOptions(
@@ -103,41 +168,27 @@ export default function StockStatsClient({
         onManual: () => setCustom(true),
       }
     : undefined;
-  const flow = stats.flow;
-  const placeFlow = stats.placeFlow;
-
-  // Narrowed to places, the period is what they took: nothing was bought or spilled at a place.
-  const tiles = placeFlow
-    ? [
-        { key: "taken", value: formatOreKr(placeFlow.taken.valueOre), tone: "" },
-        { key: "returned", value: formatOreKr(placeFlow.returned.valueOre), tone: "text-muted" },
-        {
-          key: "net",
-          value: formatOreKr(placeFlow.taken.valueOre - placeFlow.returned.valueOre),
-          tone: "",
-        },
-      ]
-    : [
-        { key: "purchased", value: formatOreKr(flow.purchasedOre), tone: "" },
-        { key: "consumed", value: formatOreKr(-flow.consumedOre), tone: "text-muted" },
-        {
-          key: "wasted",
-          value: formatOreKr(-flow.wastedOre),
-          tone: flow.wastedOre > 0 ? "text-warning" : "",
-        },
-        // Negative means the shelf held less than the log said, which nothing else on this card accounts for.
-        {
-          key: "adjusted",
-          value: formatOreKr(flow.adjustmentOre),
-          tone: flow.adjustmentOre < 0 ? "text-warning" : "",
-        },
-      ];
 
   return (
     <PageShell title={t("stats.title")} width="wide">
       <div className="space-y-5 lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
-        {/* Under the sticky section band, so the filters stay in view down the figures. */}
-        <aside className="lg:sticky lg:top-[4.5rem]">
+        {/* Stays in view down the figures, held where it starts: the page's own top padding (pt-6, app-shell.tsx). */}
+        <aside className="lg:sticky lg:top-[calc(var(--sticky-top,0px)+1.5rem)]">
+          <PanelTools
+            view={products ? "products" : "summary"}
+            onView={(v) => redraw({ products: v === "products" })}
+            viewLabel={t("stats.view.label")}
+            views={[
+              { value: "summary", label: t("stats.view.summary"), icon: IconChart },
+              { value: "products", label: t("stats.view.products"), icon: IconViewTable },
+            ]}
+            exporting={drawing}
+          >
+            <MenuItem onClick={exportPdf}>{t("stats.report.pdf")}</MenuItem>
+            {stats.report.groups.length > 0 && (
+              <MenuItem onClick={exportCsv}>{t("stats.report.csv")}</MenuItem>
+            )}
+          </PanelTools>
           <Card>
             <PeriodRow from={from || null} to={to || null} onRange={ask} period={period} />
             <PanelRow>
@@ -182,151 +233,51 @@ export default function StockStatsClient({
         </aside>
 
         <div className="min-w-0 space-y-5">
-          <Card>
-            <CardHeader
-              title={t("stats.valueTitle")}
-              subtitle={
-                narrowed
-                  ? t("stats.valueOfWhole", {
-                      shown: formatOreKr(shown),
-                      whole: formatOreKr(stats.wholeShelfOre),
-                    })
-                  : t("stats.valueNow", { value: formatOreKr(shown) })
-              }
-              action={
-                filtering ? (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      router.push(`${statsPath}?${new URLSearchParams({ from, to }).toString()}`)
-                    }
-                  >
-                    {t("stats.clear")}
-                  </Button>
-                ) : undefined
-              }
-            />
-            <CardBody>
-              <StockValueChart points={stats.points} series={series} />
-            </CardBody>
-          </Card>
-
-          {/* `minmax(0,1fr)`: an implicit `auto` track is never narrower than its card's min-content. See the product page. */}
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
+          {!products && (
             <Card>
-              <CardHeader title={placeFlow ? t("stats.placeFlowTitle") : t("stats.flowTitle")} />
-              <CardBody className="grid grid-cols-2 gap-4">
-                {tiles.map((tile) => (
-                  // `min-w-0`: a grid track is as wide as its content, so a six-figure `text-xl` sum would push the card off a phone.
-                  <div key={tile.key} className="min-w-0">
-                    <p className="text-xs text-muted">{t(`stats.flow.${tile.key}`)}</p>
-                    <p
-                      className={cn(
-                        "mt-1 text-lg font-semibold tabular-nums sm:text-xl",
-                        tile.tone,
-                      )}
-                    >
-                      {tile.value}
+              <CardHeader title={t("stats.valueTitle")} />
+              <CardBody className="space-y-4">
+                {/* What the shelf is worth at the end of the period. */}
+                <div className="min-w-0">
+                  <p className="text-xs text-muted">
+                    {stats.asOf
+                      ? t("stats.valueOn", { date: date(stats.asOf) })
+                      : t("stats.valueNow")}
+                  </p>
+                  <p className="mt-1 text-2xl font-semibold tabular-nums">
+                    {formatOreKr(stats.valueOre)}
+                  </p>
+                  {narrowed && (
+                    <p className="mt-0.5 text-sm text-muted">
+                      {t("stats.valueOfWhole", { whole: formatOreKr(stats.wholeShelfOre) })}
                     </p>
-                  </div>
-                ))}
+                  )}
+                </div>
+                <StockValueChart points={stats.points} series={series} />
               </CardBody>
             </Card>
+          )}
 
-            <Card>
-              <CardHeader title={t("stats.mixTitle")} />
-              {/* On a phone the three figures (240px of fixed columns) do not fit a 300px card, so the row wraps with the figures on their own line. */}
-              <CardBody className="space-y-2">
-                {stats.holdings.map((h) => {
-                  const share = shown > 0 ? (h.valueOre / shown) * 100 : 0;
-                  return (
-                    <div key={h.groupId} className="flex flex-wrap items-center gap-x-3 text-sm">
-                      <span
-                        aria-hidden
-                        className="size-2.5 shrink-0 rounded-mark"
-                        style={{ background: byId.get(h.groupId)?.color }}
-                      />
-                      <span className="min-w-[7rem] flex-1 truncate">
-                        {byId.get(h.groupId)?.name}
-                      </span>
-                      <span className="ml-auto flex shrink-0 items-baseline gap-3">
-                        <span className="w-20 text-right tabular-nums text-muted">
-                          {h.litres == null
-                            ? "-"
-                            : t("litres", {
-                                litres: formatLitreCount(h.litres),
-                              })}
-                        </span>
-                        <span className="w-24 text-right font-medium tabular-nums">
-                          {formatOreKr(h.valueOre)}
-                        </span>
-                        <span className="w-10 text-right text-xs tabular-nums text-muted">
-                          {share.toFixed(0)} %
-                        </span>
-                      </span>
-                    </div>
-                  );
-                })}
-              </CardBody>
-            </Card>
-          </div>
+          <ReportCard
+            report={stats.report}
+            colors={new Map(series.map((s) => [s.id, s.color]))}
+            inUnits={units}
+            onUnits={(on) => redraw({ units: on })}
+            byProduct={products}
+            onClear={clear}
+            onGroup={(id) => {
+              setProducts(true);
+              ask({ groups: [id], products: true });
+            }}
+          />
 
-          {stats.places.length > 0 && (
+          {!products && stats.places.length > 0 && (
             <PlacesCard
               places={stats.places}
               selected={places}
               onPick={(id) => ask({ places: places.length === 1 && places[0] === id ? [] : [id] })}
             />
           )}
-
-          <Card>
-            <CardHeader title={placeFlow ? t("stats.placeMoversTitle") : t("stats.moversTitle")} />
-            <CardBody className="space-y-2">
-              {stats.movers.length === 0 ? (
-                <p className="text-sm text-muted">{t("stats.nothing")}</p>
-              ) : (
-                // Wraps on a phone: a product name truncated to "Norr…" says nothing.
-                stats.movers.map((m) => (
-                  <div key={m.id} className="flex flex-wrap items-center gap-x-3 text-sm">
-                    <span
-                      aria-hidden
-                      className="size-2.5 shrink-0 rounded-mark"
-                      style={{ background: byId.get(m.groupId)?.color }}
-                    />
-                    <Link
-                      href={href(`/${m.id}`)}
-                      className="min-w-[8rem] flex-1 truncate hover:underline"
-                    >
-                      {m.name}
-                    </Link>
-                    <span className="ml-auto flex shrink-0 items-baseline gap-3">
-                      {placeFlow ? (
-                        // What the places took: how many, and what that cost.
-                        <>
-                          <span className="w-24 text-right tabular-nums text-muted">
-                            {t("places.units", { units: m.outUnits })}
-                          </span>
-                          <span className="w-24 text-right font-medium tabular-nums">
-                            {formatOreKr(m.outOre)}
-                          </span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="w-24 text-right tabular-nums text-muted">
-                            {formatOreKr(m.outOre)}
-                          </span>
-                          <span className="w-24 text-right font-medium tabular-nums">
-                            {formatOreKr(m.valueOre)}
-                          </span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-                ))
-              )}
-            </CardBody>
-          </Card>
         </div>
       </div>
     </PageShell>

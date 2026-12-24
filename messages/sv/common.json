@@ -68,9 +68,7 @@
     "prevPage": "Föregående sida",
     "nextPage": "Nästa sida",
     "expand": "Visa rader bakom",
-    "moreActions": "Fler val",
-    "choose": "Välj",
-    "chooseDone": "Klar"
+    "moreActions": "Fler val"
   },
   "error": {
     "action": "Åtgärden misslyckades",
@@ -197,5 +195,6 @@
   "draft": {
     "restored": "Dina osparade ändringar har tagits tillbaka.",
     "discard": "Börja om"
-  }
+  },
+  "export": "Exportera"
 }

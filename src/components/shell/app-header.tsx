@@ -61,7 +61,12 @@ export function AppHeader({
         waiting={waiting}
       />
 
-      <Link href="/dashboard" className="flex shrink-0 items-center gap-2 rounded-control">
+      {/* A pill for its focus tint, 4px taller than the buttons: in 32px the logo's wide foot ran into the curve and it
+          looked too low, though it was centred. */}
+      <Link
+        href="/dashboard"
+        className="-mx-2 flex h-9 shrink-0 items-center gap-2 rounded-full px-3"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/symbol_rosa.svg" alt="D-sektionen" className="h-6" />
         <span className="text-sm font-semibold">{t("brandTagline")}</span>
@@ -73,7 +78,7 @@ export function AppHeader({
           data-tour="faq"
           aria-current={pathname === "/faq" ? "page" : undefined}
           className={cn(
-            "flex h-8 items-center gap-2 rounded-control px-2.5 text-sm font-medium transition-colors hover:bg-hover",
+            "flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-hover",
             pathname === "/faq" && "bg-hover",
           )}
         >
@@ -111,7 +116,7 @@ export function MenuButton({
       aria-controls={controls}
       className={cn(
         // White, as a secondary button: the menu is always there, so it is not the next step. Its dot says work waits.
-        "relative flex h-8 shrink-0 items-center gap-2 rounded-control border border-border-control bg-background px-2.5 text-sm font-medium text-foreground transition-colors hover:bg-hover dark:bg-hover",
+        "relative flex h-8 shrink-0 items-center gap-2 rounded-full control-fill px-3 text-sm font-medium text-foreground transition-colors",
         open && "bg-hover",
       )}
     >
@@ -178,7 +183,7 @@ function FortnoxStatusButton({
       href={`/api/fortnox/connect?mode=user&returnTo=${encodeURIComponent(pathname)}`}
       title={label}
       aria-label={label}
-      className="flex h-8 items-center gap-2 rounded-control px-2.5 text-sm font-medium transition-colors hover:bg-hover"
+      className="flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium transition-colors hover:bg-hover"
     >
       <IconFortnox className="size-4" />
       <span className="max-w-48 truncate">{company ?? "Fortnox"}</span>
@@ -201,7 +206,7 @@ function AccountMenu({ user }: { user: CurrentUser }) {
       label={tNav("accountMenu")}
       holdOpen={hold === "account"}
       trigger={<UserAvatar userId={user.id} name={user.name} />}
-      triggerClassName="flex rounded-full transition-opacity hover:opacity-80"
+      triggerClassName="focus-line flex rounded-full transition-opacity hover:opacity-80"
     >
       <div className="px-2.5 pb-2 pt-1.5 leading-tight">
         <p className="truncate text-sm font-medium">{user.name}</p>

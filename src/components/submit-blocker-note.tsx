@@ -41,7 +41,7 @@ export function SubmitBlockerNote({
       href={link.href}
       className={cn(
         "font-medium underline underline-offset-2",
-        "hover:no-underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current/40",
+        "rounded-mark hover:no-underline",
         oneLine && "shrink-0",
       )}
     >

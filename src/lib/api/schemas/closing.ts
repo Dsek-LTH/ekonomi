@@ -1,7 +1,6 @@
 // Bodies for the bokslut routes under /api/closing.
 import { z } from "zod";
 import { NonEmpty, Trimmed } from "./common";
-import { RoleName } from "./admin";
 
 /** The version of the voucher the screen showed: a changed voucher is refused rather than reviewed unseen. */
 const ContentHash = z.string().min(1);
@@ -20,57 +19,32 @@ export const VoucherCommentBody = z.object({
 });
 export type VoucherCommentBody = z.infer<typeof VoucherCommentBody>;
 
-/** PATCH /api/closing/[year]/checklist/[item]. Each field is left alone if absent. */
-export const ChecklistItemPatch = z.object({
-  /** Tick or untick. Refused on an item the app answers by itself. */
-  done: z.boolean().optional(),
+/** POST /api/closing/[year]/tasks: a new todo, last on the list. */
+export const NewTaskBody = z.object({ title: NonEmpty });
+export type NewTaskBody = z.infer<typeof NewTaskBody>;
+
+/** PATCH /api/closing/[year]/tasks/[task]. Each field is left alone if absent. */
+export const TaskPatch = z.object({
+  /** Refused on one of the app's own areas. */
+  title: NonEmpty.optional(),
+  guide: Trimmed.optional(),
   note: Trimmed.optional(),
-  noteToNextYear: Trimmed.optional(),
+  stage: z.enum(["TODO", "DOING", "DONE"]).optional(),
 });
-export type ChecklistItemPatch = z.infer<typeof ChecklistItemPatch>;
+export type TaskPatch = z.infer<typeof TaskPatch>;
+
+/** POST /api/closing/[year]/tasks/[task]/move. */
+export const MoveTaskBody = z.object({ direction: z.enum(["up", "down"]) });
+export type MoveTaskBody = z.infer<typeof MoveTaskBody>;
 
 /** PUT /api/closing/[year]/accounts/[account]: mark as reconciled in Fortnox. */
-export const ReconcileAccountBody = z.object({ note: Trimmed.default("") });
+export const ReconcileAccountBody = z.object({
+  note: Trimmed.default(""),
+  /** The closing balance the screen showed, in SEK: a mark must be for a balance somebody saw. */
+  balance: z.number(),
+});
 export type ReconcileAccountBody = z.infer<typeof ReconcileAccountBody>;
 
 /** PUT /api/closing/accounts/[account]/note. Empty clears it. */
 export const AccountNoteBody = z.object({ body: Trimmed });
 export type AccountNoteBody = z.infer<typeof AccountNoteBody>;
-
-const ClosingCheckName = z.enum([
-  "EXPENSES_EXPORTED",
-  "CARD_PURCHASES_ACCOUNTED",
-  "INCOME_EXPORTED",
-  "LEDGER_SYNCED",
-  "STOCKTAKE_AT_YEAR_END",
-  "BALANCES_RECONCILED",
-  "TREASURY_REVIEWED",
-  "AUDITORS_REVIEWED",
-]);
-
-const OwnerRole = RoleName;
-
-/** POST /api/closing/template. */
-export const TemplateItemBody = z.object({
-  title: NonEmpty,
-  howTo: Trimmed.default(""),
-  ownerRole: OwnerRole.nullable().default(null),
-  dueOffsetDays: z.int().min(-366).max(366).nullable().default(null),
-  check: ClosingCheckName.nullable().default(null),
-});
-export type TemplateItemBody = z.input<typeof TemplateItemBody>;
-
-/** PATCH /api/closing/template/[id]. Retiring is `active: false`. */
-export const TemplateItemPatch = z.object({
-  title: NonEmpty.optional(),
-  howTo: Trimmed.optional(),
-  ownerRole: OwnerRole.nullable().optional(),
-  dueOffsetDays: z.int().min(-366).max(366).nullable().optional(),
-  check: ClosingCheckName.nullable().optional(),
-  active: z.boolean().optional(),
-});
-export type TemplateItemPatch = z.infer<typeof TemplateItemPatch>;
-
-/** POST /api/closing/template/[id]/move. */
-export const TemplateMoveBody = z.object({ direction: z.enum(["up", "down"]) });
-export type TemplateMoveBody = z.infer<typeof TemplateMoveBody>;

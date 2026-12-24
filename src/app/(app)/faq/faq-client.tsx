@@ -269,7 +269,7 @@ function ExamplePhoto({ block }: { block: Extract<FaqBlock, { t: "image" }> }) {
           target="_blank"
           rel="noreferrer"
           title={t("openFull")}
-          className="relative block size-full"
+          className="focus-line relative block size-full"
         >
           <Image
             src={block.src}

@@ -1,16 +1,17 @@
 "use client";
 
 // The bars pinned to the foot of a long form or sheet: totals, what is missing, and the way out.
-import { Fragment, useEffect, useState } from "react";
+import { Fragment } from "react";
 import { Button, PlainButton } from "@/components/ui/button";
 import { cn } from "@/lib/ui/utils";
 import { IconCheck } from "@/components/ui/icons";
 
 /**
- * The shell every pinned form bar shares. From md it sticks to the foot of the window while the page runs on under
- * it: the page fades out above it and the bar turns to frosted glass. Resting at the end of a page that fits, it is a
- * plain card. On a phone it scrolls with the form (`phone="flow"`, pinned it covered the field being typed in), or is
- * docked to the bottom edge within a thumb's reach (`phone="dock"`, for a page that is mostly tapping).
+ * The shell every pinned form bar shares: no box, strip or line of its own, since a card floating over the form's
+ * cards read as a card in a card. From md it sticks to the foot of the window, edge to edge, and the page fades out
+ * under it, which is what keeps its text readable. On a phone it scrolls with the form (`phone="flow"`, pinned it covered the field
+ * being typed in), or is docked to the bottom edge within a thumb's reach (`phone="dock"`, for a page that is mostly
+ * tapping).
  */
 export function PinnedBar({
   phone = "flow",
@@ -22,42 +23,18 @@ export function PinnedBar({
   className?: string;
   children: React.ReactNode;
 }) {
-  const { stuck: pinned, sentinel } = useStuck();
-  const wide = useWide();
-  const stuck = pinned && wide;
-  const dock = phone === "dock";
   return (
-    // While `stuck` only: the negative bottom margin hands back the main column's bottom padding (shell/app-shell.tsx).
-    <>
-      <div
-        className={cn(
-          "pointer-events-none z-20 -mx-2 mt-4 px-2 md:sticky md:bottom-0 md:-mb-17 md:pb-3",
-          dock && "max-md:fixed max-md:inset-x-0 max-md:bottom-(--tab-bar) max-md:m-0 max-md:p-0",
-          stuck && "bg-gradient-to-t from-canvas from-60% to-transparent",
-        )}
-      >
-        {stuck && (
-          <div
-            aria-hidden
-            className="absolute inset-x-0 bottom-full h-8 bg-gradient-to-t from-canvas to-transparent"
-          />
-        )}
-        <div
-          className={cn(
-            "pointer-events-auto rounded-panel border px-inset py-3 transition-shadow",
-            stuck
-              ? "border-border bg-background/80 shadow-[0_-8px_32px_-8px_rgb(0_0_0/0.18),0_2px_8px_-2px_rgb(0_0_0/0.08)] backdrop-blur-xl backdrop-saturate-150"
-              : "border-edge bg-background shadow-card",
-            dock &&
-              "max-md:rounded-none max-md:border-x-0 max-md:border-b-0 max-md:px-4 max-md:shadow-[var(--shadow-dock)]",
-            className,
-          )}
-        >
-          {children}
-        </div>
-      </div>
-      <div ref={sentinel} aria-hidden className="h-px" />
-    </>
+    // The negative margins reach over the main column's own padding (shell/app-shell.tsx), at the sides and the bottom.
+    <div
+      className={cn(
+        "z-20 -ml-4 mr-[calc(var(--main-pr)*-1)] mt-2 py-3 pl-4 pr-(--main-pr) md:pointer-events-none md:sticky md:bottom-0 md:-mb-20 md:-ml-6 md:bg-gradient-to-t md:from-canvas md:from-65% md:to-transparent md:pb-4 md:pl-6 md:pt-10 md:[&>*]:pointer-events-auto",
+        phone === "dock" &&
+          "max-md:fixed max-md:inset-x-0 max-md:bottom-(--tab-bar) max-md:m-0 max-md:border-t max-md:border-border max-md:bg-background max-md:px-4 max-md:shadow-[var(--shadow-dock)]",
+        className,
+      )}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -89,7 +66,7 @@ export function ActionBar({
   saveDisabled?: boolean;
   saving?: boolean;
   /** Left out where the utlägg can no longer be sent from here. */
-  /** The form's next step. Its icon sits in the primary button's pink disc: a check unless the step says otherwise. */
+  /** The form's next step. Its icon is the primary button's pink one: a check unless the step says otherwise. */
   submit?: {
     label: string;
     onClick: () => void;
@@ -181,30 +158,4 @@ export function CardFooterBar({
       {children}
     </div>
   );
-}
-
-/** From md, where the bar is pinned. Only ever true in the browser. */
-function useWide() {
-  const [wide, setWide] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(min-width: 768px)");
-    const update = () => setWide(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return wide;
-}
-
-/** Whether the bar is pinned over the form, as against resting at the end of a page that fits. Told by a pixel placed where the bar would sit unstuck. */
-function useStuck() {
-  const [node, setNode] = useState<HTMLDivElement | null>(null);
-  const [stuck, setStuck] = useState(false);
-  useEffect(() => {
-    if (!node) return;
-    const io = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting));
-    io.observe(node);
-    return () => io.disconnect();
-  }, [node]);
-  return { stuck, sentinel: setNode };
 }

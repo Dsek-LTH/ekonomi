@@ -12,7 +12,7 @@ import {
 import { Button, ButtonLink } from "@/components/ui/button";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconLink, IconSync } from "@/components/ui/icons";
+import { IconLink, IconSync, IconX } from "@/components/ui/icons";
 import { SearchInput } from "@/components/ui/search-input";
 import { Tag } from "@/components/ui/status-pill";
 import { ExpandToggle } from "@/components/ui/expand-toggle";
@@ -222,6 +222,7 @@ export function FortnoxClient({
               loading={pending === "disconnect"}
               onClick={disconnect}
             >
+              <IconX className="size-4" />
               {t("disconnect")}
             </Button>
           ) : fortnox.configured ? (
@@ -266,13 +267,14 @@ export function FortnoxClient({
         title={t("sync")}
         action={
           <Button
+            phoneIcon={t("syncAll")}
             variant="secondary"
             size="sm"
             disabled={!connected || Boolean(lastSync.runningSince)}
             loading={pending === "all"}
             onClick={syncEverything}
           >
-            {t("syncAll")}
+            <IconSync className="size-4" />
           </Button>
         }
       >

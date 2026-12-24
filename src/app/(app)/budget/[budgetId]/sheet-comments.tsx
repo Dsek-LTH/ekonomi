@@ -7,7 +7,7 @@ import { createPortal } from "react-dom";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Button, PlainButton } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconComment, IconTrash, IconX } from "@/components/ui/icons";
+import { IconComment, IconTrash, IconX, IconSend } from "@/components/ui/icons";
 import { UserAvatar } from "@/components/ui/avatar";
 import { placeAnchored, useAnchorRect } from "@/lib/ui/anchored-panel";
 import { useDismissOnOutside } from "@/lib/ui/dismiss";
@@ -258,12 +258,17 @@ function Panel({ thread, leaving }: { thread: OpenThread; leaving: boolean }) {
             }}
             placeholder={list.length ? t("replyPlaceholder") : t("commentPlaceholder")}
             aria-label={t("commentPlaceholder")}
-            className="field-sizing-content max-h-40 min-h-14 w-full resize-none rounded-control border border-border-control bg-background px-2.5 py-1.5 text-sm outline-none placeholder:text-faint focus:border-action-from"
+            className="field-ring field-sizing-content max-h-40 min-h-14 w-full resize-none rounded-control field-fill px-2.5 py-1.5 text-sm placeholder:text-faint"
           />
           <div className="mt-1.5 flex justify-end">
-            <Button size="xs" onClick={send} disabled={!draft.trim()} loading={sending}>
-              <IconComment className="size-4" />
-              {t("sendComment")}
+            <Button
+              iconOnly={t("sendComment")}
+              size="xs"
+              onClick={send}
+              disabled={!draft.trim()}
+              loading={sending}
+            >
+              <IconSend className="size-3.5" />
             </Button>
           </div>
         </div>

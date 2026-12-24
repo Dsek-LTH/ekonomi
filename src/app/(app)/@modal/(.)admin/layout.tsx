@@ -129,7 +129,7 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
                 href={SETTINGS_ROOT}
                 onClick={switchSection(SETTINGS_ROOT)}
                 aria-label={t("settings")}
-                className="-ml-2 flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground sm:hidden"
+                className="-ml-2 flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground sm:hidden"
               >
                 <IconChevronLeft className="size-5" />
               </Link>
@@ -143,7 +143,7 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
                 close();
               }}
               aria-label={tCommon("close")}
-              className="flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground"
+              className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
             >
               <IconX className="size-5" />
             </Link>

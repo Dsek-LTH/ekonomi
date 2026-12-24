@@ -1,6 +1,6 @@
 // Request bodies for everything under /api/board.
 import { z } from "zod";
-import { Id, IsoDate, Ore } from "./common";
+import { Id, IsoDate } from "./common";
 
 /**
  * POST /api/board/withdrawals: what a board member took from the stock, several products in one go. `batchId` is
@@ -17,11 +17,3 @@ export const CreateBoardWithdrawal = z.object({
   memberId: Id.optional(),
 });
 export type CreateBoardWithdrawal = z.infer<typeof CreateBoardWithdrawal>;
-
-/** POST /api/board/prices: what the board pays for a product from a day on. */
-export const SetBoardPrice = z.object({
-  productId: Id,
-  priceOre: Ore.min(0),
-  validFrom: IsoDate,
-});
-export type SetBoardPrice = z.infer<typeof SetBoardPrice>;

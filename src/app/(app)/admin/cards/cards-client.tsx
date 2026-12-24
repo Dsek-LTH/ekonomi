@@ -15,7 +15,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { type Column } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconPlus, IconTrash, IconX } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useNotify } from "@/components/shell/notifications";
@@ -225,12 +225,12 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
         empty={cards.length === 0 ? t("empty") : t("noMatch")}
         action={
           !adding && (
-            <Button size="sm" onClick={() => setAdding(true)}>
+            <Button phoneIcon={t("new")} size="sm" onClick={() => setAdding(true)}>
               <IconPlus className="size-4" />
-              {t("new")}
             </Button>
           )
         }
+        compactAction
         actionPanel={
           adding && (
             <div className="flex flex-wrap items-center gap-2">
@@ -259,8 +259,13 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
                 <IconPlus className="size-4" />
                 {t("add")}
               </Button>
-              <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>
-                {tCommon("cancel")}
+              <Button
+                iconOnly={tCommon("cancel")}
+                variant="secondary"
+                size="sm"
+                onClick={() => setAdding(false)}
+              >
+                <IconX className="size-4" />
               </Button>
               <p className="w-full text-xs text-muted">{t("addHint")}</p>
             </div>

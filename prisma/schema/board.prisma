@@ -4,29 +4,8 @@
 // A withdrawal is two facts. That stock left the shelf is a StockEntry of kind
 // WITHDRAWAL, valued at cost like any removal, and it reaches the books in the
 // stock's daily voucher. Who took it and what they owe for it is the
-// BoardWithdrawal beside it, priced from the board's own price list.
-
-/// What the board pays for one product, from a day on.
-///
-/// Append-only: a new price is a new row with its own date, so the table is
-/// its own history. A withdrawal copies the price in force on its day
-/// (BoardWithdrawal.unitPriceOre), which is why a price change never reaches
-/// back into what somebody has already taken.
-model BoardPrice {
-  id        String       @id @default(cuid())
-  product   StockProduct @relation(fields: [productId], references: [id], onDelete: Cascade)
-  productId String
-
-  priceOre  Int
-  /// The first day this price applies.
-  validFrom DateTime @db.Date
-
-  createdBy   User     @relation("BoardPriceCreator", fields: [createdById], references: [id], onDelete: Restrict)
-  createdById String
-  createdAt   DateTime @default(now())
-
-  @@unique([productId, validFrom])
-}
+// BoardWithdrawal beside it, at the product's cost price: the board pays what
+// the section paid, pant included.
 
 /// One product a board member took, and what it costs them.
 model BoardWithdrawal {
@@ -41,8 +20,8 @@ model BoardWithdrawal {
   memberId String
 
   qty          Int
-  /// The board price on the day, in öre. Captured, never read from the price
-  /// list again.
+  /// The product's cost price when it was written down, in öre. Captured, so a
+  /// new price never reaches back into what somebody has already taken.
   unitPriceOre Int
 
   /// Who wrote it down. The member, or the treasurer on their behalf.
@@ -56,6 +35,35 @@ model BoardWithdrawal {
   createdAt DateTime @default(now())
 
   @@index([memberId, invoiceLineId])
+}
+
+enum BoardEventKind {
+  LOGGED
+  REMOVED
+}
+
+/// Who did what on somebody's tab. Append-only, with the product and the price
+/// copied in, since the withdrawal it is about is gone once it is removed.
+model BoardEvent {
+  id   String         @id @default(cuid())
+  kind BoardEventKind
+
+  /// Whose tab.
+  member   User   @relation("BoardEventMember", fields: [memberId], references: [id], onDelete: Restrict)
+  memberId String
+  /// Who did it.
+  actor    User   @relation("BoardEventActor", fields: [actorId], references: [id], onDelete: Restrict)
+  actorId  String
+
+  productName  String
+  qty          Int
+  unitPriceOre Int
+  /// The day the goods were taken, which may be before it was written down.
+  takenOn      DateTime @db.Date
+
+  createdAt DateTime @default(now())
+
+  @@index([memberId, createdAt])
 }
 
 /// Where a customer invoice came from. One value today. A fakturabegäran from

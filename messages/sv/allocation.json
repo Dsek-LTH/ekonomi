@@ -7,9 +7,7 @@
   "unit": "kr",
   "removeRow": "Ta bort rad",
   "add": "Lägg till kostnadsställe",
-  "split": "Dela upp på flera kostnadsställen",
   "comment": "Kommentar",
-  "difference": "Differens",
   "rowsReading": "Läser {kind, select, invoice {fakturans} other {kvittots}} rader…",
   "rowsFailed": "{kind, select, invoice {Fakturans} other {Kvittots}} rader kunde inte läsas. Fyll i beloppen själv.",
   "rowsNone": "Inga rader hittades på {kind, select, invoice {fakturan} other {kvittot}}. Fyll i beloppen själv.",
@@ -22,5 +20,8 @@
   "rowsWithVat": "med moms",
   "rowsRate": "+{rate} % moms",
   "rowsVatShare": "+ moms",
-  "rowsNet": "{net} utan moms"
+  "rowsNet": "{net} utan moms",
+  "allGiven": "Allt är fördelat",
+  "leftToGive": "{amount} kvar att fördela",
+  "tooMuch": "{amount} för mycket"
 }

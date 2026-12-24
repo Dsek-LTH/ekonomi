@@ -11,7 +11,7 @@ import { Amount } from "@/components/ui/amount";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { DataTable, type Column, type TabFilter } from "@/components/ui/data-table";
-import { IconDots, IconDownload, IconUpload } from "@/components/ui/icons";
+import { IconDots, IconDownload, IconUpload, IconCheck, IconBook } from "@/components/ui/icons";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Tag } from "@/components/ui/status-pill";
 import { useUrlTableControls } from "@/lib/data/use-list-query";
@@ -314,6 +314,7 @@ export default function IncomeClient({
                       onClick={() => runAll(clean, "book", "bookAll")}
                       loading={pending === "bookAll"}
                     >
+                      <IconCheck className="size-4" />
                       {t("bulk.book", { count: clean.length })}
                     </Button>
                   )}
@@ -324,12 +325,17 @@ export default function IncomeClient({
                       onClick={() => runAll(reviewable, "export", "exportAll")}
                       loading={pending === "exportAll"}
                     >
+                      <IconBook className="size-4" />
                       {t("bulk.export", { count: reviewable.length })}
                     </Button>
                   )}
-                  <Button size="sm" onClick={() => setFetchOpen(true)} data-guide="list-action">
+                  <Button
+                    phoneIcon={t(source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle")}
+                    size="sm"
+                    onClick={() => setFetchOpen(true)}
+                    data-guide="list-action"
+                  >
                     <FetchIcon className="size-4" />
-                    {t(source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle")}
                   </Button>
                 </>
               ) : undefined

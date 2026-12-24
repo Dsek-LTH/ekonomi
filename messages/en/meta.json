@@ -23,7 +23,6 @@
     "bookInvoice": "Book invoice",
     "closing": "Year-end closing",
     "closingAccounts": "Year-end closing - Accounts",
-    "closingTemplate": "Year-end closing - Template",
     "closingVouchers": "Year-end closing - Vouchers",
     "closingVoucher": "Year-end closing - Voucher",
     "stock": "Products",
@@ -51,9 +50,7 @@
     "stockMove": "Move stock",
     "stockVouchers": "Bookkeeping",
     "board": "Log a withdrawal",
-    "boardPrices": "Board prices",
-    "boardHistory": "My withdrawals",
-    "boardInvoices": "Invoicing",
+    "boardInvoices": "Tabs",
     "expenseSettings": "Booking & mileage",
     "leaderboard": "Leaderboard"
   }

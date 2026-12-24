@@ -34,8 +34,16 @@ crowding. These rules keep every form and card on one scale.
   card: rows of a list, parts of a record, rows of a setting. Where spacing
   already separates two things (a list's tabs, toolbar and pagination, a
   card's title and body) there is no line.
-- A grid that is typed in (the kontering, the allocation, a budget sheet, a
-  stocktake) keeps its spreadsheet frame and column rules.
+- A field at rest is a soft tint with no edge (`field-fill` in globals.css). A
+  locked one is an edge with no tint.
+- The field being typed in has a stronger tint and no line
+  (`.field-ring` in globals.css). Buttons, tabs, column headings and links
+  are tinted the same way. A tick box is tinted with a
+  little of the space round it. The ring is only for what a tint cannot show on:
+  a cell in a typed grid, and a button that is a picture (`focus-line`).
+- A grid that is typed in (the kontering, a budget sheet, a stocktake) keeps
+  its spreadsheet frame and column rules. The allocation is short, so it is a
+  plain list with a rule between its rows, and no frame.
 - Nothing is a box inside a box. A status inside a card is a line in it, and a
   card with nothing to hold is not drawn: an empty list's sentence stands on
   the page.
@@ -92,3 +100,20 @@ and danger differs from warning in colour only (`components/ui/notice.tsx`).
   the mail intake failing.
 - **Information** (`Notice tone="info"`) is muted text with no bar: who else
   has the page open, a draft brought back. Not something to act on.
+
+## Buttons
+
+- Every button is round (`ui/button.tsx`): a circle round an icon alone, a pill
+  round a word. Fields, menu rows and sidebar rows are not buttons and keep
+  their own corners.
+- The icon speaks for itself where everybody knows it: new, edit, delete,
+  close, undo, download, upload, scan, sync, copy, more. Then the button is
+  `iconOnly`, which takes the name for the tooltip and for screen readers.
+- What a page or a list is there to do (new, upload, fetch, export, scan) is
+  `phoneIcon` instead: the icon alone on a phone, with its word beside it on a
+  computer, where there is room. X, pencil, trash, undo and ⋯ stay icons.
+- A bookkeeping step, and anything hard to undo, keeps an icon and one short
+  word: Kontera, Bokför, Släpp låset. A word that would mislead is worse than a
+  long one.
+- In a dialog Avbryt is a round X, and the main button keeps its word, so what
+  it does is read before it is pressed.

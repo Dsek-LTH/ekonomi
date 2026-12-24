@@ -28,7 +28,7 @@ import { MultiCombobox } from "@/components/ui/combobox";
 import { EditableText } from "@/components/ui/editable-text";
 import { Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconDots, IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconDots, IconPlus, IconTrash, IconX } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import type { ResultUnit } from "@/lib/domain/types";
 import { CostCenterList } from "../cost-center-list";
@@ -192,9 +192,13 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
                 ))}
 
                 {prefixDraft === null ? (
-                  <Button variant="ghost" size="sm" onClick={() => setPrefixDraft("")}>
+                  <Button
+                    phoneIcon={t("prefixAdd")}
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setPrefixDraft("")}
+                  >
                     <IconPlus className="size-4" />
-                    {t("prefixAdd")}
                   </Button>
                 ) : (
                   <span className="inline-flex items-center gap-1.5">
@@ -222,8 +226,13 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
                       <IconPlus className="size-4" />
                       {tCostCenters("add")}
                     </Button>
-                    <Button variant="secondary" size="sm" onClick={() => setPrefixDraft(null)}>
-                      {tCommon("cancel")}
+                    <Button
+                      iconOnly={tCommon("cancel")}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => setPrefixDraft(null)}
+                    >
+                      <IconX className="size-4" />
                     </Button>
                   </span>
                 )}

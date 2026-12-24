@@ -15,25 +15,35 @@ import { AppHeader, FiscalYearPicker, type FiscalYears } from "./app-header";
 import { FiscalYearProvider } from "./fiscal-year-context";
 import { useGuides } from "./guide";
 import {
-  IconBox,
-  IconPlus,
-  IconCalendar,
-  IconIncome,
-  IconInvoice,
+  IconBalance,
+  IconBank,
   IconBook,
+  IconBox,
   IconBudget,
-  IconCard,
+  IconCalendar,
   IconChart,
+  IconCheck,
+  IconChecklist,
+  IconClock,
+  IconCup,
   IconGear,
+  IconGlass,
   IconGrid,
   IconHelp,
+  IconIncome,
+  IconInvoice,
   IconLedger,
-  IconList,
   IconMail,
-  IconReceipt,
+  IconPencil,
   IconPerson,
+  IconPhone,
+  IconReceipt,
+  IconSend,
+  IconSwap,
+  IconTab,
+  IconTerminal,
+  IconTrend,
   IconTrophy,
-  IconCheck,
 } from "../ui/icons";
 import {
   canSeeInvoices,
@@ -114,7 +124,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/bank",
         label: "bank",
-        icon: IconCard,
+        icon: IconBank,
         visible: (u) =>
           u.holdsCard || u.roles.includes("RESULTATANSVARIG") || canViewBookkeeping(u.capabilities),
       },
@@ -139,13 +149,13 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/income/zettle",
         label: "incomeZettle",
-        icon: IconCard,
+        icon: IconTerminal,
         visible: (u) => canViewBookkeeping(u.capabilities),
       },
       {
         href: "/income/swish",
         label: "incomeSwish",
-        icon: IconIncome,
+        icon: IconPhone,
         visible: (u) => canViewBookkeeping(u.capabilities),
       },
     ],
@@ -158,7 +168,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/closing",
         label: "closingChecklist",
-        icon: IconList,
+        icon: IconChecklist,
         visible: (u) => canViewBookkeeping(u.capabilities),
       },
       {
@@ -170,7 +180,7 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/closing/accounts",
         label: "closingAccounts",
-        icon: IconBook,
+        icon: IconBalance,
         visible: (u) => canViewBookkeeping(u.capabilities),
       },
     ],
@@ -195,7 +205,7 @@ const NAV_GROUPS: NavGroup[] = [
   },
   {
     label: "groupStock",
-    icon: IconBox,
+    icon: IconGlass,
     items: [
       {
         href: "/stock/alcohol",
@@ -213,20 +223,20 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/stock/alcohol/bookkeeping",
         label: "stockBookkeeping",
-        icon: IconLedger,
+        icon: IconBook,
         visible: (u) => canBookStock(u.capabilities),
       },
       {
         href: "/stock/alcohol/history",
         label: "stockHistory",
-        icon: IconList,
+        icon: IconClock,
         visible: (u) => canViewStock(u.capabilities, "alcohol"),
       },
       // Its figures over a period, a page of its own beside the movements (docs/navigation.md).
       {
         href: "/stock/alcohol/stats",
         label: "stockStats",
-        icon: IconChart,
+        icon: IconTrend,
         visible: (u) => canViewStock(u.capabilities, "alcohol"),
       },
     ],
@@ -234,7 +244,7 @@ const NAV_GROUPS: NavGroup[] = [
   // The café's stock: its own group, because its people and its pages are not the bar's (docs/stock.md).
   {
     label: "groupCafeStock",
-    icon: IconBox,
+    icon: IconCup,
     items: [
       // Products first, so the group opens on the stock itself.
       {
@@ -246,59 +256,47 @@ const NAV_GROUPS: NavGroup[] = [
       {
         href: "/stock/cafe/move",
         label: "cafeMove",
-        icon: IconPlus,
+        icon: IconSwap,
         visible: (u) => canMoveStock(u, "cafe"),
       },
       {
         href: "/stock/cafe/bookkeeping",
         label: "stockBookkeeping",
-        icon: IconLedger,
+        icon: IconBook,
         visible: (u) => canBookStock(u.capabilities),
       },
       {
         href: "/stock/cafe/history",
         label: "cafeStockHistory",
-        icon: IconList,
+        icon: IconClock,
         visible: (u) => canViewStock(u.capabilities, "cafe"),
       },
       // Its figures over a period, a page of its own beside the movements (docs/navigation.md).
       {
         href: "/stock/cafe/stats",
         label: "cafeStockStats",
-        icon: IconChart,
+        icon: IconTrend,
         visible: (u) => canViewStock(u.capabilities, "cafe"),
       },
     ],
   },
-  // Styrelseborder: the board's tab in the café stock. Logging, a member's own, and the treasury's invoicing, each its
-  // own page. A member who has left still reaches /board/history by its address while it holds rows.
+  // Styrelseborder: the board's tab in the café stock. A member logs on one page, which links to their own tab. The
+  // treasury has everybody's under Notor.
   {
     label: "groupBoard",
-    icon: IconReceipt,
+    icon: IconTab,
     items: [
       {
         href: "/board",
         label: "boardLog",
-        icon: IconPlus,
+        icon: IconPencil,
         visible: (u) => hasBoardTab(u.capabilities) || canBookkeep(u.capabilities),
-      },
-      {
-        href: "/board/history",
-        label: "boardHistory",
-        icon: IconReceipt,
-        visible: (u) => hasBoardTab(u.capabilities),
       },
       {
         href: "/board/invoices",
         label: "boardInvoices",
-        icon: IconInvoice,
+        icon: IconSend,
         visible: (u) => canViewBookkeeping(u.capabilities),
-      },
-      {
-        href: "/board/prices",
-        label: "boardPrices",
-        icon: IconList,
-        visible: (u) => hasBoardTab(u.capabilities) || canViewBookkeeping(u.capabilities),
       },
     ],
   },
@@ -463,12 +461,10 @@ export function AppShell({
   // A section's tabs stand only on pages beneath one of them. The sidebar keeps the section you came from lit on a
   // record (carriedSection), but an invoice opened from Översikt is not one of Översikt's pages, so no band.
   const ownRoute = sectionHref(pathname);
+  // A section of one page has a band too, but it is drawn only while the page has a scope switch in it (SectionBand).
   const tabSection =
-    [...groups, profileGroup, OVERVIEW_GROUP].find(
-      (g) =>
-        g.items.length > 1 &&
-        g.items.some((i) => isActive(i.href)) &&
-        g.items.some((i) => i.href === ownRoute),
+    [...groups, OVERVIEW_GROUP].find(
+      (g) => g.items.some((i) => isActive(i.href)) && g.items.some((i) => i.href === ownRoute),
     ) ?? null;
   const sectionNav: SectionNav | null = tabSection && {
     label: t(tabSection.label),
@@ -489,16 +485,20 @@ export function AppShell({
   });
   const shownTabs = tabGroups.slice(0, TAB_COUNT);
   const hiddenTabs = tabGroups.slice(TAB_COUNT);
-  const groupCount = (g: NavGroup) => g.items.reduce((n, i) => n + (counts[i.href] ?? 0), 0);
+  // A tab opens its group's first page, so it carries that page's count. The group's other pages are reached through
+  // Mer, which wears the dot for them.
+  const waitingIn = (items: NavItem[]) => items.some((i) => (counts[i.href] ?? 0) > 0);
   const tabItems: TabBarItem[] = shownTabs.map(({ group, tab }) => ({
     href: group.items[0].href,
     label: tab,
     icon: group.icon,
     active: group.items.some((i) => isActive(i.href)),
-    count: groupCount(group),
+    count: counts[group.items[0].href] ?? 0,
   }));
   const moreActive = activeSection !== null && !tabItems.some((i) => i.active);
-  const moreWaiting = hiddenTabs.some(({ group }) => groupCount(group) > 0);
+  const moreWaiting =
+    hiddenTabs.some(({ group }) => waitingIn(group.items)) ||
+    shownTabs.some(({ group }) => waitingIn(group.items.slice(1)));
 
   const sectionKey = activeSection === null ? null : SECTION_LABELS[activeSection];
   const section = sectionKey ? t(sectionKey) : null;
@@ -518,10 +518,11 @@ export function AppShell({
         open={menuShown}
         onClose={closeNav}
         overview={OVERVIEW}
+        leaderboard={LEADERBOARD}
         inbox={INBOX.visible(user) ? INBOX : null}
         groups={groups}
         settings={SETTINGS.visible(user) ? SETTINGS : null}
-        isActive={navActive}
+        isActive={isActive}
         counts={counts}
         user={user}
         fortnox={fortnox}
@@ -576,9 +577,9 @@ export function AppShell({
           </aside>
         </div>
 
-        {/* The phone's app bar and the section band stand outside the scrolling box, above it. Inside it, they
-        moved with the box's own bounce when a fast flick ran past the top, and the canvas showed between the band
-        and the header. On a phone the window scrolls instead, and both stick to it. */}
+        {/* The section band stands outside the scrolling box, above it. Inside it, it moved with the box's own bounce
+        when a fast flick ran past the top, and the canvas showed between the band and the header. On a phone there is
+        no band: the window scrolls, and the app bar sticks to it. */}
         <div
           className={cn(
             "flex min-w-0 flex-1 flex-col md:min-h-0",
@@ -631,11 +632,8 @@ export function AppShell({
                   "pb-[calc(var(--tab-bar)+2rem)] md:pb-20",
                   "pr-(--main-pr)",
                   // `--sticky-top`: how much is pinned over the page, for a page's own sticky parts (a table head).
-                  // On a phone the app bar, and the section band (h-11 and its border) where the section has tabs.
-                  // From md both stand above the scrolling box, so nothing is pinned over it.
-                  sectionNav
-                    ? "[--sticky-top:calc(3rem+1px+env(safe-area-inset-top)+2.75rem+1px)] md:[--sticky-top:0px]"
-                    : "[--sticky-top:calc(3rem+1px+env(safe-area-inset-top))] md:[--sticky-top:0px]",
+                  // On a phone the app bar. From md the section band stands above the scrolling box, so nothing is.
+                  "[--sticky-top:calc(3rem+1px+env(safe-area-inset-top))] md:[--sticky-top:0px]",
                 )}
               >
                 <FiscalYearProvider value={fiscal?.selected ?? null}>{children}</FiscalYearProvider>

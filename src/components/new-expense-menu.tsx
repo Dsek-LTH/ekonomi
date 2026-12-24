@@ -22,6 +22,7 @@ export function NewExpenseMenu({
   variant,
   size,
   className,
+  phoneIcon,
   compact,
 }: {
   /** The trigger's own words, where the screen has better ones than "Nytt utlägg". */
@@ -30,7 +31,9 @@ export function NewExpenseMenu({
   variant?: React.ComponentProps<typeof Menu>["variant"];
   size?: React.ComponentProps<typeof Menu>["size"];
   className?: string;
-  /** The + alone below sm, for a list's head on a phone. */
+  /** The + alone on a phone, in a circle. */
+  phoneIcon?: boolean;
+  /** For a list's head: below sm a large bare + (ui/menu.tsx). */
   compact?: boolean;
 }) {
   const router = useProgressRouter();
@@ -43,6 +46,7 @@ export function NewExpenseMenu({
       variant={variant}
       size={size}
       className={className}
+      phoneIcon={phoneIcon}
       compact={compact}
     >
       <MenuItem onClick={() => router.push("/expenses/new")}>

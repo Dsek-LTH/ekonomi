@@ -19,7 +19,17 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
       memberId: true,
       invoiceLineId: true,
       createdAt: true,
-      entry: { select: { id: true, productId: true, units: true } },
+      qty: true,
+      unitPriceOre: true,
+      entry: {
+        select: {
+          id: true,
+          productId: true,
+          units: true,
+          occurredAt: true,
+          product: { select: { name: true } },
+        },
+      },
     },
   });
   const treasurer = canBookkeep(g.actor.capabilities);
@@ -30,9 +40,21 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const sameDay = stockholmDay.format(w.createdAt) === stockholmDay.format(new Date());
   if (!treasurer && !sameDay) return fail(403, "board.tooLate");
 
-  await bulkTransaction((tx) =>
-    // The withdrawal goes with its entry (onDelete: Cascade), and the removal is on the stock's change trail.
-    removeIssueEntry(tx, { ...w.entry, kind: "WITHDRAWAL" }, g.actor.id),
-  );
+  const { id: entryId, productId, units, occurredAt, product } = w.entry;
+  await bulkTransaction(async (tx) => {
+    // The withdrawal goes with its entry (onDelete: Cascade). Who took it back stays on the tab's log.
+    await removeIssueEntry(tx, { id: entryId, productId, units, kind: "WITHDRAWAL" }, g.actor.id);
+    await tx.boardEvent.create({
+      data: {
+        kind: "REMOVED",
+        memberId: w.memberId,
+        actorId: g.actor.id,
+        productName: product.name,
+        qty: w.qty,
+        unitPriceOre: w.unitPriceOre,
+        takenOn: occurredAt,
+      },
+    });
+  });
   return new Response(null, { status: 204 });
 }

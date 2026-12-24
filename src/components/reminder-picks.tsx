@@ -13,7 +13,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import type { Column } from "@/components/ui/data-table";
 import { ReminderDialog } from "@/components/reminder-dialog";
 import type { ReminderSubject } from "@/lib/domain/reminders";
-import { IconMail } from "@/components/ui/icons";
+import { IconMail, IconX } from "@/components/ui/icons";
 
 export function useReminderPicks<T>({
   rows,
@@ -88,8 +88,8 @@ export function useReminderPicks<T>({
       ),
       className: "w-10 align-middle",
       hidden: !enabled && !pickable,
-      // Behind the list's Välj on a phone, so the row is one tap that opens it (ui/data-table.tsx).
-      mobile: "select",
+      // Not on a phone: picking many is a desk job, and there the row is one tap that opens it.
+      mobile: "hide",
       cell: (row: T) => {
         const id = rowId(row);
         return choosable.includes(id) ? (
@@ -116,8 +116,8 @@ export function useReminderPicks<T>({
     // Only while something is ticked. See SelectionBar.
     bar: (
       <SelectionBar count={ticked.length} label={(count) => t("picked", { count })}>
-        <Button variant="quiet" onClick={() => setPicked([])}>
-          {t("clearPicked")}
+        <Button iconOnly={t("clearPicked")} variant="quiet" onClick={() => setPicked([])}>
+          <IconX className="size-4" />
         </Button>
         {actions?.(
           rows.filter((r) => ticked.includes(rowId(r))),

@@ -1,11 +1,11 @@
 // A board member logging what they took from the café stock. The goods leave the stock at cost like any removal
-// (a WITHDRAWAL in the log, which the daily voucher carries), and the member owes the board price for them.
+// (a WITHDRAWAL in the log, which the daily voucher carries), and the member owes the cost price for them.
 
 import { NextResponse } from "next/server";
 import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateBoardWithdrawal } from "@/lib/api/schemas/board";
-import { BOARD_STOCK } from "@/lib/data/board";
+import { BOARD_STOCK, boardPriceOf } from "@/lib/data/board";
 import { today } from "@/lib/domain/date";
 import { canBookkeep, hasBoardTab } from "@/lib/domain/permissions";
 import { prisma } from "@/lib/server/db";
@@ -31,16 +31,14 @@ export async function POST(req: Request) {
   }
   if (body.occurredAt > today()) return fail(422, "board.futureDate");
 
-  // The price in force on the day, per product. A product without one is not the board's to take.
-  const productIds = [...new Set(body.lines.map((l) => l.productId))];
-  const prices = await prisma.boardPrice.findMany({
-    where: { productId: { in: productIds }, validFrom: { lte: new Date(body.occurredAt) } },
-    orderBy: { validFrom: "desc" },
-    select: { productId: true, priceOre: true },
+  // The price is the product's cost price as it stands now. A product without one is not the board's to take.
+  const products = await prisma.stockProduct.findMany({
+    where: { id: { in: body.lines.map((l) => l.productId) }, stockId: BOARD_STOCK },
+    select: { id: true, name: true, costPriceOre: true },
   });
-  const priceOf = new Map<string, number>();
-  for (const p of prices) if (!priceOf.has(p.productId)) priceOf.set(p.productId, p.priceOre);
-  if (productIds.some((id) => !priceOf.has(id))) return fail(422, "board.noPrice");
+  const priceOf = new Map(products.map((p) => [p.id, boardPriceOf(p)]));
+  const nameOf = new Map(products.map((p) => [p.id, p.name]));
+  if (body.lines.some((l) => priceOf.get(l.productId) == null)) return fail(422, "board.noPrice");
 
   const result = await bulkTransaction(async (tx) => {
     const issued = await issueBatch(tx, {
@@ -59,6 +57,17 @@ export async function POST(req: Request) {
         qty: e.units,
         unitPriceOre: priceOf.get(e.productId)!,
         loggedById: g.actor.id,
+      })),
+    });
+    await tx.boardEvent.createMany({
+      data: issued.entries.map((e) => ({
+        kind: "LOGGED" as const,
+        memberId,
+        actorId: g.actor.id,
+        productName: nameOf.get(e.productId)!,
+        qty: e.units,
+        unitPriceOre: priceOf.get(e.productId)!,
+        takenOn: new Date(body.occurredAt),
       })),
     });
     return issued;

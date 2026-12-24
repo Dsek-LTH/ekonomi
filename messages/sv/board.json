@@ -1,18 +1,15 @@
 {
   "log": {
     "title": "Logga uttag",
-    "today": "Loggat i dag"
+    "ownTab": "Min nota",
+    "todayForOthers": "Loggat åt andra i dag"
   },
   "history": {
-    "title": "Mina uttag",
-    "nothingOpen": "Ingen öppen nota. Allt du har tagit är fakturerat.",
-    "logMore": "Logga mer"
+    "nothingOpen": "Ingen öppen nota. Allt du har tagit är fakturerat."
   },
   "invoices": {
-    "title": "Fakturering",
-    "logFor": "Logga åt någon",
-    "nothingOpen": "Ingen öppen nota. Allt är fakturerat.",
-    "logForMember": "Logga uttag"
+    "title": "Notor",
+    "nothingOpen": "Ingen öppen nota. Allt är fakturerat."
   },
   "members": {
     "none": "Ingen har ett styrelsekonto ännu. Vilka grupper som sitter i styrelsen väljs under Inställningar, Roller.",
@@ -23,21 +20,20 @@
       "member": "Ledamot",
       "status": "Status",
       "count": "Öppna uttag",
-      "owed": "Att fakturera"
+      "owed": "Att fakturera",
+      "invoiced": "Fakturerat totalt"
     },
     "search": "Sök ledamot"
   },
   "tab": {
     "open": "Öppen nota",
-    "closed": "Tidigare notor",
+    "closed": "Fakturor",
     "inFortnox": "I Fortnox",
     "unconfirmed": "Inte bekräftad av Fortnox",
     "resend": "Skicka igen",
     "resent": "Fakturan skickad till Fortnox",
     "resendFailed": "Kunde inte skicka fakturan",
-    "owed": "Att betala",
-    "since": "Öppen sedan",
-    "count": "Uttag",
+    "since": "Sedan {date}",
     "units": "{count} st",
     "lines": "{count, plural, one {# rad} other {# rader}}",
     "col": {
@@ -49,7 +45,9 @@
       "invoice": "Faktura",
       "lines": "Rader",
       "status": "Status"
-    }
+    },
+    "noneClosed": "Inga fakturor är skapade än.",
+    "history": "Historik"
   },
   "customer": {
     "label": "Kund i Fortnox för {name}",
@@ -80,55 +78,48 @@
     "member": "Ledamot",
     "pickMember": "Välj ledamot",
     "date": "Datum",
-    "noProducts": "Inga produkter har ett styrelsepris ännu.",
+    "noProducts": "Inga produkter i cafélagret har ett inköpspris ännu.",
     "noMatch": "Ingen produkt matchar sökningen.",
     "search": "Sök produkt",
-    "scanUnknown": "Ingen produkt med styrelsepris har den streckkoden",
-    "saveEmpty": "Välj vad du har tagit",
-    "save": "Spara uttag"
-  },
-  "prices": {
-    "title": "Priser",
-    "empty": "Det finns inga produkter i cafélagret ännu.",
+    "scanUnknown": "Ingen produkt i cafélagret har den streckkoden",
+    "save": "Logga uttag",
+    "openStock": "Öppna cafélagret",
+    "for": "För",
+    "owed": "Att betala <b>{amount}</b>",
+    "today": "I dag",
+    "changeDate": "Ändra datum",
     "col": {
       "product": "Produkt",
-      "cost": "Inköpspris",
-      "price": "Styrelsepris",
-      "since": "Gäller från",
-      "status": "Status"
-    },
-    "none": "Inget pris",
-    "underCost": "Under inköpspris",
-    "next": "{price} från {date}",
-    "set": "Sätt pris",
-    "change": "Ändra",
-    "save": "Spara",
-    "cancel": "Avbryt",
-    "saved": "Priset är sparat",
-    "saveFailed": "Kunde inte spara priset",
-    "dialog": {
-      "hint": "Utan pris kan styrelsen inte ta ut produkten.",
-      "price": "Styrelsepris (kr)",
-      "cost": "Inköpspriset är {cost}.",
-      "underCost": "Lägre än inköpspriset, som är {cost}.",
-      "from": "Gäller från",
-      "fromHint": "Uttag före den dagen behåller sitt pris.",
-      "history": "Tidigare priser",
-      "priceRequired": "Ange ett pris",
-      "dateRequired": "Ange från vilken dag priset gäller"
-    },
-    "search": "Sök produkt"
+      "price": "Pris",
+      "onHand": "I lager",
+      "qty": "Antal"
+    }
   },
   "invoice": {
-    "all": "Fakturera styrelsen {year}",
-    "now": "Fakturera nu",
-    "title": "Fakturera styrelsen {year}",
-    "hint": "En kundfaktura per ledamot skapas som utkast i Fortnox, för uttagen under räkenskapsåret. Du granskar, bokför och skickar dem därifrån.",
-    "run": "Skapa {count, plural, one {# faktura} other {# fakturor}}",
-    "failed": "Kunde inte skapa fakturorna",
+    "now": "Fakturera",
+    "title": "Fakturera {name} {year}",
+    "hint": "En kundfaktura skapas som utkast i Fortnox, för uttagen under räkenskapsåret. Du granskar, bokför och skickar den därifrån.",
+    "run": "Skapa faktura",
+    "failed": "Kunde inte skapa fakturan",
     "sent": "{count, plural, one {# faktura skapad} other {# fakturor skapade}} i Fortnox",
-    "failedSome": "{count, plural, one {# gick inte igenom} other {# gick inte igenom}}. Tryck igen för att försöka på nytt, inget skickas dubbelt.",
     "unsent": "En faktura på {amount} är skapad här men har inte nått Fortnox. Den skickas nu.",
-    "close": "Stäng"
+    "close": "Stäng",
+    "refused": "Fakturan skapades inte. Svaret från Fortnox: {error} Uttagen ligger kvar på den öppna notan.",
+    "uncertain": "Det är oklart om fakturan nådde Fortnox: {error} Den ligger under Fakturor tills det är klart. Försök igen, den skapas inte dubbelt."
+  },
+  "events": {
+    "title": "Händelser",
+    "col": {
+      "at": "När",
+      "who": "Vem",
+      "what": "Vad",
+      "taken": "Uttagsdag",
+      "amount": "Belopp"
+    },
+    "kind": {
+      "LOGGED": "Loggade {count} {product}",
+      "REMOVED": "Tog bort {count} {product}"
+    },
+    "none": "Inget har hänt på notan än."
   }
 }

@@ -9,7 +9,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { TagChips } from "@/components/stock/tag-chips";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Field, FieldAction, FieldGroup, Input, SuffixedInput } from "@/components/ui/field";
-import { IconCheck, IconScan, IconSearch } from "@/components/ui/icons";
+import { IconCheck, IconScan, IconSearch, IconX, IconPencil } from "@/components/ui/icons";
 import { BarcodeScanner } from "@/components/stock/barcode-scanner";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { useMutation } from "@/components/shell/use-mutation";
@@ -381,10 +381,11 @@ export function ProductDialog({
         </div>
         <ModalFooter>
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="secondary" onClick={onClose}>
-              {t("cancel")}
+            <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+              <IconX className="size-4" />
             </Button>
             <Button variant="secondary" onClick={() => setStep("form")}>
+              <IconPencil className="size-4" />
               {t("products.systembolaget.manual")}
             </Button>
             <Button onClick={fetchFromSystembolaget} disabled={!linkId} loading={fetching}>
@@ -467,8 +468,13 @@ export function ProductDialog({
                       <IconCheck className="size-4" />
                       {t("barcode.confirmYes")}
                     </Button>
-                    <Button size="sm" variant="secondary" onClick={() => answerNoBarcode(false)}>
-                      {t("barcode.confirmNo")}
+                    <Button
+                      iconOnly={t("barcode.confirmNo")}
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => answerNoBarcode(false)}
+                    >
+                      <IconX className="size-4" />
                     </Button>
                   </div>
                 </div>
@@ -674,8 +680,8 @@ export function ProductDialog({
       {/* The reason travels with the button. See ModalFooter. */}
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />

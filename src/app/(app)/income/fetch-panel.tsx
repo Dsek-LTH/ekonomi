@@ -11,7 +11,7 @@ import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/moda
 import { DateInput, Field } from "@/components/ui/field";
 import { useFiscalYear } from "@/components/shell/fiscal-year-context";
 import { fiscalYearLabel, outsideFiscalYear } from "@/lib/ui/fiscal-year";
-import { IconDownload, IconUpload } from "@/components/ui/icons";
+import { IconDownload, IconUpload, IconX } from "@/components/ui/icons";
 
 interface FetchResult {
   batchId: string;
@@ -206,8 +206,8 @@ function FetchForm({
         <ModalFooter blocker={ready ? null : t("fetch.notReady")}>
           <span />
           <div className="flex items-center gap-2.5">
-            <Button variant="secondary" onClick={onCancel}>
-              {tCommon("cancel")}
+            <Button iconOnly={tCommon("cancel")} variant="secondary" onClick={onCancel}>
+              <IconX className="size-4" />
             </Button>
             {submit}
           </div>

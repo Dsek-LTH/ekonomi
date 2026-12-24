@@ -5,7 +5,7 @@
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { ButtonLink } from "@/components/ui/button";
-import { IconChevronRight } from "@/components/ui/icons";
+import { IconChevronRight, IconSend } from "@/components/ui/icons";
 import {
   MIN_COUNTED,
   SUB_SCORES,
@@ -166,6 +166,7 @@ export function MemberScorePanel({ score, own }: { score: MemberScore; own: bool
               own
                 ? (i) => (
                     <ButtonLink size="sm" variant="secondary" href={waitingHref(i)}>
+                      <IconSend className="size-4" />
                       {i.kind === "draft" ? t("send") : t("redovisa")}
                     </ButtonLink>
                   )

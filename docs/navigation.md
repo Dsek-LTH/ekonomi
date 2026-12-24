@@ -7,7 +7,7 @@ able to guess where a control is before they look for it.
 | Control       | Question                                                                                                              | Changes          | Where                        |
 | ------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------- |
 | Sidebar entry | Which area? One kind of thing.                                                                                        | path             | rail                         |
-| Section tabs  | Which page in this area?                                                                                              | path             | band, top                    |
+| Section tabs  | Which page in this area?                                                                                              | path             | band, top (phone: the menu)  |
 | Scope switch  | Whose? Mina / Min resultatenhet / Alla                                                                                | `?scope=`        | band, right end              |
 | Table tabs    | Which stage? Grouped by who acts next, ending in Alla.                                                                | `?tab=`          | top of the table             |
 | Filters       | Narrow by attribute: search, date, type, unit.                                                                        | `?q=`, ...       | table toolbar                |
@@ -24,6 +24,15 @@ Rules:
   resultatenhet is what your result units answer for (and so what you attest),
   Alla is the section. Switching scope keeps the stage you were on
   (`useScopeSwitch`).
+- A section's own page draws no title, band or not. The band, the menu and the
+  phone's app bar say where you are, and the heading is kept for screen
+  readers. Only a nested page, behind a back arrow, has a title: its record's.
+- A section of one page (Leverantörsfakturor) has a band only when the reader has
+  a scope switch, which then stands where it does on every other page.
+- A phone has no band. A section's pages are rows in the menu (Mer), under the
+  section's name, and the app bar names the page you are on. A tab in the tab
+  bar opens its section's first page and carries that page's count. What waits
+  on the section's other pages puts the dot on Mer.
 - A tab or scope that can never hold anything for the reader is hidden.
 - A page opens on the scope the reader's work is on (Alla for bookkeeping, Min
   resultatenhet for an attester, otherwise Mina) and the stage that needs them
@@ -99,9 +108,15 @@ Intäkter
 
 Bokföring
   Checklista  /closing
-    /closing/template
+    The bokslut's tasks for the header's year. The parts done in the app are
+    cards, with what the app counts as left as links to the list of just
+    those (`AreaPart` in lib/closing/tasks.ts). Everything else is a todo
+    list. Stages are set by hand on both, and the counts decide nothing.
+    A year starts as a copy of the one before, so there is no template.
   Verifikationer  /closing/vouchers
   Avstämningar  /closing/accounts
+    Tabs Ej avstämda, Ändrade, Avstämda, Alla. Ändrade are marked accounts
+    whose balance is no longer the one they were marked at.
     The header's year is the bokslut's. Section tabs like every other area,
     with when the ledger was last synced at the band's end.
 
@@ -129,10 +144,9 @@ Cafélager
 
 Styrelseborder
   Logga  /board   (board members, and the treasurer for anybody)
-  Mina uttag  /board/history   the open tab as a receipt, earlier tabs below
-  Fakturering  /board/invoices   (bookkeepers) one row per person
-    /board/invoices/[memberId]  that person's tab
-  Priser  /board/prices
+    "Att betala" opens the reader's own tab
+  Notor  /board/invoices   (bookkeepers) one row per person
+    /board/invoices/[memberId]  that person's tab (also read by that person)
 
 Frågor & svar  /faq
 Inställningar  (overlay, see settings.md)

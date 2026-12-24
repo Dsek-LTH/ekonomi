@@ -13,7 +13,14 @@ import { useFormat } from "@/lib/ui/use-format";
 import { usePhone } from "@/lib/ui/media";
 import { cn } from "@/lib/ui/utils";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconComment, IconCopy, IconPaste, IconScissors, IconTrash } from "@/components/ui/icons";
+import {
+  IconComment,
+  IconCopy,
+  IconPaste,
+  IconScissors,
+  IconTrash,
+  IconX,
+} from "@/components/ui/icons";
 import { ContextMenu, MenuItem } from "@/components/ui/menu";
 import type { CommentField } from "@/lib/budget/payload";
 import { resultImpact } from "@/lib/budget/changes";
@@ -1366,17 +1373,23 @@ export function CostCenterSheet(props: {
                   : t("markedAccounts", { count })
               }
             >
-              <Button onClick={blockAccount ? copyRange : copyAccounts} title="⌘/Ctrl+C">
+              <Button
+                iconOnly={t("copyMarked")}
+                onClick={blockAccount ? copyRange : copyAccounts}
+                title={`${t("copyMarked")} (⌘/Ctrl+C)`}
+              >
                 <IconCopy className="size-4" />
-                {t("copyMarked")}
               </Button>
             </SelectionBar>
           ) : chosen.length === 0 && range.multi ? (
             // A block of cells, not whole rows: only its values can be taken.
             <SelectionBar count={range.count} label={(count) => t("markedCells", { count })}>
-              <Button onClick={copyRange} title="⌘/Ctrl+C">
+              <Button
+                iconOnly={t("copyMarked")}
+                onClick={copyRange}
+                title={`${t("copyMarked")} (⌘/Ctrl+C)`}
+              >
                 <IconCopy className="size-4" />
-                {t("copyMarked")}
               </Button>
             </SelectionBar>
           ) : chosen.length === 0 && heldCells ? (
@@ -1387,8 +1400,12 @@ export function CostCenterSheet(props: {
               label={(count) => t("heldCells", { count })}
             >
               <PasteKey label={t("paste")} />
-              <Button variant="quiet" onClick={() => setHeldCells(null)}>
-                {t("clearClipboard")}
+              <Button
+                iconOnly={t("clearClipboard")}
+                variant="quiet"
+                onClick={() => setHeldCells(null)}
+              >
+                <IconX className="size-4" />
               </Button>
             </SelectionBar>
           ) : chosen.length === 0 && clip ? (
@@ -1405,23 +1422,33 @@ export function CostCenterSheet(props: {
               }
             >
               <PasteKey label={t("paste")} />
-              <Button variant="quiet" onClick={() => onCopy(null)}>
-                {t("clearClipboard")}
+              <Button iconOnly={t("clearClipboard")} variant="quiet" onClick={() => onCopy(null)}>
+                <IconX className="size-4" />
               </Button>
             </SelectionBar>
           ) : (
             <SelectionBar count={chosen.length} label={(count) => t("markedRows", { count })}>
-              <Button variant="secondary" onClick={() => removeRows(chosen)}>
+              <Button
+                iconOnly={t("removeMarked")}
+                variant="secondary"
+                onClick={() => removeRows(chosen)}
+              >
                 <IconTrash className="size-4" />
-                {t("removeMarked")}
               </Button>
-              <Button variant="secondary" onClick={() => copyRows(chosen, true)} title="⌘/Ctrl+X">
+              <Button
+                iconOnly={t("cutMarked")}
+                variant="secondary"
+                onClick={() => copyRows(chosen, true)}
+                title={`${t("cutMarked")} (⌘/Ctrl+X)`}
+              >
                 <IconScissors className="size-4" />
-                {t("cutMarked")}
               </Button>
-              <Button onClick={() => copyRows(chosen, false)} title="⌘/Ctrl+C">
+              <Button
+                iconOnly={t("copyMarked")}
+                onClick={() => copyRows(chosen, false)}
+                title={`${t("copyMarked")} (⌘/Ctrl+C)`}
+              >
                 <IconCopy className="size-4" />
-                {t("copyMarked")}
               </Button>
             </SelectionBar>
           ))}

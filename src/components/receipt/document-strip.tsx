@@ -170,7 +170,7 @@ export function DocumentStrip({
                 })}
                 title={t("documentTileHint")}
                 className={cn(
-                  "flex h-16 w-12 touch-none select-none items-center justify-center overflow-hidden rounded-control border bg-surface",
+                  "focus-line flex h-16 w-12 touch-none select-none items-center justify-center overflow-hidden rounded-control border bg-surface",
                   i === current ? "border-accent ring-1 ring-accent" : "border-border",
                   held && moving ? "cursor-grabbing shadow-[var(--shadow-card)]" : "cursor-pointer",
                 )}

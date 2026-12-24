@@ -235,7 +235,7 @@
     "stale": "The lines have changed since the kontering was written by hand. Save it again or reset it before booking.",
     "text": "Text",
     "cancel": "Cancel",
-    "save": "Save kontering",
+    "save": "Save",
     "saveFailed": "Could not save the kontering.",
     "saved": "Kontering saved.",
     "resetDone": "The kontering follows the lines again.",
@@ -253,8 +253,8 @@
     "swish": "Swish"
   },
   "bulk": {
-    "book": "Kontera {count, plural, one {# ready day} other {# ready days}}",
-    "export": "Review and book {count, plural, one {# day} other {# days}}",
+    "book": "Kontera {count}",
+    "export": "Book {count}",
     "bookDone": "{count} of {total} days konterade.",
     "exportDone": "{count} of {total} days booked in Fortnox."
   },

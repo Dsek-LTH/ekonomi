@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import { type Column } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/field";
-import { IconPlus } from "@/components/ui/icons";
+import { IconPlus, IconX } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
 import { useTableControls } from "@/lib/data/use-list-query";
@@ -140,12 +140,12 @@ export function ResultUnitsClient({
           empty={resultUnits.length === 0 ? t("emptyNone") : t("emptyNoMatch")}
           action={
             !adding && (
-              <Button size="sm" onClick={() => setAdding(true)}>
+              <Button phoneIcon={t("new")} size="sm" onClick={() => setAdding(true)}>
                 <IconPlus className="size-4" />
-                {t("new")}
               </Button>
             )
           }
+          compactAction
           actionPanel={
             adding && (
               <div className="flex flex-wrap items-center gap-2">
@@ -172,8 +172,13 @@ export function ResultUnitsClient({
                   <IconPlus className="size-4" />
                   {t("create")}
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>
-                  {tCommon("cancel")}
+                <Button
+                  iconOnly={tCommon("cancel")}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAdding(false)}
+                >
+                  <IconX className="size-4" />
                 </Button>
               </div>
             )

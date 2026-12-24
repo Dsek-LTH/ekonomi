@@ -13,7 +13,7 @@ import {
 import { type Column } from "@/components/ui/data-table";
 import { ClientDataTable, type ClientTabFilter } from "@/components/ui/client-data-table";
 import { FieldGroup, Input } from "@/components/ui/field";
-import { IconDots, IconLock, IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconDots, IconLock, IconPlus, IconTrash, IconX, IconTag } from "@/components/ui/icons";
 import { EditableText } from "@/components/ui/editable-text";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { IconFortnox } from "@/components/shell/fortnox-mark";
@@ -341,8 +341,13 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
                   <IconPlus className="size-4" />
                   {t("add")}
                 </Button>
-                <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>
-                  {tCommon("cancel")}
+                <Button
+                  iconOnly={tCommon("cancel")}
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => setAdding(false)}
+                >
+                  <IconX className="size-4" />
                 </Button>
               </div>
             </FieldGroup>
@@ -358,13 +363,13 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
                   href="/admin/cost-centers/short-names"
                   onClick={toShortNames}
                 >
-                  {t("suggest")}
+                  <IconTag className="size-4" />
+                  {t("suggestShort")}
                   <span className="tabular-nums text-muted">{suggestable}</span>
                 </ButtonLink>
               )}
-              <Button size="sm" onClick={() => setAdding(true)}>
+              <Button phoneIcon={t("newLocal")} size="sm" onClick={() => setAdding(true)}>
                 <IconPlus className="size-4" />
-                {t("newLocal")}
               </Button>
             </div>
           )

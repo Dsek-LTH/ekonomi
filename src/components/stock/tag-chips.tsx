@@ -34,7 +34,7 @@ export function TagChips({
               onClick={() => onRemove(tag)}
               aria-label={removeLabel?.(tag)}
               title={removeLabel?.(tag)}
-              className="rounded-control p-0.5 text-muted transition-colors hover:bg-background hover:text-foreground"
+              className="rounded-full p-0.5 text-muted transition-colors hover:bg-background hover:text-foreground"
             >
               <IconX className="size-3" />
             </PlainButton>

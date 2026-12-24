@@ -17,7 +17,7 @@ import { InfoHint } from "@/components/ui/info-hint";
 import { FortnoxMark } from "@/components/shell/fortnox-mark";
 import { ScoreStrip } from "@/components/member-score";
 import { UserAvatar } from "@/components/ui/avatar";
-import { IconCheck, IconUpload } from "@/components/ui/icons";
+import { IconCheck, IconUpload, IconLogout } from "@/components/ui/icons";
 import { NotificationSettings } from "./notification-settings";
 import { AvatarDialog } from "./avatar-dialog";
 import { useFormat } from "@/lib/ui/use-format";
@@ -151,7 +151,7 @@ function IdentityColumn({
         <PlainButton
           onClick={pick}
           aria-label={hasAvatar ? tProfile("avatar.change") : tProfile("avatar.upload")}
-          className="group relative shrink-0 rounded-full outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+          className="group relative shrink-0 rounded-full focus-line"
         >
           <UserAvatar userId={userId} name={name} size="xl" />
           <span
@@ -264,6 +264,7 @@ function IdentityColumn({
             void signOut({ callbackUrl: "/login" });
           }}
         >
+          <IconLogout className="size-4" />
           {t("signOut")}
         </Button>
       </div>

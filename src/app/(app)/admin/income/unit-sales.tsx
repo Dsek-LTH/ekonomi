@@ -11,7 +11,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { ExpandToggle } from "@/components/ui/expand-toggle";
 import { FieldGroup, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconPlus, IconTrash, IconX } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import type { CostCenter, ResultUnit } from "@/lib/domain/types";
 
@@ -284,6 +284,7 @@ export function UnitSales({
                   />
                 </span>
                 <Button
+                  phoneIcon={tCostCenters("add")}
                   size="sm"
                   variant="secondary"
                   loading={pending === `addProduct-${unit.id}`}
@@ -291,7 +292,6 @@ export function UnitSales({
                   onClick={addProductPrefix}
                 >
                   <IconPlus className="size-4" />
-                  {tCostCenters("add")}
                 </Button>
               </li>
             </ul>
@@ -304,6 +304,7 @@ export function UnitSales({
               loading={pending === `income-${income.id}`}
               onClick={removeIncome}
             >
+              <IconX className="size-4" />
               {tIncome("remove")}
             </Button>
           </div>

@@ -206,6 +206,7 @@ export function PlaceTable({
           aria-label={t("newPlaceholder")}
         />
         <Button
+          phoneIcon={t("add")}
           variant="secondary"
           size="sm"
           disabled={name.trim() === ""}
@@ -213,7 +214,6 @@ export function PlaceTable({
           onClick={add}
         >
           <IconPlus className="size-4" />
-          {t("add")}
         </Button>
       </div>
     </div>

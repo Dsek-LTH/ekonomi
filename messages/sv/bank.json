@@ -6,7 +6,8 @@
     "nocard": "Utan kort",
     "all": "Alla"
   },
-  "pickCsv": "Välj CSV-fil",
+  "pickCsv": "CSV",
+  "uploadCsv": "Ladda upp CSV",
   "importFailed": "Importen misslyckades",
   "importDone": "Import klar",
   "summary": {

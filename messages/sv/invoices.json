@@ -18,6 +18,7 @@
   },
   "col": {
     "reference": "Löpnr",
+    "supplier": "Leverantör",
     "unit": "Resultatenhet",
     "dueDate": "Förfaller",
     "status": "Status",
@@ -191,12 +192,13 @@
     "rounding": "Öresutjämning",
     "roundingHint": "Öresutjämningen bokas på sitt eget konto. Kostnadsraderna är fakturans rader som de står.",
     "roundingInvalid": "Öresutjämningen får vara högst 0,99 kr åt något håll.",
-    "save": "Spara kontering",
+    "save": "Spara",
     "giroAtSend": "Du får bekräfta numret igen när fakturan skickas till Fortnox.",
     "duplicateLocal": "Finns redan som",
     "duplicateOpen": "en annan faktura",
     "duplicateFortnox": "Finns redan i Fortnox som leverantörsfaktura {number}.",
-    "duplicateUnchecked": "Kunde inte kontrollera i Fortnox om fakturan redan finns där."
+    "duplicateUnchecked": "Kunde inte kontrollera i Fortnox om fakturan redan finns där.",
+    "sendBackShort": "Skicka tillbaka"
   },
   "record": {
     "more": "Mer",
@@ -216,8 +218,6 @@
     "rebook": "Ändra kontering",
     "booking": "Kontering",
     "fortnoxLine": "Leverantörsfaktura {number} i Fortnox, skapad {date}",
-    "giroInRegister": "Finns i leverantörsregistret",
-    "giroNotInRegister": "Stämmer inte med leverantörsregistret i Fortnox",
     "bookedBy": "Konterad",
     "sentBy": "Bokförd",
     "notAllocated": "{unit} har inte fördelat fakturan än.",
@@ -272,7 +272,7 @@
     "created": "Fakturan är skapad",
     "more": "Fler uppgifter",
     "new": "Ny faktura",
-    "createFrom": "Skapa faktura",
+    "createFrom": "Skapa",
     "missing": "Saknas",
     "readFound": "{count, plural, one {# uppgift ifylld} other {# uppgifter ifyllda}} från fakturan",
     "moreDetails": "Ytterligare uppgifter",

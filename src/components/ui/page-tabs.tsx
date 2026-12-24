@@ -63,7 +63,7 @@ export function PageTabs({
                       : "text-muted hover:bg-hover hover:text-foreground",
                   )
                 : cn(
-                    "-mb-px border-b-2 px-3 text-sm",
+                    "tab-line -mb-px border-b-2 px-3 text-sm",
                     // The pink line, as under the section band's tabs and the stage tabs: one look for a chosen tab.
                     active
                       ? "border-brand text-foreground"

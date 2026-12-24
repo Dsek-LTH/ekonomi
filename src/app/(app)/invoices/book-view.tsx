@@ -8,7 +8,7 @@ import { Card, CardBody } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { AmountInput } from "@/components/ui/amount-input";
 import { DateInput, Field, FieldGroup, Input } from "@/components/ui/field";
-import { IconCheck, IconChevronRight } from "@/components/ui/icons";
+import { IconCheck, IconChevronRight, IconUndo, IconSync } from "@/components/ui/icons";
 import {
   VoucherCostCenterPicker,
   VoucherEditor,
@@ -493,6 +493,7 @@ export function BookPanel({
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {tDraft("restored")}
             <Button size="sm" variant="secondary" onClick={startOver}>
+              <IconUndo className="size-4" />
               {tDraft("discard")}
             </Button>
           </span>
@@ -662,7 +663,8 @@ export function BookPanel({
             {/* Only the unit can change its split, which asks every signer again. */}
             {sumMismatch ? (
               <Button variant="secondary" disabled={tr.busy} onClick={() => void sendBack()}>
-                {tBook("sendBack", { unit: invoice.resultUnitName ?? invoice.assigneeName ?? "-" })}
+                <IconUndo className="size-4" />
+                {tBook("sendBackShort")}
               </Button>
             ) : (
               blocker && <WarningChip>{tErr(blocker)}</WarningChip>
@@ -713,6 +715,7 @@ export function UncertainExport({
               })
             }
           >
+            <IconSync className="size-4" />
             {t("uncertainNotCreated")}
           </Button>
           <div className="flex items-end gap-2">

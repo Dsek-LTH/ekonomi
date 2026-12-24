@@ -12,7 +12,7 @@ import { Notice } from "@/components/ui/notice";
 import type { ClosedTabDto } from "@/lib/data/board";
 
 import { CustomerPicker, guessCustomer, useFortnoxCustomers } from "./customer-picker";
-import { IconMail } from "@/components/ui/icons";
+import { IconMail, IconX } from "@/components/ui/icons";
 
 export interface ResendOptions {
   accountOptions: ComboOption[];
@@ -96,8 +96,8 @@ export function ResendDialog({
       </div>
       <ModalFooter>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button
             onClick={send}

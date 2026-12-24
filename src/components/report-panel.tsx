@@ -7,7 +7,55 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Combobox } from "@/components/ui/combobox";
 import { DateInput } from "@/components/ui/field";
+import { IconDownload } from "@/components/ui/icons";
+import { Menu } from "@/components/ui/menu";
+import { ViewToggle } from "@/components/ui/view-toggle";
 import { cn } from "@/lib/ui/utils";
+
+/**
+ * The panel's toolbar, the same on every report page: Exportera at the start, how the figures are drawn at the end.
+ * `children` are the export's MenuItems.
+ */
+export function PanelTools<T extends string>({
+  view,
+  onView,
+  views,
+  viewLabel,
+  viewHidden = false,
+  exporting,
+  children,
+  ...props
+}: {
+  view: T;
+  onView: (view: T) => void;
+  views: React.ComponentProps<typeof ViewToggle<T>>["options"];
+  viewLabel: string;
+  /** Keeps the switch's room but not the switch, so the menu does not move. */
+  viewHidden?: boolean;
+  exporting?: boolean;
+  children: React.ReactNode;
+  "data-tour"?: string;
+}) {
+  const t = useTranslations("common");
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3" {...props}>
+      <Menu
+        label={t("export")}
+        icon={<IconDownload className="size-4" />}
+        phoneIcon
+        variant="secondary"
+        size="sm"
+        align="start"
+        loading={exporting}
+      >
+        {children}
+      </Menu>
+      <div className={cn(viewHidden && "invisible")} inert={viewHidden}>
+        <ViewToggle aria-label={viewLabel} value={view} options={views} onChange={onView} />
+      </div>
+    </div>
+  );
+}
 
 /** One decision, labelled. A <span>, not a <label>: every control in a panel carries its own aria-label. */
 export function PanelField({

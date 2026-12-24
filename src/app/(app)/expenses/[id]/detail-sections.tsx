@@ -1,6 +1,7 @@
 "use client";
 
 // The read-only parts of the expense detail page. The interactive parts live with their state in detail-client.tsx.
+import { IconPencil } from "@/components/ui/icons";
 import { useTranslations } from "next-intl";
 import { namedStops } from "@/lib/mileage/claim";
 import { Button, ButtonLink } from "@/components/ui/button";
@@ -265,8 +266,13 @@ export function VerificationSection({
       facts={facts}
       action={
         canEdit ? (
-          <ButtonLink href={`/expenses/${expenseId}/book`} variant="secondary" size="sm">
-            {t("amend")}
+          <ButtonLink
+            iconOnly={t("amend")}
+            href={`/expenses/${expenseId}/book`}
+            variant="secondary"
+            size="sm"
+          >
+            <IconPencil className="size-4" />
           </ButtonLink>
         ) : undefined
       }

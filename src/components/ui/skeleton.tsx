@@ -46,7 +46,7 @@ export function SkeletonPage({
       <PageHeaderSkeleton
         back={back}
         aside={aside}
-        right={action ? <Skeleton className="h-8 w-36 rounded-control" /> : undefined}
+        right={action ? <Skeleton className="h-8 w-24 rounded-full" /> : undefined}
         title={
           <TitleOrBar
             page={
@@ -172,7 +172,7 @@ export function SkeletonCard({
             <Skeleton className="h-5 w-40" />
             <Skeleton className="mt-1.5 h-3.5 w-56 max-w-full" />
           </div>
-          {action && <Skeleton className="h-8 w-24 shrink-0 rounded-control" />}
+          {action && <Skeleton className="size-8 shrink-0 rounded-full" />}
         </div>
       )}
       <div className="px-inset py-4">{children ?? <SkeletonText lines={3} />}</div>

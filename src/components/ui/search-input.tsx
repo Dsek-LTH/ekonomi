@@ -30,9 +30,9 @@ export function SearchInput({
         // The field's own sizes (CONTROL_SIZES.sm) but its corner: two radius classes would be settled by stylesheet
         // order, not by which came last. Wider ends than a field's, as a pill's curve takes room.
         className={cn(
-          "field-ring h-9 w-full rounded-full border border-border-control bg-background pl-9 pr-3.5 text-sm text-foreground placeholder:text-muted sm:h-8",
-          // A long hint ends in an ellipsis on a phone rather than being cut through a word.
-          "max-md:text-ellipsis",
+          "field-ring h-9 w-full rounded-full field-fill pl-9 pr-3.5 text-sm text-foreground placeholder:text-muted sm:h-8",
+          // A long hint ends in an ellipsis rather than being cut through a word.
+          "text-ellipsis",
           // Room for the action: its 32px (24px from sm) and the gap to the border.
           action ? "pr-11 sm:pr-10" : undefined,
           inputClassName,

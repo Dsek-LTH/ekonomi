@@ -155,7 +155,8 @@
     "suggestAll": "All suggestions",
     "suggestFailed": "Could not save the short names",
     "suggestBlocked": "Pick at least one suggestion, and give each one you pick a name.",
-    "suggestNone": "Every cost centre that can get a short name already has one."
+    "suggestNone": "Every cost centre that can get a short name already has one.",
+    "suggestShort": "Short names"
   },
   "resultUnits": {
     "title": "Result units",
@@ -190,8 +191,8 @@
     "inactive": "Inactive",
     "income": {
       "section": "Sales",
-      "enable": "Turn on sales",
-      "remove": "Turn off sales",
+      "enable": "Turn on",
+      "remove": "Turn off",
       "removeTitle": "Remove the income settings for {name}?",
       "removeBody": "The product prefixes and voucher text are removed. The result unit, its cost centres and its owners stay. If it has booked reports it is retired instead.",
       "description": "Voucher text",
@@ -244,7 +245,7 @@
     "connected": "Connected{company}",
     "refreshFailed": "Fortnox refused to renew the connection at {time}: {error}. Nothing is fetched from Fortnox until it is connected again.",
     "reconnect": "Connect again",
-    "connect": "Connect Fortnox",
+    "connect": "Connect",
     "connectHint": "Connect the guild's Fortnox account to export and sync. Requires you to be a system administrator in Fortnox.",
     "disconnect": "Disconnect",
     "disconnectTitle": "Disconnect Fortnox?",
@@ -478,7 +479,7 @@
       "countDiffCostCenterId": "The account is chosen per product type above.",
       "boardCostAccount": "What the board takes leaves the stock at cost and is charged here.",
       "boardCostCenterId": "Optional.",
-      "boardSalesAccount": "Credited on each member's invoice at year end, at board price.",
+      "boardSalesAccount": "Credited on each member's invoice at year end, at cost price.",
       "boardSalesCostCenterId": "Optional.",
       "voucherSeries": "The series the stock's daily vouchers are sent to in Fortnox.",
       "postingStartsOn": "The first day that produces a voucher. Leave empty while the stock value is not to be booked."
@@ -540,7 +541,7 @@
     },
     "viewHtml": "As email",
     "viewText": "As text",
-    "retry": "Retry now",
+    "retry": "Retry",
     "retried": "The email is queued again.",
     "retryFailed": "Could not queue the email again",
     "testTitle": "Send test email",
@@ -555,7 +556,7 @@
       "connected": "Connected to {address}.",
       "connectedBy": "Connected to {address} by {name} {when}.",
       "notConnected": "Not connected. No mail is read until someone logs in as {address}.",
-      "connect": "Connect inbox",
+      "connect": "Connect",
       "reconnect": "Reconnect",
       "disconnect": "Disconnect",
       "disconnectConfirm": "No mail to {address} is read while the inbox is disconnected. When it is connected again, what arrived in the meantime is read, up to a week back.",

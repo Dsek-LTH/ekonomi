@@ -1,6 +1,6 @@
 import { requirePage } from "@/lib/server/current-user";
 import { canBookkeep, canViewBookkeeping } from "@/lib/domain/permissions";
-import { getBalanceAccounts } from "@/lib/data/closing-checklist";
+import { getBalanceAccounts } from "@/lib/data/closing-accounts";
 import AccountsClient from "./accounts-client";
 import { NoClosingYear, getOpenClosingYear } from "../year";
 import { titled } from "@/lib/server/page-title";

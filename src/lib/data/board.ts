@@ -1,6 +1,6 @@
 import "server-only";
 
-// The board's tab, read: the price list, what each member has taken, and what they owe. See docs/stock.md.
+// The board's tab, read: what there is to take, what each member has taken, and what they owe. See docs/stock.md.
 import { prisma } from "@/lib/server/db";
 import { holdingWhere, rolesWith } from "@/lib/server/access";
 import { isoDay, stockholmDay, today } from "@/lib/domain/date";
@@ -9,41 +9,27 @@ import type { StockSlug } from "@/lib/stock/stocks";
 /** The stock the board takes from. One today (lib/stock/stocks.ts, `allowsBoardWithdrawals`). */
 export const BOARD_STOCK: StockSlug = "cafe";
 
-export interface BoardPriceDto {
-  productId: string;
+/** The price a product costs a board member: what the section paid, pant included. Null where nobody has set it. */
+export const boardPriceOf = (product: { costPriceOre: number | null }): number | null =>
+  product.costPriceOre !== null && product.costPriceOre > 0 ? product.costPriceOre : null;
+
+export interface BoardProductDto {
+  id: string;
   name: string;
-  /** For a scan on Nytt uttag, matched in the browser: a board member cannot read the stock's own lookup. */
+  /** For a scan, matched in the browser: a board member cannot read the stock's own lookup. */
   ean?: string;
-  /** What a unit costs to buy, for the warning when the board price is under it. */
-  costPriceOre: number | null;
+  priceOre: number;
   /** Whole units the log holds. */
   onHand: number;
-  /** The price in force today, and since when. Null where the board cannot take the product. */
-  priceOre: number | null;
-  validFrom: string | null;
-  /** A price already entered for a later day. */
-  next: { priceOre: number; validFrom: string } | null;
-  /** Every price it has had, newest first. */
-  history: { priceOre: number; validFrom: string; by: string }[];
 }
 
-/** Every product of the board's stock with its price list. */
-export async function getBoardPrices(): Promise<BoardPriceDto[]> {
-  const day = today();
+/** What the board can take: every product with a price, those there are none left of last. */
+export async function getBoardProducts(): Promise<BoardProductDto[]> {
   const [products, sums] = await Promise.all([
     prisma.stockProduct.findMany({
       where: { stockId: BOARD_STOCK },
       orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        ean: true,
-        costPriceOre: true,
-        boardPrices: {
-          orderBy: { validFrom: "desc" },
-          select: { priceOre: true, validFrom: true, createdBy: { select: { name: true } } },
-        },
-      },
+      select: { id: true, name: true, ean: true, costPriceOre: true },
     }),
     prisma.stockEntry.groupBy({
       by: ["productId"],
@@ -52,37 +38,15 @@ export async function getBoardPrices(): Promise<BoardPriceDto[]> {
     }),
   ]);
   const held = new Map(sums.map((s) => [s.productId, s._sum.units ?? 0]));
-  return products.map((p) => {
-    const history = p.boardPrices.map((b) => ({
-      priceOre: b.priceOre,
-      validFrom: isoDay(b.validFrom),
-      by: b.createdBy.name,
-    }));
-    const current = history.find((h) => h.validFrom <= day) ?? null;
-    // The nearest of the prices that have not started yet.
-    const next = [...history].reverse().find((h) => h.validFrom > day) ?? null;
-    return {
-      productId: p.id,
-      name: p.name,
-      ean: p.ean ?? undefined,
-      costPriceOre: p.costPriceOre,
-      onHand: held.get(p.id) ?? 0,
-      priceOre: current?.priceOre ?? null,
-      validFrom: current?.validFrom ?? null,
-      next: next && { priceOre: next.priceOre, validFrom: next.validFrom },
-      history,
-    };
-  });
-}
-
-/** One product's board price in force today, in öre. Null where the board cannot take it. */
-export async function getBoardPrice(productId: string): Promise<number | null> {
-  const price = await prisma.boardPrice.findFirst({
-    where: { productId, validFrom: { lte: new Date(today()) } },
-    orderBy: { validFrom: "desc" },
-    select: { priceOre: true },
-  });
-  return price?.priceOre ?? null;
+  return products
+    .flatMap((p) => {
+      const priceOre = boardPriceOf(p);
+      if (priceOre === null) return [];
+      return [
+        { id: p.id, name: p.name, ean: p.ean ?? undefined, priceOre, onHand: held.get(p.id) ?? 0 },
+      ];
+    })
+    .sort((a, b) => Number(a.onHand <= 0) - Number(b.onHand <= 0));
 }
 
 export interface BoardWithdrawalDto {
@@ -155,6 +119,42 @@ export async function getBoardWithdrawals(filter: {
   }));
 }
 
+export interface BoardEventDto {
+  id: string;
+  kind: "LOGGED" | "REMOVED";
+  /** When it was done, ISO. */
+  at: string;
+  actorName: string;
+  /** Done by the tab's own member. */
+  own: boolean;
+  productName: string;
+  qty: number;
+  amountOre: number;
+  /** The day the goods were taken. */
+  takenOn: string;
+}
+
+/** Who did what on one member's tab, newest first. */
+export async function getBoardEvents(memberId: string): Promise<BoardEventDto[]> {
+  const rows = await prisma.boardEvent.findMany({
+    where: { memberId },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: 1000,
+    include: { actor: { select: { name: true } } },
+  });
+  return rows.map((e) => ({
+    id: e.id,
+    kind: e.kind,
+    at: e.createdAt.toISOString(),
+    actorName: e.actor.name,
+    own: e.actorId === e.memberId,
+    productName: e.productName,
+    qty: e.qty,
+    amountOre: e.qty * e.unitPriceOre,
+    takenOn: isoDay(e.takenOn),
+  }));
+}
+
 export interface BoardMemberDto {
   id: string;
   name: string;
@@ -162,17 +162,28 @@ export interface BoardMemberDto {
   onBoard: boolean;
   uninvoicedOre: number;
   uninvoicedCount: number;
+  /** Everything they have been invoiced, all years. */
+  invoicedOre: number;
 }
 
-/** Everybody with a tab: who holds one now, and anybody with withdrawals that are not invoiced. */
-export async function getBoardMembers(): Promise<BoardMemberDto[]> {
-  const [roles, open] = await Promise.all([
+/**
+ * Everybody with a tab: who holds one now, and anybody with withdrawals that are not invoiced. With `past`, also those
+ * who have left and owe nothing but have something in their history.
+ */
+export async function getBoardMembers({ past = false } = {}): Promise<BoardMemberDto[]> {
+  const [roles, open, invoiced] = await Promise.all([
     rolesWith("BOARD_TAB"),
     prisma.boardWithdrawal.findMany({
       where: { invoiceLineId: null },
       select: { memberId: true, qty: true, unitPriceOre: true },
     }),
+    prisma.customerInvoice.groupBy({
+      by: ["customerId"],
+      where: { source: "BOARD_TAB" },
+      _sum: { totalOre: true },
+    }),
   ]);
+  const invoicedOf = new Map(invoiced.map((i) => [i.customerId, i._sum.totalOre ?? 0]));
   const owing = new Map<string, { ore: number; count: number }>();
   for (const w of open) {
     const held = owing.get(w.memberId) ?? { ore: 0, count: 0 };
@@ -183,7 +194,13 @@ export async function getBoardMembers(): Promise<BoardMemberDto[]> {
   const holding = holdingWhere(roles, "BOARD_TAB");
   const [users, onBoard] = await Promise.all([
     prisma.user.findMany({
-      where: { OR: [{ active: true, ...holding }, { id: { in: [...owing.keys()] } }] },
+      where: {
+        OR: [
+          { active: true, ...holding },
+          { id: { in: [...owing.keys(), ...(past ? invoicedOf.keys() : [])] } },
+          ...(past ? [{ boardEvents: { some: {} } }] : []),
+        ],
+      },
       orderBy: { name: "asc" },
       select: { id: true, name: true },
     }),
@@ -196,6 +213,7 @@ export async function getBoardMembers(): Promise<BoardMemberDto[]> {
     onBoard: holds.has(u.id),
     uninvoicedOre: owing.get(u.id)?.ore ?? 0,
     uninvoicedCount: owing.get(u.id)?.count ?? 0,
+    invoicedOre: invoicedOf.get(u.id) ?? 0,
   }));
 }
 

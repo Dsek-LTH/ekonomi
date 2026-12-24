@@ -36,7 +36,7 @@
     "submitter": "Submitted by",
     "status": "Status",
     "attest": "Approval",
-    "verification": "Voucher",
+    "reference": "No.",
     "amount": "Amount"
   },
   "attest": {
@@ -107,7 +107,7 @@
     "book": "Book",
     "fortnoxNotConnected": "Fortnox is not connected. Connect it under Bookkeeping first.",
     "fortnoxNotSignedIn": "You are not signed in to Fortnox. Sign in from your profile and you can export.",
-    "submit": "Submit for approval",
+    "submit": "Submit",
     "approve": "Approve",
     "approveAll": "Approve all ({count})",
     "withdrawRow": "Withdraw",
@@ -151,7 +151,7 @@
     "deadlineWaiver": "Waiver from the filing deadline",
     "deadlineWaiverGranted": "{name} granted a waiver on {date}.",
     "deadlineWaiverPending": "The expense is past the filing deadline. Grant a waiver if it is to be accepted anyway, otherwise it cannot be submitted.",
-    "remind": "Send reminder",
+    "remind": "Remind",
     "reminderTo": "To {names}",
     "review": "Review and post",
     "corrected": {
@@ -233,7 +233,7 @@
     "payoutMissing": "Add an account under My profile",
     "attestBy": "Approved by",
     "resubmit": "Submit again",
-    "submit": "Submit for approval",
+    "submit": "Submit",
     "claim": "What is this?",
     "claimOption": {
       "card": "Section card",

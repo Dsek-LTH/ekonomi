@@ -27,14 +27,11 @@ export function PageShell({
   aside,
   menu,
   width = "wide",
-  hideTitle = false,
   children,
   className,
 }: {
-  /** A string, or a node when the page edits the title in place. */
+  /** A string, or a node when the page edits the title in place. Drawn only with `back` (PageHeader), else for screen readers. */
   title: React.ReactNode;
-  /** Read by screen readers and the tab, not shown: the page says what it is by itself (the Inkorg). */
-  hideTitle?: boolean;
   /** A small line above the title: a record's reference and whose it is. */
   eyebrow?: React.ReactNode;
   /** A second identifying line under the title. There is deliberately no description line. */
@@ -62,7 +59,6 @@ export function PageShell({
     <div className={cn(PAGE_WIDTH[width], className)} data-tour-page>
       <PageHeader
         title={title}
-        hideTitle={hideTitle}
         eyebrow={eyebrow}
         subtitle={subtitle}
         back={back}

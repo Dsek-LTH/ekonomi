@@ -19,7 +19,7 @@ import {
   IconUndo,
 } from "@/components/ui/icons";
 
-// The lead button's icon, for an action whose menu item has none: the primary button carries one in its pink disc.
+// The lead button's icon, for an action whose menu item has none: the primary button carries one, in pink.
 const LEAD_ICONS: Record<string, React.ReactNode> = {
   export: <IconBook className="size-4" />,
   waive_deadline: <IconCalendar className="size-4" />,
@@ -265,11 +265,9 @@ export function ExpenseActions({
           <Menu
             label={t("more")}
             variant="secondary"
-            pill
             disabled={busy}
-            compact
-            // Drawn only where the word is not.
-            icon={<IconDots className="size-4 sm:hidden" />}
+            iconOnly
+            icon={<IconDots className="size-4" />}
             className="shrink-0"
           >
             {rest.map((a, i) => (

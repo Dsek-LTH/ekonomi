@@ -43,9 +43,9 @@ export function TabBar({
   return (
     <nav
       aria-label={t("mainNav")}
-      // Floating and rounded, inset and edged (the ring in --shadow-card) as the page's cards are, and lifted (it is over a card of its own colour) (globals.css, "Cards on the phone"), over the
-      // home indicator rather than around it.
-      className="fixed inset-x-4 bottom-(--tab-bar-gap) z-30 flex h-14 rounded-panel bg-background/90 shadow-[var(--shadow-card),0_10px_30px_-6px_rgb(0_0_0/0.35)] backdrop-blur-xl md:hidden print:hidden"
+      // Edge to edge and down to the bottom of the screen. The padding keeps the tabs above the home indicator.
+      // z-[32]: over the menu (z-[31]), under the full-screen document panel (z-40).
+      className="fixed inset-x-0 bottom-0 z-[32] flex h-(--tab-bar) border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden print:hidden"
     >
       {items.map(({ href, label, icon: Icon, active, count }) => (
         <Link

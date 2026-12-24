@@ -82,6 +82,8 @@ export interface ClosingProgress {
   total: number;
   settled: Record<ReviewPass, number>;
   questions: Record<ReviewPass, number>;
+  /** How many vouchers stand where, per pass: the same words the list filters by. */
+  byPick: Record<ReviewPass, Record<ReviewPick, number>>;
   orphaned: number;
 }
 
@@ -355,16 +357,26 @@ const SORTS: Record<string, (a: ClosingVoucher, b: ClosingVoucher) => number> = 
   amount: (a, b) => a.amount - b.amount || byNumber(a, b),
 };
 
+const noPicks = (): Record<ReviewPick, number> => ({
+  unreviewed: 0,
+  changed: 0,
+  OK: 0,
+  QUESTION: 0,
+  REMARK: 0,
+});
+
 function progressOf(all: readonly ClosingVoucher[], orphaned: number): ClosingProgress {
   const progress: ClosingProgress = {
     total: all.length,
     settled: { PREPARER: 0, AUDITOR: 0 },
     questions: { PREPARER: 0, AUDITOR: 0 },
+    byPick: { PREPARER: noPicks(), AUDITOR: noPicks() },
     orphaned,
   };
   for (const v of all) {
     for (const p of REVIEW_PASSES) {
       const s = v.review[p];
+      progress.byPick[p][reviewPick(s)]++;
       if (isSettled(s)) progress.settled[p]++;
       if (s.state === "reviewed" && s.review.status === "QUESTION") progress.questions[p]++;
     }

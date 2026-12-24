@@ -5,7 +5,7 @@
   "setUp": "Till inställningarna",
   "uncertain": "Verifikatet för {date} skickades av {name} men Fortnox svarade aldrig tydligt. Inget mer kan bokföras förrän det är utrett.",
   "inProgress": "{name} bokför {date} just nu.",
-  "resolve": "Kontrollera i Fortnox",
+  "resolve": "Kontrollera",
   "resolveFailed": "Kunde inte kontrollera i Fortnox",
   "resolvedFound": "Verifikatet fanns i Fortnox som {label}",
   "resolvedReleased": "Verifikatet fanns inte i Fortnox. Det som stod på det väntar igen.",
@@ -57,7 +57,7 @@
     "agrees": "Stämmer",
     "stale": "Ett verifikat har skickats sedan huvudboken hämtades. Synka med Fortnox innan skillnaden bokförs.",
     "dateLabel": "Datum för verifikatet",
-    "action": "Bokför skillnaden",
+    "action": "Bokför",
     "confirmTitle": "Bokför skillnaden mot Fortnox?",
     "confirmMessage": "Ett verifikat daterat {date} för lagerkontona i Fortnox till lagrets värde. Skillnaden bokförs mot kontot för inventeringsdifferens."
   },

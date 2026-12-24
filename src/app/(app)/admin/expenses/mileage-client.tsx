@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Field, Input, DateInput } from "@/components/ui/field";
 import { Tag } from "@/components/ui/status-pill";
-import { IconCheck, IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconTrash, IconX } from "@/components/ui/icons";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import { oreToSEK, parseSEK } from "@/lib/domain/money";
@@ -140,9 +140,8 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
         )}
         <div className="flex items-center gap-1">
           {!adding && (
-            <Button size="sm" onClick={() => setAdding(true)}>
+            <Button phoneIcon={t("new")} size="sm" onClick={() => setAdding(true)}>
               <IconPlus className="size-4" />
-              {t("new")}
             </Button>
           )}
           {current && (
@@ -184,8 +183,13 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
               <IconCheck className="size-4" />
               {t("save")}
             </Button>
-            <Button variant="secondary" size="sm" onClick={() => setAdding(false)}>
-              {tCommon("cancel")}
+            <Button
+              iconOnly={tCommon("cancel")}
+              variant="secondary"
+              size="sm"
+              onClick={() => setAdding(false)}
+            >
+              <IconX className="size-4" />
             </Button>
           </div>
         </div>

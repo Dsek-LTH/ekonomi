@@ -47,7 +47,7 @@ const MAX_FRACTION = RECEIPT_MAX_FRACTION;
 const widthCss = (share: number) => `max(${MIN_WIDTH}px, ${(share * 100).toFixed(2)}%)`;
 
 // Floating, as the viewer's own tools (receipt-viewer-impl.tsx), on the same surface.
-const FLOATING_BTN = `flex size-9 items-center justify-center rounded-control text-foreground/60 transition-colors hover:bg-hover hover:text-foreground ${FLOAT}`;
+const FLOATING_BTN = `flex size-9 items-center justify-center rounded-full text-foreground/60 transition-colors hover:bg-hover hover:text-foreground ${FLOAT}`;
 
 export interface UploadCopy {
   lead?: string;
@@ -738,7 +738,7 @@ export function ReceiptPanelColumn() {
         title={t("close")}
         aria-label={t("close")}
         aria-expanded
-        className="flex size-9 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground"
+        className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
       >
         <IconX className="size-5" />
       </PlainButton>

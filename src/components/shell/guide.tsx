@@ -21,7 +21,7 @@ import { useEscape } from "@/lib/ui/escape";
 import { usePhone } from "@/lib/ui/media";
 import { cn } from "@/lib/ui/utils";
 import { useRole } from "./role-context";
-import { IconCheck, IconChevronRight } from "@/components/ui/icons";
+import { IconCheck, IconChevronRight, IconChevronLeft } from "@/components/ui/icons";
 
 export type GuideHold = "nav" | "account" | "phone-menu" | null;
 
@@ -437,8 +437,13 @@ function GuideLayer({
           )}
           <span className="flex-1 max-md:hidden" />
           {run.index > 0 && (
-            <Button variant="secondary" onClick={onBack} className="max-md:flex-1">
-              {t("back")}
+            <Button
+              iconOnly={t("back")}
+              variant="secondary"
+              onClick={onBack}
+              className="max-md:flex-1"
+            >
+              <IconChevronLeft className="size-4" />
             </Button>
           )}
           <Button ref={next} onClick={last ? onSkip : onNext} className="max-md:flex-1">

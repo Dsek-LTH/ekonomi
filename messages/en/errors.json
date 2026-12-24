@@ -377,7 +377,8 @@
     "placeNameTaken": "The stock already has a place with that name.",
     "placeInUse": "Stock has been moved to or from the place, so the history names it. Archive it instead.",
     "supplierReturnSealed": "A return to the supplier is sealed.",
-    "alcoholFree": "Alcohol-free drinks (2.25 % or less) are not stocked and cannot be added to the alcohol stock."
+    "alcoholFree": "Alcohol-free drinks (2.25 % or less) are not stocked and cannot be added to the alcohol stock.",
+    "reportFailed": "Could not make the report."
   },
   "mileage": {
     "noReadings": "The mileage claim is missing an odometer reading before or after the journey.",
@@ -456,11 +457,12 @@
     "voucherNotFound": "The voucher is not in the ledger",
     "voucherChanged": "The voucher has changed in Fortnox since the page loaded. Reload and look at it again.",
     "yearNotFound": "The financial year does not exist",
-    "checklistStarted": "The checklist for the year has already been started",
-    "itemNotFound": "The item is not on this year's checklist",
-    "itemHasCheck": "This item is ticked off when the app sees that it is done",
     "accountNotFound": "The account has no balance in the ledger for the year",
-    "templateItemNotFound": "The item is not in the template"
+    "balanceChanged": "The account's balance has changed since the page loaded. Reload and reconcile the new balance.",
+    "alreadyStarted": "The closing for the year has already been started",
+    "notStarted": "The closing for the year has not been started",
+    "taskNotFound": "The task is not in this year's closing",
+    "taskIsApps": "This task belongs to the app and cannot be renamed or removed"
   },
   "fiscalYear": {
     "outside": "The date is outside the financial year {year}. Switch year in the header to enter it there."
@@ -486,7 +488,7 @@
     "notYourTab": "Only the treasury can log a withdrawal for somebody else.",
     "memberNotFound": "The member was not found.",
     "futureDate": "A withdrawal cannot be dated in the future.",
-    "noPrice": "One of the products has no board price on that day.",
+    "noPrice": "One of the products has no cost price.",
     "withdrawalNotFound": "The withdrawal was not found.",
     "alreadyInvoiced": "The withdrawal is already invoiced and cannot be changed here.",
     "tooLate": "A withdrawal can only be removed the same day. Ask the treasurer if it is wrong.",

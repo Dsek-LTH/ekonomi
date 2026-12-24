@@ -1,7 +1,7 @@
 import "server-only";
 
-// The board's year-end invoices: one customer invoice per member for what they took from the café stock, at
-// board price, made in Fortnox as an utkast. See docs/stock.md. Each goes to a customer the treasurer picks from
+// The board's invoices, made one member at a time: a customer invoice for what they took from the café stock, at
+// cost price, made in Fortnox as an utkast. See docs/stock.md. Each goes to a customer the treasurer picks from
 // Fortnox's register. The app never makes customers: one that is missing is added in Fortnox first.
 //
 // An invoice is first written down here with its lines, and the withdrawals are pointed at it. From then on they
@@ -135,7 +135,12 @@ export class BoardInvoiceError extends Error {
 
 export interface BoardInvoiceRunResult {
   sent: { memberName: string; documentNumber: string }[];
-  failed: { memberName: string; error: string }[];
+  failed: {
+    memberName: string;
+    error: string;
+    /** Nothing was made in Fortnox, so the withdrawals are back on the open tab. False when it is not known. */
+    released: boolean;
+  }[];
 }
 
 /**
@@ -231,14 +236,8 @@ async function sendInvoice(
     invoice.exportClaimState === "UNCERTAIN" && invoice.fortnoxCustomerNumber
       ? invoice.fortnoxCustomerNumber
       : pickedCustomer;
-  // Picked again by default next time.
-  await prisma.user.update({
-    where: { id: invoice.customerId },
-    data: { fortnoxCustomerNumber: customerNumber },
-  });
-
-  const record = (documentNumber: string) =>
-    prisma.customerInvoice.update({
+  const record = async (documentNumber: string) => {
+    await prisma.customerInvoice.update({
       where: { id: invoice.id },
       data: {
         fortnoxCustomerNumber: customerNumber,
@@ -249,6 +248,12 @@ async function sendInvoice(
         exportClaimState: null,
       },
     });
+    // Picked again by default next time. Only a customer that worked.
+    await prisma.user.update({
+      where: { id: invoice.customerId },
+      data: { fortnoxCustomerNumber: customerNumber },
+    });
+  };
 
   // Already there, from a run whose answer was lost: take its number and make nothing.
   const existing = await findCustomerInvoice(await getServiceToken(), customerNumber, invoice.id);
@@ -354,55 +359,61 @@ export async function resendBoardInvoice(
 }
 
 /**
- * The one button: for each member, write down an invoice for what is new in the year and send every invoice of
- * theirs that has not reached Fortnox. Members are independent, so one that fails does not stop the rest.
+ * Undo the invoices of these that are certain not to be in Fortnox (refused, or never sent). The withdrawals go back
+ * to the open tab (onDelete: SetNull). One that may be there is flagged, and is kept. Returns whether all were undone.
  */
-export async function runBoardInvoices(
+async function releaseInvoices(ids: readonly string[]): Promise<boolean> {
+  await prisma.customerInvoice.deleteMany({
+    where: { id: { in: [...ids] }, fortnoxDocumentNumber: null, exportClaimState: null },
+  });
+  const kept = await prisma.customerInvoice.count({
+    where: { id: { in: [...ids] }, fortnoxDocumentNumber: null },
+  });
+  return kept === 0;
+}
+
+/** Write down an invoice for what is new on one member's tab in the year, and send every one of theirs that has not reached Fortnox. */
+export async function invoiceBoardMember(
   year: FiscalYear,
   actorId: string,
   userToken: string,
-  /** The Fortnox customer picked for each member, by member id. */
-  customers: Readonly<Record<string, string>>,
-  memberIds?: readonly string[],
+  memberId: string,
+  /** The Fortnox customer picked for them. */
+  customerNumber: string,
 ): Promise<BoardInvoiceRunResult | { error: string }> {
   const settings = await getStockSettings(BOARD_STOCK);
   if (!settings.boardSalesAccount) return { error: "board.salesAccountUnset" };
 
-  const preview = (await previewBoardInvoices(year)).filter(
-    (m) => !memberIds || memberIds.includes(m.memberId),
-  );
-  // Nothing is written down for anybody until everybody has a customer.
-  const customerOf = (m: BoardInvoicePreview) => customers[m.memberId] ?? m.customerNumber;
-  if (preview.some((m) => !customerOf(m))) return { error: "board.customerMissing" };
-
   const result: BoardInvoiceRunResult = { sent: [], failed: [] };
-  for (const member of preview) {
-    try {
-      const fresh =
-        member.lines.length > 0
-          ? await draftInvoice(
-              member.memberId,
-              year,
-              settings.boardSalesAccount,
-              settings.boardSalesCostCenterId,
-              actorId,
-            )
-          : null;
-      const pending = [
-        ...member.invoices.filter((i) => !i.documentNumber).map((i) => i.id),
-        ...(fresh ? [fresh] : []),
-      ];
-      for (const id of pending) {
-        const documentNumber = await sendInvoice(id, customerOf(member)!, actorId, userToken);
-        result.sent.push({ memberName: member.memberName, documentNumber });
-      }
-    } catch (e) {
-      console.error(`[board] invoice for ${member.memberId} failed`, e);
-      result.failed.push({
-        memberName: member.memberName,
-        error: e instanceof Error ? e.message : String(e),
-      });
+  const member = (await previewBoardInvoices(year)).find((m) => m.memberId === memberId);
+  if (!member) return result;
+  let pending: string[] = [];
+  try {
+    const fresh =
+      member.lines.length > 0
+        ? await draftInvoice(
+            memberId,
+            year,
+            settings.boardSalesAccount,
+            settings.boardSalesCostCenterId,
+            actorId,
+          )
+        : null;
+    pending = [
+      ...member.invoices.filter((i) => !i.documentNumber).map((i) => i.id),
+      ...(fresh ? [fresh] : []),
+    ];
+    for (const id of pending) {
+      const documentNumber = await sendInvoice(id, customerNumber, actorId, userToken);
+      result.sent.push({ memberName: member.memberName, documentNumber });
     }
+  } catch (e) {
+    console.error(`[board] invoice for ${memberId} failed`, e);
+    result.failed.push({
+      memberName: member.memberName,
+      error: e instanceof Error ? e.message : String(e),
+      released: await releaseInvoices(pending),
+    });
   }
   return result;
 }

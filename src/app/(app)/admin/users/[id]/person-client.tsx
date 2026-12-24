@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import { DateInput, Field, FieldGroup } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconCheck, IconPlus, IconTrash } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconTrash, IconX } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Spinner } from "@/components/ui/spinner";
@@ -239,9 +239,13 @@ function GrantsCard({
       action={
         canGrant &&
         !adding && (
-          <Button size="sm" variant="secondary" onClick={() => setAdding(true)}>
+          <Button
+            phoneIcon={t("grantAdd")}
+            size="sm"
+            variant="secondary"
+            onClick={() => setAdding(true)}
+          >
             <IconPlus className="size-4" />
-            {t("grantAdd")}
           </Button>
         )
       }
@@ -318,8 +322,8 @@ function GrantsCard({
             </Field>
           </div>
           <div className="flex justify-end gap-2">
-            <Button size="sm" variant="secondary" onClick={reset}>
-              {tCommon("cancel")}
+            <Button iconOnly={tCommon("cancel")} size="sm" variant="secondary" onClick={reset}>
+              <IconX className="size-4" />
             </Button>
             <Button
               size="sm"

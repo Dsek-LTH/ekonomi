@@ -62,24 +62,38 @@ export function SectionBand({
   own: boolean;
   slotRef: (el: HTMLElement | null) => void;
 }) {
-  // Above the page's scrolling box, not in it (app-shell.tsx), so it never parts from the header. On a phone the
-  // window scrolls and it sticks under the app bar, with the page passing beneath. No shadow under it: its own
-  // bottom rule is the divider. Navigation, so never on paper.
+  // Above the page's scrolling box, not in it (app-shell.tsx), so it never parts from the header. No shadow under it:
+  // its own bottom rule is the divider. Navigation, so never on paper. Not on a phone either: there the section's
+  // pages are in the menu (mobile-nav.tsx) and the app bar names the page. The heading stays for screen readers.
+  // A lone tab leads nowhere, so a section of one page (Leverantörsfakturor) has the band only for its scope switch:
+  // with nothing in the slot it is not drawn. In CSS, as the switch is portalled in by the page.
+  const lone = section.tabs.length === 1;
   return (
-    <div
-      data-guide-edge="top"
-      className="print:hidden sticky top-app-bar z-20 shrink-0 border-b border-border bg-background/90 pl-4 pr-(--main-pr) backdrop-blur-xl backdrop-saturate-150 md:static md:bg-background md:pl-6 md:backdrop-filter-none"
-    >
+    <>
       {own && (
         <h1 className="sr-only">
           {section.tabs.find((tab) => tab.active)?.label ?? section.label}
         </h1>
       )}
-      <div className="relative flex h-11 items-stretch justify-between gap-4">
-        <SectionTabs label={section.tabsLabel} tabs={section.tabs} />
-        <div ref={slotRef} className="flex shrink-0 items-center empty:hidden" />
+      <div
+        data-guide-edge="top"
+        className={cn(
+          "hidden shrink-0 border-b border-border bg-background pl-6 pr-(--main-pr) print:hidden",
+          lone ? "md:not-has-[[data-band-slot]:empty]:block" : "md:block",
+        )}
+      >
+        <div className="relative flex h-11 items-stretch justify-between gap-4">
+          <SectionTabs label={section.tabsLabel} tabs={section.tabs} />
+          {/* pb-2 here and on the tabs: no line parts the band from the header, so the eye centres them between the
+              header's buttons and the band's rule, 4px above the band's own middle. */}
+          <div
+            ref={slotRef}
+            data-band-slot
+            className="flex shrink-0 items-center pb-2 empty:hidden"
+          />
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -91,11 +105,9 @@ export function PageHeader({
   right,
   aside,
   menu,
-  hideTitle = false,
 }: {
+  /** Drawn only on a nested page (`back`), where it names the record. On a section's own page it is for screen readers. */
   title: React.ReactNode;
-  /** The title for screen readers only: the page's own content says what it is (the Inkorg). */
-  hideTitle?: boolean;
   /** A small line above the title (a record's reference and who it belongs to). */
   eyebrow?: React.ReactNode;
   subtitle?: React.ReactNode;
@@ -158,9 +170,22 @@ export function PageHeader({
     );
   }
 
-  // Nothing else on the title's line: the heading stays for screen readers, with no room taken.
-  if (hideTitle && !back && !subtitle && !eyebrow && !aside && !right && !menu) {
-    return <h1 className="sr-only">{title}</h1>;
+  // A page outside every section (Frågor & svar): no title, as the pages under a band have none. The
+  // heading stays for screen readers, and the page's controls keep a line at the end. empty:hidden as above.
+  if (!back) {
+    return (
+      <>
+        <h1 className="sr-only">{title}</h1>
+        {subtitle && <p className="mb-6 text-lg font-medium tracking-tight">{subtitle}</p>}
+        {(right || aside || menu) && (
+          <div className="mb-4 flex min-w-0 flex-wrap items-center justify-end gap-2 empty:hidden">
+            {right}
+            {aside}
+            {menu}
+          </div>
+        )}
+      </>
+    );
   }
 
   const inBand = Boolean(nav) && !phone && slot;
@@ -170,7 +195,7 @@ export function PageHeader({
       className={cn("flex items-start gap-1.5", !eyebrow && !(phone && (aside || end)) && "mb-6")}
     >
       {inBand && right && createPortal(right, slot)}
-      {back && <BackLink href={back} />}
+      <BackLink href={back} />
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
         <div className="col-start-1 row-start-1 min-w-0">
           <PageTitle>{title}</PageTitle>
@@ -212,7 +237,7 @@ export function PageHeader({
   // Over the title, past the back arrow (its 32px less its -6px margin, plus the 6px gap), so the two start together.
   return (
     <div className="mb-6">
-      <p className={cn("mb-0.5 text-sm text-muted", CLIP_LINE, back && "pl-8")}>{eyebrow}</p>
+      <p className={cn("mb-0.5 text-sm text-muted", CLIP_LINE, "pl-8")}>{eyebrow}</p>
       {row}
       {controls}
     </div>
@@ -253,11 +278,22 @@ export function PageHeaderSkeleton({
   title: React.ReactNode;
 }) {
   const { nav } = useContext(Ctx);
+  const inSettings = useContext(SettingsTitleSlot) !== undefined;
   if (nav && !back) return null;
   const end = !nav && right;
+  // As PageHeader: no title on a section's own page, only its controls. Not on a phone, where they are in the app bar.
+  if (!back && !inSettings) {
+    if (!aside && !end) return null;
+    return (
+      <div className="mb-4 flex min-w-0 flex-wrap items-center justify-end gap-2 max-md:hidden">
+        {end}
+        {aside}
+      </div>
+    );
+  }
   return (
     <div className="mb-6 flex items-start gap-1.5">
-      {back && <div aria-hidden className="skeleton size-8 shrink-0 rounded-control" />}
+      {back && <div aria-hidden className="skeleton size-8 shrink-0 rounded-full" />}
       <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3">
         <div className="col-start-1 row-start-1 min-w-0">{title}</div>
         {(aside || end) && (
@@ -331,7 +367,7 @@ function SectionTabs({ label, tabs }: { label: string; tabs: SectionNav["tabs"] 
                     if (n !== current) setPending({ index: n, from: current });
                   }}
                   className={cn(
-                    "flex items-center gap-2 border-b-2 border-transparent px-3 text-sm transition-colors",
+                    "tab-line flex items-center gap-2 border-b-2 border-transparent px-3 pb-2 text-sm transition-colors",
                     shown
                       ? "font-medium text-foreground"
                       : "font-medium text-muted hover:border-border hover:text-foreground",
@@ -371,7 +407,7 @@ function BackLink({ href }: { href: string }) {
       }}
       aria-label={t("back")}
       title={t("back")}
-      className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded-control text-muted transition-colors hover:bg-hover hover:text-foreground"
+      className="-ml-1.5 flex size-8 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-hover hover:text-foreground"
     >
       <IconChevronLeft className="size-5" />
     </Link>

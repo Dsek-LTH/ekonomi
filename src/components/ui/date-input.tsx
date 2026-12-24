@@ -76,6 +76,9 @@ export function DateInput({
     <input
       ref={ref}
       inputMode="numeric"
+      // A browser puts back what a page's fields held on reload and Back, by their order on the page and before
+      // hydration, so an amount could end up in a date. Off lets the server's date stand.
+      autoComplete="off"
       className={className}
       value={value}
       onChange={handleChange}

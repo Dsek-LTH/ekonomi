@@ -160,9 +160,8 @@ export default function EventsClient({
         </ButtonLink>
       )}
       {canManage && (
-        <Button onClick={() => setMaking(todayIso)}>
+        <Button phoneIcon={t("event.new")} onClick={() => setMaking(todayIso)}>
           <IconPlus className="size-4" />
-          {t("event.new")}
         </Button>
       )}
     </div>

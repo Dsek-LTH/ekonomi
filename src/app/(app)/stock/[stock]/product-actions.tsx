@@ -14,7 +14,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { LEVELS, bottlesAt, type Level, type OpenBottles } from "@/lib/stock/levels";
 import { formatOreKr } from "@/lib/ui/format";
 import { today } from "@/lib/domain/date";
-import { IconCheck } from "@/components/ui/icons";
+import { IconCheck, IconX } from "@/components/ui/icons";
 
 const int = (s: string): number => {
   const n = Number(s.replace(",", ".").trim());
@@ -98,8 +98,8 @@ export function PurchaseDialog({
       </div>
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />
@@ -200,8 +200,8 @@ export function SupplierReturnDialog({
       </div>
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />
@@ -332,8 +332,8 @@ export function StocktakeDialog({
       {/* No `blocker`: the notice above already says why there is nothing to save. */}
       <ModalFooter>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} disabled={!anyDifference} loading={pending !== null}>
             <IconCheck className="size-4" />
@@ -462,8 +462,8 @@ export function SpoilageDialog({
       </div>
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button variant="secondary" onClick={onClose}>
-            {t("cancel")}
+          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
+            <IconX className="size-4" />
           </Button>
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />

@@ -4,9 +4,9 @@ import {
   IconBox,
   IconCar,
   IconCard,
-  IconChart,
   IconHierarchy,
   IconIncome,
+  IconLayers,
   IconMail,
   IconShield,
   IconUsers,
@@ -32,7 +32,7 @@ export const SETTINGS_GROUPS: SettingsSectionGroup[] = [
     label: "bookkeeping",
     sections: [
       { href: "/admin/fortnox", label: "fortnox", icon: IconFortnox },
-      { href: "/admin/cost-centers", label: "costCenters", icon: IconChart },
+      { href: "/admin/cost-centers", label: "costCenters", icon: IconLayers },
       {
         href: "/admin/result-units",
         label: "resultUnits",
