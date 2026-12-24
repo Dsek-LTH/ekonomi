@@ -847,32 +847,36 @@ export default function NewExpenseClient({
                 <p className="mt-1 text-muted">{t("duplicateHint")}</p>
               </Notice>
             )}
+          </CardBody>
+        </Card>
 
-            <FieldGroup label={t("distribution")} requirement="required">
-              <div data-goto="costCenter">
-                <AllocationEditor
-                  costCenters={selectableCostCenters}
-                  grossAmount={magnitude}
-                  value={allocations}
-                  onChange={setAllocations}
-                  colorOf={receiptRows.split ? allocationColor : undefined}
+        <Card role="group" aria-label={t("distribution")}>
+          <CardBody className="space-y-3">
+            <h2 className="text-base font-semibold">{t("distribution")}</h2>
+            <div data-goto="costCenter">
+              <AllocationEditor
+                costCenters={selectableCostCenters}
+                grossAmount={magnitude}
+                value={allocations}
+                onChange={setAllocations}
+                colorOf={receiptRows.split ? allocationColor : undefined}
+              />
+              {receiptRows.split && hasReceipt && (
+                <ReceiptRowsList
+                  rows={receiptRows.listed}
+                  allocations={allocations}
+                  docLabel={(i) => documents[i]?.label ?? ""}
+                  reading={receiptRows.reading}
+                  statusAbove
+                  failed={receiptRows.failed}
+                  hovered={receiptRows.hovered}
+                  onHover={receiptRows.setHovered}
+                  onAssign={receiptRows.assign}
+                  attestUnits={resultUnits}
                 />
-                {receiptRows.split && hasReceipt && (
-                  <ReceiptRowsList
-                    rows={receiptRows.listed}
-                    allocations={allocations}
-                    docLabel={(i) => documents[i]?.label ?? ""}
-                    reading={receiptRows.reading}
-                    statusAbove
-                    failed={receiptRows.failed}
-                    hovered={receiptRows.hovered}
-                    onHover={receiptRows.setHovered}
-                    onAssign={receiptRows.assign}
-                  />
-                )}
-              </div>
-              <AttestUnits units={resultUnits} />
-            </FieldGroup>
+              )}
+            </div>
+            {!(receiptRows.split && hasReceipt) && <AttestUnits units={resultUnits} />}
           </CardBody>
         </Card>
 

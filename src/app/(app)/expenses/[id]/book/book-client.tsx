@@ -431,7 +431,7 @@ export default function BookExpenseClient({
           <Card>
             <CardBody className="@container">
               {/* The card's own width, not the screen's: beside the document panel it is half the page. */}
-              <div className="grid gap-3 @md:grid-cols-[180px_minmax(0,1fr)] @2xl:grid-cols-[180px_minmax(0,1fr)_240px]">
+              <div className="grid gap-3 @md:grid-cols-2 @2xl:grid-cols-3">
                 <Field
                   label={t("voucherDate")}
                   requirement="required"
@@ -450,6 +450,7 @@ export default function BookExpenseClient({
                     autoFocus
                     onFocus={selectOnce}
                     size="sm"
+                    width="full"
                     value={date}
                     onChange={(e) => setDate(e.target.value)}
                   />

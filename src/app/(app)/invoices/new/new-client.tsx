@@ -650,9 +650,10 @@ export function NewInvoiceClient({
                     hovered={rowsOf.hovered}
                     onHover={rowsOf.setHovered}
                     onAssign={rowsOf.assign}
+                    attestUnits={others}
                   />
                 )}
-                <AttestUnits units={others} />
+                {!(rowsOf.split && picked.length > 0) && <AttestUnits units={others} />}
               </>
             )}
           </CardBody>

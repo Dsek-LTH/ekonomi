@@ -2,8 +2,8 @@
 
 // What was read off a levfaktura's documents, marked where it is printed (lib/server/invoice-prefill.ts keeps where).
 // Each field read has a colour of the chart palette, its mark is a wash of it on the document, and pointing at either
-// picks out the other: the field lights in its colour, the mark is drawn strong while the rest fade. As the delivery
-// sheet does with a receipt's lines (stock/[stock]/delivery).
+// picks out the other: the field gets a pale ring in its colour, as strong as the utlägg form's, and the mark is drawn
+// strong while the rest fade.
 import { cn } from "@/lib/ui/utils";
 import { useState, type CSSProperties } from "react";
 import { seriesColor } from "@/lib/ui/chart-colors";
@@ -72,11 +72,10 @@ export function useScanMarks(documents: readonly { where: Where }[]): ScanMarks 
             "data-scan": f,
             onMouseEnter: () => setPointed(f),
             onMouseLeave: () => leave(f),
-            // Lit on the control's own outline, in its mark's colour: the box it is typed in, not the cell around it.
+            // The ring goes round the box it is typed in, not the cell around it.
             className: cn(
-              "scroll-my-24 [&_.field-fill]:transition-[border-color,box-shadow]",
-              pointed === f &&
-                "[&_.field-fill]:border-(--scan) [&_.field-fill]:ring-1 [&_.field-fill]:ring-(--scan)",
+              "scroll-my-24 [&_.field-fill]:transition-shadow",
+              pointed === f && "[&_.field-fill]:ring-2 [&_.field-fill]:ring-(--scan)/50",
             ),
             style: pointed === f ? ({ "--scan": colourOf(f) } as CSSProperties) : undefined,
           }

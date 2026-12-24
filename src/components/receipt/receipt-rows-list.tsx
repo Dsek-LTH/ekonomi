@@ -5,8 +5,10 @@
 // row not given yet to one fördelning row, for a receipt where one committee bought two things and another the rest.
 import { useTranslations } from "next-intl";
 import { PlainButton } from "@/components/ui/button";
+import { IconCheck } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
+import { AttestUnits } from "@/components/attest-units";
 import { formatSEK } from "@/lib/ui/format";
 import type { AllocationRow } from "@/components/allocation-editor";
 import { allocationColor, type ListedReceiptRow } from "./use-receipt-rows";
@@ -22,6 +24,7 @@ export function ReceiptRowsList({
   onAssign,
   statusAbove = false,
   kind = "receipt",
+  attestUnits = [],
 }: {
   rows: ListedReceiptRow[];
   allocations: AllocationRow[];
@@ -36,6 +39,8 @@ export function ReceiptRowsList({
   statusAbove?: boolean;
   /** Whose rows: a receipt's (an utlägg) or an invoice's (a levfaktura). */
   kind?: "receipt" | "invoice";
+  /** Who attests, on the same line as what is left. Without rows it stands on its own. */
+  attestUnits?: string[];
 }) {
   const t = useTranslations("allocation");
   const docs = new Set(rows.map((r) => r.doc)).size;
@@ -45,56 +50,92 @@ export function ReceiptRowsList({
   const nameOf = (a: AllocationRow, i: number) => a.costCenterCode || t("rowNumber", { n: i + 1 });
 
   if (rows.length === 0) {
-    if (reading && statusAbove) return null;
+    if (reading && statusAbove) return <AttestUnits units={attestUnits} />;
     if (!reading && !failed)
-      return <p className="mt-3 text-sm text-muted">{t("rowsNone", { kind })}</p>;
+      return (
+        <>
+          <p className="mt-3 text-sm text-muted">{t("rowsNone", { kind })}</p>
+          <AttestUnits units={attestUnits} />
+        </>
+      );
     return (
-      <p className="mt-3 flex items-center gap-2 text-sm text-muted">
-        {reading && <Spinner size="sm" />}
-        {reading ? t("rowsReading", { kind }) : t("rowsFailed", { kind })}
-      </p>
+      <>
+        <p className="mt-3 flex items-center gap-2 text-sm text-muted">
+          {reading && <Spinner size="sm" />}
+          {reading ? t("rowsReading", { kind }) : t("rowsFailed", { kind })}
+        </p>
+        <AttestUnits units={attestUnits} />
+      </>
     );
   }
 
   return (
-    <div className="mt-4">
-      <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 className="text-sm font-medium">
+    // A part of its own under the fördelning: a rule across the whole card, then a list that looks like the one above.
+    <div className="-mx-inset mt-4 border-t border-divider px-inset pt-4">
+      <div className="mb-2 flex min-h-6 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <h3 className="text-sm font-semibold">
           {t("rowsTitle", { kind })}
           {rows.some((r) => r.net != null) && (
             <span className="ml-1.5 font-normal text-muted">{t("rowsWithVat")}</span>
           )}
         </h3>
-        <span className="text-xs tabular-nums text-muted">
-          {open.length === 0
-            ? t("rowsAllGiven")
-            : t("rowsOpen", { count: open.length, amount: formatSEK(Math.abs(openSum) / 100) })}
-        </span>
+        {/* Over the rows' own buttons, so it is found before a long receipt has been scrolled through. */}
+        {open.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1 text-xs text-muted">
+            <span className="mr-1">{t("rowsRest")}</span>
+            {allocations.map((a, ai) => (
+              <PlainButton
+                key={a.id}
+                type="button"
+                onClick={() =>
+                  onAssign(
+                    open.map((r) => r.key),
+                    a.id,
+                  )
+                }
+                className="flex h-6 min-w-10 items-center justify-center gap-1 rounded-full border border-border px-2 text-xs text-foreground hover:bg-surface"
+              >
+                <span
+                  aria-hidden
+                  className="size-2 rounded-full"
+                  style={{ background: allocationColor(ai) }}
+                />
+                {nameOf(a, ai)}
+              </PlainButton>
+            ))}
+          </div>
+        )}
       </div>
 
-      <ul
-        className="divide-y divide-border overflow-hidden rounded-control border border-border"
-        onPointerLeave={() => onHover(null)}
-      >
+      <ul className="border-t border-border" onPointerLeave={() => onHover(null)}>
         {rows.map((r, i) => {
           const at = r.to == null ? -1 : allocations.findIndex((a) => a.id === r.to);
           const heading = docs > 1 && (i === 0 || rows[i - 1]!.doc !== r.doc);
           return (
-            <li key={r.key} className="contents">
+            <li key={r.key} className="border-b border-divider last:border-b-0">
               {heading && (
-                <div className="bg-surface px-2.5 py-1 text-xs font-medium text-muted">
+                <div className="border-b border-divider pt-3 pb-1 pl-6.5 text-xs font-medium text-muted">
                   {docLabel(r.doc)}
                 </div>
               )}
               <div
                 onPointerEnter={() => onHover(r.key)}
                 className={cn(
-                  "grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-2.5 py-1.5 text-sm",
+                  // Out to the card's edges, so the hover tint does not stop at the last button.
+                  "relative -mx-inset grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 py-2 pr-inset pl-10.5 text-sm",
                   "sm:grid-cols-[minmax(0,1fr)_5.5rem_auto]",
                   hovered === r.key && "bg-surface",
                 )}
-                style={at >= 0 ? { boxShadow: `inset 3px 0 0 ${allocationColor(at)}` } : undefined}
               >
+                {/* The fördelning's own dot, in its column: filled in the colour of the row this went to, a ring until then. */}
+                <span
+                  aria-hidden
+                  className={cn(
+                    "absolute top-4.5 left-5.5 size-2 -translate-y-1/2 rounded-full sm:top-1/2",
+                    at < 0 && "border border-border-control",
+                  )}
+                  style={at >= 0 ? { background: allocationColor(at) } : undefined}
+                />
                 <span className="min-w-0 truncate" title={r.text}>
                   {r.text}
                 </span>
@@ -152,31 +193,22 @@ export function ReceiptRowsList({
         })}
       </ul>
 
-      {open.length > 0 && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5 text-sm text-muted">
-          <span>{t("rowsRest")}</span>
-          {allocations.map((a, ai) => (
-            <PlainButton
-              key={a.id}
-              type="button"
-              onClick={() =>
-                onAssign(
-                  open.map((r) => r.key),
-                  a.id,
-                )
-              }
-              className="flex h-6 items-center gap-1 rounded-full border border-border px-2 text-xs text-foreground hover:bg-surface"
-            >
-              <span
-                aria-hidden
-                className="size-2 rounded-full"
-                style={{ background: allocationColor(ai) }}
-              />
-              {nameOf(a, ai)}
-            </PlainButton>
-          ))}
-        </div>
-      )}
+      {/* What is left, under the rows as the fördelning says it under its own. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-2">
+        <AttestUnits units={attestUnits} className="" />
+        <p
+          role="status"
+          className={cn(
+            "ml-auto flex items-center gap-1.5 text-sm tabular-nums",
+            open.length === 0 ? "font-medium text-success" : "text-muted",
+          )}
+        >
+          {open.length === 0 && <IconCheck className="size-4" />}
+          {open.length === 0
+            ? t("rowsAllGiven")
+            : t("rowsOpen", { count: open.length, amount: formatSEK(Math.abs(openSum) / 100) })}
+        </p>
+      </div>
     </div>
   );
 }
