@@ -24,9 +24,6 @@ const h = vi.hoisted(() => ({
   change: vi.fn(),
   createManyAndReturn: vi.fn(),
   createMany: vi.fn(),
-  event: vi.fn(),
-  /** What the night has already moved of this product, as stored rows. */
-  booked: [] as Record<string, unknown>[],
 }));
 
 vi.mock("@/lib/server/current-user", () => ({
@@ -42,8 +39,6 @@ vi.mock("@/lib/server/current-user", () => ({
 
 const entryTable = {
   aggregate: async () => ({ _sum: h.sums }),
-  findMany: async () => h.booked,
-  findUnique: async () => null,
   create: h.create,
   createManyAndReturn: h.createManyAndReturn,
 };
@@ -53,7 +48,6 @@ vi.mock("@/lib/server/db", () => ({
     stockProduct: { findUnique: async () => h.product },
     // Writes go through the transaction only.
     stockEntry: { ...entryTable, create: undefined, createManyAndReturn: undefined },
-    stockEvent: { findUnique: async () => ({ id: "ev1" }) },
     expense: { findUnique: async () => ({ id: "x1" }) },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
@@ -105,19 +99,6 @@ beforeEach(() => {
   h.change.mockResolvedValue({});
   h.createManyAndReturn.mockResolvedValue([{ id: "e1" }]);
   h.createMany.mockResolvedValue({ count: 1 });
-  h.booked = [];
-});
-
-/** A night's checkout of `units` sealed cans, as the log stores it. */
-const checkedOut = (units: number) => ({
-  kind: "CHECKOUT",
-  units: -units,
-  open80: 0,
-  open60: 0,
-  open40: 0,
-  open20: 0,
-  spilledQty: 0,
-  level: 0,
 });
 
 describe("POST /api/stock/entries", () => {
@@ -141,9 +122,9 @@ describe("POST /api/stock/entries", () => {
   });
 
   it("will not take out stock that is not there", async () => {
-    // The shelf holds four; a night wants six.
+    // The shelf holds four and six are written off.
     h.sums = { ...h.sums, units: 4 };
-    const res = await post(delivery({ kind: "CHECKOUT", units: -6, eventId: "ev1" }));
+    const res = await post(delivery({ kind: "SPOILAGE", units: -6 }));
     expect(res.status).toBe(422);
     await expect(res.json()).resolves.toMatchObject({ error: "stock.notThatManySealed" });
     expect(h.create).not.toHaveBeenCalled();
@@ -151,26 +132,17 @@ describe("POST /api/stock/entries", () => {
 
   it("takes out what is there", async () => {
     h.sums = { ...h.sums, units: 24, valueDeltaOre: 24 * 1200 };
-    const res = await post(delivery({ kind: "CHECKOUT", units: -6, eventId: "ev1" }));
+    const res = await post(delivery({ kind: "SPOILAGE", units: -6 }));
     expect(res.status).toBe(201);
     expect(h.create.mock.calls[0][0].data.valueDeltaOre).toBe(-6 * 1200);
   });
 
-  it("makes a night's movements name their night", async () => {
-    // A checkout belonging to no event is a row nothing can reconcile.
-    for (const kind of ["CHECKOUT", "RETURN", "WASTE"]) {
-      h.sums = { ...h.sums, units: 24 };
-      const res = await post(delivery({ kind, units: -1, spilledQty: 1 }));
+  it("leaves a night's movements, moves and the board's to their own routes", async () => {
+    h.sums = { ...h.sums, units: 24 };
+    for (const kind of ["CHECKOUT", "RETURN", "WASTE", "ISSUE", "WITHDRAWAL", "CORRECTION"]) {
+      const res = await post(delivery({ kind, units: -1 }));
       expect(res.status).toBe(422);
-      await expect(res.json()).resolves.toMatchObject({ error: "stock.eventRequired" });
     }
-    expect(h.create).not.toHaveBeenCalled();
-  });
-
-  it("keeps the cellar's own kinds off a night", async () => {
-    const res = await post(delivery({ kind: "SPOILAGE", units: -1, eventId: "ev1" }));
-    expect(res.status).toBe(422);
-    await expect(res.json()).resolves.toMatchObject({ error: "stock.eventOnNightOnly" });
     expect(h.create).not.toHaveBeenCalled();
   });
 
@@ -186,56 +158,6 @@ describe("POST /api/stock/entries", () => {
     const res = await post(delivery());
     expect(res.status).toBe(404);
     await expect(res.json()).resolves.toMatchObject({ error: "stock.productNotFound" });
-  });
-
-  describe("a spill", () => {
-    it("records what was dropped and moves no stock", async () => {
-      h.booked = [checkedOut(6)];
-      const res = await post(delivery({ kind: "WASTE", units: 0, spilledQty: 2, eventId: "ev1" }));
-      expect(res.status).toBe(201);
-      const data = h.create.mock.calls[0][0].data;
-      expect(data).toMatchObject({
-        kind: "WASTE",
-        units: 0,
-        spilledQty: 2,
-        open80: 0,
-        open20: 0,
-      });
-      // The feed logs the figure somebody typed, which on a spill is its own.
-      expect(h.change.mock.calls[0][0].data.toQty).toBe(2);
-    });
-
-    it("refuses more than the night still has out", async () => {
-      h.booked = [checkedOut(1)];
-      const res = await post(delivery({ kind: "WASTE", units: 0, spilledQty: 2, eventId: "ev1" }));
-      expect(res.status).toBe(422);
-      await expect(res.json()).resolves.toMatchObject({ error: "stock.moreThanWentOut" });
-      expect(h.create).not.toHaveBeenCalled();
-    });
-
-    it("refuses a spill of nothing", async () => {
-      h.booked = [checkedOut(6)];
-      const res = await post(delivery({ kind: "WASTE", units: 0, spilledQty: 0, eventId: "ev1" }));
-      expect(res.status).toBe(422);
-      await expect(res.json()).resolves.toMatchObject({ error: "stock.nothingSpilled" });
-    });
-  });
-
-  describe("a return", () => {
-    it("brings back what the night still has out", async () => {
-      h.booked = [checkedOut(6)];
-      const res = await post(delivery({ kind: "RETURN", units: 4, eventId: "ev1" }));
-      expect(res.status).toBe(201);
-      expect(h.create.mock.calls[0][0].data).toMatchObject({ kind: "RETURN", units: 4 });
-    });
-
-    it("refuses to bring back more than went out", async () => {
-      h.booked = [checkedOut(6)];
-      const res = await post(delivery({ kind: "RETURN", units: 7, eventId: "ev1" }));
-      expect(res.status).toBe(422);
-      await expect(res.json()).resolves.toMatchObject({ error: "stock.moreThanWentOut" });
-      expect(h.create).not.toHaveBeenCalled();
-    });
   });
 
   describe("a stocktake", () => {

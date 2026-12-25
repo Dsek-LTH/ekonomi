@@ -15,6 +15,7 @@ import { cn } from "@/lib/ui/utils";
 import { useFormat } from "@/lib/ui/use-format";
 import type { AccountKind } from "@/lib/budget";
 import {
+  addTotals,
   budgetLabel,
   codeOfKey,
   sheetTotals,
@@ -51,12 +52,6 @@ function stamp(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
-
-const add = (a: Totals, b: Totals): Totals => ({
-  income: a.income + b.income,
-  cost: a.cost + b.cost,
-  result: a.result + b.result,
-});
 
 interface Ctx {
   showCompare: boolean;
@@ -160,7 +155,7 @@ export function BudgetPrint({ budget, comparison }: { budget: Budget; comparison
   }));
   const groups = groupByResultUnit(rows, (r) => resultUnitOfSheet(r.sheet));
   const sum = (items: typeof rows) =>
-    items.reduce((a, r) => ({ own: add(a.own, r.own), other: add(a.other, r.other) }), {
+    items.reduce((a, r) => ({ own: addTotals(a.own, r.own), other: addTotals(a.other, r.other) }), {
       own: ZERO_TOTALS,
       other: ZERO_TOTALS,
     });

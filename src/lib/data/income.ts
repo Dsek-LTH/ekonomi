@@ -1,6 +1,7 @@
 // Income days and the fetches that brought them in. A batch is provenance; screens work day by day.
 import "server-only";
 
+import { incomeBookedBy } from "@/lib/domain/review";
 import { oreToSEK } from "@/lib/domain/money";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/server/db";
@@ -79,7 +80,7 @@ export interface IncomeReportRow {
 }
 
 // One include for every place a report row is loaded, so lists cannot drift.
-const UNIT_NAME = { select: { name: true, income: { select: { properName: true } } } } as const;
+const UNIT_NAME = { select: { name: true } } as const;
 
 const REPORT_INCLUDE = {
   resultUnit: UNIT_NAME,
@@ -102,9 +103,6 @@ const REPORT_INCLUDE = {
 
 type LoadedReport = Prisma.IncomeReportGetPayload<{ include: typeof REPORT_INCLUDE }>;
 
-const unitName = (u: { name: string; income: { properName: string | null } | null } | null) =>
-  u ? (u.income?.properName ?? u.name) : null;
-
 const label = (v: { fortnoxSeries: string | null; fortnoxNumber: number | null } | null) =>
   v?.fortnoxSeries && v.fortnoxNumber ? `${v.fortnoxSeries}-${v.fortnoxNumber}` : null;
 
@@ -126,8 +124,8 @@ function reportRow(r: LoadedReport): IncomeReportRow {
     status: r.status,
     legacy,
     unitNames: legacy
-      ? distinct([unitName(r.resultUnit)])
-      : distinct(r.lines.map((l) => unitName(l.resultUnit))),
+      ? distinct([r.resultUnit?.name ?? null])
+      : distinct(r.lines.map((l) => l.resultUnit?.name ?? null)),
     costCenterCodes: legacy
       ? distinct([r.costCenter?.code ?? null])
       : distinct(r.lines.map((l) => l.costCenter?.code ?? null)),
@@ -137,13 +135,7 @@ function reportRow(r: LoadedReport): IncomeReportRow {
       id: r.duplicateOf.id,
       voucherLabel: label(r.duplicateOf.verification),
     },
-    bookedBy: [
-      ...new Set(
-        [r.reviewedById, r.verification?.createdById, r.manualVoucherById].filter(
-          (x): x is string => Boolean(x),
-        ),
-      ),
-    ],
+    bookedBy: incomeBookedBy(r),
     reviewedByName: r.reviewedBy?.name ?? null,
     reviewedAt: r.reviewedAt?.toISOString() ?? null,
     updatedAt: r.updatedAt.toISOString(),
@@ -154,7 +146,7 @@ function reportRow(r: LoadedReport): IncomeReportRow {
       id: l.id,
       kind: legacy && r.source === "ZETTLE_FEE" ? ("FEE" as const) : l.kind,
       resultUnitId: legacy ? r.resultUnitId : l.resultUnitId,
-      unitName: legacy ? unitName(r.resultUnit) : unitName(l.resultUnit),
+      unitName: (legacy ? r.resultUnit?.name : l.resultUnit?.name) ?? null,
       name: l.name,
       variant: l.variant,
       account: l.account,
@@ -210,7 +202,6 @@ export async function getIncomeMoveTargets(): Promise<IncomeMoveTarget[]> {
       where: { active: true },
       select: {
         resultUnitId: true,
-        properName: true,
         resultUnit: { select: { name: true } },
         prefixes: { select: { code: true, account: true }, orderBy: { code: "asc" } },
       },
@@ -240,7 +231,7 @@ export async function getIncomeMoveTargets(): Promise<IncomeMoveTarget[]> {
       }
       return {
         resultUnitId: u.resultUnitId,
-        name: u.properName ?? u.resultUnit.name,
+        name: u.resultUnit.name,
         accounts: [...byAccount.entries()]
           .sort(([a], [b]) => a.localeCompare(b))
           .map(([account, prefixes]) => ({
@@ -279,12 +270,7 @@ async function incomeListWhere(q: ListQuery): Promise<Prisma.IncomeReportWhereIn
   // lines, an old one on the report itself.
   if (q.q) {
     const has = { contains: q.q, mode: "insensitive" as const };
-    const unit = {
-      OR: [
-        { id: { in: await idsMatching("ResultUnit", ["name"], q.q) } },
-        { income: { id: { in: await idsMatching("ResultUnitIncome", ["properName"], q.q) } } },
-      ],
-    };
+    const unit = { id: { in: await idsMatching("ResultUnit", ["name"], q.q) } };
     and.push({
       OR: [
         { resultUnit: unit },

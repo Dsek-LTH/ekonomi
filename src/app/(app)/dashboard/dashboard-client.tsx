@@ -479,7 +479,7 @@ function BudgetCard({ budget }: { budget: BudgetFlags }) {
             const sentence =
               u.pace === "OVER"
                 ? t("over", { unit })
-                : t(u.pace === "AHEAD" ? "ahead" : "onTrack", {
+                : t("used", {
                     unit,
                     used: u.used,
                     elapsed: budget.elapsed,

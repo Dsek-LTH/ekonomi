@@ -66,29 +66,27 @@ export async function GET(req: Request) {
 
   // Budget comparison is for the result report only. The named budget need not be this year's
   // (see budgetOptions); the whole list travels back for the picker.
-  const budgets = kind === "RESULT" ? await budgetOptions() : [];
-  let comparison: Map<string, number> | null = null;
-  let comparisonApplied: ComparisonMode = "NONE";
-  let budget: string | null = null;
-  if (compare === "PRIOR") {
-    comparison = await priorYearComparison(selected.id, from, to, yearStart);
-    if (comparison) comparisonApplied = "PRIOR";
-  } else if (compare === "BUDGET" && kind === "RESULT") {
-    budget = await resolveBudget(selected.year, url.searchParams.get("budget"));
-    comparison = budget ? await budgetComparison(budget) : null;
-    if (comparison) comparisonApplied = "BUDGET";
-    else budget = null;
-  }
+  const compared = async () => {
+    const budgets = kind === "RESULT" ? await budgetOptions() : [];
+    if (compare === "PRIOR") {
+      return { budgets, comparison: await priorYearComparison(selected.id, from, to, yearStart) };
+    }
+    const budget =
+      compare === "BUDGET" && kind === "RESULT"
+        ? await resolveBudget(selected.year, url.searchParams.get("budget"), budgets)
+        : null;
+    const comparison = budget ? await budgetComparison(budget) : null;
+    return { budgets, comparison, budget: comparison && budget };
+  };
 
   // Last year's figures as extra columns (`prior=1`), result report only: the period's own days and
   // its year so far.
   const wantsPrior = kind === "RESULT" && url.searchParams.get("prior") === "1";
-  const [prior, priorAccumulated] = wantsPrior
-    ? await Promise.all([
-        priorYearComparison(selected.id, from, to, yearStart),
-        priorYearComparison(selected.id, yearStart, to, yearStart),
-      ])
-    : [null, null];
+  const [{ budgets, comparison, budget = null }, prior, priorAccumulated] = await Promise.all([
+    compared(),
+    wantsPrior ? priorYearComparison(selected.id, from, to, yearStart) : null,
+    wantsPrior ? priorYearComparison(selected.id, yearStart, to, yearStart) : null,
+  ]);
 
   const [report, meta] = await Promise.all([
     getLedgerReport({
@@ -113,7 +111,7 @@ export async function GET(req: Request) {
     meta,
     report,
     // What was applied: a comparison with no data reports back as NONE.
-    comparison: comparisonApplied,
+    comparison: comparison ? compare : "NONE",
     comparisonRequested: compare,
     // False when last year's columns were asked for and the prior year is not synced.
     priorAvailable: wantsPrior ? prior != null : null,

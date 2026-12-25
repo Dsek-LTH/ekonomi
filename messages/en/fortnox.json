@@ -7,6 +7,7 @@
     "wrong_company": "That Fortnox login belongs to a different company than the guild's. Sign in to the D-Guild's Fortnox.",
     "forbidden": "You are not allowed to do that.",
     "invalid_state": "The sign-in expired or was cancelled. Try again.",
-    "unknown_company": "It was not possible to see which company the Fortnox login belongs to, so it was not let in. Reconnect the guild's Fortnox under Settings → Fortnox and try again."
+    "unknown_company": "It was not possible to see which company the Fortnox login belongs to, so it was not let in. Reconnect the guild's Fortnox under Settings → Fortnox and try again.",
+    "unconfigured": "Fortnox is not configured on the server (missing client id / secret)."
   }
 }

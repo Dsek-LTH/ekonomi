@@ -23,14 +23,15 @@ import {
   isRecallable,
   isSigned,
   isLateReimbursement,
-  isOutOfPocket,
+  submitBlocker,
+  type SubmitBlocker,
 } from "@/lib/domain/status";
-import { claimBlocker } from "@/lib/mileage/claim";
+import { claimBlocker, readingsOf } from "@/lib/mileage/claim";
 import { getMileageRates } from "@/lib/mileage/store";
 import { cancelsOut } from "@/lib/domain/matching";
 import { attestersOf, deliverSoon, holdersOf, notify } from "@/lib/server/notify";
 import { expenseNotice } from "@/lib/email/content";
-import { isFutureDate, isoDay } from "@/lib/domain/date";
+import { isoDay } from "@/lib/domain/date";
 import type { ExpenseEventType, ExpenseStatus } from "@/lib/generated/prisma/client";
 
 type SimpleAction = "submit" | "request_changes";
@@ -53,6 +54,31 @@ const SIMPLE_TRANSITIONS: Record<
     requireComment: true,
   },
 };
+
+/** What to say about an utlägg that cannot be sent yet. */
+function refuseSubmit(
+  blocker: SubmitBlocker,
+  { mileage, incomplete }: { mileage: string | null; incomplete: string },
+): NextResponse {
+  switch (blocker) {
+    case "tooLate":
+      return fail(422, "expense.reimbursementTooLate", {
+        values: { days: REIMBURSEMENT_DEADLINE_DAYS },
+      });
+    case "match":
+      return fail(422, "expense.matchRequired");
+    case "payout":
+      return fail(422, "expense.payoutRequired");
+    case "receipt":
+      return fail(422, "expense.receiptRequired");
+    case "mileage":
+      return fail(422, `mileage.${mileage}`);
+    case "futureDate":
+      return fail(422, "expense.futureDate");
+    case "incomplete":
+      return fail(422, incomplete);
+  }
+}
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -541,64 +567,56 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (!actorIsSubmitter && !isAdmin(actor.capabilities)) {
       return fail(403, "expense.noSubmitAccess");
     }
-    if (!expense.title.trim() || expense.purchaseDate === null || expense.grossAmount === null) {
-      return fail(422, "expense.incomplete");
-    }
-    // A future day is not a purchase. PATCH refuses to store one, so this catches older rows.
-    // @db.Date is midnight UTC, so the ISO day is the day meant.
-    if (isFutureDate(isoDay(expense.purchaseDate))) {
-      return fail(422, "expense.futureDate");
-    }
-    // An eget utlägg handed in more than 60 days after the purchase never enters the attest queue,
-    // unless the skattmästare gave a dispens (see the branch below).
-    if (
-      !expense.deadlineWaivedAt &&
-      isLateReimbursement(isoDay(expense.purchaseDate), expense.paymentType)
-    ) {
-      return fail(422, "expense.reimbursementTooLate", {
-        values: { days: REIMBURSEMENT_DEADLINE_DAYS },
+    const mileage =
+      expense.paymentType === "MILEAGE"
+        ? claimBlocker(
+            {
+              date: expense.purchaseDate ? isoDay(expense.purchaseDate) : "",
+              ...readingsOf(expense),
+              stops: expense.journeyStops,
+            },
+            await getMileageRates(),
+          )
+        : null;
+    // The rule the form goes by (lib/domain/status.ts). The form's check is only a convenience.
+    const blocker = submitBlocker({
+      title: expense.title,
+      purchaseDate: expense.purchaseDate ? isoDay(expense.purchaseDate) : "",
+      grossAmount: expense.grossAmount ?? 0,
+      paymentType: expense.paymentType,
+      matchedTransactionId: expense.matchedTransactionId ?? undefined,
+      submitterHasPayout: Boolean(
+        expense.submitter.bankClearingNumber && expense.submitter.bankAccountNumber,
+      ),
+      hasReceipt: expense.receipts.length > 0,
+      mileageBlocker: mileage,
+      deadlineWaived: expense.deadlineWaivedAt !== null,
+      allocations: expense.allocations.map((a) => ({
+        amount: a.amount,
+        costCenterCode: a.costCenter.code,
+      })),
+    });
+    if (blocker) {
+      const allocated = expense.allocations.reduce((sum, a) => sum + a.amount, 0);
+      return refuseSubmit(blocker, {
+        mileage,
+        // Which part is missing. The form shows its own fields and says it in one sentence.
+        incomplete:
+          !expense.title.trim() || !expense.purchaseDate || !expense.grossAmount
+            ? "expense.incomplete"
+            : expense.allocations.length === 0
+              ? "expense.costCenterRequired"
+              : allocated !== expense.grossAmount
+                ? "expense.allocationsUnbalanced"
+                : "expense.incomplete",
       });
-    }
-    // The underlag is required here, the wizard's check being only a convenience.
-    // A milersättning's journey is its underlag: where it went and how far, at a rate the day can be priced at (lib/mileage/claim.ts).
-    if (expense.paymentType === "MILEAGE") {
-      const blocker = claimBlocker(
-        {
-          // Whole and not in the future by the checks above.
-          date: isoDay(expense.purchaseDate),
-          odometerStart: expense.odometerStart == null ? null : Number(expense.odometerStart),
-          odometerEnd: expense.odometerEnd == null ? null : Number(expense.odometerEnd),
-          stops: expense.journeyStops,
-        },
-        await getMileageRates(),
-      );
-      if (blocker) return fail(422, `mileage.${blocker}`);
-    } else if (expense.receipts.length === 0) {
-      return fail(422, "expense.receiptRequired");
-    }
-    if (expense.paymentType === "CARD" && !expense.matchedTransactionId) {
-      return fail(422, "expense.matchRequired");
     }
     // The amount can change after the match, so the pair is checked again.
     if (
       expense.matchedTransaction &&
-      !cancelsOut(expense.matchedTransaction.amount, expense.grossAmount)
+      !cancelsOut(expense.matchedTransaction.amount, expense.grossAmount!)
     ) {
       return fail(422, "expense.matchStale");
-    }
-    // Out-of-pocket claims (milersättning too) need the submitter's payout account.
-    if (
-      isOutOfPocket(expense.paymentType) &&
-      (!expense.submitter.bankClearingNumber || !expense.submitter.bankAccountNumber)
-    ) {
-      return fail(422, "expense.payoutRequired");
-    }
-    if (expense.allocations.length === 0) {
-      return fail(422, "expense.costCenterRequired");
-    }
-    const allocSum = expense.allocations.reduce((s, a) => s + a.amount, 0);
-    if (allocSum !== expense.grossAmount) {
-      return fail(422, "expense.allocationsUnbalanced");
     }
   }
   // Only someone who may attest at least one allocation can send it back.

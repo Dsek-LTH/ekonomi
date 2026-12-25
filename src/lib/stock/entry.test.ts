@@ -66,11 +66,8 @@ describe("entryFault", () => {
     );
   });
 
-  it("lets a count and a correction move a bottle up", () => {
+  it("lets a count move a bottle up", () => {
     expect(entryFault(entry({ kind: "COUNT", open: { 60: 1 } }), VOLUME)).toBeNull();
-    expect(
-      entryFault(entry({ kind: "CORRECTION", open: { 60: 1 }, correctsId: "x" }), VOLUME),
-    ).toBeNull();
   });
 
   it("passes a delivery of sealed bottles", () => {
@@ -88,13 +85,6 @@ describe("entryFault", () => {
 
   it("lets bottles leave empty, which is how a bottle ends", () => {
     expect(entryFault(entry({ kind: "COUNT", open: { 20: -1 } }), VOLUME)).toBeNull();
-  });
-
-  it("refuses a correction that names nothing", () => {
-    expect(entryFault(entry({ kind: "CORRECTION", units: -1 }), UNIT)).toBe(
-      "correctionNeedsTarget",
-    );
-    expect(entryFault(entry({ kind: "CORRECTION", units: -1, correctsId: "x" }), UNIT)).toBeNull();
   });
 });
 

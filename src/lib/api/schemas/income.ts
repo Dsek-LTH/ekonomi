@@ -51,13 +51,10 @@ const PrefixCode = Trimmed.min(1)
 export const CreateIncomeUnit = z.object({
   resultUnitId: Id,
   description: Trimmed.default(""),
-  /** Only for a unit whose documents need a different form of its name. */
-  properName: Clearable(NonEmpty).optional(),
   defaultCostCenterId: Clearable(Id).optional(),
 });
 
 export const UpdateIncomeUnit = z.object({
-  properName: Clearable(NonEmpty).optional(),
   description: Trimmed.optional(),
   defaultCostCenterId: Clearable(Id).optional(),
   active: z.boolean().optional(),

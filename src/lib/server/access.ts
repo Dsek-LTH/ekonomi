@@ -65,14 +65,6 @@ export function combine(
   return { roles, capabilities: [...caps] };
 }
 
-/** `combine` against the matrix as it stands. */
-export async function effectiveAuthority(
-  groupRoles: readonly Role[],
-  granted: PersonalGrants,
-): Promise<{ roles: Role[]; capabilities: Capability[] }> {
-  return combine(await roleCapabilities(), groupRoles, granted);
-}
-
 /**
  * The members who hold any of `roles`, or `capability` itself, through a group or a grant in force. A
  * `where` for prisma.user, so callers add their own conditions (active, ids) next to it.

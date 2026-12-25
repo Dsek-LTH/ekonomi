@@ -10,7 +10,8 @@ type BudgetTarget =
   | { costCenter: string } // BudgetCostCenter id (a sheet), not CostCenter
   | { account: string }
   | { lineItem: string }
-  | { variable: string };
+  | { variable: string }
+  | { change: string };
 
 const budgetLock = { select: { id: true, lockedAt: true } } as const;
 
@@ -31,6 +32,13 @@ async function findLock(
   if ("variable" in target) {
     const row = await prisma.budgetVariable.findUnique({
       where: { id: target.variable },
+      select: { budget: budgetLock },
+    });
+    return row?.budget ?? null;
+  }
+  if ("change" in target) {
+    const row = await prisma.budgetChange.findUnique({
+      where: { id: target.change },
       select: { budget: budgetLock },
     });
     return row?.budget ?? null;
@@ -80,40 +88,16 @@ export async function denyDeletingAdjusted(
   return fail(409, "account" in target ? "budget.accountInHistory" : "budget.sheetInHistory");
 }
 
-type EditorialGate =
-  { ok: false; res: NextResponse } | { ok: true; actorId: string; budgetId: string };
-
-// The editorial-change door: opens only when the budget is locked. Needs the actor, since the change is signed.
+// The editorial-change door: opens only when the budget is locked, since only a locked one has something to depart from.
 export async function gateEditorialChange(
   target: { budget: string } | { change: string },
-): Promise<EditorialGate> {
-  const deny = (error: string, status: number): EditorialGate => ({
-    ok: false,
-    res: fail(status, error),
-  });
-
+): Promise<Gate> {
   const g = await gate(canChangeLockedBudget, "auth.treasurerEditorialChanges");
-  if (!g.ok) return { ok: false, res: g.res };
-  const actorId = g.actor.id;
+  if (!g.ok) return g;
 
-  const budget =
-    "budget" in target
-      ? await prisma.budget.findUnique({
-          where: { id: target.budget },
-          select: { id: true, lockedAt: true },
-        })
-      : ((
-          await prisma.budgetChange.findUnique({
-            where: { id: target.change },
-            select: { budget: { select: { id: true, lockedAt: true } } },
-          })
-        )?.budget ?? null);
-
-  if (!budget) return deny("budget.notFound", 404);
-  // Only a locked budget has something to depart from.
-  if (!budget.lockedAt) {
-    return deny("budget.notLocked", 409);
-  }
-  announceBudgetChange(budget.id);
-  return { ok: true, actorId, budgetId: budget.id };
+  const lock = await findLock(target);
+  if (!lock) return { ok: false, res: fail(404, "budget.notFound") };
+  if (!lock.lockedAt) return { ok: false, res: fail(409, "budget.notLocked") };
+  announceBudgetChange(lock.id);
+  return g;
 }

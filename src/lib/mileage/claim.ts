@@ -18,6 +18,14 @@ export interface JourneyInput {
   stops: string[];
 }
 
+type Reading = { toString(): string } | null;
+
+/** A stored journey's two readings as numbers: the database hands them over as decimals. */
+export const readingsOf = (e: { odometerStart: Reading; odometerEnd: Reading }) => ({
+  odometerStart: e.odometerStart === null ? null : Number(e.odometerStart),
+  odometerEnd: e.odometerEnd === null ? null : Number(e.odometerEnd),
+});
+
 /** The stops that actually name a place, in order (blank rows are what an editor leaves behind). */
 export function namedStops(stops: string[]): string[] {
   return stops.map((s) => s.trim()).filter((s) => s !== "");

@@ -9,11 +9,6 @@ import type { FeeRoute, Route, RoutingTable } from "./routing";
 /** Why a table could not be built. Each is a message key under `errors.income`. */
 export type IncomeConfigBlocker = "noCommittees" | "noPrefixes" | "noFallback";
 
-/** One thing in the way. */
-export interface IncomeConfigProblem {
-  blocker: IncomeConfigBlocker;
-}
-
 type RoutingResult =
   { ok: true; table: RoutingTable } | { ok: false; blocker: IncomeConfigBlocker };
 
@@ -22,12 +17,12 @@ function routingProblems(
   committees: number,
   prefixes: number,
   fallback: Route | null,
-): IncomeConfigProblem[] {
-  const problems: IncomeConfigProblem[] = [];
-  if (committees === 0) problems.push({ blocker: "noCommittees" });
-  if (prefixes === 0) problems.push({ blocker: "noPrefixes" });
+): IncomeConfigBlocker[] {
+  const problems: IncomeConfigBlocker[] = [];
+  if (committees === 0) problems.push("noCommittees");
+  if (prefixes === 0) problems.push("noPrefixes");
   // Without a reserv an unrecognised product has nowhere to go.
-  if (!fallback) problems.push({ blocker: "noFallback" });
+  if (!fallback) problems.push("noFallback");
   return problems;
 }
 
@@ -58,7 +53,7 @@ export async function loadFeeRoute(): Promise<FeeRoute> {
 }
 
 /** What stands between the routing table and a fetch. Empty when nothing does. */
-export async function incomeRoutingProblems(): Promise<IncomeConfigProblem[]> {
+export async function incomeRoutingProblems(): Promise<IncomeConfigBlocker[]> {
   const [committees, prefixes, fallback] = await Promise.all([
     prisma.resultUnitIncome.count({ where: { active: true } }),
     prisma.incomeProductPrefix.count({ where: { income: { active: true } } }),
@@ -86,7 +81,7 @@ export async function loadRoutingTable(): Promise<RoutingResult> {
   ]);
 
   const [problem] = routingProblems(committees, prefixes.length, fallback);
-  if (problem || !fallback) return { ok: false, blocker: problem?.blocker ?? "noFallback" };
+  if (problem || !fallback) return { ok: false, blocker: problem ?? "noFallback" };
 
   return {
     ok: true,

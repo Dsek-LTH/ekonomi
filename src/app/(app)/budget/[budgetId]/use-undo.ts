@@ -13,10 +13,11 @@ import { useCallback, useEffect, useRef } from "react";
 
 type Payload = Record<string, unknown>;
 
-export interface LineBody {
+// A type and not an interface, so it can stand as a payload.
+export type LineBody = {
   description: string;
   expression: string;
-}
+};
 
 export type UndoStep =
   | {
@@ -39,8 +40,8 @@ export type UndoStep =
     }
   | {
       /**
-       * Several lines made or deleted as one (a paste that made lines, Ta bort on several):
-       * deleted or made again in one request each way.
+       * Lines made or deleted as one: a line written in the blank row, a paste that made
+       * several, Ta bort. Deleted or made again in one request each way.
        */
       kind: "lines";
       /** True for lines made, false for lines deleted. */
@@ -48,16 +49,6 @@ export type UndoStep =
       lines: { accountId: string; lineId: string; body: LineBody }[];
       /** Each account's line ids, in order, as they were with these lines in place. */
       orders: { accountId: string; ids: string[] }[];
-    }
-  | {
-      kind: "line";
-      /** True for a line made, false for one deleted. */
-      created: boolean;
-      accountId: string;
-      lineId: string;
-      body: LineBody;
-      /** The account's line ids, in order, as they were with this line in place. */
-      order: string[];
     };
 
 export interface UndoHandlers {
@@ -65,11 +56,6 @@ export interface UndoHandlers {
   applyField: (url: string, payload: Payload) => Promise<void>;
   /** Write many cells in one request, without recording it. Each entry is a line's url and fields. */
   applyFields: (writes: { url: string; payload: Payload }[]) => Promise<void>;
-  /** Make a line in `accountId`; the new line's id, or null if refused. */
-  createLine: (accountId: string, body: LineBody) => Promise<string | null>;
-  deleteLine: (lineId: string) => Promise<boolean>;
-  /** Order the account's lines; `made` is a line just made, kept even if not yet on screen. */
-  reorder: (accountId: string, ids: string[], made: string) => Promise<boolean>;
   /** Delete many lines in one request. */
   deleteLines: (lineIds: string[]) => Promise<boolean>;
   /** Make many lines again in one request, each account put back in order. Old id to new, or null. */
@@ -80,6 +66,18 @@ export interface UndoHandlers {
 }
 
 const LIMIT = 100;
+
+/** The step for one line made or deleted. `order` is its account's line ids with it in place. */
+export const lineStep = (
+  created: boolean,
+  line: { accountId: string; lineId: string; body: LineBody },
+  order: string[],
+): UndoStep => ({
+  kind: "lines",
+  created,
+  lines: [line],
+  orders: [{ accountId: line.accountId, ids: order }],
+});
 
 /** A line made again has a new id: the steps still naming the old one, made to name the new one. */
 export function repointSteps(steps: UndoStep[], from: string, to: string): UndoStep[] {
@@ -98,17 +96,11 @@ export function repointSteps(steps: UndoStep[], from: string, to: string): UndoS
           }
         : s.kind === "fields"
           ? { ...s, steps: s.steps.map((f) => ({ ...f, url: url(f.url) })) }
-          : s.kind === "line"
-            ? {
-                ...s,
-                lineId: id(s.lineId),
-                order: s.order.map(id),
-              }
-            : {
-                ...s,
-                url: url(s.url),
-                cell: s.cell?.startsWith(`${from}:`) ? to + s.cell.slice(from.length) : s.cell,
-              },
+          : {
+              ...s,
+              url: url(s.url),
+              cell: s.cell?.startsWith(`${from}:`) ? to + s.cell.slice(from.length) : s.cell,
+            },
   );
 }
 
@@ -130,22 +122,6 @@ export function useUndo(handlers: UndoHandlers) {
   function repoint(from: string, to: string) {
     past.current = repointSteps(past.current, from, to);
     future.current = repointSteps(future.current, from, to);
-  }
-
-  /**
-   * Make the step's line again where it stood. False if the server refused. The step itself is
-   * off the stacks while it runs, so it is repointed here and `repoint` does the rest.
-   */
-  async function remake(step: Extract<UndoStep, { kind: "line" }>): Promise<boolean> {
-    const h = live.current;
-    const id = await h.createLine(step.accountId, step.body);
-    if (!id) return false;
-    const old = step.lineId;
-    step.lineId = id;
-    step.order = step.order.map((x) => (x === old ? id : x));
-    repoint(old, id);
-    await h.reorder(step.accountId, step.order, id);
-    return true;
   }
 
   /** Apply `step` forwards (redo) or backwards (undo). */
@@ -172,19 +148,10 @@ export function useUndo(handlers: UndoHandlers) {
       const order = back ? [...step.steps].reverse() : [...step.steps];
       for (let i = 0; i < order.length; i++) {
         const sub = order[i];
-        const was =
-          sub.kind === "line"
-            ? [sub.lineId]
-            : sub.kind === "lines"
-              ? sub.lines.map((l) => l.lineId)
-              : [];
+        const lineIds = () => (sub.kind === "lines" ? sub.lines.map((l) => l.lineId) : []);
+        const was = lineIds();
         if (!(await apply(sub, back))) return false;
-        const now =
-          sub.kind === "line"
-            ? [sub.lineId]
-            : sub.kind === "lines"
-              ? sub.lines.map((l) => l.lineId)
-              : [];
+        const now = lineIds();
         // A line made again has a new id. The steps after it in this group (off the stacks while
         // the group runs, so `repoint` does not reach them) are pointed at it here, or a later
         // one would name the old id and miss the line just made.
@@ -204,17 +171,12 @@ export function useUndo(handlers: UndoHandlers) {
       );
       return true;
     }
-    if (step.kind === "field") {
-      await h.applyField(step.url, back ? step.before : step.after);
-      if (step.cell) {
-        const el = document.querySelector<HTMLElement>(`[data-cell="${CSS.escape(step.cell)}"]`);
-        el?.focus();
-      }
-      return true;
+    await h.applyField(step.url, back ? step.before : step.after);
+    if (step.cell) {
+      const el = document.querySelector<HTMLElement>(`[data-cell="${CSS.escape(step.cell)}"]`);
+      el?.focus();
     }
-    // Undoing a made line deletes it, as does redoing a deleted one; the other two remake it.
-    const remove = step.created === back;
-    return remove ? h.deleteLine(step.lineId) : remake(step);
+    return true;
   }
 
   const step = useCallback(async (back: boolean) => {

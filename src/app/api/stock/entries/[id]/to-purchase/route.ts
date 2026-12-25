@@ -19,16 +19,16 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
 
   const entry = await prisma.stockEntry.findUnique({
     where: { id },
-    select: { productId: true, kind: true, occurredAt: true },
+    select: {
+      kind: true,
+      occurredAt: true,
+      product: { select: { id: true, costPriceOre: true } },
+    },
   });
   if (!entry) return fail(404, "stock.entryNotFound");
   if (entry.kind !== "COUNT") return fail(422, "stock.onlyStocktake");
 
-  const product = await prisma.stockProduct.findUnique({
-    where: { id: entry.productId },
-    select: { id: true, costPriceOre: true },
-  });
-  if (!product) return fail(404, "stock.productNotFound");
+  const { product } = entry;
   // Booked at the product's cost; without a price it would come in at nothing.
   if (product.costPriceOre == null) return fail(422, "stock.costRequired");
 

@@ -5,6 +5,8 @@
 // A cell carries the total it was decided against and the server refuses it if the log has moved (lib/stock/cells.ts),
 // so two phones in a cellar do not overwrite each other. Untouched cells are never sent.
 // On a phone the three columns become one at a time, which keeps a row on one line.
+import { ProductRows, useRungName } from "./product-rows";
+import { useTypedCells } from "@/components/stock/use-typed-cells";
 import { useStock } from "@/components/stock/stock-context";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { useProgressRouter } from "@/components/shell/route-progress";
@@ -17,8 +19,7 @@ import { EditableText } from "@/components/ui/editable-text";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/table-scroll";
-import { IconButton } from "@/components/ui/icon-button";
-import { Button, PlainButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import {
   IconAlert,
@@ -26,7 +27,6 @@ import {
   IconDots,
   IconList,
   IconScan,
-  IconSwap,
   IconTrash,
   IconViewTable,
   IconX,
@@ -50,21 +50,15 @@ import {
   type CellKind,
 } from "@/lib/stock/cells";
 import { LEVELS, type BottleStock } from "@/lib/stock/levels";
-import { isExpression, isQuantityInput, quantity } from "@/lib/stock/quantity";
 import { useGridFocus, useSeekFocus } from "@/lib/ui/use-grid-focus";
 import type { StockChangeDto, StockLevelDto, StockEventDetailDto } from "@/lib/data/stock";
 import { soldValue, type TagTotals } from "@/lib/stock/event";
 import { ChangeFeed } from "@/components/stock/change-feed";
-import { Bottle } from "@/components/stock/bottle-levels";
 import { CategoryMark } from "@/components/stock/category-mark";
 import type { PatchStockEvent, WriteStockCells } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { usePhone } from "@/lib/ui/media";
-import { formatMovementLitres, formatOreKr } from "@/lib/ui/format";
-
-/** A figure in the product's own unit: litres for a spirit, a count otherwise. */
-const amount = (kind: string, n: number): string =>
-  kind === "VOLUME" ? formatMovementLitres(n) : String(n);
+import { formatOreKr } from "@/lib/ui/format";
 
 export default function EventClient({
   event,
@@ -100,8 +94,6 @@ export default function EventClient({
   const locale = useLocale();
   /** A product a scan has just put on the sheet, waiting for the caret. */
   const [seeking, setSeeking] = useState<string | null>(null);
-  /** Which cell has the caret. A cell shows its working only while it does. */
-  const [focusKey, setFocusKey] = useState<string | null>(null);
   /** The row whose product is being changed: its name is a picker until chosen or called off. */
   const [swapping, setSwapping] = useState<string | null>(null);
   /** Rungs somebody asked for that `drawnLines` would otherwise leave out, by product. */
@@ -153,19 +145,11 @@ export default function EventClient({
     else groups.push([group, [id]]);
   }
 
-  /** What the log says a cell is, as text. Nothing at all when it is nothing. */
-  const bookedText = (key: string): string => {
-    const n = base.get(key) ?? 0;
-    return n === 0 ? "" : String(n);
-  };
-
-  const number = (key: string): number => {
-    const text = typed[key];
-    if (text === undefined) return base.get(key) ?? 0;
-    if (text.trim() === "") return 0;
-    const q = quantity(text);
-    return q.ok ? q.value : (base.get(key) ?? 0);
-  };
+  const { focusKey, number, working, reset, cellProps } = useTypedCells({
+    typed,
+    setTyped,
+    booked: (key) => base.get(key) ?? 0,
+  });
 
   /** Every cell as it currently reads, typing included, so a count typed into Ut unlocks In on the same keystroke. */
   const live = useMemo(() => {
@@ -207,17 +191,6 @@ export default function EventClient({
   /** How many of these the event had to take when it started, not what is on the shelf now: the ladder is measured against what the night found (see `beforeTheNight`). */
   const available = (product: StockLevelDto, level: number): number =>
     beforeTheNight(shelfOf(product), base, product.id, level);
-
-  /** What a cell shows: the working (`24*10+30`) while focused, the answer otherwise (as in budget/[budgetId]/use-budget-cells.tsx). */
-  const display = (key: string): string => {
-    const raw = typed[key];
-    if (raw === undefined) return bookedText(key);
-    if (focusKey === key) return raw;
-    if (raw.trim() === "") return "";
-    const q = quantity(raw);
-    // A sum that does not add up yet stays as typed.
-    return q.ok ? String(q.value) : raw;
-  };
 
   // ── What cannot be typed in at all ──
   // A lock says no figure could go here (this vodka had no 60 % bottles when the night began). A fault says that figure is too big, and the caret stays.
@@ -276,12 +249,6 @@ export default function EventClient({
       ? [focusKey, faults.get(focusKey)!]
       : faults.entries().next().value;
 
-  // ── Typing ──
-  function type(key: string, text: string) {
-    if (!isQuantityInput(text)) return;
-    setTyped((prev) => ({ ...prev, [key]: text }));
-  }
-
   /**
    * Write everything typed as one request: the route applies the array of cells in one transaction (api/stock/events/[id]/cells/route.ts).
    * Every cell carries the figure it was decided against, so the server refuses if another phone has moved the row.
@@ -291,23 +258,20 @@ export default function EventClient({
     const cells = changed
       .filter((key) => !faults.has(key))
       .map((key) => {
-        const ref = refOf(key);
-        return { ...ref, expected: base.get(key) ?? 0, qty: number(key) };
+        const { productId, kind, level } = refOf(key);
+        return {
+          productId,
+          kind,
+          level: level as WriteStockCells["cells"][number]["level"],
+          expected: base.get(key) ?? 0,
+          qty: number(key),
+        };
       });
     if (cells.length === 0) return;
     // As it was when sent, to tell what is typed while the request runs.
     const sent = typed;
 
-    const body: WriteStockCells = {
-      occurredAt: event.date,
-      cells: cells.map((c) => ({
-        productId: c.productId,
-        kind: c.kind,
-        level: c.level as WriteStockCells["cells"][number]["level"],
-        expected: c.expected,
-        qty: c.qty,
-      })),
-    };
+    const body: WriteStockCells = { occurredAt: event.date, cells };
     const done = await mutate<{ written: number }>(`/api/stock/events/${event.id}/cells`, {
       key: "save",
       method: "POST",
@@ -499,8 +463,7 @@ export default function EventClient({
     setAim(`${productId}|${level}`);
   }
 
-  const rungName = (level: number): string =>
-    level === WHOLE ? t("event.level.sealed") : t("event.level.rung", { level });
+  const rungName = useRungName();
 
   // ── Walking the grid ──
   // A row per line of the sheet and a column per direction; locked cells are holes. Movement is lib/ui/grid-nav.ts,
@@ -556,7 +519,7 @@ export default function EventClient({
     handleKey(e, key, grid, {
       // Three columns wide, and a cell can hold `24*10+30`.
       horizontal: true,
-      onEscape: (k) => setTyped((prev) => ({ ...prev, [k]: bookedText(k) })),
+      onEscape: reset,
     });
 
   // The pinned toolbar's height as `--sheet-tools` on the card, so the column head pins right
@@ -588,14 +551,13 @@ export default function EventClient({
     }
 
     const key = cellKey({ productId: product.id, kind, level });
-    const raw = typed[key];
-    const changed = raw !== undefined && number(key) !== (base.get(key) ?? 0);
-    const working = raw !== undefined && focusKey !== key && isExpression(raw);
+    const changed = typed[key] !== undefined && number(key) !== (base.get(key) ?? 0);
+    const sum = working(key);
     const fault = faults.get(key);
     return (
       <input
         ref={register(key)}
-        inputMode="numeric"
+        {...cellProps(key)}
         className={cn(
           cellInput,
           // A figure that cannot be booked over one on its way to the log over one that merely holds working.
@@ -605,26 +567,14 @@ export default function EventClient({
             ? "bg-danger-soft font-medium text-danger"
             : changed
               ? "bg-warning-soft/60 font-medium"
-              : working
+              : sum
                 ? "bg-accent-soft/40"
                 : "bg-transparent",
         )}
-        value={display(key)}
-        title={fault ? t(`fault.${fault}`) : working ? raw : undefined}
+        title={fault ? t(`fault.${fault}`) : sum}
         aria-invalid={fault ? true : undefined}
         placeholder="0"
         disabled={!canManage}
-        // Arriving seeds the cell with what it says, so editing 120 to 100 is an edit.
-        onFocus={(e) => {
-          setFocusKey(key);
-          setTyped((prev) =>
-            prev[key] === undefined ? { ...prev, [key]: bookedText(key) } : prev,
-          );
-          const el = e.currentTarget;
-          requestAnimationFrame(() => el.select());
-        }}
-        onChange={(e) => type(key, e.target.value)}
-        onBlur={() => setFocusKey((k) => (k === key ? null : k))}
         onKeyDown={(e) => onCellKey(e, key)}
         aria-label={`${product.name} - ${t(`kind.${kind}`)}${
           product.kind === "VOLUME" ? ` - ${rungName(level)}` : ""
@@ -844,196 +794,39 @@ export default function EventClient({
                       {ids.map((productId) => {
                         const product = byId.get(productId);
                         if (!product) return null;
-                        const totals = nightOf(product);
-                        const fault = faultOn(productId);
                         const lines = drawnLines(product);
-                        const left = canManage
-                          ? sheetLines(product).filter((level) => !lines.includes(level))
-                          : [];
-                        const isVolume = product.kind === "VOLUME";
-                        const shelf = shelfOf(product);
-
+                        const { sold } = nightOf(product);
                         return (
-                          <tbody
+                          <ProductRows
                             key={productId}
-                            className="divide-y divide-divider border-b border-border last:border-0"
-                          >
-                            {/* A spirit's own row carries its name and total, typing happens on the ladder below. A can's one row is both. */}
-                            <tr
-                              className={cn("divide-x divide-border", isVolume && "bg-surface/40")}
-                            >
-                              <td className="group px-2 py-1 align-middle">
-                                <div className="flex items-center justify-between gap-2">
-                                  {swapping === productId ? (
-                                    // The name while it is being changed, in place: the row is where "which product is this" is answered.
-                                    <div className="flex min-w-0 flex-1 items-center gap-1">
-                                      <div className="min-w-0 flex-1">
-                                        <Combobox
-                                          autoFocus
-                                          value=""
-                                          onChange={(toId) => swap(productId, toId)}
-                                          // Never one already on the sheet (unique index on a cell) or one counted differently (a spirit's rungs have nowhere to land on a can).
-                                          options={products
-                                            .filter(
-                                              (p) =>
-                                                !rows.includes(p.id) && p.kind === product.kind,
-                                            )
-                                            .map((p) => ({
-                                              value: p.id,
-                                              label: p.name,
-                                            }))}
-                                          placeholder={t("event.sheet.swapTo")}
-                                          searchPlaceholder={t("event.sheet.addSearch")}
-                                          aria-label={t("event.sheet.swap")}
-                                          align="left"
-                                        />
-                                      </div>
-                                      <IconButton
-                                        label={t("event.sheet.swapCancel")}
-                                        onClick={() => setSwapping(null)}
-                                      >
-                                        <IconX className="size-4" />
-                                      </IconButton>
-                                    </div>
-                                  ) : (
-                                    // The name and what the cellar holds, on one line from md with the count at the
-                                    // right as on the rungs below (a long name truncates, the count does not). On a
-                                    // phone the column is too narrow for both, so the count goes under the name.
-                                    <span className="min-w-0 flex-1 md:flex md:flex-wrap md:items-baseline md:gap-x-2">
-                                      <Link
-                                        href={href(`/${productId}`)}
-                                        className="block truncate font-medium hover:underline md:min-w-0 md:flex-1"
-                                      >
-                                        {product.name}
-                                      </Link>
-                                      {/* A can's count only. A spirit's shelf is on its rungs below, and a summary
-                                          here read as a second, different count of the same bottles. */}
-                                      {!isVolume && (
-                                        <span className="block truncate text-xs tabular-nums text-muted md:shrink-0">
-                                          {t("holding.unit", { units: shelf.sealed })}
-                                        </span>
-                                      )}
-                                      {/* A mark, not a line: a sentence under the name made the row taller. The
-                                          sentence itself is the red cell's tooltip and the save bar's status. */}
-                                      {fault && (
-                                        <span
-                                          title={t(`fault.${fault}`)}
-                                          className="hidden shrink-0 self-center text-danger md:inline-flex"
-                                        >
-                                          <IconAlert className="size-3.5" />
-                                          <span className="sr-only">{t(`fault.${fault}`)}</span>
-                                        </span>
-                                      )}
-                                    </span>
-                                  )}
-                                  {/* Row-level actions in a menu, icon only: forty rows with a word each would bury the products. */}
-                                  {canManage && swapping !== productId && (
-                                    <Menu
-                                      label={t("event.sheet.rowActions")}
-                                      iconOnly
-                                      variant="ghost"
-                                      size="xs"
-                                      icon={<IconDots className="size-4" />}
-                                      className="shrink-0"
-                                    >
-                                      <MenuItem onClick={() => setSwapping(productId)}>
-                                        <IconSwap className="size-4 shrink-0 text-muted" />
-                                        {t("event.sheet.swap")}
-                                      </MenuItem>
-                                      {/* Takes a product off the event entirely: removes its rows rather than zeroing them, since a wrong product is no movement. */}
-                                      <MenuItem onClick={() => drop(productId)} danger>
-                                        <IconTrash className="size-4 shrink-0" />
-                                        {t("event.sheet.remove")}
-                                      </MenuItem>
-                                    </Menu>
-                                  )}
-                                </div>
-                              </td>
-
-                              {CELL_KINDS.map((kind) => (
-                                <td
-                                  key={kind}
-                                  className={cn(
-                                    "p-0 align-middle",
-                                    kind !== column && "hidden md:table-cell",
-                                  )}
-                                >
-                                  {!isVolume && cellFor(product, kind, lines[0])}
-                                </td>
-                              ))}
-
-                              <td className="px-2 py-1.5 text-center align-middle font-medium tabular-nums">
-                                {/* What it cost leads, as the event list sums it (lib/stock/event.ts
-                                    `soldValue`), and the quantity follows it on the same line, so the
-                                    row stays the 32px of its boxes. A product with no cost yet shows
-                                    only its quantity. */}
-                                {soldOre(product, totals.sold) > 0 ? (
-                                  <span className="whitespace-nowrap">
-                                    {formatOreKr(soldOre(product, totals.sold))}
-                                    <span className="ml-1.5 text-xs font-normal text-muted">
-                                      {product.kind === "VOLUME"
-                                        ? amount(product.kind, totals.sold)
-                                        : t("holding.unit", { units: totals.sold })}
-                                    </span>
-                                  </span>
-                                ) : (
-                                  amount(product.kind, totals.sold)
-                                )}
-                              </td>
-                            </tr>
-
-                            {isVolume &&
-                              lines.map((level) => (
-                                <tr key={level} className="divide-x divide-border">
-                                  {/* The rung as the bottle it stands for, and how many of those the night found on the shelf. */}
-                                  <td className="py-1 pl-4 pr-2 align-middle">
-                                    <span className="flex items-center gap-1.5 text-xs text-muted">
-                                      <Bottle level={level === WHOLE ? 100 : level} />
-                                      <span className="text-foreground">{rungName(level)}</span>
-                                      <span className="ml-auto truncate tabular-nums">
-                                        {t("event.sheet.onShelf", {
-                                          count: available(product, level),
-                                        })}
-                                      </span>
-                                    </span>
-                                  </td>
-                                  {CELL_KINDS.map((kind) => (
-                                    <td
-                                      key={kind}
-                                      className={cn(
-                                        "p-0 align-middle",
-                                        kind !== column && "hidden md:table-cell",
-                                      )}
-                                    >
-                                      {cellFor(product, kind, level)}
-                                    </td>
-                                  ))}
-                                  <td />
-                                </tr>
-                              ))}
-
-                            {/* The rungs left out, as small buttons under the ladder. Only the first column: the row is a way in, not a line of figures. */}
-                            {left.length > 0 && (
-                              <tr>
-                                <td className="py-0.5 pl-4 pr-2">
-                                  <span className="flex flex-wrap items-center gap-x-3 text-xs">
-                                    {left.map((level) => (
-                                      <PlainButton
-                                        key={level}
-                                        onClick={() => showLevel(productId, level)}
-                                        title={t("event.sheet.showLevel", { level })}
-                                        aria-label={t("event.sheet.showLevel", { level })}
-                                        className="rounded-control text-muted hover:text-foreground"
-                                      >
-                                        + {rungName(level)}
-                                      </PlainButton>
-                                    ))}
-                                  </span>
-                                </td>
-                                <td colSpan={span - 1} />
-                              </tr>
-                            )}
-                          </tbody>
+                            product={product}
+                            lines={lines}
+                            left={
+                              canManage
+                                ? sheetLines(product).filter((level) => !lines.includes(level))
+                                : []
+                            }
+                            sold={sold}
+                            soldOre={soldOre(product, sold)}
+                            fault={faultOn(productId)}
+                            column={column}
+                            canManage={canManage}
+                            swapOptions={
+                              swapping === productId
+                                ? // Never one already on the sheet (unique index on a cell) or one counted differently
+                                  // (a spirit's rungs have nowhere to land on a can).
+                                  products
+                                    .filter((p) => !rows.includes(p.id) && p.kind === product.kind)
+                                    .map((p) => ({ value: p.id, label: p.name }))
+                                : null
+                            }
+                            onSwapping={(on) => setSwapping(on ? productId : null)}
+                            onSwap={(toId) => swap(productId, toId)}
+                            onDrop={() => drop(productId)}
+                            onShowLevel={(level) => showLevel(productId, level)}
+                            available={(level) => available(product, level)}
+                            cell={(kind, level) => cellFor(product, kind, level)}
+                          />
                         );
                       })}
                     </Fragment>

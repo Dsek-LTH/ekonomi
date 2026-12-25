@@ -27,6 +27,19 @@ export function bookedBy(events: readonly BookingEvent[]): string[] {
   return [...new Set(ids)];
 }
 
+/** The same for a day of takings: whoever booked it, and whoever wrote its kontering by hand. */
+export const incomeBookedBy = (day: {
+  reviewedById: string | null;
+  manualVoucherById: string | null;
+  verification: { createdById: string | null } | null;
+}): string[] => [
+  ...new Set(
+    [day.reviewedById, day.verification?.createdById, day.manualVoucherById].filter(
+      (id): id is string => Boolean(id),
+    ),
+  ),
+];
+
 /** Why this viewer may not bokföra this utlägg, or null. Whoever konterade it does not bokföra it. Exempt are the roles holding REVIEW_OWN_BOOKING (Inställningar → Roller). */
 export function reviewBlocker(opts: {
   exempt: boolean;

@@ -3,6 +3,7 @@
 // rows the lines gave (`voucherBasis`): if a line changes afterwards, booking refuses until it is
 // saved again or reset. Pure.
 
+import { isResultAccount } from "@/lib/budget";
 import { buildDayVoucherLines, type DayVoucherInputLine } from "./voucher";
 
 /** One hand-written row as it is stored, öre. Never the clearing row. */
@@ -31,9 +32,6 @@ export function voucherBasis(lines: readonly DayVoucherInputLine[], total: numbe
     ...rows.map((r) => `${r.account}|${r.costCenterId ?? ""}|${r.debit}|${r.credit}`),
   ].join(";");
 }
-
-/** A result account, class 3 to 8: what a cost centre is for. */
-export const isResultAccount = (account: string) => /^[3-8]\d{3}$/.test(account.trim());
 
 /** The clearing row: debit what came in, credit a net refund day. None on a day that nets to zero. */
 export function clearingRow(total: number): { debit: number; credit: number } | null {

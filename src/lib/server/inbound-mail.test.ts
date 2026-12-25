@@ -21,7 +21,6 @@ const h = vi.hoisted(() => ({
   syncUpdate: vi.fn(),
   put: vi.fn(),
   del: vi.fn(),
-  notify: vi.fn(),
   getMessage: vi.fn(),
   sender: { id: "klara", name: "Klara Ström", roles: ["RESULTATANSVARIG"] } as object | null,
   owned: ["Sexmästeriet"] as string[],
@@ -80,7 +79,6 @@ vi.mock("@/lib/server/db", () => ({
     },
     user: {
       findFirst: async () => h.sender,
-      findMany: async () => [{ id: "chief" }],
     },
     resultUnit: {
       findMany: async () => [
@@ -94,7 +92,6 @@ vi.mock("@/lib/server/db", () => ({
       findUnique: async () => ({ refreshToken: h.refreshToken }),
       update: h.syncUpdate,
     },
-    supplier: { findMany: async () => [] },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         inboundMail: { create: createMail },
@@ -128,7 +125,7 @@ vi.mock("@/lib/server/secrets", () => ({
   encryptSecret: (s: string) => `enc:${s}`,
 }));
 
-vi.mock("@/lib/server/notify", () => ({ notify: h.notify, deliverSoon: () => {} }));
+vi.mock("@/lib/server/notify", () => ({ deliverSoon: () => {} }));
 vi.mock("@/lib/server/invoice-assign", () => ({ assignDocument: h.assign }));
 
 const { connectMailbox, renewWatch, syncInbox } = await import("./inbound-mail");
@@ -183,7 +180,6 @@ beforeEach(() => {
     h.syncUpdate,
     h.put,
     h.del,
-    h.notify,
     h.getMessage,
   ]) {
     fn.mockReset();
@@ -285,11 +281,10 @@ describe("one mail", () => {
     });
     expect(assigned()).toMatchObject({ filename: "f.pdf", inboundMailId: "mail1" });
     expect(assignment()).toMatchObject({
-      doc: { id: assigned().id, inboundMail: { id: "mail1", senderId: "klara" } },
+      doc: { id: assigned().id, mail: { id: "mail1" } },
       unit: { id: "cafe", name: "Caféutskottet" },
-      actor: { id: null, name: "Klara Ström" },
-      note: { author: "Klara Ström", text: "Till CAFE01 tack" },
-      forwarderId: "klara",
+      sender: { id: "klara", name: "Klara Ström" },
+      note: "Till CAFE01 tack",
     });
     expect(h.docCreate).not.toHaveBeenCalled();
   });
@@ -372,7 +367,6 @@ describe("connecting the mailbox", () => {
     await connectMailbox("fresh", "ludwig");
     expect(h.syncUpdate.mock.calls[0][0].data).toMatchObject({
       refreshToken: "enc:fresh",
-      connectedAddress: "fakturor@dsek.se",
       connectedById: "ludwig",
       watchExpiresAt: null,
       lastError: null,

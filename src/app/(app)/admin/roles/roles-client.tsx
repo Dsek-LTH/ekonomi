@@ -97,6 +97,9 @@ export function RolesClient({
   );
 }
 
+/** What /api/authority/groups answers: how many members the change reaches. */
+type Affected = { affected: number };
+
 function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
   const t = useTranslations("admin.roles");
   const tRole = useTranslations("common.role");
@@ -141,17 +144,21 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
   const edits = useDraftRows(rows);
   const shown = rows.map(edits.get);
 
+  /** A change that reaches many members is asked about first. */
+  const agreed = async (group: string, count: number) =>
+    count < MANY ||
+    Boolean(
+      await confirm({
+        title: t("confirmManyTitle"),
+        message: t("confirmManyBody", { group, count }),
+        confirmLabel: t("confirmManyAction"),
+      }),
+    );
+
   async function saveGroup(row: GroupRow, roles: Role[]) {
     // Asked once per group, when it is first changed.
     const first = !edits.changes.some(([id]) => id === row.group);
-    if (first && row.holders >= MANY) {
-      const ok = await confirm({
-        title: t("confirmManyTitle"),
-        message: t("confirmManyBody", { group: row.group, count: row.holders }),
-        confirmLabel: t("confirmManyAction"),
-      });
-      if (!ok) return;
-    }
+    if (first && !(await agreed(row.group, row.holders))) return;
     edits.set(row.group, { roles });
   }
 
@@ -160,14 +167,14 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
     save: async () => {
       let affected = 0;
       for (const [group, change] of edits.changes) {
-        const data = await mutate("/api/authority/groups", {
+        const data = await mutate<Affected>("/api/authority/groups", {
           method: "PUT",
           body: { group, roles: change.roles },
           error: t("saveFailed"),
           refresh: false,
         });
         if (!data) return false;
-        affected += (data as { affected?: number }).affected ?? 0;
+        affected += data.affected;
       }
       if (affected > 0) notify.success(t("savedAffecting", { count: affected }));
       return true;
@@ -176,21 +183,13 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
     reset: edits.reset,
   });
 
-  function saved(data: unknown) {
-    const affected = (data as { affected?: number }).affected ?? 0;
+  function saved({ affected }: Affected) {
     notify.success(affected > 0 ? t("savedAffecting", { count: affected }) : t("saved"));
   }
 
   async function put(group: string, holders: number, roles: Role[]) {
-    if (holders >= MANY) {
-      const ok = await confirm({
-        title: t("confirmManyTitle"),
-        message: t("confirmManyBody", { group, count: holders }),
-        confirmLabel: t("confirmManyAction"),
-      });
-      if (!ok) return false;
-    }
-    const data = await mutate("/api/authority/groups", {
+    if (!(await agreed(group, holders))) return false;
+    const data = await mutate<Affected>("/api/authority/groups", {
       key: `group-${group}`,
       method: "PUT",
       body: { group, roles },
@@ -227,7 +226,7 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
       tone: "danger",
     });
     if (!ok) return;
-    const data = await mutate("/api/authority/groups", {
+    const data = await mutate<Affected>("/api/authority/groups", {
       key: `group-${row.group}`,
       method: "DELETE",
       body: { group: row.group },
@@ -380,18 +379,18 @@ function CapabilitiesView({
   const { mutate } = useMutation();
   const [role, setRole] = useState<Role>(ROLES[0]);
 
-  // Keys are "ROLE\0CAPABILITY": NUL because no enum member can contain one.
-  const ticked = useMemo(
-    () => new Set(roleCapabilities.map((r) => `${r.role}\u0000${r.capability}`)),
-    [roleCapabilities],
-  );
   // What each role may do, as a draft until the page's Spara. The lockout check runs then, per role.
   const base = useMemo(
     () =>
       Object.fromEntries(
-        ROLES.map((r) => [r, CAPABILITIES.filter((c) => ticked.has(`${r}\u0000${c}`))]),
+        ROLES.map((r) => [
+          r,
+          CAPABILITIES.filter((c) =>
+            roleCapabilities.some((held) => held.role === r && held.capability === c),
+          ),
+        ]),
       ) as Record<Role, Capability[]>,
-    [ticked],
+    [roleCapabilities],
   );
   const draft = useDraft(base);
   const capsOf = (role: Role) => draft.value[role];

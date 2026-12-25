@@ -1,6 +1,6 @@
 // Request bodies for everything under /api/board.
 import { z } from "zod";
-import { Id, IsoDate } from "./common";
+import { Id, IsoDate, NonEmpty } from "./common";
 
 /**
  * POST /api/board/withdrawals: what a board member took from the stock, several products in one go. `batchId` is
@@ -17,3 +17,20 @@ export const CreateBoardWithdrawal = z.object({
   memberId: Id.optional(),
 });
 export type CreateBoardWithdrawal = z.infer<typeof CreateBoardWithdrawal>;
+
+/** POST /api/board/invoices: one person at a time. There is no run for the whole board. */
+export const InvoiceBoardMember = z.object({
+  memberId: Id,
+  /** The Fortnox customer number. Customers are added in Fortnox, never here. */
+  customer: NonEmpty,
+});
+export type InvoiceBoardMember = z.infer<typeof InvoiceBoardMember>;
+
+/** POST /api/board/invoices/[id]/send: the invoice as it is to be sent, whatever made Fortnox refuse it changed. */
+export const ResendBoardInvoice = z.object({
+  customerNumber: NonEmpty,
+  account: NonEmpty,
+  costCenterId: Id.nullable(),
+  invoiceDate: IsoDate,
+});
+export type ResendBoardInvoice = z.infer<typeof ResendBoardInvoice>;

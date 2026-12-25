@@ -8,6 +8,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { lockForAppend, nextSortOrder } from "@/lib/server/sort-order";
 import { sheetName } from "@/lib/budget";
 import { oreToSEK } from "@/lib/domain/money";
+import { rebindCopiedRefs, rebindFormula } from "@/lib/budget/paste";
 import { changeLabel, isActive, type ChangeKind } from "@/lib/budget/changes";
 
 type SourceAccount = {
@@ -60,14 +61,6 @@ const sourceAccountInclude = {
 
 // Every reader of `@L<id>:<field>` takes letters and digits only, so a hyphen would make each reference unreadable.
 const newLineId = (): string => randomUUID().replaceAll("-", "");
-
-// Hyphens are read here: rows copied before `newLineId` have them in their ids.
-function repointRefs(text: string, idMap: Map<string, string>): string {
-  return text.replace(/@L([A-Za-z0-9-]+)(?=:)/g, (whole, id: string) => {
-    const next = idMap.get(id);
-    return next ? `@L${next}` : whole;
-  });
-}
 
 // Ids are minted here so the whole tree goes in as three statements: a line item's id is needed for `idMap`
 // before its account is written.
@@ -140,28 +133,9 @@ async function repointCopies(
 ): Promise<void> {
   for (const acct of accounts) {
     for (const li of acct.lineItems) {
-      const values = (li.values ?? {}) as Record<string, string>;
-      const next = {
-        expression: repointRefs(li.expression, idMap),
-        quantity: li.quantity === null ? null : repointRefs(li.quantity, idMap),
-        unitPrice: li.unitPrice === null ? null : repointRefs(li.unitPrice, idMap),
-        values: Object.fromEntries(
-          Object.entries(values).map(([k, v]) => [
-            k,
-            typeof v === "string" ? repointRefs(v, idMap) : v,
-          ]),
-        ),
-      };
-      const changed =
-        next.expression !== li.expression ||
-        next.quantity !== li.quantity ||
-        next.unitPrice !== li.unitPrice ||
-        JSON.stringify(next.values) !== JSON.stringify(values);
-      if (!changed) continue;
-      await tx.budgetLineItem.update({
-        where: { id: idMap.get(li.id)! },
-        data: { ...next, values: next.values },
-      });
+      const bound = rebindCopiedRefs(li, idMap);
+      if (!bound) continue;
+      await tx.budgetLineItem.update({ where: { id: idMap.get(li.id)! }, data: bound });
     }
   }
 }
@@ -214,7 +188,7 @@ export async function copyBudgetContents(
       data: src.variables.map((v) => ({
         budgetId: targetBudgetId,
         name: v.name,
-        expression: repointRefs(v.expression, idMap),
+        expression: rebindFormula(v.expression, idMap),
         sortOrder: v.sortOrder,
       })),
     });

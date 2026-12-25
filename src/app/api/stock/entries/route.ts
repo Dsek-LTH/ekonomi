@@ -1,4 +1,6 @@
-// Write one movement to the log. A mistake is corrected in place, see entries/[id]/route.ts.
+// Write one movement of the cellar's own to the log: a delivery, a return to the seller, a write-off or a stocktake. A
+// night's rows go through events/[id]/cells and moves through moves/. A mistake is corrected in place, see
+// entries/[id]/route.ts.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
@@ -6,16 +8,13 @@ import { fail } from "@/lib/api/guard";
 import { gateProduct } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { CreateStockEntry } from "@/lib/api/schemas/stock";
-import { entryFault, type ProposedEntry } from "@/lib/stock/entry";
-import { LEVELS, isLevel, pickFault, shortfall, type OpenBottles } from "@/lib/stock/levels";
-import { movementVolume, spillVolume, tagTotals, unaccounted } from "@/lib/stock/event";
-import { heldOnHand, openColumns, openOf } from "@/lib/server/stock-state";
+import { entryFault } from "@/lib/stock/entry";
+import { LEVELS, isLevel, shortfall, type OpenBottles } from "@/lib/stock/levels";
+import { heldOnHand, openColumns } from "@/lib/server/stock-state";
 import { bestBeforeOf } from "@/lib/stock/expiry";
 import { costBasis, valueDelta } from "@/lib/stock/value";
 import { replayProduct } from "@/lib/server/stock-replay";
 import { bulkTransaction } from "@/lib/server/tx";
-import type { StockEntryKind } from "@/lib/domain/types";
-import { STOCKS } from "@/lib/stock/stocks";
 
 // The product as a movement needs it.
 function findProduct(id: string) {
@@ -82,60 +81,6 @@ async function recordStocktake(
   return NextResponse.json({ id: made[0] }, { status: 201 });
 }
 
-// The three kinds that make up a night must name an event, or the rows can never be reconciled.
-const NEEDS_EVENT: StockEntryKind[] = ["CHECKOUT", "RETURN", "WASTE"];
-
-/** Whether this movement names its night (or, for cellar kinds, none), and what that night still has out of this product. */
-async function nightCeiling(
-  body: CreateStockEntry,
-  product: Product,
-): Promise<{ ok: true; stillOut: number } | { ok: false; res: NextResponse }> {
-  if (NEEDS_EVENT.includes(body.kind)) {
-    if (!body.eventId) return { ok: false, res: fail(422, "stock.eventRequired") };
-    const event = await prisma.stockEvent.findUnique({
-      where: { id: body.eventId },
-      select: { id: true },
-    });
-    if (!event) return { ok: false, res: fail(422, "stock.eventNotFound") };
-  } else if (body.eventId) {
-    // Cellar kinds must not carry an event, or stock enters a night's arithmetic that never went
-    // to it (SPOILAGE would take the same bottle away twice).
-    return { ok: false, res: fail(422, "stock.eventOnNightOnly") };
-  }
-
-  // What this event has already moved of this product: the ceiling for returns and write-offs.
-  let stillOut = 0;
-  if (body.eventId) {
-    const booked = await prisma.stockEntry.findMany({
-      where: { eventId: body.eventId, productId: product.id },
-      select: {
-        kind: true,
-        units: true,
-        open80: true,
-        open60: true,
-        open40: true,
-        open20: true,
-        spilledQty: true,
-        level: true,
-      },
-    });
-    stillOut = unaccounted(
-      tagTotals(
-        product,
-        booked.map((b) => ({
-          kind: b.kind,
-          units: b.units,
-          open: openOf(b),
-          spilledQty: b.spilledQty,
-          level: b.level,
-        })),
-      ),
-    );
-  }
-
-  return { ok: true, stillOut };
-}
-
 export async function POST(req: Request) {
   const parsed = await parseBody(req, CreateStockEntry);
   if (!parsed.ok) return parsed.res;
@@ -143,11 +88,6 @@ export async function POST(req: Request) {
 
   const g = await gateProduct(body.productId, "manage");
   if (!g.ok) return g.res;
-  // A kind belongs to how a stock works: nights are the bar's, moves to places the café's.
-  const traits = STOCKS[g.stock];
-  if (NEEDS_EVENT.includes(body.kind) && !traits.usesEvents) return fail(422, "stock.kindNotHere");
-  if (body.kind === "ISSUE" && !traits.usesPlaces) return fail(422, "stock.kindNotHere");
-
   const product = await findProduct(body.productId);
   if (!product) return fail(404, "stock.productNotFound");
 
@@ -157,35 +97,15 @@ export async function POST(req: Request) {
   // What the log holds: to check the bottles are on the shelf and to price what leaves.
   const held = await heldOnHand(prisma, product, { withValue: true });
 
-  // The body picks bottles already on a rung. `pickFault` is the bar's rule, shared with the form.
-  let units = body.units ?? 0;
+  // The body picks bottles already on a rung.
+  const units = body.units ?? 0;
   const open: OpenBottles = {};
   for (const level of LEVELS) {
     const n = body.open?.[level] ?? 0;
     if (n !== 0) open[level] = n;
   }
 
-  const night = await nightCeiling(body, product);
-  if (!night.ok) return night.res;
-  const { stillOut } = night;
-
-  // A spill moves no stock (it left at checkout): the quantity goes in its own column.
-  const spilledQty = body.kind === "WASTE" ? (body.spilledQty ?? 0) : 0;
   const level = body.level ?? 0;
-  if (body.kind === "WASTE") {
-    if (spilledQty <= 0) return fail(422, "stock.nothingSpilled");
-    // Compared in the product's own unit (millilitres for bottles).
-    const lost = spillVolume(product, { kind: "WASTE", units: 0, spilledQty, level });
-    if (lost > stillOut) return fail(422, "stock.moreThanWentOut");
-    units = 0;
-    for (const level of LEVELS) delete open[level];
-  }
-
-  // A homecoming cannot bring back more than the night is still missing.
-  if (body.kind === "RETURN") {
-    const coming = movementVolume(product, { kind: "RETURN", units, open });
-    if (coming > stillOut) return fail(422, "stock.moreThanWentOut");
-  }
 
   const takesOut = units < 0 || LEVELS.some((l) => (open[l] ?? 0) < 0);
   if (takesOut) {
@@ -195,24 +115,13 @@ export async function POST(req: Request) {
         LEVELS.map((l) => [l, Math.max(0, -(open[l] ?? 0))]).filter(([, n]) => (n as number) > 0),
       ) as OpenBottles,
     };
-    // A write-off is not a choice, so the ladder has no say, and the seller takes only sealed bottles back.
-    // Everything else is picked, dregs first.
-    const bad =
-      body.kind === "SPOILAGE" || body.kind === "SUPPLIER_RETURN"
-        ? shortfall({ sealed: held.units, open: held.open }, pick)
-        : pickFault({ sealed: held.units, open: held.open }, pick);
+    // Neither a write-off nor a return to the seller is a choice, so the ladder has no say.
+    const bad = shortfall({ sealed: held.units, open: held.open }, pick);
     if (bad) return fail(422, `stock.${bad}`);
   }
 
-  const movement: ProposedEntry = {
-    kind: body.kind,
-    units,
-    open,
-    spilledQty,
-    correctsId: body.correctsId ?? null,
-  };
   // The same rule the form applies, so the two cannot disagree.
-  const fault = entryFault(movement, product);
+  const fault = entryFault({ kind: body.kind, units, open }, product);
   if (fault) return fail(422, `stock.${fault}`);
 
   // A purchase brings what was paid and a return to the seller takes it. Anything else leaving costs
@@ -223,32 +132,20 @@ export async function POST(req: Request) {
     { kind: body.kind, units, unitCostOre: product.costPriceOre },
   );
 
-  // The rows this one may name, looked up together. Null when not named.
-  const [target, expense] = await Promise.all([
-    body.correctsId
-      ? prisma.stockEntry.findUnique({
-          where: { id: body.correctsId },
-          select: { productId: true },
-        })
-      : null,
-    body.expenseId
-      ? prisma.expense.findUnique({ where: { id: body.expenseId }, select: { id: true } })
-      : null,
-  ]);
-  if (body.correctsId) {
-    if (!target) return fail(422, "stock.correctionTargetNotFound");
-    if (target.productId !== product.id) return fail(422, "stock.correctionWrongProduct");
+  if (body.expenseId) {
+    const expense = await prisma.expense.findUnique({
+      where: { id: body.expenseId },
+      select: { id: true },
+    });
+    if (!expense) return fail(422, "stock.expenseNotFound");
   }
-  if (body.expenseId && !expense) return fail(422, "stock.expenseNotFound");
 
   // Only a delivery brings stock in with an age. A return is as old as its delivery.
   const bestBeforeAt =
     body.kind === "PURCHASE" ? bestBeforeOf(body.occurredAt, product.shelfLifeMonths) : null;
 
-  // The figure typed at the rung the row is about. A spill carries its own count; otherwise the
-  // shelf columns' move, which for an opened bottle is the rung rather than `units`.
-  const movedQty =
-    body.kind === "WASTE" ? spilledQty : Math.abs(isLevel(level) ? (open[level] ?? 0) : units);
+  // The figure typed at the rung the row is about, which for an opened bottle is the rung rather than `units`.
+  const movedQty = Math.abs(isLevel(level) ? (open[level] ?? 0) : units);
 
   // The row, its trail and what it changes for later rows, all or nothing.
   const entry = await bulkTransaction(async (tx) => {
@@ -264,24 +161,20 @@ export async function POST(req: Request) {
         // On a delivery, also the shelf life, captured for the same reason (lib/stock/expiry.ts).
         // Null on other kinds.
         bestBefore: bestBeforeAt ? new Date(bestBeforeAt) : null,
-        spilledQty,
         level,
-        eventId: body.eventId ?? null,
         occurredAt: new Date(body.occurredAt),
         actorId: g.actor.id,
         expenseId: body.expenseId ?? null,
-        correctsId: body.correctsId ?? null,
         note: body.note ?? null,
       },
       select: { id: true },
     });
 
-    // Recorded as something somebody did, for the product's feed (a delivery has no event).
+    // Recorded as something somebody did, for the product's feed.
     await tx.stockChange.create({
       data: {
         entryId: made.id,
         productId: product.id,
-        eventId: body.eventId ?? null,
         action: "CREATE",
         kind: body.kind,
         level,

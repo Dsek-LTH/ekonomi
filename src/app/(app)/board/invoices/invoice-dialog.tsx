@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
+import type { InvoiceBoardMember } from "@/lib/api/schemas/board";
 import type { BoardInvoicePreview, BoardInvoiceRunResult } from "@/lib/server/board-invoices";
 
 import { CustomerPicker, guessCustomer, useFortnoxCustomers } from "../customer-picker";
@@ -25,7 +26,7 @@ export function InvoiceDialog({
   const t = useTranslations("board");
   const { pending, mutate } = useMutation();
   const [result, setResult] = useState<BoardInvoiceRunResult | null>(null);
-  const [failed, setFailed] = useState<BoardInvoiceRunResult["failed"][number] | null>(null);
+  const [failed, setFailed] = useState<BoardInvoiceRunResult["failed"]>(null);
   const customers = useFortnoxCustomers();
   const [picked, setPicked] = useState<string | null>(null);
   const customer = picked ?? guessCustomer(customers.list, { ...member, name: member.memberName });
@@ -34,17 +35,13 @@ export function InvoiceDialog({
 
   async function run() {
     const done = await mutate<BoardInvoiceRunResult>("/api/board/invoices", {
-      body: {
-        memberId: member.memberId,
-        customer,
-      },
+      body: { memberId: member.memberId, customer } satisfies InvoiceBoardMember,
       error: t("invoice.failed"),
     });
     if (!done) return;
-    const failure = done.failed[0] ?? null;
-    setFailed(failure);
+    setFailed(done.failed);
     // After a failure the form stays, so another customer can be picked and the button pressed again.
-    if (!failure) setResult(done);
+    if (!done.failed) setResult(done);
   }
 
   return (
@@ -56,9 +53,9 @@ export function InvoiceDialog({
             <div className="text-sm">
               <p className="font-medium">{t("invoice.sent", { count: result.sent.length })}</p>
               <ul className="mt-1 text-muted">
-                {result.sent.map((s) => (
-                  <li key={s.documentNumber}>
-                    {s.memberName}: {s.documentNumber}
+                {result.sent.map((number) => (
+                  <li key={number}>
+                    {member.memberName}: {number}
                   </li>
                 ))}
               </ul>

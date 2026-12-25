@@ -14,8 +14,7 @@ type EntryFault =
   | "nothingSpilled"
   | "spillMovesNoStock"
   | "volumeOnUnitProduct"
-  | "levelsOnReturnOnly"
-  | "correctionNeedsTarget";
+  | "levelsOnReturnOnly";
 
 /** A movement, as the rule needs it. */
 export interface ProposedEntry {
@@ -26,10 +25,9 @@ export interface ProposedEntry {
   open?: OpenBottles;
   /** On a spill: how many things it destroyed. */
   spilledQty?: number;
-  correctsId?: string | null;
 }
 
-// Kinds whose sign is fixed. COUNT and CORRECTION can go either way, and WASTE moves no stock.
+// Kinds whose sign is fixed. COUNT can go either way, and WASTE moves no stock.
 // SPOILAGE is a removal because a bottle broken in the cellar never left the shelf.
 const ADDS: readonly StockEntryKind[] = ["PURCHASE", "RETURN"];
 const REMOVES: readonly StockEntryKind[] = [
@@ -56,9 +54,9 @@ export function entryFault(entry: ProposedEntry, product: { kind: StockKind }): 
 
   if (product.kind === "UNIT" && movedLevels) return "volumeOnUnitProduct";
 
-  // Open levels may only be raised by a return (where the bottle is judged), a count or a correction.
+  // Open levels may only be raised by a return (where the bottle is judged) or a count.
   const raises = LEVELS.some((level) => (open?.[level] ?? 0) > 0);
-  if (raises && !["RETURN", "COUNT", "CORRECTION"].includes(kind)) {
+  if (raises && !["RETURN", "COUNT"].includes(kind)) {
     return "levelsOnReturnOnly";
   }
 
@@ -71,8 +69,6 @@ export function entryFault(entry: ProposedEntry, product: { kind: StockKind }): 
   if (kind === "PURCHASE" && movedLevels) return "purchaseArrivesSealed";
   // The seller takes back only what it sold: sealed.
   if (kind === "SUPPLIER_RETURN" && movedLevels) return "supplierReturnSealed";
-
-  if (kind === "CORRECTION" && !entry.correctsId) return "correctionNeedsTarget";
 
   return null;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { clearingRow, isResultAccount, manualVoucherBlocker, voucherBasis } from "./manual-voucher";
+import { clearingRow, manualVoucherBlocker, voucherBasis } from "./manual-voucher";
 
 const line = (account: string, costCenterId: string | null, total: number) => ({
   account,
@@ -74,12 +74,5 @@ describe("clearingRow", () => {
     expect(clearingRow(1000)).toEqual({ debit: 1000, credit: 0 });
     expect(clearingRow(-500)).toEqual({ debit: 0, credit: 500 });
     expect(clearingRow(0)).toBeNull();
-  });
-});
-
-describe("isResultAccount", () => {
-  it("is class 3 to 8", () => {
-    expect(["3000", "6570", "8999"].every(isResultAccount)).toBe(true);
-    expect(["1580", "2890", "9000", ""].some(isResultAccount)).toBe(false);
   });
 });

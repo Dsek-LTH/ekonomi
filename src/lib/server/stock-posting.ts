@@ -6,7 +6,12 @@ import "server-only";
 
 import { Prisma } from "@/lib/generated/prisma/client";
 import { isoDay, today } from "@/lib/domain/date";
-import { CLAIM_ABANDONED_MS, exportLock, type ExportLockView } from "@/lib/domain/export-claim";
+import {
+  CLEARED,
+  CLAIM_ABANDONED_MS,
+  exportLock,
+  type ExportLockView,
+} from "@/lib/domain/export-claim";
 import type { StockEntryKind, StockVoucherKind } from "@/lib/domain/types";
 import {
   createVoucher,
@@ -35,7 +40,7 @@ import {
 import type { StockSetupGap } from "@/lib/stock/setup";
 import type { StockSlug } from "@/lib/stock/stocks";
 import { prisma } from "./db";
-import type { TxClient } from "./tx";
+import { bulkTransaction, type TxClient } from "./tx";
 
 type Db = TxClient | typeof prisma;
 
@@ -231,14 +236,17 @@ async function decorate(
   );
 }
 
+/** Ask `loadPosting` for the voucher through the last day waiting, which is "send everything". */
+export const LAST_WAITING = "last";
+
 /**
- * Everything the stock's Bokföring page shows, and what the export recomputes before it sends. `voucherThrough`
- * asks for the voucher that would be exported through that date: every unsent day up to it, as one voucher.
+ * Everything the stock's Bokföring page shows, and what the export recomputes before it sends. `asked` is the date
+ * to make the voucher through: every unsent day up to it, as one voucher.
  */
 export async function loadPosting(
   stock: StockSlug,
   db: Db = prisma,
-  voucherThrough?: string,
+  asked?: string,
 ): Promise<PostingView> {
   const settings = await getStockSettings(stock);
   // Today counts: a night's returns are often in by the evening, and nothing is sent unless somebody asks.
@@ -273,10 +281,11 @@ export async function loadPosting(
       ];
     });
 
+  const askedDate = asked === LAST_WAITING ? undefined : asked;
   const empty = { days: [], corrections: null, voucher: null, sentThrough: null };
   const base = { gaps: settings.gaps, startsOn, inFlight };
   if (!startsOn || startsOn > through) {
-    return { ...base, ...empty, voucherRefusal: voucherThrough ? "nothingToSend" : null };
+    return { ...base, ...empty, voucherRefusal: askedDate ? "nothingToSend" : null };
   }
 
   const [expected, { posted, sentThrough }, years] = await Promise.all([
@@ -292,6 +301,7 @@ export async function loadPosting(
 
   // The voucher asked for: refused on or before the last export (that is a correction now), on a date Fortnox has
   // no open year for, or where nothing is unsent up to it.
+  const voucherThrough = asked === LAST_WAITING ? plan.days.at(-1)?.date : asked;
   let wanted: Bucket[] | null = null;
   let voucherRefusal: ThroughRefusal | null = null;
   if (voucherThrough) {
@@ -391,119 +401,116 @@ async function freeze(
   | { ok: true; voucherId: string; verificationId: string; date: string; text: string; claim: Date }
   | Extract<ExportOutcome, { ok: false }>
 > {
-  return prisma.$transaction(
-    async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "Stock" WHERE "id" = ${stock} FOR UPDATE`;
+  return bulkTransaction(async (tx) => {
+    await tx.$queryRaw`SELECT "id" FROM "Stock" WHERE "id" = ${stock} FOR UPDATE`;
 
-      // Frozen and never sent: nothing reached Fortnox, so it is simply dropped and made again.
-      await tx.stockVoucher.deleteMany({
-        where: {
-          stockId: stock,
-          exportClaimState: "CLAIMED",
-          exportClaimedAt: { lt: new Date(Date.now() - CLAIM_ABANDONED_MS) },
+    // Frozen and never sent: nothing reached Fortnox, so it is simply dropped and made again.
+    await tx.stockVoucher.deleteMany({
+      where: {
+        stockId: stock,
+        exportClaimState: "CLAIMED",
+        exportClaimedAt: { lt: new Date(Date.now() - CLAIM_ABANDONED_MS) },
+      },
+    });
+
+    const view = await loadPosting(stock, tx, target.kind === "DAILY" ? target.date : undefined);
+    if (view.gaps.length > 0) return refuse(409, "stockVoucher.notSetUp");
+    if (view.inFlight.length > 0) {
+      const held = view.inFlight[0];
+      return refuse(
+        409,
+        held.state === "uncertain" ? "stockVoucher.uncertainFirst" : "stockVoucher.inProgress",
+        { date: held.date, name: held.by ?? "-" },
+      );
+    }
+
+    let part: PostingPart | undefined;
+    let date: string;
+    if (target.kind === "DAILY") {
+      if (view.voucherRefusal) {
+        // "Already booked through" names how far, not the date asked for.
+        const shown = view.voucherRefusal === "alreadySent" ? view.sentThrough : null;
+        return refuse(409, `stockVoucher.${view.voucherRefusal}`, {
+          date: shown ?? target.date,
+        });
+      }
+      part = view.voucher ?? undefined;
+      date = target.date;
+    } else {
+      part = view.corrections ?? undefined;
+      // Dated the day it was found. A correction never reaches back into a period that may be closed.
+      date = today();
+    }
+    if (!part) return refuse(409, "stockVoucher.nothingToSend");
+    if (!part.lines) return refuse(409, "stockVoucher.notSetUp");
+    // The figure moved since the page was drawn. Nobody sends a voucher they did not look at.
+    if (part.fingerprint !== seen) return refuse(409, "stockVoucher.changed");
+
+    const last = await tx.stockVoucher.aggregate({
+      where: { stockId: stock, date: new Date(date), kind: target.kind },
+      _max: { sequence: true },
+    });
+    const sequence = last._max.sequence == null ? 0 : last._max.sequence + 1;
+    if (target.kind === "DAILY" && sequence > 0) {
+      return refuse(409, "stockVoucher.alreadySent", { date });
+    }
+
+    const value = await tx.stockEntry.aggregate({
+      where: { product: { stockId: stock }, occurredAt: { lte: new Date(date) } },
+      _sum: { valueDeltaOre: true },
+    });
+    const text = stockVoucherText(stock, target.kind, date, sequence);
+    const claim = new Date();
+    const voucher = await tx.stockVoucher.create({
+      data: {
+        stockId: stock,
+        date: new Date(date),
+        kind: target.kind,
+        sequence,
+        valueAfterOre: value._sum.valueDeltaOre ?? 0,
+        createdById: actorId,
+        exportClaimedById: actorId,
+        exportClaimedAt: claim,
+        exportClaimState: "CLAIMED",
+        lines: {
+          create: part.buckets.map((b) => ({
+            forDate: new Date(b.date),
+            class: b.class,
+            groupId: b.groupId,
+            costCenterId: b.costCenterId,
+            amountOre: b.amountOre,
+          })),
         },
-      });
-
-      const view = await loadPosting(stock, tx, target.kind === "DAILY" ? target.date : undefined);
-      if (view.gaps.length > 0) return refuse(409, "stockVoucher.notSetUp");
-      if (view.inFlight.length > 0) {
-        const held = view.inFlight[0];
-        return refuse(
-          409,
-          held.state === "uncertain" ? "stockVoucher.uncertainFirst" : "stockVoucher.inProgress",
-          { date: held.date, name: held.by ?? "-" },
-        );
-      }
-
-      let part: PostingPart | undefined;
-      let date: string;
-      if (target.kind === "DAILY") {
-        if (view.voucherRefusal) {
-          // "Already booked through" names how far, not the date asked for.
-          const shown = view.voucherRefusal === "alreadySent" ? view.sentThrough : null;
-          return refuse(409, `stockVoucher.${view.voucherRefusal}`, {
-            date: shown ?? target.date,
-          });
-        }
-        part = view.voucher ?? undefined;
-        date = target.date;
-      } else {
-        part = view.corrections ?? undefined;
-        // Dated the day it was found. A correction never reaches back into a period that may be closed.
-        date = today();
-      }
-      if (!part) return refuse(409, "stockVoucher.nothingToSend");
-      if (!part.lines) return refuse(409, "stockVoucher.notSetUp");
-      // The figure moved since the page was drawn. Nobody sends a voucher they did not look at.
-      if (part.fingerprint !== seen) return refuse(409, "stockVoucher.changed");
-
-      const last = await tx.stockVoucher.aggregate({
-        where: { stockId: stock, date: new Date(date), kind: target.kind },
-        _max: { sequence: true },
-      });
-      const sequence = last._max.sequence == null ? 0 : last._max.sequence + 1;
-      if (target.kind === "DAILY" && sequence > 0) {
-        return refuse(409, "stockVoucher.alreadySent", { date });
-      }
-
-      const value = await tx.stockEntry.aggregate({
-        where: { product: { stockId: stock }, occurredAt: { lte: new Date(date) } },
-        _sum: { valueDeltaOre: true },
-      });
-      const text = stockVoucherText(stock, target.kind, date, sequence);
-      const claim = new Date();
-      const voucher = await tx.stockVoucher.create({
-        data: {
-          stockId: stock,
-          date: new Date(date),
-          kind: target.kind,
-          sequence,
-          valueAfterOre: value._sum.valueDeltaOre ?? 0,
-          createdById: actorId,
-          exportClaimedById: actorId,
-          exportClaimedAt: claim,
-          exportClaimState: "CLAIMED",
-          lines: {
-            create: part.buckets.map((b) => ({
-              forDate: new Date(b.date),
-              class: b.class,
-              groupId: b.groupId,
-              costCenterId: b.costCenterId,
-              amountOre: b.amountOre,
-            })),
-          },
-          verification: {
-            create: {
-              date: new Date(date),
-              description: text,
-              createdById: actorId,
-              lines: {
-                create: part.lines.map((l, i) => ({
-                  account: l.account,
-                  accountName: l.accountName,
-                  description: l.description,
-                  costCenterId: l.costCenterId,
-                  debit: l.debit,
-                  credit: l.credit,
-                  sortOrder: i,
-                })),
-              },
+        verification: {
+          create: {
+            date: new Date(date),
+            description: text,
+            createdById: actorId,
+            lines: {
+              create: part.lines.map((l, i) => ({
+                account: l.account,
+                accountName: l.accountName,
+                description: l.description,
+                costCenterId: l.costCenterId,
+                debit: l.debit,
+                credit: l.credit,
+                sortOrder: i,
+              })),
             },
           },
         },
-        select: { id: true, verification: { select: { id: true } } },
-      });
-      return {
-        ok: true,
-        voucherId: voucher.id,
-        verificationId: voucher.verification!.id,
-        date,
-        text,
-        claim,
-      };
-    },
-    { timeout: 30_000, maxWait: 10_000 },
-  );
+      },
+      select: { id: true, verification: { select: { id: true } } },
+    });
+    return {
+      ok: true,
+      voucherId: voucher.id,
+      verificationId: voucher.verification!.id,
+      date,
+      text,
+      claim,
+    };
+  });
 }
 
 /** A voucher in Fortnox with exactly this date and text, in this series or in any when it is null, read with the service token. Throws when Fortnox cannot be asked. */
@@ -545,7 +552,7 @@ async function recordSent(
     }),
     prisma.stockVoucher.update({
       where: { id: voucherId },
-      data: { exportClaimedById: null, exportClaimedAt: null, exportClaimState: null },
+      data: CLEARED,
     }),
   ]);
   await write.catch(async (e) => {

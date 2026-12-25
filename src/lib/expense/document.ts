@@ -5,16 +5,11 @@ import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { expenseDocumentKey, putObject } from "@/lib/server/storage";
-import { journeyKm, namedStops } from "@/lib/mileage/claim";
-import { daysAgo, isoDay } from "@/lib/domain/date";
+import { journeyKm, namedStops, readingsOf } from "@/lib/mileage/claim";
+import { isoDay } from "@/lib/domain/date";
 import { CoverRenderError, renderCover } from "./cover/typst";
 import { bookingNamesOf, type BookingNames } from "@/lib/server/review";
-import type {
-  ExpenseCoverBooking,
-  ExpenseCoverData,
-  ExpenseCoverJourney,
-  ExpenseCoverWaiver,
-} from "./cover/types";
+import type { ExpenseCoverBooking, ExpenseCoverData, ExpenseCoverJourney } from "./cover/types";
 import { formatNumber, formatOreKr } from "@/lib/ui/format";
 import { oreToSEK } from "@/lib/domain/money";
 
@@ -63,11 +58,6 @@ type ExpenseForCover = {
    *  never valued, a draft saved before a rate covered its date. */
   mileageOrePerKm: number | null;
   submitter: { name: string; studentId: string | null };
-  /** The dispens from the filing deadline, where one was given. All three
-   *  columns or none; the route writes and clears them together. */
-  deadlineWaivedAt: Date | null;
-  deadlineWaiverReason: string | null;
-  deadlineWaivedBy: { name: string } | null;
   allocations: {
     amount: number;
     comment: string | null;
@@ -93,22 +83,6 @@ function buildJourney(expense: ExpenseForCover): ExpenseCoverJourney | null {
       expense.mileageOrePerKm == null
         ? DASH
         : `${formatNumber(oreToSEK(expense.mileageOrePerKm), 2, 2)} kr/km`,
-  };
-}
-
-/** The dispens from the filing deadline, or null. Lateness is counted to the day of the dispens,
- * not to today, so the archived page never changes. "Köpet" or "resan" as the date label. */
-function buildWaiver(expense: ExpenseForCover): ExpenseCoverWaiver | null {
-  const at = isoDate(expense.deadlineWaivedAt);
-  if (!at || !expense.deadlineWaiverReason) return null;
-  const from = isoDate(expense.purchaseDate);
-  const days = from === null ? null : daysAgo(from, at);
-  const what = expense.paymentType === "MILEAGE" ? "resan" : "köpet";
-  return {
-    by: expense.deadlineWaivedBy?.name ?? DASH,
-    at,
-    reason: expense.deadlineWaiverReason,
-    lateness: days === null ? DASH : `${days} dagar efter ${what}`,
   };
 }
 
@@ -154,7 +128,6 @@ export function buildCoverData(expense: ExpenseForCover, today: Date): ExpenseCo
       approvedAt: isoDate(a.approvedAt),
     })),
     journey: buildJourney(expense),
-    waiver: buildWaiver(expense),
     booking: buildBooking(expense.booking),
   };
 }
@@ -178,9 +151,6 @@ export async function renderExpenseDocument(expenseId: string): Promise<RenderRe
       odometerEnd: true,
       journeyStops: true,
       mileageOrePerKm: true,
-      deadlineWaivedAt: true,
-      deadlineWaiverReason: true,
-      deadlineWaivedBy: { select: { name: true } },
       submitter: { select: { name: true, studentId: true } },
       allocations: {
         // By cost-centre code, so two renders put the rows in the same order.
@@ -204,8 +174,7 @@ export async function renderExpenseDocument(expenseId: string): Promise<RenderRe
         {
           ...expense,
           booking,
-          odometerStart: expense.odometerStart == null ? null : Number(expense.odometerStart),
-          odometerEnd: expense.odometerEnd == null ? null : Number(expense.odometerEnd),
+          ...readingsOf(expense),
         },
         new Date(),
       ),

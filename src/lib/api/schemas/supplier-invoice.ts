@@ -132,3 +132,16 @@ export type CreateSupplierInvoice = z.infer<typeof CreateSupplierInvoice>;
 /** POST /api/supplier-invoices/[id]/return: back to the Inkorg, and why. */
 export const ReturnSupplierInvoice = z.object({ reason: Trimmed.min(1).max(500) });
 export type ReturnSupplierInvoice = z.infer<typeof ReturnSupplierInvoice>;
+
+/** POST /api/supplier-invoices/:id/export. */
+export const ExportSupplierInvoice = z.object({
+  /** The treasurer has seen the bankgiro warning and pays to the invoice's number anyway (a supplier who really did
+   *  change bank). */
+  confirmGiro: z.boolean().optional(),
+});
+
+/** POST /api/supplier-invoices/:id/export/release: what Fortnox turned out to hold. */
+export const ReleaseSupplierInvoice = z.discriminatedUnion("outcome", [
+  z.object({ outcome: z.literal("not_created") }),
+  z.object({ outcome: z.literal("created"), givenNumber: Trimmed.regex(/^\d{1,10}$/) }),
+]);

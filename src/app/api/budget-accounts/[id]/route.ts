@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { allowBudgetWrite, denyDeletingAdjusted } from "@/lib/budget/access";
 import { resolveBudgetAccount } from "@/lib/budget/account-validation";
-import { fail } from "@/lib/api/guard";
+import { fail, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { PatchAccount } from "@/lib/api/schemas/budget";
 
@@ -21,11 +21,17 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     if (!check.ok) return fail(422, check.error, { values: check.values });
     data.accountCode = check.code;
   }
-  const { account: chart, ...account } = await prisma.budgetAccount.update({
-    where: { id },
-    data,
-    include: { account: { select: { name: true } } },
-  });
+  const updated = await orTaken(
+    () =>
+      prisma.budgetAccount.update({
+        where: { id },
+        data,
+        include: { account: { select: { name: true } } },
+      }),
+    () => fail(409, "budget.accountExists"),
+  );
+  if (updated instanceof NextResponse) return updated;
+  const { account: chart, ...account } = updated;
   return NextResponse.json({ ...account, accountName: chart.name });
 }
 

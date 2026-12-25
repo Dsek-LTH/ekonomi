@@ -73,7 +73,7 @@ export default function ExpenseDetailClient({
   );
 }
 
-function ExpenseMissing() {
+export function ExpenseMissing() {
   const t = useTranslations("expenses.detail");
   return (
     <EmptyState

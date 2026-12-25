@@ -67,7 +67,6 @@ const CP1252 =
   "\u20ac\u0081\u201a\u0192\u201e\u2026\u2020\u2021\u02c6\u2030\u0160\u2039\u0152\u008d\u017d\u008f" +
   "\u0090\u2018\u2019\u201c\u201d\u2022\u2013\u2014\u02dc\u2122\u0161\u203a\u0153\u009d\u017e\u0178";
 const fromWindows1252 = (buf: Buffer): string =>
-  // eslint-disable-next-line no-control-regex
   buf.toString("latin1").replace(/[\u0080-\u009f]/g, (c) => CP1252[c.charCodeAt(0) - 0x80]);
 
 /** Decode an uploaded CSV's bytes. Excel writes UTF-8 with or without BOM, or Windows-1252, and a wrong guess silently mangles å ä ö: honour the BOM, try UTF-8, fall back to Windows-1252 on the replacement character. */

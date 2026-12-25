@@ -1,50 +1,23 @@
 // The per-cost-centre sheet: income and costs as two cards of account, line-item and Summa
-// rows. Owns the drag handlers and per-sheet drafts; select/edit comes from useCellEdit.
-import { Button, SOFT_FILL, PlainButton } from "@/components/ui/button";
-import { SelectionBar } from "@/components/selection-bar";
-import { Kbd } from "@/components/ui/kbd";
+// rows. Owns what is selected and copied, and the per-sheet drafts. Select and edit come from
+// useCellEdit, the drag from useLineDrag, and what is written from sheet-writes.ts.
+import { SOFT_FILL, PlainButton } from "@/components/ui/button";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { effectiveKind, isResultAccount, type AccountKind } from "@/lib/budget";
 import { sheetTotals, ZERO_TOTALS } from "@/lib/budget/compare";
 import { toStored, type BudgetGrid, type ColumnDef } from "@/lib/budget/grid";
-import { belowMiddle, placeAmong, useRowDrag } from "@/lib/ui/use-row-drag";
 import { useFormat } from "@/lib/ui/use-format";
 import { usePhone } from "@/lib/ui/media";
 import { cn } from "@/lib/ui/utils";
 import { IconButton } from "@/components/ui/icon-button";
-import {
-  IconComment,
-  IconCopy,
-  IconPaste,
-  IconScissors,
-  IconTrash,
-  IconX,
-} from "@/components/ui/icons";
+import { IconComment, IconTrash } from "@/components/ui/icons";
 import { ContextMenu, MenuItem } from "@/components/ui/menu";
 import type { CommentField } from "@/lib/budget/payload";
 import { resultImpact } from "@/lib/budget/changes";
 
-import {
-  ccTotals,
-  compareDiff,
-  landsInside,
-  diffClass,
-  fmt,
-  fmtSigned,
-  normalizeFormula,
-  type AdjustmentRow,
-} from "./budget-helpers";
-import {
-  withComment,
-  withLine,
-  withLineOrder,
-  withNewAccount,
-  withoutComment,
-  withoutLine,
-  withLineFields,
-  withSheet,
-} from "./patch-budget";
+import { ccTotals, landsInside, fmt, normalizeFormula, type AdjustmentRow } from "./budget-helpers";
+import { withComment, withLine, withNewAccount, withoutComment } from "./patch-budget";
 import { CommentPanel, commentsAt, useCommentThreads, type CommentTarget } from "./sheet-comments";
 import { useCellEdit, type RangeKeys } from "./use-cell-edit";
 import {
@@ -55,15 +28,18 @@ import {
   runsOf,
   useRangeSelect,
 } from "./use-range-select";
-import type { UndoStep } from "./use-undo";
+import { lineStep, type UndoStep } from "./use-undo";
+import { useLineDrag } from "./use-line-drag";
+import { liUrl, sheetWrites } from "./sheet-writes";
+import { SheetHead, SummaryStrip } from "./sheet-summary";
+import { SheetSelectionBar } from "./sheet-selection-bar";
 import { useSheetClipboard } from "./use-sheet-clipboard";
 import { SheetProvider, type SheetCompare, type SheetValue } from "./sheet-context";
-import { SheetGrid, SheetHeader } from "./sheet-section";
+import { SheetGrid } from "./sheet-section";
 import { useNotify } from "@/components/shell/notifications";
 import type { AccountRecord } from "@/lib/domain/types";
 import type {
   Account,
-  Budget,
   BudgetCC,
   BudgetClip,
   Comment,
@@ -246,7 +222,6 @@ export function CostCenterSheet(props: {
   // Below md there is 361px of screen for 506px of fixed columns: chrome and the comparison give.
   const narrow = usePhone();
   const [compareOnPhone, setCompareOnPhone] = useState(false);
-  const [summaryOpen, setSummaryOpen] = useState(false);
   const showCompare = compare !== null && (!narrow || compareOnPhone);
   const compareTotals = compare ? sheetTotals(compare.sheet, 1) : ZERO_TOTALS;
   const compareAccounts = new Map((compare?.sheet.accounts ?? []).map((a) => [a.code, a]));
@@ -255,8 +230,6 @@ export function CostCenterSheet(props: {
   const ghostAccounts = showCompare
     ? compare.sheet.accounts.filter((a) => !ownCodes.has(a.code))
     : [];
-
-  const liUrl = (id: string) => `/api/budget-line-items/${id}`;
 
   // Fixed widths; Beskrivning is elastic. On a phone (361px) the desktop set leaves
   // Beskrivning nothing, so chrome shrinks: gutter 36 to 0 (drag is not usable on touch),
@@ -310,14 +283,7 @@ export function CostCenterSheet(props: {
         body,
         (b, line) => withLine(b, accountId, line),
         ({ id: lineId }) => {
-          record({
-            kind: "line",
-            created: true,
-            accountId,
-            lineId,
-            body,
-            order: [...order, lineId],
-          });
+          record(lineStep(true, { accountId, lineId, body }, [...order, lineId]));
         },
       );
       // Refused: the text comes back, unless something new has been written there since.
@@ -356,43 +322,16 @@ export function CostCenterSheet(props: {
     );
   }
 
-  /**
-   * Reordering a line by hand, within its account or onto another one, with the row drag shared with the kontering
-   * (lib/ui/use-row-drag.ts). The sheet's table keeps separate borders (sheet-section.tsx) so a carried row takes its
-   * column rules with it.
-   */
-  interface LineDrag {
-    id: string;
-    fromAccountId: string;
-    accountId: string;
-    ids: Record<string, string[]>;
-    before: Record<string, string[]>;
-  }
-  // The placement to draw: the drag's while in the air, and until the saved sheet returns
-  // (else the sheet would spring back during the save).
-  const [placement, setPlacement] = useState<Record<string, string[]> | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-
-  // Every row by id, since a placement can hold a row carried out of its server account.
-  const lineById = new Map(cc.accounts.flatMap((a) => a.lineItems.map((l) => [l.id, l] as const)));
-
-  function linesOf(account: Account): LineItem[] {
-    const ids = placement?.[account.id];
-    if (!ids) return account.lineItems;
-    return ids.map((id) => lineById.get(id)).filter((l): l is LineItem => Boolean(l));
-  }
-
-  function place(d: LineDrag, accountId: string, overId: string | null, after: boolean) {
-    const list = d.ids[accountId];
-    if (!list) return;
-    const ids: Record<string, string[]> = {};
-    for (const [key, l] of Object.entries(d.ids)) ids[key] = l.filter((x) => x !== d.id);
-    ids[accountId] = placeAmong(list, d.id, overId, after);
-    if (accountId === d.accountId && ids[accountId].join() === d.ids[accountId].join()) return;
-    d.ids = ids;
-    d.accountId = accountId;
-    setPlacement(ids);
-  }
+  const lineDrag = useLineDrag({
+    cc,
+    sheetRef,
+    save: (accountId, ids) => writes.orderLines(accountId, ids),
+    // A copy is of rows where they stood: moving one of them ends it (and its frame), so a
+    // copy never comes to span two accounts. The same for cells on the row moved.
+    onMoved: letGoOfCopy,
+  });
+  const { lineById, linesOf } = lineDrag;
 
   // Drawn order: Intäkter, then Kostnader, each account's rows as they stand (mid-drag too).
   // Each account's own row comes first, then its lines: the block can take the account's row
@@ -408,6 +347,18 @@ export function CostCenterSheet(props: {
       ...linesOf(a).map((l) => [l.id, a] as const),
     ]),
   );
+  const writes = sheetWrites({
+    cc,
+    ccCode,
+    grid,
+    budgetId,
+    api,
+    record,
+    forgetCell,
+    lineById,
+    accountOfLine,
+    linesOf,
+  });
   const range = useRangeSelect({
     order: lineOrder,
     accountOf: (id) => accountOfLine.get(id)?.id,
@@ -554,201 +505,9 @@ export function CostCenterSheet(props: {
     if (!moving && rows.length === 1 && rows[0].length === 1) return;
     e.preventDefault();
     e.stopPropagation();
-    void pasteBlock(cell.line, cell.col, rows, moving ? heldCells : null);
-  }
-
-  async function pasteBlock(
-    line: string,
-    col: number,
-    rows: string[][],
-    from: { lines: string[]; left: number; right: number } | null,
-  ) {
     // A cut is spent once pasted; a copy stays framed, to be pasted again.
-    if (from) setHeldCells(null);
-    // Every cell the paste changes, worked out first and then sent as one write, so the block
-    // lands at once (and is one ⌘Z step) rather than cell by cell.
-    const changes = new Map<string, Partial<Record<(typeof RANGE_COLS)[number], string>>>();
-    const before = new Map<string, Partial<Record<(typeof RANGE_COLS)[number], string>>>();
-    const put = (id: string, field: (typeof RANGE_COLS)[number], value: string) => {
-      const li = lineById.get(id);
-      if (!li) return;
-      const stored =
-        field === "expression" ? toStored(normalizeFormula(value), ccCode, grid) : value;
-      forgetCell(id, field);
-      // Written over again with what it holds already: nothing to change after all.
-      if (stored === li[field]) {
-        const had = changes.get(id);
-        if (had) delete had[field];
-        return;
-      }
-      changes.set(id, { ...changes.get(id), [field]: stored });
-      before.set(id, { ...before.get(id), [field]: li[field] });
-    };
-    const account = accountOfLine.get(line);
-    if (!account) return;
-    const own = linesOf(account).map((l) => l.id);
-    const written = new Set<string>();
-    const create: { accountId: string; description: string; expression: string }[] = [];
-    const start = own.indexOf(line);
-    for (let r = 0; r < rows.length; r++) {
-      const id = own[start + r];
-      if (id) {
-        for (let c = 0; c < rows[r].length; c++) {
-          const field = RANGE_COLS[col + c];
-          if (!field) break;
-          written.add(`${id}:${field}`);
-          put(id, field, rows[r][c].trim());
-        }
-        continue;
-      }
-      // Past the account's last line: a new line at its end, as typing in its blank row makes.
-      const made = { description: "", expression: "" };
-      for (let c = 0; c < rows[r].length; c++) {
-        const field = RANGE_COLS[col + c];
-        if (!field) break;
-        const v = rows[r][c].trim();
-        made[field] = field === "expression" ? toStored(normalizeFormula(v), ccCode, grid) : v;
-      }
-      if (made.description || made.expression) create.push({ accountId: account.id, ...made });
-    }
-    if (from)
-      for (const id of from.lines)
-        for (const field of RANGE_COLS.slice(from.left, from.right + 1))
-          if (!written.has(`${id}:${field}`)) put(id, field, "");
-
-    const lines = [...changes].flatMap(([id, fields]) =>
-      Object.keys(fields).length ? [{ id, ...fields }] : [],
-    );
-    if (lines.length === 0 && create.length === 0) return;
-    await api<{ created: LineItem[] }>(
-      `/api/budgets/${budgetId}/cells`,
-      "POST",
-      { lines, create },
-      (b, { created }) =>
-        created.reduce(
-          (acc, li) => withLine(acc, account.id, li),
-          lines.reduce<Budget>((acc, { id, ...fields }) => withLineFields(acc, id, fields), b),
-        ),
-      // One ⌘Z for the whole paste: the cells written back and the lines made deleted.
-      ({ created: made }) => {
-        const order = [...own, ...made.map((m) => m.id)];
-        const steps: UndoStep[] = [];
-        if (lines.length)
-          steps.push({
-            kind: "fields",
-            steps: lines.map(({ id, ...after }) => ({
-              url: liUrl(id),
-              before: before.get(id) ?? {},
-              after,
-            })),
-          });
-        if (made.length)
-          steps.push({
-            kind: "lines",
-            created: true,
-            lines: made.map((m) => ({
-              accountId: account.id,
-              lineId: m.id,
-              body: { description: m.description, expression: m.expression },
-            })),
-            orders: [{ accountId: account.id, ids: order }],
-          });
-        record(steps.length === 1 ? steps[0] : { kind: "group", steps });
-      },
-    );
-  }
-
-  /**
-   * Copied rows pasted with the caret on a line: written over it and the lines below it in its
-   * account, the rest added at the account's end. With the caret on the account's own row, all
-   * are added at the end. One ⌘Z puts back what was written over and deletes what was made.
-   */
-  function pasteRows(ids: string[], accountId: string | null, lineId: string | null) {
-    if (!accountId) return;
-    const was = new Map(
-      (cc.accounts.find((a) => a.id === accountId)?.lineItems ?? []).map((l) => [l.id, l]),
-    );
-    return api<BudgetCC & { pasted: { overwritten: string[]; created: string[] } }>(
-      `/api/budgets/${budgetId}/cost-centers/${cc.id}/paste`,
-      "POST",
-      { accountId, lineItemIds: ids, ...(lineId && { overwriteFrom: lineId }) },
-      // Only this sheet's accounts are taken from the answer.
-      (b, { accounts }) => withSheet(b, cc.id, (sheet) => ({ ...sheet, accounts })),
-      ({ accounts, pasted }) => {
-        const now = accounts.find((a) => a.id === accountId)?.lineItems ?? [];
-        const after = new Map(now.map((l) => [l.id, l]));
-        const order = now.map((l) => l.id);
-        const steps: UndoStep[] = [];
-        if (pasted.overwritten.length)
-          steps.push({
-            kind: "fields",
-            steps: pasted.overwritten.flatMap((id) => {
-              const before = was.get(id);
-              const to = after.get(id);
-              return before && to
-                ? [
-                    {
-                      url: liUrl(id),
-                      before: { description: before.description, expression: before.expression },
-                      after: { description: to.description, expression: to.expression },
-                    },
-                  ]
-                : [];
-            }),
-          });
-        const made = pasted.created.flatMap((id) => {
-          const li = after.get(id);
-          return li
-            ? [
-                {
-                  accountId,
-                  lineId: id,
-                  body: { description: li.description, expression: li.expression },
-                },
-              ]
-            : [];
-        });
-        if (made.length)
-          steps.push({
-            kind: "lines",
-            created: true,
-            lines: made,
-            orders: [{ accountId, ids: order }],
-          });
-        if (steps.length) record(steps.length === 1 ? steps[0] : { kind: "group", steps });
-      },
-    );
-  }
-
-  /** Delete on rows or a block of cells: emptied in one write, one ⌘Z, as a paste is sent. */
-  async function clearCells(lines: string[], left: number, right: number) {
-    const fields = RANGE_COLS.slice(left, right + 1);
-    const writes = lines.flatMap((id) => {
-      const li = lineById.get(id);
-      if (!li) return [];
-      const before: Partial<Record<(typeof RANGE_COLS)[number], string>> = {};
-      const after: Partial<Record<(typeof RANGE_COLS)[number], string>> = {};
-      for (const f of fields) {
-        forgetCell(id, f);
-        if (li[f] === "") continue;
-        before[f] = li[f];
-        after[f] = "";
-      }
-      return Object.keys(after).length ? [{ id, before, after }] : [];
-    });
-    if (writes.length === 0) return;
-    const body = { lines: writes.map(({ id, after }) => ({ id, ...after })) };
-    await api(
-      `/api/budgets/${budgetId}/cells`,
-      "POST",
-      body,
-      (b) => body.lines.reduce<Budget>((acc, { id, ...f }) => withLineFields(acc, id, f), b),
-      () =>
-        record({
-          kind: "fields",
-          steps: writes.map(({ id, before, after }) => ({ url: liUrl(id), before, after })),
-        }),
-    );
+    if (moving) setHeldCells(null);
+    void writes.pasteBlock(cell.line, cell.col, rows, moving ? heldCells : null);
   }
 
   // Rows chosen to act on: those selected whole (by their numbers, or a block across the row).
@@ -765,36 +524,19 @@ export function CostCenterSheet(props: {
     range.clear();
   }
 
-  async function removeRows(ids: string[]) {
-    // No question first: one ⌘Z brings them all back, as a single row's delete does.
+  function removeRows(ids: string[]) {
     if (ids.length === 0) return;
     range.clear();
-    // One write for them all, and one ⌘Z (use-undo.ts) that makes them all again, in one write,
-    // where they stood.
-    const lines = ids.flatMap((id) => {
-      const account = cc.accounts.find((a) => a.lineItems.some((l) => l.id === id));
-      const li = account?.lineItems.find((l) => l.id === id);
-      return account && li
-        ? [
-            {
-              accountId: account.id,
-              lineId: id,
-              body: { description: li.description, expression: li.expression },
-            },
-          ]
-        : [];
-    });
-    const orders = [...new Set(lines.map((l) => l.accountId))].map((accountId) => ({
-      accountId,
-      ids: (cc.accounts.find((a) => a.id === accountId)?.lineItems ?? []).map((l) => l.id),
-    }));
-    await api(
-      `/api/budgets/${budgetId}/lines/delete`,
-      "POST",
-      { ids },
-      (b) => ids.reduce((acc, id) => withoutLine(acc, id), b),
-      () => record({ kind: "lines", created: false, lines, orders }),
-    );
+    void writes.removeRows(ids);
+  }
+
+  /** ⌘V with rows or accounts copied, in the account the caret is in (on `lineId`, or on the account's own row). */
+  function pasteClip(c: BudgetClip, accountId: string | null, lineId: string | null) {
+    if (c.kind === "accounts") return writes.pasteAccounts(c.ids, c.lineIds);
+    if (!accountId) return;
+    // Cut rows move, and the clip is then spent.
+    if (c.cut) return writes.moveRows(c.ids, accountId, () => onCopy(null));
+    return writes.pasteRows(c.ids, accountId, lineId);
   }
 
   // The sum of the block's Belopp cells, for the line beside the formula bar.
@@ -829,32 +571,7 @@ export function CostCenterSheet(props: {
     },
     clip,
     canPaste: isAdmin,
-    onPaste: (c, accountId, lineId) =>
-      // Cut rows move: onto the end of this account, wherever they were in the budget (the
-      // reorder route moves a row it is handed from another account). The clip is then spent.
-      c.kind === "rows" && c.cut && accountId
-        ? (() => {
-            const own = (cc.accounts.find((a) => a.id === accountId)?.lineItems ?? [])
-              .map((l) => l.id)
-              .filter((id) => !c.ids.includes(id));
-            const ids = [...own, ...c.ids];
-            return api(
-              `/api/budget-accounts/${accountId}/line-items/reorder`,
-              "POST",
-              { orderedIds: ids },
-              (b) => withLineOrder(b, accountId, ids),
-              () => onCopy(null),
-            );
-          })()
-        : c.kind === "rows"
-          ? pasteRows(c.ids, accountId, lineId)
-          : // Only this sheet's accounts are taken from the answer.
-            api<BudgetCC>(
-              `/api/budgets/${budgetId}/cost-centers/${cc.id}/paste`,
-              "POST",
-              { accountIds: c.ids, ...(c.lineIds && { accountLineIds: c.lineIds }) },
-              (b, { accounts }) => withSheet(b, cc.id, (sheet) => ({ ...sheet, accounts })),
-            ),
+    onPaste: pasteClip,
     notify,
     t,
   });
@@ -882,11 +599,11 @@ export function CostCenterSheet(props: {
         if (!isAdmin) return false;
         const rows = rowsChosen();
         if (rows.length > 0) {
-          void clearCells(rows, 0, RANGE_COLS.length - 1);
+          void writes.clearCells(rows, 0, RANGE_COLS.length - 1);
           return true;
         }
         if (!range.multi || !range.rect) return false;
-        void clearCells(range.lines, range.rect.left, range.rect.right);
+        void writes.clearCells(range.lines, range.rect.left, range.rect.right);
         return true;
       },
     };
@@ -975,60 +692,6 @@ export function CostCenterSheet(props: {
     range.clear();
   }
 
-  const lineDrag = useRowDrag<LineDrag>({
-    begin: (id) => {
-      const ids: Record<string, string[]> = {};
-      for (const a of cc.accounts) ids[a.id] = linesOf(a).map((l) => l.id);
-      const from = cc.accounts.find((a) => ids[a.id].includes(id))?.id ?? "";
-      setPlacement(ids);
-      return { id, fromAccountId: from, accountId: from, ids, before: ids };
-    },
-    over: (d, under, pointer) => {
-      const over = under?.closest<HTMLElement>("tr[data-line]");
-      const zone = under?.closest<HTMLElement>("tbody[data-drop-account]")?.dataset.dropAccount;
-      if (over) {
-        if (over.dataset.line !== d.id && over.dataset.account)
-          place(d, over.dataset.account, over.dataset.line!, belowMiddle(over, pointer.y));
-      } else if (zone) {
-        // The rest of an account is split at its rows: the heading takes the row first, and
-        // anything under the rows (Summa, the new-row line) takes it last. The boundary
-        // between two accounts is then the same going up as going down.
-        const head = under?.closest("tr[data-account-row]");
-        const first = (d.ids[zone] ?? []).find((x) => x !== d.id) ?? null;
-        place(d, zone, head ? first : null, false);
-      }
-    },
-    // Saved once on drop, in one request even across accounts (see the reorder endpoint).
-    // `withLineOrder` is the route's own rule; the placement stands until the save lands.
-    drop: (d) => {
-      const to = d.accountId;
-      const moved = to !== d.fromAccountId || d.ids[to].join() !== d.before[to].join();
-      if (!moved) {
-        setPlacement(null);
-        return;
-      }
-      // A copy is of rows where they stood: moving one of them ends it (and its frame), so a
-      // copy never comes to span two accounts. The same for cells on the row moved.
-      letGoOfCopy(d.id, d.ids[to]);
-      const ids = d.ids[to];
-      api(`/api/budget-accounts/${to}/line-items/reorder`, "POST", { orderedIds: ids }, (b) =>
-        withLineOrder(b, to, ids),
-      ).then(() => setPlacement(null));
-    },
-    cancel: () => setPlacement(null),
-    // Held inside the accounts, headings and Summa included. Not inside the line rows: with
-    // every account above it empty, the dragged row is the first line row and could not rise.
-    bounds: () => {
-      const zones = sheetRef.current?.querySelectorAll<HTMLElement>("tbody[data-drop-account]");
-      if (!zones || zones.length === 0) return null;
-      return {
-        top: zones[0].getBoundingClientRect().top,
-        bottom: zones[zones.length - 1].getBoundingClientRect().bottom,
-      };
-    },
-  });
-  const draggingLineId = lineDrag.draggingId;
-
   /** A press on a line's number: a click selects the row (Shift: the rows to it, ⌘: adds it), a drag moves it. */
   function pressRowNumber(e: React.PointerEvent, li: LineItem) {
     if (e.button !== 0) return;
@@ -1047,37 +710,6 @@ export function CostCenterSheet(props: {
     }
     lineDrag.start(e, li.id, select);
   }
-
-  // Drawn twice (phone strip, md tiles) from one place so they cannot disagree.
-  const summary = [
-    {
-      label: t("totalIncome"),
-      ref: "#intäkter",
-      v: totals.income,
-      a: compareTotals.income,
-      incomeLike: true,
-      signed: false,
-      impact: undefined as number | undefined,
-    },
-    {
-      label: t("totalCosts"),
-      ref: "#kostnader",
-      v: totals.cost,
-      a: compareTotals.cost,
-      incomeLike: false,
-      signed: false,
-      impact: undefined as number | undefined,
-    },
-    {
-      label: tRam("result"),
-      ref: "#resultat",
-      v: totals.result,
-      a: compareTotals.result,
-      signed: true,
-      incomeLike: true,
-      impact: changeImpact,
-    },
-  ];
 
   // Comments go on a locked budget too (the routes skip the write lock), so neither waits on isAdmin.
   async function postComment(target: CommentTarget, body: string) {
@@ -1156,6 +788,7 @@ export function CostCenterSheet(props: {
     tCol,
     tRam,
     tChanges,
+    tGroup,
     tAlloc,
     tBook,
     income,
@@ -1177,7 +810,7 @@ export function CostCenterSheet(props: {
           lastLine: linesOf(chosenAccounts[chosenAccounts.length - 1]).at(-1)?.id ?? null,
         }
       : null,
-    draggingLineId,
+    draggingLineId: lineDrag.draggingId,
     linesOf,
     liftRef: lineDrag.rowRef,
     draft,
@@ -1218,266 +851,26 @@ export function CostCenterSheet(props: {
           range.onFocus(e);
         }}
       >
-        {/* Sticky layer is square and opaque; the rounded card inside it would show rows through its corner arcs. */}
-        <div className="sticky top-app-bar z-10 bg-canvas md:hidden">
-          {/* `data-card`: the full width of main's column on a phone, like the grid under it (globals.css, "Cards on the phone"). */}
-          <div data-card="" className="rounded-panel border border-border bg-background">
-            <PlainButton
-              onClick={() => setSummaryOpen((o) => !o)}
-              aria-expanded={summaryOpen}
-              className="grid w-full grid-cols-3 gap-2 px-3 py-2 text-left"
-            >
-              {summary.map((s) => (
-                <span key={s.label} className="min-w-0">
-                  <span className="block truncate text-xs text-muted">{s.label}</span>
-                  <span
-                    className={cn(
-                      "block truncate text-sm font-semibold tabular-nums",
-                      s.signed && (s.v < 0 ? "text-danger" : s.v > 0 ? "text-success" : ""),
-                    )}
-                  >
-                    {s.signed ? fmtSigned(s.v) : fmt(s.v)}
-                  </span>
-                </span>
-              ))}
-            </PlainButton>
-
-            {summaryOpen && (
-              <div className="space-y-2 border-t border-border px-3 py-2 text-xs">
-                {compare &&
-                  summary.map((s) => (
-                    <div key={s.label} className="space-y-1">
-                      <p className="flex items-baseline justify-between gap-2 text-muted">
-                        <span className="truncate">
-                          {s.label} - {compare.label}
-                        </span>
-                        <span className="shrink-0 tabular-nums text-foreground">{fmt(s.a)}</span>
-                      </p>
-                      <p className="flex items-baseline justify-between gap-2 text-muted">
-                        <span className="truncate">
-                          {s.label} - {tGroup("diff")}
-                        </span>
-                        <span
-                          className={cn(
-                            "shrink-0 tabular-nums",
-                            diffClass(compareDiff(s.v, s.a, compare.vsActuals), s.incomeLike),
-                          )}
-                        >
-                          {fmtSigned(compareDiff(s.v, s.a, compare.vsActuals))}
-                        </span>
-                      </p>
-                    </div>
-                  ))}
-                {changeImpact !== 0 && (
-                  <p className="flex items-baseline justify-between gap-2 text-muted">
-                    <span className="truncate">{tRam("changes")}</span>
-                    <span className="shrink-0 tabular-nums">
-                      <span className={diffClass(changeImpact, true)}>
-                        {fmtSigned(changeImpact)}
-                      </span>
-                      <span className="ml-2 text-muted">
-                        {t("originallyLabel")}{" "}
-                        <span className="tabular-nums text-foreground">
-                          {fmtSigned(totals.result - changeImpact)}
-                        </span>
-                      </span>
-                    </span>
-                  </p>
-                )}
-
-                {compare && (
-                  <PlainButton
-                    onClick={() => setCompareOnPhone((v) => !v)}
-                    className="text-xs font-medium link"
-                  >
-                    {compareOnPhone ? t("hideCompareColumns") : t("showCompareColumns")}
-                  </PlainButton>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* What can be done with the chosen rows (by their numbers, or a block of cells over several rows),
-            floating at the foot of the screen as on the other lists (SelectionBar). Accounts win,
-            as a copy takes them over their rows; they can only be copied from here. */}
-        {isAdmin &&
-          (chosenAccounts.length > 0 || blockAccount ? (
-            // Accounts picked by their numbers, or a block over one account's row and all its
-            // lines: whole accounts, copied as such.
-            <SelectionBar
-              count={blockAccount ? 1 : chosenAccounts.length}
-              label={(count) =>
-                blockAccount
-                  ? t("markedAccountRows", { count: blockAccount.lines.length })
-                  : t("markedAccounts", { count })
-              }
-            >
-              <Button
-                iconOnly={t("copyMarked")}
-                onClick={blockAccount ? copyRange : copyAccounts}
-                title={`${t("copyMarked")} (⌘/Ctrl+C)`}
-              >
-                <IconCopy className="size-4" />
-              </Button>
-            </SelectionBar>
-          ) : chosen.length === 0 && range.multi ? (
-            // A block of cells, not whole rows: only its values can be taken.
-            <SelectionBar count={range.count} label={(count) => t("markedCells", { count })}>
-              <Button
-                iconOnly={t("copyMarked")}
-                onClick={copyRange}
-                title={`${t("copyMarked")} (⌘/Ctrl+C)`}
-              >
-                <IconCopy className="size-4" />
-              </Button>
-            </SelectionBar>
-          ) : chosen.length === 0 && heldCells ? (
-            // What is copied or cut, said in a word, and the key that pastes it. The frame on the
-            // sheet shows where it is; a cut is also faded there.
-            <SelectionBar
-              count={heldCells.lines.length * (heldCells.right - heldCells.left + 1)}
-              label={(count) => t("heldCells", { count })}
-            >
-              <PasteKey label={t("paste")} />
-              <Button
-                iconOnly={t("clearClipboard")}
-                variant="ghost"
-                onClick={() => setHeldCells(null)}
-              >
-                <IconX className="size-4" />
-              </Button>
-            </SelectionBar>
-          ) : chosen.length === 0 && clip ? (
-            // Nothing chosen and something copied: what the page's clipboard holds, in a word, and
-            // the key that pastes it, in the same place the actions were.
-            <SelectionBar
-              count={clip.ids.length}
-              label={(count) =>
-                clip.kind === "rows"
-                  ? t("heldRows", { count })
-                  : clip.lineIds
-                    ? t("heldAccountRows", { count: clip.lineIds.length })
-                    : t("heldAccounts", { count })
-              }
-            >
-              <PasteKey label={t("paste")} />
-              <Button iconOnly={t("clearClipboard")} variant="ghost" onClick={() => onCopy(null)}>
-                <IconX className="size-4" />
-              </Button>
-            </SelectionBar>
-          ) : (
-            <SelectionBar count={chosen.length} label={(count) => t("markedRows", { count })}>
-              <Button
-                iconOnly={t("removeMarked")}
-                variant="secondary"
-                onClick={() => removeRows(chosen)}
-              >
-                <IconTrash className="size-4" />
-              </Button>
-              <Button
-                iconOnly={t("cutMarked")}
-                variant="secondary"
-                onClick={() => copyRows(chosen, true)}
-                title={`${t("cutMarked")} (⌘/Ctrl+X)`}
-              >
-                <IconScissors className="size-4" />
-              </Button>
-              <Button
-                iconOnly={t("copyMarked")}
-                onClick={() => copyRows(chosen, false)}
-                title={`${t("copyMarked")} (⌘/Ctrl+C)`}
-              >
-                <IconCopy className="size-4" />
-              </Button>
-            </SelectionBar>
-          ))}
-
-        {/* The totals, the formula bar and the column header as one card, pinned so they stay
-            in view while the rows scroll: under what the shell pins over the page
-            (--sticky-top, app-shell.tsx) while the page scrolls, at the top of the sheet pane from lg,
-            where the pane scrolls on its own (budget-client.tsx). The grid hangs straight from
-            it (SheetGrid), so no gap below (mb-0 over space-y-4). Above it an opaque strip keeps
-            rows from showing between band and card, needless from lg, where nothing is above
-            the pane's top and the card then lines up with the sidebar. z-15: above a selected
-            cell (z-index 10, `.budget-grid` in globals.css), below the band (z-20). Cells moved
-            to are kept out from under it (`revealCell` in use-cell-edit.ts). */}
-        <div
-          data-sheet-head
-          className="sticky z-15 -mt-2 mb-0 hidden bg-canvas pt-2 md:top-(--sticky-top) md:block lg:top-0 lg:mt-0 lg:pt-0"
-        >
-          {/* The three totals as the sheet card's first row, one line each: what it is and its reference on the
-              left, the figure on the right. Tiles of their own over the card took twice the height, and with the
-              title over them the sheet started half a screen down. */}
-          <div className="grid-lines budget-grid overflow-clip rounded-t-panel border border-b-0 border-border bg-background">
-            <div className="grid grid-cols-3 divide-x divide-border border-b border-border">
-              {summary.map((s) => (
-                <div key={s.label} className="min-w-0 px-4 py-2">
-                  <p className="flex items-baseline justify-between gap-3">
-                    <span className="flex min-w-0 items-baseline gap-2">
-                      <span className="truncate text-xs text-muted">
-                        {compare ? tGroup("ofBudget", { label: s.label }) : s.label}
-                      </span>
-                      {/* What a formula writes to read this figure, as the gutter shows a row's #. */}
-                      <span className="shrink-0 font-mono text-[11px] text-faint">{s.ref}</span>
-                    </span>
-                    <span
-                      className={cn(
-                        "shrink-0 text-base font-semibold tabular-nums",
-                        s.signed && (s.v < 0 ? "text-danger" : s.v > 0 ? "text-success" : ""),
-                      )}
-                    >
-                      {s.signed ? fmtSigned(s.v) : fmt(s.v)}
-                    </span>
-                  </p>
-                  {/* Name each figure, or they run together. */}
-                  {compare && (
-                    <>
-                      <p className="mt-1 flex items-baseline justify-between gap-3 text-xs">
-                        <span className="truncate text-muted">{compare.label}</span>
-                        <span className="shrink-0 tabular-nums">{fmt(s.a)}</span>
-                      </p>
-                      <p
-                        className="mt-1 flex items-baseline justify-between gap-3 text-xs"
-                        title={tGroup(compare.vsActuals ? "diffHintActuals" : "diffHintBudget")}
-                      >
-                        <span className="truncate text-muted">{tGroup("diff")}</span>
-                        <span
-                          className={cn(
-                            "shrink-0 tabular-nums",
-                            diffClass(compareDiff(s.v, s.a, compare.vsActuals), s.incomeLike),
-                          )}
-                        >
-                          {fmtSigned(compareDiff(s.v, s.a, compare.vsActuals))}
-                        </span>
-                      </p>
-                    </>
-                  )}
-
-                  {s.impact !== undefined && s.impact !== 0 && (
-                    <p className="mt-1 flex items-baseline justify-between gap-3 text-xs text-muted">
-                      <span className="truncate">{tRam("changes")}</span>
-                      <span className="shrink-0 tabular-nums">
-                        <span className={diffClass(s.impact, true)}>{fmtSigned(s.impact)}</span>
-                        <span className="ml-2">
-                          {t("originallyLabel")}{" "}
-                          <span className="text-foreground">{fmtSigned(s.v - s.impact)}</span>
-                        </span>
-                      </span>
-                    </p>
-                  )}
-                </div>
-              ))}
-            </div>
-            {(formulaBar || rangeStatus) && (
-              <div className="flex items-center border-b border-border">
-                <div className="min-w-0 flex-1">{formulaBar}</div>
-                {rangeStatus && <span className="border-l border-border">{rangeStatus}</span>}
-              </div>
-            )}
-            <SheetHeader />
-          </div>
-        </div>
+        <SummaryStrip
+          changeImpact={changeImpact}
+          compareOnPhone={compareOnPhone}
+          onCompareOnPhone={setCompareOnPhone}
+        />
+        {isAdmin && (
+          <SheetSelectionBar
+            blockLines={blockAccount?.lines ?? null}
+            accounts={chosenAccounts.length}
+            rows={chosen}
+            cells={range.multi ? range.count : 0}
+            clip={clip}
+            onCopy={copyRange}
+            onCopyRows={(cut) => copyRows(chosen, cut)}
+            onRemoveRows={() => removeRows(chosen)}
+            onLetGoOfCells={() => setHeldCells(null)}
+            onLetGoOfClip={() => onCopy(null)}
+          />
+        )}
+        <SheetHead changeImpact={changeImpact} formulaBar={formulaBar} rangeStatus={rangeStatus} />
 
         <SheetGrid
           sections={[
@@ -1506,16 +899,5 @@ export function CostCenterSheet(props: {
         </ContextMenu>
       )}
     </SheetProvider>
-  );
-}
-
-/** How to paste what is copied: the paste icon, the word and its key, as a hint (not a button). */
-function PasteKey({ label }: { label: string }) {
-  return (
-    <span className="flex items-center gap-1.5 text-sm text-muted">
-      <IconPaste className="size-4" />
-      {label}
-      <Kbd k="V" />
-    </span>
   );
 }

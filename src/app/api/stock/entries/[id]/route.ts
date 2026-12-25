@@ -3,42 +3,27 @@
 // checked last, when the later counts have been re-derived (lib/server/stock-replay.ts). A move between
 // two places is two rows of one product, and they are changed or removed together.
 
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { fail } from "@/lib/api/guard";
 import { gateEntry } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { PatchStockEntry } from "@/lib/api/schemas/stock";
 import type { StockEntryKind } from "@/lib/domain/types";
+import { cellQty } from "@/lib/stock/cells";
 import { entryFault } from "@/lib/stock/entry";
 import type { OpenBottles } from "@/lib/stock/levels";
-import { assertPossible, NEGATIVE_STOCK, openColumns, openOf } from "@/lib/server/stock-state";
+import { assertPossible, openColumns, openOf } from "@/lib/server/stock-state";
 import { replayProduct } from "@/lib/server/stock-replay";
 import { assertPlacesPossible, MOVE_KINDS } from "@/lib/server/stock-move";
 import { fiscalYearAround, type During } from "@/lib/server/fiscal-year";
-import { bulkTransaction, type TxClient } from "@/lib/server/tx";
+import { bulkTransaction, orRefusal, type TxClient } from "@/lib/server/tx";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { isoDay } from "@/lib/domain/date";
 
 const TAKES_OUT: StockEntryKind[] = ["CHECKOUT", "WASTE", "SPOILAGE", "ISSUE", "SUPPLIER_RETURN"];
 
 /** The figure a row shows a person: positive, in things. */
-const shown = (e: {
-  kind: StockEntryKind;
-  units: number;
-  spilledQty: number;
-  level: number;
-  open80: number;
-  open60: number;
-  open40: number;
-  open20: number;
-}): number => {
-  if (e.kind === "WASTE") return Math.abs(e.spilledQty);
-  if (e.level === 0) return Math.abs(e.units);
-  // Widened to `number`: `level` is a column, and an unknown rung reads as nothing.
-  const at: Record<number, number> = openOf(e);
-  return Math.abs(at[e.level] ?? 0);
-};
+const shown = (e: Entry): number => cellQty({ ...e, open: openOf(e) });
 
 const ENTRY = {
   id: true,
@@ -52,14 +37,26 @@ const ENTRY = {
   open20: true,
   spilledQty: true,
   occurredAt: true,
-  createdAt: true,
-  note: true,
   eventId: true,
   batchId: true,
   placeId: true,
 } as const;
 
 type Entry = Prisma.StockEntryGetPayload<{ select: typeof ENTRY }>;
+
+/** The row with its product, where it may be changed here. */
+async function loadOwn(id: string) {
+  const entry = await prisma.stockEntry.findUnique({
+    where: { id },
+    select: { ...ENTRY, product: { select: { id: true, kind: true, volumeMl: true } } },
+  });
+  if (!entry) return { ok: false as const, res: fail(404, "stock.entryNotFound") };
+  // A night's figures are the sheet's business, and a board member's withdrawal the tab's.
+  if (entry.eventId) return { ok: false as const, res: fail(422, "stock.onTheSheet") };
+  if (entry.kind === "WITHDRAWAL")
+    return { ok: false as const, res: fail(422, "stock.onTheBoardTab") };
+  return { ok: true as const, entry, product: entry.product };
+}
 
 /** The rows that change with this one: both ends of a move, else only itself. */
 async function together(entry: Entry): Promise<Entry[]> {
@@ -74,6 +71,10 @@ async function together(entry: Entry): Promise<Entry[]> {
     select: ENTRY,
   });
 }
+
+/** The räkenskapsår a place's net is checked in. None for a row without a place. */
+const yearsOf = async (entry: Entry) =>
+  entry.placeId ? [await fiscalYearAround(isoDay(entry.occurredAt))] : [];
 
 /** Refuse what the log cannot hold: a shelf below zero, or a place that returned more than it took. */
 async function assertHolds(
@@ -95,22 +96,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const parsed = await parseBody(req, PatchStockEntry);
   if (!parsed.ok) return parsed.res;
 
-  const entry = await prisma.stockEntry.findUnique({ where: { id }, select: ENTRY });
-  if (!entry) return fail(404, "stock.entryNotFound");
-  // A night's figures are the sheet's business, and a board member's withdrawal the tab's.
-  if (entry.eventId) return fail(422, "stock.onTheSheet");
-  if (entry.kind === "WITHDRAWAL") return fail(422, "stock.onTheBoardTab");
-  if (entry.kind === "COUNT") return fail(422, "stock.recountInstead");
-
-  const product = await prisma.stockProduct.findUnique({
-    where: { id: entry.productId },
-    select: {
-      id: true,
-      kind: true,
-      volumeMl: true,
-    },
-  });
-  if (!product) return fail(404, "stock.productNotFound");
+  const own = await loadOwn(id);
+  if (!own.ok) return own.res;
+  const { entry, product } = own;
+  // An old CORRECTION goes either way, so its figure alone does not say what it should be.
+  if (entry.kind === "COUNT" || entry.kind === "CORRECTION") {
+    return fail(422, "stock.recountInstead");
+  }
 
   const was = shown(entry);
   const qty = parsed.data.qty;
@@ -129,9 +121,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (fault) return fail(422, `stock.${fault}`);
 
   const rows = await together(entry);
-  // A place's net is per räkenskapsår, so a new date is checked in the year it leaves and the one it enters.
-  const days = [isoDay(entry.occurredAt), parsed.data.occurredAt ?? isoDay(entry.occurredAt)];
-  const years = entry.placeId ? await Promise.all(days.map((d) => fiscalYearAround(d))) : [];
+  const years = await yearsOf(entry);
 
   const updated = await bulkTransaction(async (tx) => {
     for (const row of rows) {
@@ -142,8 +132,6 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           units: units * sign * signOf(row.kind),
           ...openColumns(open),
           spilledQty,
-          occurredAt: parsed.data.occurredAt ? new Date(parsed.data.occurredAt) : undefined,
-          note: parsed.data.note === undefined ? undefined : (parsed.data.note ?? null),
         },
       });
       await tx.stockChange.create({
@@ -161,10 +149,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
     await assertHolds(tx, product, rows, years);
     return true;
-  }).catch((e: Error) => e.message);
+  }).catch(orRefusal<string>);
 
-  if (updated !== true) return fail(422, typeof updated === "string" ? updated : NEGATIVE_STOCK);
-  return NextResponse.json({ id });
+  if (typeof updated === "string") return fail(422, updated);
+  return new Response(null, { status: 204 });
 }
 
 export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -172,23 +160,12 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   const g = await gateEntry(id, "manage");
   if (!g.ok) return g.res;
 
-  const entry = await prisma.stockEntry.findUnique({ where: { id }, select: ENTRY });
-  if (!entry) return fail(404, "stock.entryNotFound");
-  if (entry.eventId) return fail(422, "stock.onTheSheet");
-  if (entry.kind === "WITHDRAWAL") return fail(422, "stock.onTheBoardTab");
-
-  const product = await prisma.stockProduct.findUnique({
-    where: { id: entry.productId },
-    select: {
-      id: true,
-      kind: true,
-      volumeMl: true,
-    },
-  });
-  if (!product) return fail(404, "stock.productNotFound");
+  const own = await loadOwn(id);
+  if (!own.ok) return own.res;
+  const { entry, product } = own;
 
   const rows = await together(entry);
-  const years = entry.placeId ? [await fiscalYearAround(isoDay(entry.occurredAt))] : [];
+  const years = await yearsOf(entry);
 
   const gone = await bulkTransaction(async (tx) => {
     for (const row of rows) {
@@ -207,9 +184,9 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     }
     await assertHolds(tx, product, rows, years);
     return true;
-  }).catch((e: Error) => e.message);
+  }).catch(orRefusal<string>);
 
-  if (gone !== true) return fail(422, typeof gone === "string" ? gone : NEGATIVE_STOCK);
+  if (typeof gone === "string") return fail(422, gone);
   // 204 rather than `{ ok: true }` (lib/api/guard.ts rules that shape out).
   return new Response(null, { status: 204 });
 }

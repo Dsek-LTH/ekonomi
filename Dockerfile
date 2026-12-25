@@ -200,7 +200,7 @@ ENV NODE_ENV=production \
 # See the note in lib/server/typst.ts.
 #
 # There is no typesetter to install beside them: Typst comes in as an npm
-# dependency with a musl build for this image, so `pnpm install` is the whole
+# dependency with a build for this image, so `pnpm install` is the whole
 # of it.
 #
 # /migrator is for the cluster's init container to run with

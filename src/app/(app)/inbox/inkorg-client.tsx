@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { FileInput } from "@/components/ui/file-input";
 import { PageShell } from "@/components/page-shell";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -160,16 +161,11 @@ function UploadButton({ onFile, busy }: { onFile: (file: File) => void; busy: bo
         <IconUpload className="size-4" />
         {t("pick")}
       </Button>
-      <input
+      <FileInput
         ref={input}
-        type="file"
         accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
         multiple
-        className="hidden"
-        onChange={(e) => {
-          for (const file of Array.from(e.target.files ?? [])) onFile(file);
-          e.target.value = "";
-        }}
+        onFiles={(files) => files.forEach(onFile)}
       />
     </div>
   );

@@ -67,12 +67,16 @@ export function formatDateTime(iso: string, locale: string = DEFAULT_LOCALE): st
 
 // ── Öre, and the units the cellar counts in ────────────────────────
 
-const KR_0 = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 0 });
-const KR_2 = new Intl.NumberFormat("sv-SE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-const KR_0_SIGNED = new Intl.NumberFormat("sv-SE", {
-  signDisplay: "exceptZero",
-  maximumFractionDigits: 0,
-});
+const kronor = (digits: 0 | 2, signDisplay?: "exceptZero") =>
+  new Intl.NumberFormat("sv-SE", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+    signDisplay,
+  });
+const KR_0 = kronor(0);
+const KR_2 = kronor(2);
+const KR_0_SIGNED = kronor(0, "exceptZero");
+const KR_2_SIGNED = kronor(2, "exceptZero");
 
 /**
  * An amount in öre, as "1 247 kr". `decimals: 2` for figures checked against a document (unit cost, delivery),
@@ -82,7 +86,7 @@ export function formatOreKr(
   ore: number,
   { decimals = 0, sign = false }: { decimals?: 0 | 2; sign?: boolean } = {},
 ): string {
-  const f = decimals === 2 ? KR_2 : sign ? KR_0_SIGNED : KR_0;
+  const f = decimals === 2 ? (sign ? KR_2_SIGNED : KR_2) : sign ? KR_0_SIGNED : KR_0;
   return `${f.format(oreToSEK(ore))} kr`;
 }
 

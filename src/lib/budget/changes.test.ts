@@ -131,11 +131,9 @@ describe("validateChange", () => {
       expect(v.values?.scopes).toBe("Sexmästeriet, Källarmästeriet");
     });
 
-    // Float sums that should cancel can miss by a fraction of an öre.
-    it("treats a sub-öre residue as balanced", () => {
-      expect(validateChange("FORFLYTTNING", [cost("a", 0.1), cost("b", -0.1)])).toEqual({
-        ok: true,
-      });
+    it("refuses one that is a single öre off", () => {
+      const v = validateChange("FORFLYTTNING", [cost("a", 500), cost("b", -499)]);
+      expect(v.ok ? null : v.error).toBe("notNeutral");
     });
   });
 });

@@ -2,13 +2,13 @@
 // A failed Fortnox call mutates nothing locally. Exported once, never twice (Fortnox has no voucher delete), so the first step is
 // taking the export lock (lib/server/export-claim.ts). It is let go when the export is recorded or certainly made no voucher,
 // otherwise it stays UNCERTAIN until a bookkeeper has looked in Fortnox.
+import { CLEARED } from "@/lib/domain/export-claim";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canBookkeep } from "@/lib/domain/permissions";
 import { fail, gate, type Actor } from "@/lib/api/guard";
 import { applied } from "@/lib/api/stale-write";
 import {
-  CLEARED,
   claimExport,
   markSent,
   markUncertain,

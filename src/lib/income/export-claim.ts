@@ -4,10 +4,9 @@ import "server-only";
 
 import type { NextResponse } from "next/server";
 import { fail } from "@/lib/api/guard";
-import { exportLock } from "@/lib/domain/export-claim";
+import { CLEARED, exportLock } from "@/lib/domain/export-claim";
 import type { ExportClaimState } from "@/lib/domain/types";
 import { prisma } from "@/lib/server/db";
-import { CLEARED } from "@/lib/server/export-claim";
 
 /** A lock this export holds. Pass it to every later step. */
 export type IncomeClaim = { reportId: string; token: Date };

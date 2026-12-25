@@ -4,7 +4,7 @@
 // What is typed is what is on the shelf, never a difference, and the box is never pre-filled with the log's figure.
 // Every counted product is booked, agreeing or not: a matching count moves nothing but is the evidence that somebody looked (recordStocktake in api/stock/entries).
 // Kept in the browser as it is typed (lib/ui/use-local-draft.ts), since a count is half an hour on a phone that locks itself.
-import { addToDeliveryDraft } from "../delivery/delivery-client";
+import { addToDeliveryDraft } from "../delivery/draft";
 import { useStock } from "@/components/stock/stock-context";
 import { useRef, useState } from "react";
 import { useProgressRouter } from "@/components/shell/route-progress";

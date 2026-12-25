@@ -1,12 +1,10 @@
 // Adding a document to a levfaktura: a specification, a corrected PDF, or the
-// PDF itself for mail that arrived without one. Either a file uploaded
-// straight onto it (multipart, field "file"), or one taken from the Inkorg
-// (JSON, { documentId }).
+// PDF itself for mail that arrived without one. The file is
+// uploaded straight onto it (multipart, field "file").
 //
 // Same rule as changing the rest of it (canEditDocuments): the PDF is what the attester signs for.
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/server/db";
 import {
   deleteObjectBestEffort,
@@ -14,14 +12,9 @@ import {
   supplierInvoiceDocumentKey,
 } from "@/lib/server/storage";
 import { readDocumentUpload } from "@/lib/server/document-upload";
-import { DocumentTaken, attachDocument } from "@/lib/server/invoice-documents";
 import { awaitsAllocation } from "@/lib/domain/supplier-invoice";
-import { fail, gate } from "@/lib/api/guard";
-import { parseBody } from "@/lib/api/parse";
-import { Id } from "@/lib/api/schemas/common";
+import { gate } from "@/lib/api/guard";
 import { loadInvoiceFor, refuseChange } from "@/lib/api/supplier-invoice-access";
-
-const FromInbox = z.object({ documentId: Id });
 
 // POST /api/supplier-invoices/:id/documents
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -34,10 +27,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const { invoice, can } = access;
   if (!can.canEditDocuments) {
     return refuseChange(invoice, awaitsAllocation(invoice.status));
-  }
-
-  if (req.headers.get("content-type")?.includes("application/json")) {
-    return attachFromInbox(req, invoice, g.actor.id);
   }
 
   const read = await readDocumentUpload(req);
@@ -77,28 +66,4 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     await deleteObjectBestEffort(objectKey);
     throw err;
   }
-}
-
-async function attachFromInbox(req: Request, invoice: { id: string }, actorId: string) {
-  const parsed = await parseBody(req, FromInbox);
-  if (!parsed.ok) return parsed.res;
-  const doc = await prisma.supplierInvoiceDocument.findUnique({
-    where: { id: parsed.data.documentId },
-    select: { id: true, invoiceId: true },
-  });
-  if (!doc) return fail(404, "supplierInvoice.documentNotFound");
-  if (doc.invoiceId !== null) return fail(409, "supplierInvoice.documentOnInvoice");
-
-  try {
-    await prisma.$transaction(async (tx) => {
-      await attachDocument(tx, doc, invoice);
-      await tx.supplierInvoiceEvent.create({
-        data: { invoiceId: invoice.id, type: "DOCUMENT_ATTACHED", actorId },
-      });
-    });
-  } catch (e) {
-    if (e instanceof DocumentTaken) return fail(409, "supplierInvoice.documentOnInvoice");
-    throw e;
-  }
-  return NextResponse.json({ id: doc.id }, { status: 201 });
 }

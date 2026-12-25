@@ -236,17 +236,10 @@ async function processMessage(
         const mailId = await record(tx, null);
         await tx.supplierInvoiceDocument.create({ data: documentRow(only, mailId) });
         await assignDocument(tx, {
-          doc: {
-            id: only.documentId,
-            createdAt: new Date(),
-            uploadedById: sender?.id ?? null,
-            inboundMail: { id: mailId, senderId: sender?.id ?? null, receivedAt, subject },
-          },
+          doc: { id: only.documentId, mail: { id: mailId, receivedAt, subject } },
           unit,
-          actor: { id: null, name: sender?.name ?? from!.address },
-          dueDate: null,
-          note: note ? { author: sender?.name ?? from!.address, text: note } : null,
-          forwarderId: sender?.id ?? null,
+          sender: { id: sender?.id ?? null, name: sender?.name ?? from!.address },
+          note,
         });
       }),
     );
@@ -365,14 +358,12 @@ export function renewWatch(
  * arrived while the mailbox was disconnected is still read (as far back as Gmail keeps history).
  */
 export async function connectMailbox(refreshToken: string, userId: string): Promise<void> {
-  const c = gmailConfig();
-  if (!c) throw new Error("Gmail is not configured");
+  if (!gmailConfig()) throw new Error("Gmail is not configured");
   await syncState();
   await prisma.gmailSync.update({
     where: { id: STATE },
     data: {
       refreshToken: encryptSecret(refreshToken),
-      connectedAddress: c.mailbox,
       connectedById: userId,
       connectedAt: new Date(),
       watchExpiresAt: null,

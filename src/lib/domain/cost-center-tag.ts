@@ -41,6 +41,12 @@ const costCenterTag = (code: string): string => `(${code})`;
 
 const hasTag = (text: string, code: string) => text.includes(costCenterTag(code));
 
+/** Whether a code in `costCenters` is one of the section's own, which Fortnox does not know. */
+export const localIn =
+  (costCenters: readonly { code: string; source: string }[]) =>
+  (code: string): boolean =>
+    costCenters.some((c) => c.code === code && c.source === "LOCAL");
+
 /** `text` with the cost centre's tag at the end, unless already there. Shortens the text, not the tag, when they do not fit in ROW_TEXT_MAX. */
 export function withCostCenterTag(text: string, code: string): string {
   if (!code || hasTag(text, code)) return text;

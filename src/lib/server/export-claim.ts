@@ -6,7 +6,7 @@ import "server-only";
 import type { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { fail } from "@/lib/api/guard";
-import { exportLock, type ExportLockView } from "@/lib/domain/export-claim";
+import { CLEARED, exportLock, type ExportLockView } from "@/lib/domain/export-claim";
 import type { ExpenseStatus, ExportClaimState } from "@/lib/domain/types";
 
 /** A lock this export holds. Pass it to every later step. */
@@ -95,13 +95,6 @@ export async function releaseExport({ expenseId, token }: ExportClaim): Promise<
     data: CLEARED,
   });
 }
-
-/** The three columns with no lock in them. */
-export const CLEARED = {
-  exportClaimedById: null,
-  exportClaimedAt: null,
-  exportClaimState: null,
-} as const;
 
 /** Every utlägg with an export lock that means something now, for the Bokföring list. Lapsed locks are left out; the reader's own are included. */
 export async function activeExports(): Promise<Record<string, ExportLockView>> {

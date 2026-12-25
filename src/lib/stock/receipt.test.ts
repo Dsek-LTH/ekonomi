@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { foldName, matchLine, oreOf, parseReceipt, type MatchableProduct } from "./receipt";
+import {
+  foldName,
+  matchLine,
+  oreOf,
+  parseReceipt,
+  type MatchableProduct,
+  type Receipt,
+} from "./receipt";
 
 // Shaped on real receipts, with the order numbers made up and no card or payment lines.
 const WEB = `Försäljningskvitto
@@ -71,6 +78,11 @@ Moms %                         Moms kr                         Netto            
 25,00 %                        −789,60                         −3 158,40          −3 948,00
 `;
 
+/** The lines with their pant come to the printed total: a misread figure anywhere shows. */
+const addsUp = (r: Receipt) =>
+  r.lines.reduce((sum, l) => sum + Math.abs(l.sumOre) + l.qty * l.depositOre, 0) ===
+  Math.abs(r.totalOre ?? NaN);
+
 describe("oreOf", () => {
   it("reads Swedish amounts with thousands and a minus", () => {
     expect(oreOf("1 036,00")).toBe(103600);
@@ -81,13 +93,12 @@ describe("oreOf", () => {
 });
 
 describe("parseReceipt", () => {
-  it("reads a web order: lines, pant, the delivery date and the order number", () => {
+  it("reads a web order: lines, pant, and the delivery date", () => {
     const r = parseReceipt(WEB);
     expect(r.kind).toBe("sale");
     expect(r.date).toBe("2026-10-09");
     // The line it was read from, to mark it on the receipt.
     expect(WEB.split("\n")[r.dateRow!]).toMatch(/^\s*Leveransdatum\s+2026-10-09/);
-    expect(r.orderNumber).toBe("E10000001");
     expect(r.lines.map((l) => [l.name, l.qty, l.priceOre, l.depositOre, l.sumOre])).toEqual([
       ["Schöfferhofer Weizen 5% brk 330", 48, 1490, 200, 71520],
       ["Franziskaner Hefe-Weissbier 5% 500", 40, 2590, 0, 103600],
@@ -96,7 +107,7 @@ describe("parseReceipt", () => {
     ]);
     expect(r.lines.every((l) => l.consistent)).toBe(true);
     expect(r.totalOre).toBe(281920);
-    expect(r.balanced).toBe(true);
+    expect(addsUp(r)).toBe(true);
   });
 
   it("reads a till receipt with article numbers and pant", () => {
@@ -113,7 +124,7 @@ describe("parseReceipt", () => {
       },
       { name: "Smirnoff Ice 4% 275ml", systembolagetId: "173102", qty: 24, priceOre: 2390 },
     ]);
-    expect(r.balanced).toBe(true);
+    expect(addsUp(r)).toBe(true);
   });
 
   it("says which lines of the text each line was read from", () => {
@@ -165,7 +176,7 @@ describe("parseReceipt", () => {
       { systembolagetId: "169301", qty: 2, priceOre: 6790, consistent: true },
       { systembolagetId: "632101", qty: 1, priceOre: 11500, consistent: true },
     ]);
-    expect(r.balanced).toBe(true);
+    expect(addsUp(r)).toBe(true);
   });
 
   it("reads one of a thing with its pant, a misread number and a total cut at the edge", () => {
@@ -187,7 +198,7 @@ describe("parseReceipt", () => {
     ]);
     expect(r.date).toBe("2026-07-11");
     expect(r.totalOre).toBe(14800);
-    expect(r.balanced).toBe(true);
+    expect(addsUp(r)).toBe(true);
     expect(r.missed).toEqual([]);
   });
 
@@ -221,7 +232,7 @@ describe("parseReceipt", () => {
       ["Tapdance Watermel Nn Alc brk 330ml", 2, 2980, 200, true],
     ]);
     expect(r.lines[3]!.rows).toEqual([9, 10, 11, 12]);
-    expect(r.balanced).toBe(true);
+    expect(addsUp(r)).toBe(true);
     expect(r.missed).toEqual([]);
   });
 
@@ -251,7 +262,7 @@ describe("parseReceipt", () => {
       ].join("\n"),
     );
     expect(r.totalOre).toBe(181200);
-    expect(r.balanced).toBe(true);
+    expect(addsUp(r)).toBe(true);
     // The VAT table is under the total, so not among the products.
     expect(r.missed).toEqual([]);
   });
@@ -268,7 +279,7 @@ describe("parseReceipt", () => {
   it("flags a misread line instead of trusting it", () => {
     const r = parseReceipt(TILL.replace("501,60", "901,60"));
     expect(r.lines[0]!.consistent).toBe(false);
-    expect(r.balanced).toBe(false);
+    expect(addsUp(r)).toBe(false);
   });
 
   it("knows a return, single items included", () => {
@@ -278,7 +289,7 @@ describe("parseReceipt", () => {
       ["Garage Hard Lemon 4% 275ml", "8886503", 15, -32850],
       ["Tomback, 15-buteljs", "91501", 1, -2800],
     ]);
-    expect(r.balanced).toBe(true);
+    expect(addsUp(r)).toBe(true);
   });
 
   it("finds no lines on a refund receipt", () => {

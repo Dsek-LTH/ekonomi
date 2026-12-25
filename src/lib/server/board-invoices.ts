@@ -22,6 +22,7 @@ import {
   getServiceToken,
   refusedByFortnox,
 } from "@/lib/fortnox";
+import type { ResendBoardInvoice } from "@/lib/api/schemas/board";
 import type { FiscalYear } from "@/lib/ui/fiscal-year";
 import { prisma } from "./db";
 
@@ -71,12 +72,15 @@ function groupLines(
   return [...by.values()].sort((a, b) => a.description.localeCompare(b.description, "sv"));
 }
 
-/** Every member with something for the year: what is still to invoice, and what already has been. */
-export async function previewBoardInvoices(year: FiscalYear): Promise<BoardInvoicePreview[]> {
+/** Every member (or the one asked for) with something for the year: what is still to invoice, and what already has been. */
+export async function previewBoardInvoices(
+  year: FiscalYear,
+  memberId?: string,
+): Promise<BoardInvoicePreview[]> {
   const [open, made] = await Promise.all([
-    getBoardWithdrawals({ invoiced: false, from: year.fromDate, to: year.toDate }),
+    getBoardWithdrawals({ memberId, invoiced: false, from: year.fromDate, to: year.toDate }),
     prisma.customerInvoice.findMany({
-      where: { source: "BOARD_TAB", fiscalYearId: year.id },
+      where: { source: "BOARD_TAB", fiscalYearId: year.id, customerId: memberId },
       orderBy: { sequence: "asc" },
       select: {
         id: true,
@@ -135,14 +139,16 @@ export class BoardInvoiceError extends Error {
   }
 }
 
+/** What came of invoicing one member. */
 export interface BoardInvoiceRunResult {
-  sent: { memberName: string; documentNumber: string }[];
+  /** Fortnox's numbers for the invoices that got there. */
+  sent: string[];
+  /** The one that did not, where the run stopped. */
   failed: {
-    memberName: string;
     error: string;
     /** Nothing was made in Fortnox, so the withdrawals are back on the open tab. False when it is not known. */
     released: boolean;
-  }[];
+  } | null;
 }
 
 /**
@@ -336,15 +342,6 @@ function refuseWhileSending(invoice: {
   }
 }
 
-/** What may be changed on an invoice before it is sent again: whatever made Fortnox refuse it. */
-export interface BoardInvoiceChanges {
-  /** The Fortnox customer it goes to. Needed when none was picked for the member before. */
-  customerNumber?: string;
-  account?: string;
-  costCenterId?: string | null;
-  invoiceDate?: string;
-}
-
 /**
  * Send one board invoice again from its row, after a run that did not get it to Fortnox, with the changes made
  * first. Null when there is no such board invoice. A failure throws and the invoice stays, to be tried again.
@@ -353,47 +350,32 @@ export async function resendBoardInvoice(
   invoiceId: string,
   actorId: string,
   userToken: string,
-  changes: BoardInvoiceChanges = {},
+  { customerNumber, account, costCenterId, invoiceDate }: ResendBoardInvoice,
 ): Promise<string | null> {
   const found = await prisma.customerInvoice.findFirst({
     where: { id: invoiceId, source: "BOARD_TAB" },
     select: {
       id: true,
       fortnoxDocumentNumber: true,
-      fortnoxCustomerNumber: true,
       exportClaimState: true,
       exportClaimedAt: true,
-      customer: { select: { fortnoxCustomerNumber: true } },
     },
   });
   if (!found) return null;
-  // Before the changes, which an export under way must not see.
-  if (!found.fortnoxDocumentNumber) refuseWhileSending(found);
-  const customerNumber =
-    changes.customerNumber ?? found.fortnoxCustomerNumber ?? found.customer.fortnoxCustomerNumber;
-  if (!customerNumber) throw new BoardInvoiceError("board.customerMissing");
   // Once in Fortnox it is changed there, not here.
-  if (!found.fortnoxDocumentNumber) {
-    const { account, costCenterId, invoiceDate } = changes;
-    await prisma.$transaction([
-      ...(invoiceDate
-        ? [
-            prisma.customerInvoice.update({
-              where: { id: found.id },
-              data: { invoiceDate: new Date(invoiceDate) },
-            }),
-          ]
-        : []),
-      ...(account !== undefined || costCenterId !== undefined
-        ? [
-            prisma.customerInvoiceLine.updateMany({
-              where: { invoiceId: found.id },
-              data: { account, costCenterId },
-            }),
-          ]
-        : []),
-    ]);
-  }
+  if (found.fortnoxDocumentNumber) return found.fortnoxDocumentNumber;
+  // Before the changes, which an export under way must not see.
+  refuseWhileSending(found);
+  await prisma.$transaction([
+    prisma.customerInvoice.update({
+      where: { id: found.id },
+      data: { invoiceDate: new Date(invoiceDate) },
+    }),
+    prisma.customerInvoiceLine.updateMany({
+      where: { invoiceId: found.id },
+      data: { account, costCenterId },
+    }),
+  ]);
   return sendInvoice(found.id, customerNumber, actorId, userToken);
 }
 
@@ -423,8 +405,8 @@ export async function invoiceBoardMember(
   const settings = await getStockSettings(BOARD_STOCK);
   if (!settings.boardSalesAccount) return { error: "board.salesAccountUnset" };
 
-  const result: BoardInvoiceRunResult = { sent: [], failed: [] };
-  const member = (await previewBoardInvoices(year)).find((m) => m.memberId === memberId);
+  const result: BoardInvoiceRunResult = { sent: [], failed: null };
+  const [member] = await previewBoardInvoices(year, memberId);
   if (!member) return result;
   let pending: string[] = [];
   try {
@@ -443,8 +425,7 @@ export async function invoiceBoardMember(
       ...(fresh ? [fresh] : []),
     ];
     for (const id of pending) {
-      const documentNumber = await sendInvoice(id, customerNumber, actorId, userToken);
-      result.sent.push({ memberName: member.memberName, documentNumber });
+      result.sent.push(await sendInvoice(id, customerNumber, actorId, userToken));
     }
   } catch (e) {
     console.error(`[board] invoice for ${memberId} failed`, e);
@@ -452,11 +433,10 @@ export async function invoiceBoardMember(
       await releaseInvoices(pending);
       return { error: e.code };
     }
-    result.failed.push({
-      memberName: member.memberName,
+    result.failed = {
       error: e instanceof Error ? e.message : String(e),
       released: await releaseInvoices(pending),
-    });
+    };
   }
   return result;
 }

@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { fail, gate } from "@/lib/api/guard";
 import { getLedgerRows } from "@/lib/ledger";
 import { parseCostCenters } from "@/lib/ledger/cost-center-filter";
-import { periodEnd, periodStart } from "@/lib/ledger/period";
+import { dayOr } from "@/lib/ledger/period";
 
 export async function GET(req: Request) {
   const g = await gate();
@@ -23,8 +23,8 @@ export async function GET(req: Request) {
   const from = url.searchParams.get("from");
   const to = url.searchParams.get("to");
   // A malformed end leaves the period off rather than hand the database an invalid date.
-  const start = from ? periodStart(from, new Date(NaN)) : null;
-  const end = to ? periodEnd(to, new Date(NaN)) : null;
+  const start = from ? dayOr(from, new Date(NaN)) : null;
+  const end = to ? dayOr(to, new Date(NaN)) : null;
   const period =
     start && end && !isNaN(start.getTime()) && !isNaN(end.getTime())
       ? { from: start, to: end }

@@ -1,7 +1,8 @@
 // The ledger cut the four ways a chart needs it, all from one query: months, costCenters, stack, sections.
 // Amounts are in SEK, oriented as the report orients them: income positive, costs negative.
 import { prisma } from "@/lib/server/db";
-import { orient, sectionsFor, type BasSection } from "./bas";
+import { orient, sectionOf, sectionsFor } from "./bas";
+import { costCenterNames } from "./cost-center-names";
 import { oreToSEK } from "@/lib/domain/money";
 import { NO_CC, costCenterMatcher, costCenterWhere } from "./cost-center-filter";
 
@@ -82,11 +83,6 @@ function monthsBetween(from: Date, to: Date): string[] {
 export async function getLedgerTrend(opts: TrendOptions): Promise<LedgerTrend> {
   const { financialYear, from, to, costCenterCodes } = opts;
   const matches = costCenterMatcher(costCenterCodes);
-  const sectionDefs = sectionsFor("RESULT");
-  const sectionOf = (account: string): BasSection | undefined => {
-    const n = Number(account);
-    return Number.isFinite(n) ? sectionDefs.find((s) => n >= s.from && n <= s.to) : undefined;
-  };
 
   // Per day and bucketed into months here, which avoids raw SQL (`date_trunc`).
   const grouped = await prisma.ledgerRow.groupBy({
@@ -116,7 +112,7 @@ export async function getLedgerTrend(opts: TrendOptions): Promise<LedgerTrend> {
   const bySection = new Map<string, number>();
 
   for (const g of grouped) {
-    const section = sectionOf(g.account);
+    const section = sectionOf("RESULT", g.account);
     // Balance-sheet accounts are not part of a result.
     if (!section) continue;
 
@@ -161,7 +157,7 @@ export async function getLedgerTrend(opts: TrendOptions): Promise<LedgerTrend> {
     budgetTotal = 0;
     for (const [key, net] of opts.budget) {
       const [account, cc = NO_CC] = key.split("|");
-      const section = sectionOf(account);
+      const section = sectionOf("RESULT", account);
       if (!section) continue;
       if (!matches(cc)) continue;
       const amount = oreToSEK(orient(net, section.orientation));
@@ -188,20 +184,10 @@ export async function getLedgerTrend(opts: TrendOptions): Promise<LedgerTrend> {
     })
     .sort((a, b) => turnover(b) - turnover(a));
 
-  const sections: TrendSection[] = sectionDefs
+  const sections: TrendSection[] = sectionsFor("RESULT")
     .filter((s) => s.key !== INCOME_SECTION && bySection.has(s.key))
     .map((s) => ({ key: s.key, total: bySection.get(s.key) ?? 0 }))
     .filter((s) => s.total !== 0);
 
   return { months: monthRows, costCenters, stack, sections, budgetTotal };
-}
-
-/** Names for cost centres only the budget mentions. */
-async function costCenterNames(codes: string[]): Promise<Map<string, string>> {
-  if (codes.length === 0) return new Map();
-  const known = await prisma.costCenter.findMany({
-    where: { code: { in: codes } },
-    select: { code: true, name: true },
-  });
-  return new Map(known.map((c) => [c.code, c.name]));
 }

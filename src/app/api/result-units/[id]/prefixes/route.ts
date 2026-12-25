@@ -4,8 +4,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canAccessSettings } from "@/lib/domain/permissions";
-import { normalisePrefix, prefixConflict, prefixConflictError } from "@/lib/server/result-units";
-import { fail, gate } from "@/lib/api/guard";
+import {
+  normalisePrefix,
+  prefixConflict,
+  prefixConflictError,
+  type PrefixConflict,
+} from "@/lib/server/result-units";
+import { fail, gate, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { AddPrefix } from "@/lib/api/schemas/admin";
 
@@ -25,12 +30,18 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return fail(422, "resultUnit.prefixFormat");
   }
 
-  const conflict = await prefixConflict(value);
-  if (conflict) {
+  const refuse = (conflict: PrefixConflict) => {
     const { code, values } = prefixConflictError(conflict);
     return fail(409, code, { values });
-  }
+  };
+  const conflict = await prefixConflict(value);
+  if (conflict) return refuse(conflict);
 
-  const prefix = await prisma.resultUnitPrefix.create({ data: { resultUnitId, value } });
+  const prefix = await orTaken(
+    () => prisma.resultUnitPrefix.create({ data: { resultUnitId, value } }),
+    // Added by somebody else since the check. Now it can be named.
+    async () => refuse((await prefixConflict(value))!),
+  );
+  if (prefix instanceof NextResponse) return prefix;
   return NextResponse.json(prefix, { status: 201 });
 }

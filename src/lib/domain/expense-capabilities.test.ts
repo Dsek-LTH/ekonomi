@@ -323,38 +323,20 @@ describe("deleting", () => {
   });
 });
 
+/** What the panel may do, by name. */
+const offered = (can: ReturnType<typeof expenseCapabilities>) =>
+  Object.entries(can).flatMap(([name, may]) => (may === true ? [name] : []));
+
 describe("the panel as a whole", () => {
   it("offers nothing on somebody else's exported utlägg", () => {
     const exported = expense({ status: "EXPORTED" });
-    const can = expenseCapabilities(exported, viewer(["ORDINARIE"]));
-    expect(can.hasAnyAction).toBe(false);
+    expect(offered(expenseCapabilities(exported, viewer(["ORDINARIE"])))).toEqual([]);
   });
 
-  it("says so when the only thing on offer is a secondary action", () => {
+  it("offers editing and deleting on a draft that cannot be sent yet", () => {
     const draft = expense({ status: "DRAFT", grossAmount: 0, receipts: [] });
     const can = expenseCapabilities(draft, viewer(["ORDINARIE"], "member"));
-    // Nothing to submit yet but still theirs to edit and throw away.
-    expect(can.hasPrimaryAction).toBe(false);
-    expect(can.hasAnyAction).toBe(true);
-  });
-});
-
-describe("statuses are covered, not assumed", () => {
-  const all: ExpenseStatus[] = [
-    "DRAFT",
-    "PENDING_APPROVAL",
-    "CHANGES_REQUESTED",
-    "APPROVED",
-    "BOOKED",
-    "EXPORTED",
-  ];
-
-  it("answers for every status without throwing", () => {
-    // A guard on the enum: a status added and forgotten here crashes instead of showing an empty panel.
-    for (const status of all) {
-      const can = expenseCapabilities(expense({ status }), viewer(["SKATTMASTARE"]));
-      expect(typeof can.hasAnyAction).toBe("boolean");
-    }
+    expect(offered(can)).toEqual(["canEdit", "canDelete"]);
   });
 });
 
@@ -402,12 +384,6 @@ describe("taking your own submission back", () => {
     const back = expenseCapabilities(waiting({ status: "DRAFT" }), viewer([], "member"));
     expect(back.canEdit).toBe(true);
     expect(back.canRecall).toBe(false);
-  });
-
-  it("counts as something the panel can offer", () => {
-    // A claim waiting for attest has no primary action for its own submitter.
-    const can = expenseCapabilities(waiting(), viewer([], "member"));
-    expect(can.hasAnyAction).toBe(true);
   });
 });
 

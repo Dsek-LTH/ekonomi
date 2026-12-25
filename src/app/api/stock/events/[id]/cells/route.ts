@@ -120,21 +120,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         if (wrong) throw new Refusal<Refused>({ fault: wrong });
       }
 
+      let entryId: string;
+      let action: "CREATE" | "UPDATE" | "DELETE";
       if (cell.qty === 0 && row) {
+        action = "DELETE";
+        entryId = row.id;
         await tx.stockEntry.delete({ where: { id: row.id } });
-        await tx.stockChange.create({
-          data: {
-            entryId: row.id,
-            productId: cell.productId,
-            eventId: id,
-            action: "DELETE",
-            kind: ref.kind,
-            level: ref.level,
-            fromQty: now,
-            actorId: g.actor.id,
-          },
-        });
       } else if (row) {
+        action = "UPDATE";
+        entryId = row.id;
         await tx.stockEntry.update({
           where: { id: row.id },
           data: {
@@ -142,23 +136,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             ...openColumns(columns.open),
             spilledQty: columns.spilledQty,
             occurredAt: new Date(body.occurredAt),
-            note: body.note ?? null,
-          },
-        });
-        await tx.stockChange.create({
-          data: {
-            entryId: row.id,
-            productId: cell.productId,
-            eventId: id,
-            action: "UPDATE",
-            kind: ref.kind,
-            level: ref.level,
-            fromQty: now,
-            toQty: cell.qty,
-            actorId: g.actor.id,
           },
         });
       } else {
+        action = "CREATE";
         const made = await tx.stockEntry.create({
           data: {
             productId: cell.productId,
@@ -172,23 +153,25 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
             eventId: id,
             occurredAt: new Date(body.occurredAt),
             actorId: g.actor.id,
-            note: body.note ?? null,
           },
           select: { id: true },
         });
-        await tx.stockChange.create({
-          data: {
-            entryId: made.id,
-            productId: cell.productId,
-            eventId: id,
-            action: "CREATE",
-            kind: ref.kind,
-            level: ref.level,
-            toQty: cell.qty,
-            actorId: g.actor.id,
-          },
-        });
+        entryId = made.id;
       }
+      await tx.stockChange.create({
+        data: {
+          entryId,
+          productId: cell.productId,
+          eventId: id,
+          action,
+          kind: ref.kind,
+          level: ref.level,
+          // Nothing on the side where there was no row.
+          fromQty: action === "CREATE" ? undefined : now,
+          toQty: action === "DELETE" ? undefined : cell.qty,
+          actorId: g.actor.id,
+        },
+      });
 
       // `booked` is not advanced: it and `shelfOf` describe the cellar as the request found it.
       touched.add(cell.productId);

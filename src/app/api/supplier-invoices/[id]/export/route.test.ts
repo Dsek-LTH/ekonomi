@@ -365,7 +365,11 @@ describe("export", () => {
     expect((await call({ confirmGiro: true })).status).toBe(200);
   });
 
-  it("is still exported when only attaching the PDF failed", async () => {
+  it.each([
+    ["made", null],
+    ["found there", "4702"],
+  ])("is still exported when only attaching the PDF to one %s failed", async (_, existing) => {
+    h.existing = existing;
     h.connect.mockRejectedValue(new Error("connect failed"));
     const res = await call();
     expect(await res.json()).toMatchObject({

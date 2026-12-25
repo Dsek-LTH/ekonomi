@@ -349,21 +349,6 @@ export default function BudgetClient({
         lines.reduce<Budget>((acc, { id, ...fields }) => withLineFields(acc, id, fields), b),
       );
     },
-    createLine: async (accountId, body) => {
-      let id: string | null = null;
-      const ok = await api<LineItem>(
-        `/api/budget-accounts/${accountId}/line-items`,
-        "POST",
-        body,
-        (b, line) => withLine(b, accountId, line),
-        (line) => {
-          id = line.id;
-        },
-      );
-      return ok ? id : null;
-    },
-    deleteLine: (lineId) =>
-      api(`/api/budget-line-items/${lineId}`, "DELETE", undefined, (b) => withoutLine(b, lineId)),
     deleteLines: (lineIds) =>
       api(`/api/budgets/${budgetId}/lines/delete`, "POST", { ids: lineIds }, (b) =>
         lineIds.reduce((acc, id) => withoutLine(acc, id), b),
@@ -391,23 +376,6 @@ export default function BudgetClient({
         },
       );
       return ok ? made : null;
-    },
-    reorder: (accountId, ids, made) => {
-      // Only lines still in this account: the route moves a line from another account onto
-      // this one, so a line dragged away since would be pulled back. Read from the latest
-      // budget, which the line just made may not have reached yet, hence `made`.
-      const now = new Set(
-        budgetRef.current.costCenters.flatMap((c) =>
-          c.accounts.filter((a) => a.id === accountId).flatMap((a) => a.lineItems.map((l) => l.id)),
-        ),
-      );
-      const orderedIds = ids.filter((x) => x === made || now.has(x));
-      return api(
-        `/api/budget-accounts/${accountId}/line-items/reorder`,
-        "POST",
-        { orderedIds },
-        (b) => withLineOrder(b, accountId, orderedIds),
-      );
     },
   });
   useEffect(() => {

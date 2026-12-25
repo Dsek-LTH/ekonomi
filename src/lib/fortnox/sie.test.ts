@@ -29,6 +29,12 @@ describe("parseSie", () => {
     expect(got.accounts.get("4010")).toBe("Inköp");
   });
 
+  it("reads a quote inside a text, which is written with a backslash", () => {
+    const got = parseSie('#KONTO 4010 "Inköp \\"mat\\" 1"\n#KONTO 1930 "C:\\kassa"');
+    expect(got.accounts.get("4010")).toBe('Inköp "mat" 1');
+    expect(got.accounts.get("1930")).toBe("C:\\kassa");
+  });
+
   it("falls back to the number when an account has no name", () => {
     expect(parseSie("#KONTO 1930").accounts.get("1930")).toBe("1930");
   });

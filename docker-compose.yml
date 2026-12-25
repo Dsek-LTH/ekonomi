@@ -3,7 +3,7 @@
 #
 # Two ways to use this file:
 #
-#   pnpm db:up    postgres + minio only, and you run the app with `pnpm dev`.
+#   pnpm db:up    postgres, minio and the receipt reader (ocr), and you run the app with `pnpm dev`.
 #                 The everyday loop. Unchanged by the profiles below.
 #   pnpm app:up   the whole stack, app included, built from the Dockerfile and
 #                 run the way production runs it. Needs real values in .env,
@@ -101,7 +101,7 @@ services:
       - path: .env
         required: false
     environment:
-      # localhost inside a container is the container itself. These three are
+      # localhost inside a container is the container itself. These are
       # the only settings that differ between `pnpm dev` and the stack,
       # everything else is whatever .env says, for both.
       DATABASE_URL: postgresql://ekonomi:ekonomi@postgres:5432/ekonomi

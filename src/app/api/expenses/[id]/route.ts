@@ -3,25 +3,26 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { deleteObject } from "@/lib/server/storage";
-import {
-  REIMBURSEMENT_DEADLINE_DAYS,
-  isEditable,
-  isQuietDraftEdit,
-  isRecallable,
-} from "@/lib/domain/status";
+import { REIMBURSEMENT_DEADLINE_DAYS, isQuietDraftEdit } from "@/lib/domain/status";
 import { isFutureDate, isoDay } from "@/lib/domain/date";
 import { isMatchable } from "@/lib/domain/matching";
-import { exportLock } from "@/lib/domain/export-claim";
 import { expenseLabel } from "@/lib/domain/reference";
 import { fail, gate } from "@/lib/api/guard";
 import { denyOutsideFiscalYear } from "@/lib/api/fiscal-year";
 import { applied, StaleWrite } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { PatchExpense } from "@/lib/api/schemas/expense";
+import { readingsOf } from "@/lib/mileage/claim";
 import { valueForStorage } from "@/lib/mileage/store";
 import { deliverSoon, notify } from "@/lib/server/notify";
 import { expenseNotice } from "@/lib/email/content";
-import { canEditExpense, denyExpenseDelete, denyExpenseView } from "@/lib/api/expense-access";
+import {
+  canEditExpense,
+  denyByStatus,
+  denyExpenseDelete,
+  denyExpenseView,
+  denyWhileExporting,
+} from "@/lib/api/expense-access";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
@@ -41,14 +42,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   const hidden = await denyExpenseView(g.actor, expense);
   if (hidden) return hidden;
-  if (!isEditable(expense.status)) {
-    // An utlägg out for attest is held, not stuck: recalling it hands it back. Other statuses here are signed or beyond.
-    return isRecallable(expense.status)
-      ? fail(409, "expense.editWhilePendingAttest")
-      : fail(409, "expense.notEditableInStatus", {
-          values: { status: { key: `common.status.${expense.status}` } },
-        });
-  }
+  const held = denyByStatus(expense.status, "expense.notEditableInStatus");
+  if (held) return held;
   // Seeing an utlägg is not editing it: a resultatansvarig may open one of their
   // result unit's to attest, but the figures stay the submitter's (or an admin's).
   if (!canEditExpense(g.actor, expense)) {
@@ -81,20 +76,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   // Odometer readings and the journey's value. Absent leaves them. The rate is resolved against the date this edit leaves behind,
   // so correcting a day moves the amount. Null on other payment types, and cleared when moving off MILEAGE.
   const isMileage = paymentType === "MILEAGE";
-  const odometerStart = !isMileage
-    ? null
-    : body.odometerStart === undefined
-      ? expense.odometerStart == null
-        ? null
-        : Number(expense.odometerStart)
-      : body.odometerStart;
-  const odometerEnd = !isMileage
-    ? null
-    : body.odometerEnd === undefined
-      ? expense.odometerEnd == null
-        ? null
-        : Number(expense.odometerEnd)
-      : body.odometerEnd;
+  const stored = readingsOf(expense);
+  const reading = (given: number | null | undefined, kept: number | null) =>
+    !isMileage ? null : given === undefined ? kept : given;
+  const odometerStart = reading(body.odometerStart, stored.odometerStart);
+  const odometerEnd = reading(body.odometerEnd, stored.odometerEnd);
   // Where it went: absent leaves it, moving off MILEAGE empties it. `claimBlocker` refuses fewer than two places.
   // Replaced whole, never merged: the list's order is its meaning.
   const journeyStops = !isMileage ? [] : (body.journeyStops ?? expense.journeyStops);
@@ -159,16 +145,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   note("purchaseDate", dateStr(expense.purchaseDate), dateStr(purchaseDate));
   note("grossAmount", expense.grossAmount, grossAmount);
   // Each on its own, so the timeline says which end was corrected.
-  note(
-    "odometerStart",
-    expense.odometerStart == null ? null : Number(expense.odometerStart),
-    odometerStart,
-  );
-  note(
-    "odometerEnd",
-    expense.odometerEnd == null ? null : Number(expense.odometerEnd),
-    odometerEnd,
-  );
+  note("odometerStart", stored.odometerStart, odometerStart);
+  note("odometerEnd", stored.odometerEnd, odometerEnd);
   // One line for the whole list: the diff holds JSON scalars. Only the field name reaches the reader.
   note("journeyStops", expense.journeyStops.join(" → "), journeyStops.join(" → "));
   note("paymentType", expense.paymentType, paymentType);
@@ -322,16 +300,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if (denied) return denied;
 
   // Not while an export holds it: Fortnox cannot take the voucher back. Asked before the files go, so a refusal deletes nothing.
-  const lock = exportLock(expense.exportClaimState, expense.exportClaimedAt, Date.now());
-  if (lock !== "free") {
-    return fail(
-      409,
-      lock === "exporting" ? "expense.exportInProgress" : "expense.exportUncertain",
-      {
-        values: { name: expense.exportClaimedBy?.name ?? "-" },
-      },
-    );
-  }
+  const exporting = denyWhileExporting(expense);
+  if (exporting) return exporting;
 
   // Receipt files first, the utlägg only if every one is gone (no file may outlive its row). Every key is attempted so a retry makes progress.
   const keys = expense.receipts.map((r) => r.objectKey);

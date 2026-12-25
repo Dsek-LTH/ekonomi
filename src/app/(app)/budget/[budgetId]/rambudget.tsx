@@ -5,6 +5,7 @@
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
 import {
+  addTotals,
   codeOfKey,
   sheetTotals,
   ZERO_TOTALS,
@@ -30,17 +31,11 @@ const numCls = "px-3 py-1.5 text-right tabular-nums";
 type Row = { sheet: JoinedSheet; own: Totals; other: Totals; impact: number };
 type Pair = { own: Totals; other: Totals; impact: number };
 
-const add = (a: Totals, b: Totals): Totals => ({
-  income: a.income + b.income,
-  cost: a.cost + b.cost,
-  result: a.result + b.result,
-});
-
 const sum = (rows: Row[]): Pair =>
   rows.reduce<Pair>(
     (a, r) => ({
-      own: add(a.own, r.own),
-      other: add(a.other, r.other),
+      own: addTotals(a.own, r.own),
+      other: addTotals(a.other, r.other),
       impact: a.impact + r.impact,
     }),
     { own: ZERO_TOTALS, other: ZERO_TOTALS, impact: 0 },

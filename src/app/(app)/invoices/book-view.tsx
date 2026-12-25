@@ -30,24 +30,29 @@ import { useQuery } from "@/components/shell/use-query";
 import { isCompleteDate } from "@/lib/domain/date";
 import { oreToSEK, parseOre, sekToInput, sekToOre } from "@/lib/domain/money";
 import {
-  MAX_ROUNDING,
   PAYABLE_ACCOUNT,
   ROUNDING_ACCOUNT,
   costTotal,
   duplicateBlocker,
   exportBlocker,
   isValidOcr,
+  parseRounding,
   type InvoiceDuplicates,
 } from "@/lib/domain/supplier-invoice";
-import { giroMismatch, matchSupplier } from "@/lib/domain/payment-ref";
+import { matchSupplier } from "@/lib/domain/payment-ref";
 import type { FortnoxSupplier } from "@/lib/fortnox";
 import { buildInvoiceCoverData, liveCoverFacts, type CoverFacts } from "@/lib/ui/invoice-cover";
 import { cn } from "@/lib/ui/utils";
 import { useReloadOnRegisterChange } from "@/lib/ui/fortnox-registers";
-import { withCostCenterTag } from "@/lib/domain/cost-center-tag";
+import { localIn, withCostCenterTag } from "@/lib/domain/cost-center-tag";
 import type { InvoiceLine, PatchSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
 import type { SupplierInvoiceView } from "@/lib/data/supplier-invoices";
-import { useInvoicePanelDocuments, useTransition, type WorkspaceProps } from "./invoice-shared";
+import {
+  useGiroWarning,
+  useInvoicePanelDocuments,
+  useTransition,
+  type WorkspaceProps,
+} from "./invoice-shared";
 import { useScanMarks, type ScanField } from "./scan-marks";
 
 const toOre = (sek: number | null) => (sek == null ? null : sekToOre(sek));
@@ -197,14 +202,6 @@ function parseAmount(raw: string): number | null | undefined {
   return Number.isFinite(ore) && ore > 0 ? ore : undefined;
 }
 
-/** Öresutjämning in öre, either sign, under a krona. Null for none, undefined for something else. */
-function parseRounding(raw: string): number | null | undefined {
-  const v = raw.trim();
-  if (!v) return null;
-  const ore = sekToOre(Number(v.replace(/\s/g, "").replace(",", ".")));
-  return Number.isFinite(ore) && Math.abs(ore) <= MAX_ROUNDING ? ore || null : undefined;
-}
-
 type CardProps = WorkspaceProps & { cover?: CoverFacts | null };
 
 /** Attested: the treasurer completes what Fortnox needs. A bankgiro the register does not know is flagged here and again before sending (invoice fraud). */
@@ -253,8 +250,7 @@ export function BookPanel({
   const [seen, setSeen] = useState(invoice.updatedAt);
   // Ytterligare uppgifter opens by itself only when the invoice already uses one of them.
   const [moreOpen] = useState(() => Boolean(invoice.ourReference || invoice.yourReference));
-  const isLocal = (code: string) =>
-    costCenters.some((c) => c.code === code && c.source === "LOCAL");
+  const isLocal = localIn(costCenters);
   const [rows, setRows] = useState<VoucherEditorRow[]>(() => initialRows(invoice, isLocal));
   // What the rows say when the page opens. Compared as lines, so the editor's own spare rows (added on mount) and an
   // edit typed back to what it was do not count as unsaved work.
@@ -281,15 +277,7 @@ export function BookPanel({
   const supplierNo =
     picked.supplier ?? invoice.fortnoxSupplierNumber ?? matchSupplier(invoice, list)?.number ?? "";
   const supplier = list.find((s) => s.number === supplierNo) ?? null;
-  const mismatch = supplier ? giroMismatch(invoice, supplier) : null;
-
-  const supplierBody = (number: string): PatchSupplierInvoice => ({
-    fortnoxSupplierNumber: number || null,
-    // The register's name is the one Fortnox prints.
-    ...(list.find((s) => s.number === number) && {
-      supplierName: list.find((s) => s.number === number)!.name,
-    }),
-  });
+  const giroWarning = useGiroWarning()(invoice, supplier);
 
   /** The PATCH for one field, or null when it cannot be saved as typed (said, unless it is a half-typed date). */
   function bodyFor(key: HeadKey, raw: string): PatchSupplierInvoice | null {
@@ -418,7 +406,11 @@ export function BookPanel({
     }
     const unsaved: PatchSupplierInvoice = {
       ...typed,
-      ...(supplierChanged && supplierBody(supplierNo)),
+      ...(supplierChanged && {
+        fortnoxSupplierNumber: supplierNo || null,
+        // The register's name is the one Fortnox prints.
+        ...(supplier && { supplierName: supplier.name }),
+      }),
       lines,
       expectedUpdatedAt: version,
     };
@@ -515,14 +507,9 @@ export function BookPanel({
                   </p>
                 )}
                 {/* Money to an account the register does not know: said on the supplier it is about, and again at send. */}
-                {mismatch && (
+                {giroWarning && (
                   <Issue tone="danger" className="mt-1">
-                    {t("giroWarning", {
-                      field: tFields(mismatch.field).toLowerCase(),
-                      invoice: mismatch.invoice,
-                      register: mismatch.register ?? t("giroNone"),
-                    })}{" "}
-                    {tBook("giroAtSend")}
+                    {giroWarning} {tBook("giroAtSend")}
                   </Issue>
                 )}
               </FieldGroup>

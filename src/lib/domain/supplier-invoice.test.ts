@@ -5,6 +5,7 @@ import {
   daysUntilDue,
   documentCapabilities,
   exportBlocker,
+  parseRounding,
   invoiceCapabilities,
   invoiceQueue,
   type InvoiceFacts,
@@ -331,5 +332,23 @@ describe("documentCapabilities", () => {
 
   it("shows nothing to somebody with neither", () => {
     expect(documentCapabilities(revisor).canSee).toBe(false);
+  });
+});
+
+describe("a typed öresutjämning", () => {
+  it("is öre under a krona, of either sign", () => {
+    expect(parseRounding("0,40")).toBe(40);
+    expect(parseRounding(" -0.5 ")).toBe(-50);
+    expect(parseRounding("0,99")).toBe(99);
+  });
+
+  it("is none when left empty or zero", () => {
+    expect(parseRounding("  ")).toBeNull();
+    expect(parseRounding("0,00")).toBeNull();
+  });
+
+  it("is refused when it is a krona or more, or no number", () => {
+    for (const typed of ["1", "-1,00", "abc", "0,4x", "-"])
+      expect(parseRounding(typed)).toBeUndefined();
   });
 });

@@ -2,7 +2,7 @@
 
 export type AccountKind = "INCOME" | "COST";
 
-/** Whether a BAS code belongs in a budget: 3xxx-8xxx (resultaträkningen). 1xxx and 2xxx (balansräkningen) are not budgeted. */
+/** Whether a BAS code is in the resultaträkning, class 3 to 8: what is budgeted, and what a kontering needs a cost centre on. 1xxx and 2xxx are the balansräkning. */
 export function isResultAccount(accountCode: string): boolean {
   return /^[3-8]/.test(accountCode.trim());
 }

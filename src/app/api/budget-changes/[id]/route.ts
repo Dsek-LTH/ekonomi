@@ -21,7 +21,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   // Set together, so "revoked" is never half-true, as with the lock itself.
   const updated = await prisma.budgetChange.update({
     where: { id },
-    data: { revokedAt: new Date(), revokedById: gate.actorId },
+    data: { revokedAt: new Date(), revokedById: gate.actor.id },
   });
   return NextResponse.json(updated);
 }

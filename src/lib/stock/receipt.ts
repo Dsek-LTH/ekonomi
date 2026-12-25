@@ -41,13 +41,9 @@ export interface Receipt {
   date?: string;
   /** The line of the text the date was read from (numbered from 0, as ReceiptLine.rows), to mark it on the receipt. */
   dateRow?: number;
-  /** A web order's Beställningsnummer, "E20203273". */
-  orderNumber?: string;
   lines: ReceiptLine[];
   /** The printed total, in öre. */
   totalOre?: number;
-  /** Lines with their pant add up to the printed total. */
-  balanced: boolean;
   /**
    * Lines of the text among the products (after the header, before the total) that have an amount but were not read
    * as a product or its pant: a product line the reader could not make out, for a person to add by hand.
@@ -169,7 +165,6 @@ export function parseReceipt(text: string): Receipt {
   const lines: ReceiptLine[] = [];
   let date: string | undefined;
   let dateRow: number | undefined;
-  let orderNumber: string | undefined;
   let totalOre: number | undefined;
   let refund = false;
   // The last name-looking line on a till receipt, waiting for its numbers, and where it was.
@@ -238,8 +233,6 @@ export function parseReceipt(text: string): Receipt {
       date = tillDate[1];
       dateRow = at;
     }
-    const order = /^Beställningsnummer\s+(\S+)/.exec(row);
-    if (order) orderNumber = order[1];
 
     const total = TOTAL.exec(row);
     if (total) {
@@ -370,16 +363,15 @@ export function parseReceipt(text: string): Receipt {
     )
     .map((r) => r.at);
 
-  return finish(lines, { date, dateRow, orderNumber, totalOre, refund, missed });
+  return finish(lines, { date, dateRow, totalOre, refund, missed });
 }
 
-/** The kind and the balance, from the lines and the printed total. */
+/** What kind of receipt it is, from its lines. */
 function finish(
   lines: ReceiptLine[],
   meta: {
     date?: string;
     dateRow?: number;
-    orderNumber?: string;
     totalOre?: number;
     refund: boolean;
     missed: number[];
@@ -387,16 +379,12 @@ function finish(
 ): Receipt {
   const back = lines.some((l) => l.sumOre < 0);
   const kind = lines.length === 0 || meta.refund ? "none" : back ? "return" : "sale";
-  const added = lines.reduce((s, l) => s + Math.abs(l.sumOre) + l.qty * l.depositOre, 0);
-  const { totalOre } = meta;
   return {
     kind,
     date: meta.date,
     dateRow: meta.date === undefined ? undefined : meta.dateRow,
-    orderNumber: meta.orderNumber,
     lines: kind === "none" ? [] : lines,
-    totalOre,
-    balanced: totalOre !== undefined && lines.length > 0 && added === Math.abs(totalOre),
+    totalOre: meta.totalOre,
     missed: kind === "none" ? [] : meta.missed,
   };
 }

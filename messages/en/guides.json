@@ -15,7 +15,7 @@
     },
     "welcome": {
       "title": "Welcome to Finance",
-      "body": "This is where you submit expenses, attest and follow the section's money. We'll quickly go over what is here. Each page then has a short guide of its own the first time you open it."
+      "body": "This is where you submit expenses, approve what is yours to approve and follow the guild's money. We'll quickly go over what is here. Each page then has a short guide of its own the first time you open it."
     },
     "todo": {
       "title": "To do",
@@ -23,15 +23,15 @@
     },
     "groupExpenses": {
       "title": "Expenses",
-      "body": "Submit expenses and account for purchases made with the section's cards."
+      "body": "Submit expenses and account for purchases made with the guild's cards."
     },
     "groupInvoices": {
       "title": "Supplier invoices",
-      "body": "Invoices to the section, from the inbox until they are in Fortnox."
+      "body": "Invoices to the guild, from the inbox until they are in Fortnox."
     },
     "groupBookkeeping": {
       "title": "Bookkeeping",
-      "body": "The section's income and the year-end close."
+      "body": "The guild's income and the year-end close."
     },
     "groupBudget": {
       "title": "Budget & outcome",
@@ -65,7 +65,7 @@
   "expenses": {
     "intro": {
       "title": "Expenses",
-      "body": "If you paid for something for the section, with your own money or a section card, you account for it here. Every expense goes through the same steps until it is booked."
+      "body": "If you paid for something for the guild, with your own money or a guild card, you account for it here. Every expense goes through the same steps until it is booked."
     },
     "new": {
       "title": "New expense",
@@ -73,7 +73,7 @@
     },
     "stages": {
       "title": "Where is my expense?",
-      "body": "The tabs show where an expense is. Drafts are yours to submit or correct. Then To attest, where the person responsible approves, To book and To export with the treasury, and finally Exported."
+      "body": "The tabs show where an expense is. Drafts are yours to submit or correct. Then To approve, where the person responsible approves, To book and To export with the treasury, and finally Exported."
     },
     "scopeMine": {
       "title": "Mine",
@@ -81,17 +81,17 @@
     },
     "scopeUnit": {
       "title": "My result unit",
-      "body": "Expenses on the cost centres you answer for. Under To attest they are waiting on you. Open one to attest it or ask for changes."
+      "body": "Expenses on the cost centres you answer for. Under To approve they are waiting on you. Open one to approve it or ask for changes."
     },
     "scopeAll": {
       "title": "All",
-      "body": "The whole section's expenses. Book them under To book, and send them to Fortnox under To export with Review and post on the expense's page."
+      "body": "The whole guild's expenses. Book them under To book, and send them to Fortnox under To export with Review and post on the expense's page."
     }
   },
   "bank": {
     "intro": {
       "title": "Bank transactions",
-      "body": "Purchases from the section's account and cards. Every card purchase needs a receipt, just like an expense."
+      "body": "Purchases from the guild's account and cards. Every card purchase needs a receipt, just like an expense."
     },
     "unaccounted": {
       "title": "To account for",
@@ -99,7 +99,7 @@
     },
     "scopeMine": {
       "title": "Mine",
-      "body": "Purchases made with your own section card."
+      "body": "Purchases made with your own guild card."
     },
     "scopeUnit": {
       "title": "My result unit",
@@ -117,7 +117,7 @@
   "inbox": {
     "intro": {
       "title": "Inbox",
-      "body": "Every supplier invoice starts here as a document, emailed or uploaded. Open one, enter the due date if you can see it and send it to the unit it concerns. It then becomes an invoice under Invoices, where the unit allocates and attests it."
+      "body": "Every supplier invoice starts here as a document, emailed or uploaded. Open one, enter the due date if you can see it and send it to the unit it concerns. It then becomes an invoice under Invoices, where the unit allocates and approves it."
     },
     "upload": {
       "title": "Upload",
@@ -131,35 +131,35 @@
     },
     "stages": {
       "title": "The steps",
-      "body": "To attest with the unit, then To book and To send with the treasury, and finally In Fortnox."
+      "body": "To approve with the unit, then To book and To send with the treasury, and finally In Fortnox."
     },
     "scopeUnit": {
       "title": "My result unit",
-      "body": "Invoices on your cost centres. Under To attest they are waiting on you."
+      "body": "Invoices on your cost centres. Under To approve they are waiting on you."
     },
     "scopeAll": {
       "title": "All",
-      "body": "The whole section's invoices. Book an invoice on its page and send it to Fortnox from there."
+      "body": "The whole guild's invoices. Book an invoice on its page and send it to Fortnox from there."
     }
   },
   "income": {
     "intro": {
       "title": "Income",
-      "body": "The section's sales, one day per row. Zettle and Swish have a page each. Open a day to kontera it."
+      "body": "The guild's sales, one day per row. Zettle and Swish have a page each. Open a day to book it."
     },
     "actions": {
       "title": "Fetch",
-      "body": "Fetch from Zettle brings in new days. On Swish you upload the bank's file. Days that need nobody can be konterade all at once."
+      "body": "Fetch from Zettle brings in new days. On Swish you upload the bank's file. Days that need nobody can be booked all at once."
     },
     "stages": {
       "title": "Stages",
-      "body": "Att kontera is days nobody has konterat yet. Att bokföra is konterade days somebody else reviews and books in Fortnox. Bokförda are in Fortnox."
+      "body": "To book is days nobody has booked yet. To post is booked days somebody else reviews and posts in Fortnox. Posted are in Fortnox."
     }
   },
   "budget": {
     "intro": {
       "title": "Budget",
-      "body": "The section's budgets, one or more per year. Open a budget to see it in detail or as a frame per result unit."
+      "body": "The guild's budgets, one or more per year. Open a budget to see it in detail or as a frame per result unit."
     },
     "compare": {
       "title": "Compare",
@@ -187,11 +187,11 @@
   "stock": {
     "intro": {
       "title": "Stock",
-      "body": "The section's products and how much there is of each. Open a product to see its history and change it."
+      "body": "The guild's products and how much there is of each. Open a product to see its history and change it."
     },
     "sections": {
       "title": "Stock pages",
-      "body": "Events are sales and occasions where stock was used. History shows every movement and statistics over time."
+      "body": "Events are the nights and sales where stock was used. History shows every movement and statistics over time."
     },
     "attention": {
       "title": "Need a look",

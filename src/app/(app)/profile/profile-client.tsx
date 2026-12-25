@@ -6,8 +6,8 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { signOut } from "next-auth/react";
-import { clearDrafts } from "@/lib/ui/leave-computer";
+import { leaveComputer } from "@/lib/ui/leave-computer";
+import { FileInput } from "@/components/ui/file-input";
 import { useMutation } from "@/components/shell/use-mutation";
 import { PageShell } from "@/components/page-shell";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -161,17 +161,10 @@ function IdentityColumn({
             <IconUpload className="size-6" />
           </span>
         </PlainButton>
-        <input
+        <FileInput
           ref={picker}
-          type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            // Cleared, so picking the same file again still fires a change.
-            e.target.value = "";
-            if (file) setCropping(file);
-          }}
+          onFiles={([file]) => setCropping(file)}
         />
         <div className="mt-2 flex flex-wrap justify-center gap-x-3 text-sm">
           <Button variant="link" onClick={pick}>
@@ -254,14 +247,7 @@ function IdentityColumn({
       )}
 
       <div className="border-t border-border px-inset py-4">
-        <Button
-          variant="dangerOutline"
-          className="w-full justify-center"
-          onClick={() => {
-            // Unsent work stays on this computer otherwise, and it may be shared.
-            void clearDrafts().finally(() => signOut({ callbackUrl: "/login" }));
-          }}
-        >
+        <Button variant="dangerOutline" className="w-full justify-center" onClick={leaveComputer}>
           <IconLogout className="size-4" />
           {t("signOut")}
         </Button>

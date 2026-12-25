@@ -237,9 +237,11 @@ async function commentCountsFor(yearId: number): Promise<Map<string, number>> {
   return new Map(rows.map((r) => [voucherKey(r.series.toUpperCase(), r.number), r._count._all]));
 }
 
-async function yearVouchers(
-  year: LedgerYear,
-): Promise<{ vouchers: ClosingVoucher[]; orphaned: number }> {
+async function yearVouchers(year: LedgerYear): Promise<{
+  vouchers: ClosingVoucher[];
+  reviews: Map<string, ReviewRecord[]>;
+  orphaned: number;
+}> {
   const [ledger, totals, app, reviews, comments] = await Promise.all([
     prisma.ledgerVoucher.findMany({
       where: { financialYear: year.id },
@@ -301,7 +303,7 @@ async function yearVouchers(
 
   const present = new Set(vouchers.map((v) => v.key));
   const orphaned = [...reviews.keys()].filter((k) => !present.has(k)).length;
-  return { vouchers, orphaned };
+  return { vouchers, reviews, orphaned };
 }
 
 const inTab = (tab: ClosingTab) => (v: ClosingVoucher) =>
@@ -422,7 +424,7 @@ export async function getClosingVoucher(
   year: LedgerYear,
   ref: { series: string; number: number },
 ): Promise<ClosingVoucherDetail | null> {
-  const { vouchers } = await yearVouchers(year);
+  const { vouchers, reviews } = await yearVouchers(year);
   const voucher = vouchers.find((v) => v.key === voucherKey(ref.series, ref.number));
   if (!voucher) return null;
 
@@ -431,9 +433,8 @@ export async function getClosingVoucher(
     series: { equals: ref.series, mode: "insensitive" as const },
     number: ref.number,
   };
-  const [ledger, reviews, comments] = await Promise.all([
+  const [ledger, comments] = await Promise.all([
     prisma.ledgerVoucher.findFirst({ where, include: { rows: { orderBy: { id: "asc" } } } }),
-    reviewsFor(year.id).then((m) => m.get(voucher.key) ?? []),
     prisma.voucherComment.findMany({
       where,
       orderBy: { createdAt: "asc" },
@@ -456,7 +457,7 @@ export async function getClosingVoucher(
       debit: oreToSEK(r.debit),
       credit: oreToSEK(r.credit),
     })),
-    history: reviews,
+    history: reviews.get(voucher.key) ?? [],
     thread: comments.map((c) => ({
       id: c.id,
       author: c.author?.name ?? null,

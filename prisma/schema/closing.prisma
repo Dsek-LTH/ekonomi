@@ -79,9 +79,8 @@ model VoucherComment {
 // ── The checklist ─────────────────────────────────────────────────
 //
 // What has to be done for a bokslut, kept in the app so that the next
-// skattmästare finds it here rather than in somebody's head. The template is
-// the handbook; each year gets its own copy to tick off, and what that year
-// learned is written back as a note to the next one.
+// skattmästare finds it here rather than in somebody's head. There is no
+// template: each year has its own list, and may start from a copy of another's.
 
 /// The parts of the bokslut that happen in the app. Each year has one task per
 /// area, shown as a card with what the app counts as left of it.

@@ -2,8 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { signOut } from "next-auth/react";
-import { clearDrafts } from "@/lib/ui/leave-computer";
+import { leaveComputer } from "@/lib/ui/leave-computer";
 import { useTranslations } from "next-intl";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -239,14 +238,7 @@ function AccountMenu({ user }: { user: CurrentUser }) {
         <span className="flex-1">{tNav("toDsek")}</span>
         <IconExternal aria-hidden className="size-3.5 text-muted" />
       </MenuItem>
-      <MenuItem
-        onClick={() => {
-          // Unsent work stays on this computer otherwise, and it may be shared.
-          void clearDrafts().finally(() => signOut({ callbackUrl: "/login" }));
-        }}
-      >
-        {t("signOut")}
-      </MenuItem>
+      <MenuItem onClick={leaveComputer}>{t("signOut")}</MenuItem>
     </Menu>
   );
 }

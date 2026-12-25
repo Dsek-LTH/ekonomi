@@ -1,4 +1,4 @@
-// A sum somebody typed into a field that wants a number (stock counts, voucher debit/credit cells).
+// A sum somebody typed into a field that wants a number (stock counts, voucher debit/credit cells, a budget change's belopp).
 // Parsed, never `eval`ed: the field is sometimes filled from a barcode scanner. Understands four
 // operators and brackets only.
 

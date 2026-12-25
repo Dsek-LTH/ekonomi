@@ -5,16 +5,17 @@ import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
 import { authorizeUrl, gmailConfig } from "@/lib/server/gmail";
 import { canAccessSettings } from "@/lib/domain/permissions";
-import { fail, gate } from "@/lib/api/guard";
-import { STATE_COOKIE, redirectUri } from "../oauth";
+import { gate } from "@/lib/api/guard";
+import { STATE_COOKIE, back, redirectUri } from "../oauth";
 
 export async function GET() {
   // The mailbox is read for the whole section, so connecting it is a settings matter, the same as the Fortnox
   // service connection.
   const g = await gate(canAccessSettings);
-  if (!g.ok) return g.res;
+  // Opened as a page, so a refusal goes back to one with its reason, as the callback's do.
+  if (!g.ok) return back({ gmail: "error", reason: "forbidden" });
   const c = gmailConfig();
-  if (!c) return fail(503, "gmail.unconfigured");
+  if (!c) return back({ gmail: "error", reason: "unconfigured" });
 
   const nonce = randomBytes(16).toString("hex");
   (await cookies()).set(STATE_COOKIE, nonce, {

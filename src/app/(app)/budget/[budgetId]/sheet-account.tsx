@@ -13,6 +13,7 @@ import { fmt, fmtSigned } from "./budget-helpers";
 import { withAccountCode, withoutAccount, withoutLine } from "./patch-budget";
 import { CompareCells } from "./sheet-cells";
 import { useSheet, type SheetValue } from "./sheet-context";
+import { lineStep } from "./use-undo";
 import type { Account, LineItem } from "./budget-types";
 import type { CommentField } from "@/lib/budget/payload";
 import { CellMark, type CommentTarget } from "./sheet-comments";
@@ -331,14 +332,15 @@ export function AccountBlock({ account }: { account: Account }) {
             {isAdmin &&
               del(() => {
                 // The line as it stood, so ⌘Z can make it again in its place (use-undo.ts).
-                const step = {
-                  kind: "line" as const,
-                  created: false,
-                  accountId: account.id,
-                  lineId: li.id,
-                  body: { description: li.description, expression: li.expression },
-                  order: lines.map((l) => l.id),
-                };
+                const step = lineStep(
+                  false,
+                  {
+                    accountId: account.id,
+                    lineId: li.id,
+                    body: { description: li.description, expression: li.expression },
+                  },
+                  lines.map((l) => l.id),
+                );
                 return api(
                   liUrl(li.id),
                   "DELETE",

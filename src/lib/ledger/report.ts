@@ -3,6 +3,7 @@
 // account. Amounts leave in SEK oriented for display: result accounts with income positive and costs negative,
 // balance accounts with raw signs.
 import { prisma } from "@/lib/server/db";
+import { costCenterNames } from "./cost-center-names";
 import { NO_CC, costCenterMatcher } from "./cost-center-filter";
 import { oreToSEK } from "@/lib/domain/money";
 import type {
@@ -12,7 +13,7 @@ import type {
   ReportGroup,
   ReportSection,
 } from "./report-shape";
-import { accountRangeFor, orient, sectionsFor, type BasSection, type ReportKind } from "./bas";
+import { orient, sectionOf, sectionsFor, type ReportKind } from "./bas";
 
 // One account within one cost centre, in raw öre (debit - credit) before display orientation.
 interface Cell {
@@ -32,13 +33,6 @@ interface Cell {
 const EXTRAS = ["comparison", "prior", "priorAccumulated"] as const;
 type Extra = (typeof EXTRAS)[number];
 const NO_EXTRAS: Record<Extra, null> = { comparison: null, prior: null, priorAccumulated: null };
-
-function inRange(account: string, kind: ReportKind): boolean {
-  const n = Number(account);
-  if (!Number.isFinite(n)) return false;
-  const { from, to } = accountRangeFor(kind);
-  return n >= from && n <= to;
-}
 
 // Sum the ledger over a date window, keyed by account + cost centre.
 async function movements(financialYear: number, from: Date, to: Date): Promise<Map<string, Cell>> {
@@ -148,7 +142,7 @@ export async function getLedgerReport(opts: ReportOptions): Promise<LedgerReport
     read: (c: Cell) => number,
   ) => {
     for (const [key, c] of src) {
-      if (!inRange(c.account, kind)) continue;
+      if (!sectionOf(kind, c.account)) continue;
       const existing = cells.get(key);
       if (existing) {
         existing[field] += read(c);
@@ -177,7 +171,7 @@ export async function getLedgerReport(opts: ReportOptions): Promise<LedgerReport
     if (!map) continue;
     for (const [key, raw] of map) {
       const [account, cc = NO_CC] = key.split("|");
-      if (!inRange(account, kind)) continue;
+      if (!sectionOf(kind, account)) continue;
       const existing = cells.get(key);
       if (existing) existing[field] = (existing[field] ?? 0) + raw;
       else
@@ -196,14 +190,8 @@ export async function getLedgerReport(opts: ReportOptions): Promise<LedgerReport
   }
 
   const missingNames = [...cells.values()].filter((c) => c.costCenterCode && !c.costCenterName);
-  if (missingNames.length) {
-    const known = await prisma.costCenter.findMany({
-      where: { code: { in: [...new Set(missingNames.map((c) => c.costCenterCode))] } },
-      select: { code: true, name: true },
-    });
-    const nameByCode = new Map(known.map((c) => [c.code, c.name]));
-    for (const c of missingNames) c.costCenterName = nameByCode.get(c.costCenterCode) ?? null;
-  }
+  const names = await costCenterNames(missingNames.map((c) => c.costCenterCode));
+  for (const c of missingNames) c.costCenterName = names.get(c.costCenterCode) ?? null;
 
   let list = [...cells.values()];
   if (opts.costCenterCodes !== undefined) {
@@ -289,14 +277,8 @@ function buildGroup(
   isBalance: boolean,
 ): ReportGroup {
   const bySection = new Map<string, Cell[]>();
-  const sectionDefs = sectionsFor(kind);
-  const sectionOf = (account: string): BasSection | undefined => {
-    const n = Number(account);
-    return sectionDefs.find((s) => n >= s.from && n <= s.to);
-  };
-
   for (const c of cells) {
-    const section = sectionOf(c.account);
+    const section = sectionOf(kind, c.account);
     if (!section) continue;
     const list = bySection.get(section.key) ?? [];
     list.push(c);
@@ -304,7 +286,7 @@ function buildGroup(
   }
 
   const sections: ReportSection[] = [];
-  for (const def of sectionDefs) {
+  for (const def of sectionsFor(kind)) {
     const list = bySection.get(def.key);
     if (!list?.length) continue;
 
@@ -327,12 +309,7 @@ function buildGroup(
       key: def.key,
       accounts,
       total: accounts.reduce((s, a) => s + a.amount, 0),
-      opening: isBalance ? accounts.reduce((s, a) => s + (a.opening ?? 0), 0) : null,
-      closing: isBalance ? accounts.reduce((s, a) => s + (a.closing ?? 0), 0) : null,
-      comparison: sumOrNull(accounts, (a) => a.comparison),
-      accumulated: isBalance ? null : accounts.reduce((s, a) => s + (a.accumulated ?? 0), 0),
-      prior: sumOrNull(accounts, (a) => a.prior),
-      priorAccumulated: sumOrNull(accounts, (a) => a.priorAccumulated),
+      ...sumFigures(accounts),
     });
   }
 
@@ -341,16 +318,23 @@ function buildGroup(
     costCenterName: name,
     sections,
     total: sections.reduce((s, x) => s + x.total, 0),
-    opening: isBalance ? sections.reduce((s, x) => s + (x.opening ?? 0), 0) : null,
-    closing: isBalance ? sections.reduce((s, x) => s + (x.closing ?? 0), 0) : null,
-    comparison: sumOrNull(sections, (x) => x.comparison),
-    accumulated: isBalance ? null : sections.reduce((s, x) => s + (x.accumulated ?? 0), 0),
-    prior: sumOrNull(sections, (x) => x.prior),
-    priorAccumulated: sumOrNull(sections, (x) => x.priorAccumulated),
+    ...sumFigures(sections),
   };
 }
 
-// A sum of figures that may be absent: null when none is there.
-function sumOrNull<T>(items: T[], pick: (item: T) => number | null): number | null {
-  return items.some((i) => pick(i) != null) ? items.reduce((s, i) => s + (pick(i) ?? 0), 0) : null;
+const FIGURES = [
+  "opening",
+  "closing",
+  "comparison",
+  "accumulated",
+  "prior",
+  "priorAccumulated",
+] as const;
+type Figures = Record<(typeof FIGURES)[number], number | null>;
+
+/** Each figure summed over the rows. Null where no row has it: the report does not show it, or it was not asked for. */
+function sumFigures(rows: readonly Figures[]): Figures {
+  const sum = (f: keyof Figures) =>
+    rows.some((r) => r[f] != null) ? rows.reduce((s, r) => s + (r[f] ?? 0), 0) : null;
+  return Object.fromEntries(FIGURES.map((f) => [f, sum(f)])) as Figures;
 }

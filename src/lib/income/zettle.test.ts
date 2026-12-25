@@ -87,7 +87,6 @@ describe("normalizePurchases", () => {
   it("spreads a purchase-level discount over the lines, to the öre", () => {
     const lines = normalizePurchases([
       {
-        purchaseUUID: "p1",
         timestamp: "2026-01-02T10:00:00.000+0100",
         products: [
           { name: "c-Cola", quantity: "1", unitPrice: 1000 },
@@ -105,7 +104,6 @@ describe("normalizePurchases", () => {
   it("keeps the name as rung up, the variant, the line's own discount and the day", () => {
     const [line] = normalizePurchases([
       {
-        purchaseUUID: "p2",
         timestamp: "2026-07-01T22:30:00.000+0000",
         products: [
           {
@@ -119,7 +117,6 @@ describe("normalizePurchases", () => {
       },
     ]);
     expect(line).toEqual({
-      purchaseId: "p2",
       date: "2026-07-02",
       name: "c-Kaffe",
       variant: "Stor",
@@ -133,7 +130,6 @@ describe("normalizePurchases", () => {
   it("reads a refund's negative quantity, and gives it no share of a discount", () => {
     const lines = normalizePurchases([
       {
-        purchaseUUID: "r1",
         timestamp: "2026-01-02T10:00:00Z",
         products: [
           { name: "c-Cola", quantity: "-1", unitPrice: 1000 },
@@ -148,7 +144,6 @@ describe("normalizePurchases", () => {
   it("reads a field Zettle left out as Go's zero value", () => {
     const [line] = normalizePurchases([
       {
-        purchaseUUID: "c1",
         timestamp: "2026-11-01T12:00:00Z",
         products: [{ quantity: "1", unitPrice: 5000 }],
       },
@@ -161,15 +156,12 @@ describe("normalizePurchases", () => {
       total: 5000,
     });
     expect(line).not.toHaveProperty("variant");
-    expect(normalizePurchases([{ purchaseUUID: "c2", timestamp: "2026-11-01T12:00:00Z" }])).toEqual(
-      [],
-    );
+    expect(normalizePurchases([{ timestamp: "2026-11-01T12:00:00Z" }])).toEqual([]);
   });
 
   it("leaves a purchase with nothing positive undiscounted", () => {
     const [line] = normalizePurchases([
       {
-        purchaseUUID: "r2",
         timestamp: "2026-01-02T10:00:00Z",
         products: [{ name: "c-Cola", quantity: "-1", unitPrice: 1000 }],
         discounts: [{ amount: 100 }],

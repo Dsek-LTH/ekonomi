@@ -19,25 +19,25 @@
   "cardMask": "····{last4}",
   "more": "and {count} more",
   "reason": {
-    "attester": "You get this email because you can attest the expense.",
+    "attester": "You get this email because you can approve the expense.",
     "submitter": "You get this email because you submitted the expense.",
-    "bookkeeper": "You get this email because you book the section's expenses.",
-    "cardHolder": "You get this email because section card {cards} is in your name.",
+    "bookkeeper": "You get this email because you book the guild's expenses.",
+    "cardHolder": "You get this email because guild card {cards} is in your name.",
     "digest": "The summary comes every Sunday when something is waiting for you, and never otherwise.",
     "reminder": "You are getting this email because {sender} sent you a reminder. Reminders cannot be turned off."
   },
   "submitted": {
-    "subject": "To attest: {label}",
-    "eyebrow": "To attest",
+    "subject": "To approve: {label}",
+    "eyebrow": "To approve",
     "heading": "{actor} has submitted an expense",
-    "intro": "It is waiting for your attest.",
-    "button": "Open and attest"
+    "intro": "It is waiting for your approval.",
+    "button": "Open and approve"
   },
   "changesRequested": {
     "subject": "Changes requested: {label}",
     "eyebrow": "Needs changes",
     "heading": "Your expense came back",
-    "intro": "{actor} wants you to change something before it can be attested. Change it and submit it again, and it goes on.",
+    "intro": "{actor} wants you to change something before it can be approved. Change it and submit it again, and it goes on.",
     "button": "Edit the expense"
   },
   "waiverRevoked": {
@@ -55,38 +55,38 @@
     "button": "Open the expense"
   },
   "costCenterApproved": {
-    "subject": "Partly attested: {label}",
-    "eyebrow": "Partly attested",
-    "heading": "{actor} has attested {costCenter}",
-    "intro": "The rest of the expense is still waiting for attest.",
+    "subject": "Partly approved: {label}",
+    "eyebrow": "Partly approved",
+    "heading": "{actor} has approved {costCenter}",
+    "intro": "The rest of the expense is still waiting for approval.",
     "button": "Open the expense"
   },
   "approved": {
-    "subject": "Attested: {label}",
-    "eyebrow": "Attested",
-    "heading": "Your expense is attested",
+    "subject": "Approved: {label}",
+    "eyebrow": "Approved",
+    "heading": "Your expense is approved",
     "intro": "It goes on to bookkeeping.",
     "button": "Open the expense"
   },
   "readyToBook": {
     "subject": "To book: {label}",
     "eyebrow": "To book",
-    "heading": "An expense from {submitter} is attested",
+    "heading": "An expense from {submitter} is approved",
     "intro": "It is waiting to be booked.",
     "button": "Open and book"
   },
   "attestWithdrawn": {
-    "subject": "Attest withdrawn: {label}",
-    "eyebrow": "Attest withdrawn",
-    "heading": "{actor} has withdrawn their attest",
-    "intro": "The expense is waiting for attest again.",
+    "subject": "Approval withdrawn: {label}",
+    "eyebrow": "Approval withdrawn",
+    "heading": "{actor} has withdrawn their approval",
+    "intro": "The expense is waiting for approval again.",
     "button": "Open the expense"
   },
   "recalled": {
     "subject": "Recalled: {label}",
     "eyebrow": "Recalled",
     "heading": "{actor} has recalled the expense",
-    "intro": "It is no longer in the attest queue, so you do not need to do anything with it for now.",
+    "intro": "It is no longer in the approvals queue, so you do not need to do anything with it for now.",
     "button": "Open the expense"
   },
   "exported": {
@@ -104,8 +104,8 @@
     "button": "Open the expense"
   },
   "cardTransactions": {
-    "subject": "{count, plural, one {# new card transaction} other {# new card transactions}} on your section card",
-    "eyebrow": "Section card {cards}",
+    "subject": "{count, plural, one {# new card transaction} other {# new card transactions}} on your guild card",
+    "eyebrow": "Guild card {cards}",
     "heading": "{count, plural, one {# new transaction} other {# new transactions}} on your card",
     "intro": "Every purchase needs an expense with a receipt, and every refund an expense showing what was returned.",
     "button": "Create expenses for them"
@@ -117,20 +117,20 @@
     "stat": {
       "unmatched": "card purchases without an expense",
       "deadline": "close to the filing deadline",
-      "attest": "to attest"
+      "attest": "to approve"
     },
     "unmatched": "Card transactions without an expense",
-    "unmatchedHint": "Every transaction on the section card needs an expense, refunds too.",
+    "unmatchedHint": "Every transaction on the guild card needs an expense, refunds too.",
     "unmatchedLink": "Create expenses for them",
     "deadline": "Out-of-pocket expenses close to the filing deadline",
     "deadlineHint": "An out-of-pocket expense must be submitted within {days} days of the purchase. After that it cannot be paid out.",
     "deadlineSub": "{status}, bought {date}",
     "deadlineLeft": "{left, plural, =0 {Last day today} one {# day left} other {# days left}}",
     "deadlineLink": "Go to your expenses",
-    "attest": "Waiting for your attest",
+    "attest": "Waiting for your approval",
     "attestHint": "Oldest first.",
     "attestSub": "From {submitter}, waited {days, plural, =0 {less than a day} one {# day} other {# days}}",
-    "attestButton": "Go to the attest queue"
+    "attestButton": "Go to the approvals queue"
   },
   "reminder": {
     "eyebrow": "Reminder",
@@ -173,36 +173,36 @@
     },
     "reason": {
       "unitOwner": "You get this email because you answer for the result unit the invoice belongs to.",
-      "attester": "You get this email because you can attest the invoice.",
+      "attester": "You get this email because you can approve the invoice.",
       "assignee": "You get this email because the invoice was sent to you to allocate."
     },
     "assigned": {
       "subject": "To allocate: {label}",
       "eyebrow": "To allocate",
       "heading": "{actor} has given {unit} a supplier invoice",
-      "intro": "Allocate it to your cost centres and attest it.",
+      "intro": "Allocate it to your cost centres and approve it.",
       "button": "Open and allocate"
     },
     "assignedToYou": {
       "subject": "To allocate: {label}",
       "eyebrow": "To allocate",
       "heading": "{actor} wants you to allocate a supplier invoice",
-      "intro": "Allocate it to the right cost centres and send it for attest.",
+      "intro": "Allocate it to the right cost centres and send it for approval.",
       "button": "Open and allocate"
     },
     "returned": {
       "subject": "Changes requested: {label}",
       "eyebrow": "Needs changes",
       "heading": "A supplier invoice came back",
-      "intro": "{actor} wants something changed before it can be attested. Allocate it again and attest it.",
+      "intro": "{actor} wants something changed before it can be approved. Allocate it again and approve it.",
       "button": "Open the invoice"
     },
     "submitted": {
-      "subject": "To attest: {label}",
-      "eyebrow": "To attest",
+      "subject": "To approve: {label}",
+      "eyebrow": "To approve",
       "heading": "{actor} has allocated a supplier invoice",
-      "intro": "It is waiting for your attest.",
-      "button": "Open and attest"
+      "intro": "It is waiting for your approval.",
+      "button": "Open and approve"
     }
   }
 }

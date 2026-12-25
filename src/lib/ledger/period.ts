@@ -6,29 +6,11 @@ import { getLedgerYears, type LedgerYear } from ".";
 import { parseCostCenters } from "./cost-center-filter";
 import { isoDay } from "@/lib/domain/date";
 
-// The period's ends as the query writes them: a day ("YYYY-MM-DD"), or a month ("YYYY-MM", from old links)
-// meaning its first day at the start and its last at the end. Anything else falls back.
-const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-const MONTH = /^(\d{4})-(\d{2})$/;
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** The first day a period covers. Falls back to `fallback`. */
-export function periodStart(raw: string | null, fallback: Date): Date {
-  const d = DAY.exec(raw ?? "");
-  if (d) return new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])));
-  const m = MONTH.exec(raw ?? "");
-  if (m) return new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, 1));
-  return fallback;
-}
-
-/** The last day a period covers. Falls back to `fallback`. */
-export function periodEnd(raw: string | null, fallback: Date): Date {
-  const d = DAY.exec(raw ?? "");
-  if (d) return new Date(Date.UTC(Number(d[1]), Number(d[2]) - 1, Number(d[3])));
-  // Day 0 of the next month is the last of this one.
-  const m = MONTH.exec(raw ?? "");
-  if (m) return new Date(Date.UTC(Number(m[1]), Number(m[2]), 0));
-  return fallback;
-}
+/** A day as the query writes it, "YYYY-MM-DD". Anything else is `fallback`. */
+export const dayOr = (raw: string | null, fallback: Date): Date =>
+  raw && DAY.test(raw) ? new Date(`${raw}T00:00:00Z`) : fallback;
 
 const clamp = (d: Date, lo: Date, hi: Date) => (d < lo ? lo : d > hi ? hi : d);
 
@@ -54,9 +36,9 @@ export async function resolveLedgerPeriod(url: URL): Promise<LedgerPeriod | null
 
   const yearStart = new Date(`${selected.fromDate}T00:00:00Z`);
   const yearEnd = new Date(`${selected.toDate}T00:00:00Z`);
-  const from = clamp(periodStart(url.searchParams.get("from"), yearStart), yearStart, yearEnd);
+  const from = clamp(dayOr(url.searchParams.get("from"), yearStart), yearStart, yearEnd);
   // Lower-bounded by `from`: a period that ended before it began is clamped up.
-  const to = clamp(periodEnd(url.searchParams.get("to"), yearEnd), from, yearEnd);
+  const to = clamp(dayOr(url.searchParams.get("to"), yearEnd), from, yearEnd);
 
   return {
     years,

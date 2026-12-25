@@ -13,7 +13,7 @@ import {
   type PrefixRow,
 } from "@/lib/server/result-units";
 import { oreToSEK as ore } from "@/lib/domain/money";
-import { journeyKm } from "@/lib/mileage/claim";
+import { journeyKm, readingsOf } from "@/lib/mileage/claim";
 import { correctionOf } from "@/lib/domain/correction";
 import {
   canBookkeep,
@@ -125,6 +125,7 @@ function mapVerification(
 }
 
 function mapSummary(e: SummaryRow, prefixes: PrefixRow[]): Expense {
+  const readings = readingsOf(e);
   return {
     id: e.id,
     // Absent until the utlägg is submitted for attest.
@@ -144,13 +145,9 @@ function mapSummary(e: SummaryRow, prefixes: PrefixRow[]): Expense {
     mileage:
       e.paymentType === "MILEAGE"
         ? {
-            odometerStart: e.odometerStart == null ? null : Number(e.odometerStart),
-            odometerEnd: e.odometerEnd == null ? null : Number(e.odometerEnd),
+            ...readings,
             stops: e.journeyStops,
-            km: journeyKm(
-              e.odometerStart == null ? null : Number(e.odometerStart),
-              e.odometerEnd == null ? null : Number(e.odometerEnd),
-            ),
+            km: journeyKm(readings.odometerStart, readings.odometerEnd),
             orePerKm: e.mileageOrePerKm,
           }
         : undefined,

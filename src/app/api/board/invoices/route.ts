@@ -2,10 +2,9 @@
 // Fortnox customer picked.
 
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
-import { Id, NonEmpty } from "@/lib/api/schemas/common";
+import { InvoiceBoardMember } from "@/lib/api/schemas/board";
 import { canBookkeep } from "@/lib/domain/permissions";
 import { userToken } from "@/lib/fortnox/export";
 import { invoiceBoardMember } from "@/lib/server/board-invoices";
@@ -13,18 +12,11 @@ import { getFiscalYear } from "@/lib/server/fiscal-year";
 
 export const maxDuration = 300;
 
-/** One person at a time. There is no run for the whole board. */
-const Body = z.object({
-  memberId: Id,
-  /** The Fortnox customer number. Customers are added in Fortnox, never here. */
-  customer: NonEmpty,
-});
-
 export async function POST(req: Request) {
   const g = await gate(canBookkeep, "auth.bookkeeperExport");
   if (!g.ok) return g.res;
 
-  const parsed = await parseBody(req, Body);
+  const parsed = await parseBody(req, InvoiceBoardMember);
   if (!parsed.ok) return parsed.res;
 
   const year = await getFiscalYear();

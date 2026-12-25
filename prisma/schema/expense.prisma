@@ -105,10 +105,9 @@ model Expense {
   paymentType PaymentType
   status      ExpenseStatus @default(DRAFT)
 
-  // Receipt / OCR-derived details (editable until signed).
+  // What the receipt says (editable until signed).
   purchaseDate DateTime? @db.Date
   grossAmount  Int? // öre
-  currency     String    @default("SEK")
 
   // One-to-one match to a bank transaction (the correctness source of truth).
   matchedTransaction   BankTransaction? @relation(fields: [matchedTransactionId], references: [id], onDelete: SetNull)
@@ -330,7 +329,7 @@ model ExpenseCostAllocation {
   @@index([costCenterId])
 }
 
-// An uploaded receipt image/PDF (stored in MinIO) plus its OCR result.
+// An uploaded receipt image/PDF (stored in MinIO).
 //
 // Zero or more per utlägg. Uploading appends rather than replacing
 // (api/expenses/[id]/receipts/route.ts): some receipts only substantiate a
@@ -371,7 +370,6 @@ model BankTransaction {
   transactionDate DateTime @db.Date
   description     String
   amount          Int // öre, negative = outgoing
-  currency        String   @default("SEK")
 
   // Dedup key for re-imported CSVs (hash of date+amount+description+row).
   importHash String?  @unique
@@ -427,7 +425,7 @@ model ExpenseEvent {
   actor   User?   @relation("EventActor", fields: [actorId], references: [id], onDelete: SetNull)
   actorId String?
 
-  comment String? // e.g. reason on CHANGES_REQUESTED / REJECTED
+  comment String? // e.g. reason on CHANGES_REQUESTED
   diff    Json? // snapshot of what changed on EDITED
 
   createdAt DateTime @default(now())
@@ -462,6 +460,4 @@ model MileageRate {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
-
-  @@index([validFrom])
 }

@@ -19,10 +19,7 @@ vi.mock("@/lib/server/current-user", () => ({
 
 vi.mock("@/lib/server/db", () => ({
   prisma: {
-    ledgerAccountBalance: {
-      findUnique: async () => h.balance,
-      findFirst: async () => h.balance,
-    },
+    ledgerAccountBalance: { findUnique: async () => h.balance },
     accountReconciliation: { upsert: h.upsert },
   },
 }));

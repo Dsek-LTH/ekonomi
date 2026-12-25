@@ -9,6 +9,20 @@ import { expenseLabel } from "@/lib/domain/reference";
 const bookkeeping = () => gate(canBookkeep, "auth.denied");
 
 /**
+ * Why the transaction may be neither moved nor deleted, or null. A match needs the submitter's own card (see
+ * /api/expenses/[id]/match), so moving the card under a matched row would leave an impossible match: it comes off first.
+ */
+async function denyChange(id: string): Promise<NextResponse | null> {
+  const txn = await prisma.bankTransaction.findUnique({
+    where: { id },
+    select: { matchedExpense: { select: { id: true, reference: true } } },
+  });
+  if (!txn) return fail(404, "bank.txnNotFound");
+  if (!txn.matchedExpense) return null;
+  return fail(409, "bank.txnMatched", { values: { reference: expenseLabel(txn.matchedExpense) } });
+}
+
+/**
  * PATCH /api/bank/:id: body `{ cardId: string | null }`. Put a purchase on a section card, or take it off one.
  * Bookkeeper/admin only. For purchases the import could not place (no K#### token in the Referens). `cardLast4`
  * follows the card, or a row would read as one card's and count as another's.
@@ -21,19 +35,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const parsed = await parseBody(req, PatchBankTransaction);
   if (!parsed.ok) return parsed.res;
 
-  const txn = await prisma.bankTransaction.findUnique({
-    where: { id },
-    include: { matchedExpense: { select: { id: true, reference: true } } },
-  });
-  if (!txn) return fail(404, "bank.txnNotFound");
-
-  // A match needs the submitter's own card (see /api/expenses/[id]/match), so moving the card under a matched row
-  // would leave an impossible match: it comes off first.
-  if (txn.matchedExpense) {
-    return fail(409, "bank.txnMatched", {
-      values: { reference: expenseLabel(txn.matchedExpense) },
-    });
-  }
+  const refused = await denyChange(id);
+  if (refused) return refused;
 
   let data: { cardId: string | null; cardLast4: string | null } = {
     cardId: null,
@@ -61,17 +64,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const g = await bookkeeping();
   if (!g.ok) return g.res;
 
-  const txn = await prisma.bankTransaction.findUnique({
-    where: { id },
-    include: { matchedExpense: { select: { id: true, reference: true } } },
-  });
-  if (!txn) return fail(404, "notFound");
-
-  if (txn.matchedExpense) {
-    return fail(409, "bank.txnMatched", {
-      values: { reference: expenseLabel(txn.matchedExpense) },
-    });
-  }
+  const refused = await denyChange(id);
+  if (refused) return refused;
 
   await prisma.bankTransaction.delete({ where: { id } });
   return new Response(null, { status: 204 });

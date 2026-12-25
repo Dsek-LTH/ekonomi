@@ -6,12 +6,11 @@ import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { ResolveExport } from "@/lib/api/schemas/expense";
 import { applied, commit } from "@/lib/api/stale-write";
-import { exportLock } from "@/lib/domain/export-claim";
+import { CLEARED, exportLock } from "@/lib/domain/export-claim";
 import { canUnexport } from "@/lib/domain/permissions";
 import { recordExport } from "@/lib/fortnox/export";
 import { sameLock } from "@/lib/income/export-claim";
 import { prisma } from "@/lib/server/db";
-import { CLEARED } from "@/lib/server/export-claim";
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;

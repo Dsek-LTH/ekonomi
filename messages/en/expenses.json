@@ -12,7 +12,7 @@
   },
   "tab": {
     "draft": "Drafts",
-    "attest": "To attest",
+    "attest": "To approve",
     "book": "To book",
     "export": "To export",
     "done": "Exported",
@@ -51,8 +51,8 @@
     "mileage": "Enter the odometer before and after the journey before you can send it.",
     "incomplete": "Fill in the description, date, amount and cost distribution before you can submit.",
     "futureDate": "The purchase date is in the future. Correct it to the day of the purchase before you can submit.",
-    "tooLate": "An expense out of your own pocket must be filed within {days} days of the purchase, and this receipt is older than that. The expense stays a draft. To apply for a waiver, get in touch with the skattmästare, who decides whether it is accepted anyway. If the date is wrong, you can correct it.",
-    "tooLateMileage": "A mileage claim must be filed within {days} days of the journey, and this journey is older than that. The journey stays a draft. To apply for a waiver, get in touch with the skattmästare, who decides whether it is accepted anyway. If the date is wrong, you can correct it."
+    "tooLate": "An expense out of your own pocket must be filed within {days} days of the purchase, and this receipt is older than that. The expense stays a draft. To apply for an exemption, get in touch with the treasurer, who decides whether it is accepted anyway. If the date is wrong, you can correct it.",
+    "tooLateMileage": "A mileage claim must be filed within {days} days of the journey, and this journey is older than that. The journey stays a draft. To apply for an exemption, get in touch with the treasurer, who decides whether it is accepted anyway. If the date is wrong, you can correct it."
   },
   "event": {
     "CREATED": "Created the expense",
@@ -63,7 +63,7 @@
     "UNMATCHED": "Removed the match",
     "SUBMITTED": "Submitted for approval",
     "CHANGES_REQUESTED": "Requested changes",
-    "COST_CENTER_APPROVED": "Approved a cost center",
+    "COST_CENTER_APPROVED": "Approved a cost centre",
     "ATTEST_WITHDRAWN": "Withdrew their approval",
     "APPROVED": "Approved the expense",
     "BOOKED": "Booked the expense",
@@ -71,8 +71,8 @@
     "EXPORT_REVERTED": "Marked as not exported",
     "EXPORT_RELEASED": "Released the export lock after checking Fortnox",
     "RECALLED": "Withdrew the submission",
-    "DEADLINE_WAIVED": "Granted a waiver from the deadline",
-    "DEADLINE_WAIVER_REVOKED": "Took the waiver back",
+    "DEADLINE_WAIVED": "Granted an exemption from the deadline",
+    "DEADLINE_WAIVER_REVOKED": "Took the exemption back",
     "REMINDER_SENT": "Sent a reminder",
     "CORRECTED": "Corrected the expense"
   },
@@ -132,21 +132,21 @@
         "submit": "Mark as not exported"
       },
       "waive_deadline": {
-        "label": "Why is the waiver granted?",
+        "label": "Why is the exemption granted?",
         "placeholder": "E.g. the receipt went missing and has been looked for since the summer…",
-        "submit": "Grant waiver"
+        "submit": "Grant exemption"
       }
     },
     "editedFields": "Changed: {fields}",
     "voucherComment": "Voucher {label}",
     "journeyDate": "Date driven",
     "recall": "Withdraw",
-    "waiveDeadline": "Grant waiver",
-    "revokeDeadlineWaiver": "Take the waiver back",
-    "revokeWaiverConfirm": "The expense is past the deadline and cannot be submitted again without a new waiver.",
-    "deadlineWaiver": "Waiver from the filing deadline",
-    "deadlineWaiverGranted": "{name} granted a waiver on {date}.",
-    "deadlineWaiverPending": "The expense is past the filing deadline. Grant a waiver if it is to be accepted anyway, otherwise it cannot be submitted.",
+    "waiveDeadline": "Grant exemption",
+    "revokeDeadlineWaiver": "Take the exemption back",
+    "revokeWaiverConfirm": "The expense is past the deadline and cannot be submitted again without a new exemption.",
+    "deadlineWaiver": "Exemption from the filing deadline",
+    "deadlineWaiverGranted": "{name} granted an exemption on {date}.",
+    "deadlineWaiverPending": "The expense is past the filing deadline. Grant an exemption if it is to be accepted anyway, otherwise it cannot be submitted.",
     "remind": "Remind",
     "reminderTo": "To {names}",
     "review": "Review and post",
@@ -164,13 +164,13 @@
       "return_approved": "The expense was reopened for changes.",
       "unexport": "The expense is marked as not exported.",
       "recall": "The expense is back as a draft",
-      "waive_deadline": "Waiver granted. The expense can be submitted.",
-      "revoke_deadline_waiver": "The waiver was taken back."
+      "waive_deadline": "Exemption granted. The expense can be submitted.",
+      "revoke_deadline_waiver": "The exemption was taken back."
     },
     "withdraw": {
       "title": "Withdraw your approval?",
-      "message": "The cost centers you approved become unapproved again and the expense goes back to awaiting approval.",
-      "messageRow": "Your approval of {costCenter} is removed. The expense awaits approval until that cost center is approved again.",
+      "message": "The cost centres you approved become unapproved again and the expense goes back to awaiting approval.",
+      "messageRow": "Your approval of {costCenter} is removed. The expense awaits approval until that cost centre is approved again.",
       "confirm": "Withdraw"
     },
     "export": {
@@ -191,8 +191,8 @@
     },
     "recall": {
       "title": "Withdraw the expense?",
-      "message": "It goes back to a draft and leaves the attest queue. You can then change it (from an out-of-pocket purchase to the section card, say) and send it in again. It keeps its reference number.",
-      "messageAttested": "It goes back to a draft and leaves the attest queue. {count, plural, =1 {One approval is} other {# approvals are}} removed, because they were given for the expense as it stood. You can then change it and send it in again. It keeps its reference number.",
+      "message": "It goes back to a draft and leaves the approvals queue. You can then change it (from an out-of-pocket purchase to the guild card, say) and send it in again. It keeps its reference number.",
+      "messageAttested": "It goes back to a draft and leaves the approvals queue. {count, plural, =1 {One approval is} other {# approvals are}} removed, because they were given for the expense as it stood. You can then change it and send it in again. It keeps its reference number.",
       "confirm": "Withdraw"
     }
   },
@@ -215,8 +215,8 @@
     "dateIncomplete": "Type the whole date (YYYY-MM-DD)",
     "dateFuture": "The date is in the future. A purchase cannot have been made later than today",
     "dateTooLate": "Older than {days} days. An out-of-pocket claim has to be filed within {days} days of the purchase.",
-    "dateTooLateCard": "Was it the section card you used? Change the payment type at the top and no deadline applies.",
-    "dateTooLateWaiver": "You can apply for a waiver: finish the expense, save it as a draft and get in touch with the skattmästare, who decides whether it is accepted anyway.",
+    "dateTooLateCard": "Was it the guild card you used? Change the payment type at the top and no deadline applies.",
+    "dateTooLateWaiver": "You can apply for an exemption: finish the expense, save it as a draft and get in touch with the treasurer, who decides whether it is accepted anyway.",
     "amount": "Amount",
     "distribution": "Cost distribution",
     "paymentTypeFixed": "This expense accounts for this bank transaction, so the payment type is fixed. To claim your own money back instead, start a new expense without picking the transaction.",
@@ -227,12 +227,12 @@
     "submit": "Submit",
     "claim": "What is this?",
     "claimOption": {
-      "card": "Section card",
-      "cardReturn": "Section card, refund",
+      "card": "Guild card",
+      "cardReturn": "Guild card, refund",
       "own": "Out of pocket"
     },
     "claimHint": {
-      "card": "A purchase made with the section's card.",
+      "card": "A purchase made with the guild's card.",
       "cardReturn": "Money back to the card, a refund for instance.",
       "own": "You paid yourself and get the money back."
     },
@@ -269,14 +269,14 @@
     "ordinary": "Ordinary expense",
     "ordinaryHint": "You have a receipt: card or your own",
     "mileage": "Mileage",
-    "mileageHint": "You drove your own car on the section's errand"
+    "mileageHint": "You drove your own car on the guild's errand"
   },
   "match": {
     "hideOthers": "Hide other card purchases",
     "search": "Search by text or amount",
     "taken": "Already accounted for",
     "takenBy": "Already on {reference}",
-    "noneAtAll": "There are no transactions on your section card yet.",
+    "noneAtAll": "There are no transactions on your guild card yet.",
     "noneMatchSearch": "No transaction matches that search.",
     "change": "Change",
     "noneFits": "No card purchase of {amount} yet.",
@@ -285,7 +285,7 @@
     "outgoing": "Outgoing",
     "useAmount": "Use {amount}",
     "helpLabel": "How matching works",
-    "help1": "Pick the purchase on your section card. Only purchases of exactly the expense's amount can be picked.",
+    "help1": "Pick the purchase on your guild card. Only purchases of exactly the expense's amount can be picked.",
     "help2": "A purchase already accounted for on another expense cannot be picked again. Contact whoever has it, or the treasurer.",
     "help3": "If the purchase shows a different amount, the amount was probably mistyped. Use the button on the row to take the bank's amount.",
     "help4": "Purchases appear once the treasury has imported the bank statement. If yours is not there yet, save as a draft and come back."

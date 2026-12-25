@@ -17,11 +17,13 @@ import {
   canLockBudget,
   canMoveBetween,
   canMoveStock,
+  canReachStock,
   canUnexport,
   canViewBookkeeping,
   hasAttestRole,
   isAdmin,
 } from "./permissions";
+import { Capability as CapabilityEnum } from "@/lib/generated/prisma/enums";
 
 // Each case is a policy decision written down. Which roles hold which capability is a table (Inställningar → Roller),
 // so `caps("ORDFORANDE")` is what the chair can do on the day the database is created. The attest rule is the part that stayed code.
@@ -56,7 +58,16 @@ describe("the defaults the section starts from", () => {
     const revisor = defaults("REVISOR");
     expect(canViewBookkeeping(revisor)).toBe(true);
     expect(canAccessBudget(revisor)).toBe(true);
-    // Every capability that acts, written out so a new one has to be placed on one side of this line.
+    // Written out, so a new capability has to be placed on one side of this line.
+    const reading: Capability[] = [
+      "BOOKKEEPING_VIEW",
+      "ATTEST_VIEW",
+      "BUDGET_VIEW",
+      "ALCOHOL_STOCK_VIEW",
+      "CAFE_STOCK_VIEW",
+      "AUDIT_REVIEW",
+      "MEMBER_SCORE_VIEW",
+    ];
     const acting: Capability[] = [
       "ADMIN",
       "SETTINGS",
@@ -73,7 +84,9 @@ describe("the defaults the section starts from", () => {
       "BUDGET_COMMENT",
       "BUDGET_LOCK",
       "BUDGET_CHANGE_LOCKED",
+      "INVOICE_TRIAGE",
     ];
+    expect([...reading, ...acting].sort()).toEqual([...CAPABILITIES].sort());
     for (const cap of acting) expect(revisor).not.toContain(cap);
     expect(canBookkeep(revisor)).toBe(false);
     expect(canAuditReview(revisor)).toBe(true);
@@ -295,8 +308,30 @@ describe("the vocabulary", () => {
     expect(ASSIGNABLE_ROLES).toContain("SKATTMASTARE");
   });
 
-  it("draws every capability in the grid, exactly once", () => {
-    // A value missing from CAPABILITIES is a permission nobody can grant; a duplicate is two tickboxes on one row.
-    expect([...new Set(CAPABILITIES)]).toHaveLength(CAPABILITIES.length);
+  it("draws every capability the database knows in the grid", () => {
+    // One missing from CAPABILITIES is a permission nobody can grant.
+    expect([...CAPABILITIES].sort()).toEqual(Object.values(CapabilityEnum).sort());
+  });
+});
+
+// What the stock's pages and routes both ask.
+describe("reaching a stock", () => {
+  const who = (capabilities: Capability[], placeStocks: ("cafe" | "alcohol")[] = []) => ({
+    capabilities,
+    stockPlaceIds: [],
+    placeStocks,
+  });
+  const levels = (w: ReturnType<typeof who>, stock: "cafe" | "alcohol") =>
+    (["enter", "view", "manage", "move"] as const).filter((l) => canReachStock(w, stock, l));
+
+  it("gives the keeper everything in their own stock and nothing in the other", () => {
+    expect(levels(who(["CAFE_STOCK_MANAGE"]), "cafe")).toEqual(["enter", "view", "manage", "move"]);
+    expect(levels(who(["CAFE_STOCK_MANAGE"]), "alcohol")).toEqual([]);
+  });
+
+  it("lets a reader read, a place holder log moves, and bookkeeping in to book", () => {
+    expect(levels(who(["CAFE_STOCK_VIEW"]), "cafe")).toEqual(["enter", "view"]);
+    expect(levels(who([], ["cafe"]), "cafe")).toEqual(["enter", "move"]);
+    expect(levels(who(["BOOKKEEPING_VIEW"]), "alcohol")).toEqual(["enter"]);
   });
 });

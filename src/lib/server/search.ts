@@ -18,7 +18,6 @@ const SEARCHABLE = {
   Expense: ["title", "reference"],
   Verification: ["description"],
   ResultUnit: ["name"],
-  ResultUnitIncome: ["properName"],
   SupplierInvoice: [
     "reference",
     "description",

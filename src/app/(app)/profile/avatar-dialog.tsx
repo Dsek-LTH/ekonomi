@@ -182,7 +182,7 @@ export function AvatarDialog({ file, onClose }: { file: File; onClose: () => voi
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerUp}
-              className="relative cursor-grab touch-none select-none overflow-hidden rounded-control bg-surface outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
+              className="relative cursor-grab touch-none select-none overflow-hidden rounded-control bg-surface active:cursor-grabbing"
               style={{ width: VIEW, height: VIEW }}
             >
               {img && (

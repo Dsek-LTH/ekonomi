@@ -4,7 +4,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
-import { attestersOf, notify } from "@/lib/server/notify";
+import { attesterFinder, notify } from "@/lib/server/notify";
 import { expenseScopeOf, expenseScopeWhere } from "@/lib/data/expense-scope";
 import { canViewBookkeeping } from "@/lib/domain/permissions";
 import {
@@ -93,6 +93,7 @@ async function planExpenses(actor: Actor, expenseIds: readonly string[]): Promis
     },
   });
 
+  const attestersOf = await attesterFinder();
   const plan: ReminderPlan = { items: [], skipped: [] };
   for (const e of expenses) {
     const label = mailLabel(e);

@@ -1,23 +1,21 @@
 "use client";
 
-import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { useConfirm } from "@/components/confirm-dialog";
-import { Button, ButtonLink } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
-import { Tooltip } from "@/components/ui/tooltip";
+import { RecordActionButtons, type RecordAction } from "@/components/record-actions";
 import { SubmitBlockerNote } from "@/components/submit-blocker-note";
-import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
+import { Notice } from "@/components/ui/notice";
 import {
   IconBook,
   IconCalendar,
   IconCheck,
   IconComment,
-  IconDots,
   IconMail,
   IconPencil,
   IconUndo,
 } from "@/components/ui/icons";
+import type { ExpenseCapabilities } from "@/lib/domain/expense-capabilities";
+import type { FortnoxStatus, PaymentType } from "@/lib/domain/types";
 
 // The lead button's icon, for an action whose menu item has none: the primary button carries one, in pink.
 const LEAD_ICONS: Record<string, React.ReactNode> = {
@@ -28,9 +26,6 @@ const LEAD_ICONS: Record<string, React.ReactNode> = {
   remind: <IconMail className="size-4" />,
   edit: <IconPencil className="size-4" />,
 };
-import type { FortnoxStatus, PaymentType } from "@/lib/domain/types";
-import type { ExpenseCapabilities } from "@/lib/domain/expense-capabilities";
-import { useProgressRouter } from "@/components/shell/route-progress";
 
 // Everything the detail page can do to an utlägg, in the page header. The action the status waits for is a labelled button, the rest sit behind "Mer".
 // Labelled rather than icons: each is irreversible on someone else's books and has no recognisable glyph.
@@ -48,18 +43,6 @@ const EXPLAINED_TITLE: Record<Explained, string> = {
 
 /** Exporting needs the section's service connection (409 without it) and the person's own short-lived Fortnox login (401 without it). */
 const canExportNow = (fortnox: FortnoxStatus) => fortnox.connected && Boolean(fortnox.session);
-
-type Action = {
-  key: string;
-  label: string;
-  icon?: React.ReactNode;
-  /** A link (edit, book) rather than a button. */
-  href?: string;
-  onClick?: () => void;
-  /** Set when it is disabled: why, on hover and for a screen reader. */
-  disabledReason?: string;
-  danger?: boolean;
-};
 
 export function ExpenseActions({
   expenseId,
@@ -102,7 +85,6 @@ export function ExpenseActions({
   const t = useTranslations("expenses.detail");
   const tComment = useTranslations("expenses.detail.comment");
   const confirm = useConfirm();
-  const router = useProgressRouter();
 
   // Ask for the reason, then make the transition. The Fortnox warning belongs here, in the last moment.
   async function explain(action: Explained) {
@@ -122,7 +104,7 @@ export function ExpenseActions({
   }
 
   // Ordered by which one the utlägg is waiting for: the first available becomes the button, the rest go in the menu. Editing is the fallback.
-  const actions: Action[] = (
+  const actions: RecordAction[] = (
     [
       can.canBook && {
         key: "book",
@@ -215,8 +197,8 @@ export function ExpenseActions({
         onClick: onDelete,
         danger: true,
       },
-    ] as (Action | false)[]
-  ).filter((a): a is Action => a !== false);
+    ] as (RecordAction | false)[]
+  ).filter((a): a is RecordAction => a !== false);
 
   // Deleting is never what the page is waiting for. It stays last in the array, so it leads only when alone.
   const [primary, ...rest] = actions;
@@ -228,57 +210,15 @@ export function ExpenseActions({
     // On a phone two primaries are one too many: the first fills the row and the second is its glyph.
     <div className="flex w-full flex-col items-start gap-2 sm:w-auto sm:items-end">
       <div className="flex w-full items-center gap-2.5 sm:w-auto sm:flex-wrap">
-        {primary.disabledReason ? (
-          // A disabled button takes no pointer events (ui/button.tsx), so the wrapper is hovered. Not a link: a link cannot be disabled.
-          <Tooltip label={primary.disabledReason} align="start" className="flex-1 sm:flex-none">
-            <Button disabled className="w-full">
-              {primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />}
-              {primary.label}
-              <span className="sr-only">{`. ${primary.disabledReason}`}</span>
-            </Button>
-          </Tooltip>
-        ) : primary.href ? (
-          <ButtonLink href={primary.href} className="flex-1 sm:flex-none">
-            {primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />}
-            {primary.label}
-          </ButtonLink>
-        ) : (
-          // The spinner goes on the primary action only.
-          <Button loading={busy} onClick={primary.onClick} className="flex-1 sm:flex-none">
-            {primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />}
-            {primary.label}
-          </Button>
-        )}
-
-        {rest.length > 0 && (
-          <Menu
-            label={t("more")}
-            variant="secondary"
-            disabled={busy}
-            iconOnly
-            icon={<IconDots className="size-4" />}
-            className="shrink-0"
-          >
-            {rest.map((a, i) => (
-              // Fragment, not a div: role="menu" expects its menuitems as
-              // children, and a wrapper element between them breaks that.
-              <Fragment key={a.key}>
-                {/* A rule only when there is something above to divide. */}
-                {a.danger && i > 0 && <MenuSeparator />}
-                <MenuItem
-                  disabled={busy || Boolean(a.disabledReason)}
-                  onClick={() => (a.href ? router.push(a.href) : a.onClick?.())}
-                  // Colour only: MenuItem sets a hover background and `cn` joins rather than merges.
-                  className={a.danger ? "text-danger" : undefined}
-                >
-                  {a.icon}
-                  {a.label}
-                  {a.disabledReason && <span className="sr-only">{`. ${a.disabledReason}`}</span>}
-                </MenuItem>
-              </Fragment>
-            ))}
-          </Menu>
-        )}
+        <RecordActionButtons
+          lead={{
+            ...primary,
+            icon: primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />,
+          }}
+          menu={rest}
+          more={t("more")}
+          busy={busy}
+        />
       </div>
     </div>
   );

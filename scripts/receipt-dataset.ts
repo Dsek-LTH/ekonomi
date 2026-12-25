@@ -8,12 +8,11 @@
 // Receipts carry members' names and card digits, so they are written outside the repo and never committed.
 // `manifest.json` there holds, per file, the voucher and where the file was saved under `files/`. Run it again to
 // pick up new ones: a file already in the manifest is not fetched again.
+import { extOf, get, json } from "./fortnox-download";
 import { arg } from "./outside-next";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-
-const API = "https://api.fortnox.se/3";
 
 const OUT = resolve((arg("out") ?? "~/ekonomi-receipt-data").replace(/^~/, homedir()));
 
@@ -23,42 +22,6 @@ const TO = arg("to") ?? "2026-12-31";
 
 /** A Lund student id, as in "er1234ke-s": letters, four digits, letters, "-s". */
 const STUDENT_ID = /(?:^|[^a-z0-9])[a-z]{2,4}\d{4}[a-z]{1,3}-s(?:[^a-z0-9]|$)/i;
-
-// Fortnox allows 25 requests in 5 seconds per token. A little under it.
-const GAP_MS = 230;
-let last = 0;
-async function pace() {
-  const wait = last + GAP_MS - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  last = Date.now();
-}
-
-async function get(token: string, path: string): Promise<Response> {
-  for (let attempt = 0; ; attempt++) {
-    await pace();
-    const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-    if ((res.status === 429 || res.status >= 500) && attempt < 5) {
-      await new Promise((r) => setTimeout(r, 5000 * (attempt + 1)));
-      continue;
-    }
-    return res;
-  }
-}
-
-async function json<T>(token: string, path: string): Promise<T> {
-  const res = await get(token, path);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`${path}: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
-  return body as T;
-}
-
-/** What a file is, by its first bytes: Fortnox's content type is not always set. */
-function extOf(bytes: Uint8Array, name: string): string {
-  if (bytes[0] === 0x25 && bytes[1] === 0x50) return "pdf";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "jpg";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50) return "png";
-  return name.split(".").pop()?.toLowerCase() || "bin";
-}
 
 interface Connection {
   FileId: string;
@@ -177,7 +140,7 @@ async function main() {
       continue;
     }
     const bytes = new Uint8Array(await res.arrayBuffer());
-    const path = `files/${c.FileId}.${extOf(bytes, c.Name ?? "")}`;
+    const path = `files/${c.FileId}.${extOf(bytes, res.headers.get("content-type"), c.Name ?? "")}`;
     await writeFile(join(OUT, path), bytes);
 
     manifest[c.FileId] = {

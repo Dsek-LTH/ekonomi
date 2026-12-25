@@ -46,8 +46,6 @@ export type ExpenseCapabilities = {
   canDelete: boolean;
   /** May remind whoever this utlägg is waiting on, when that is not the viewer (lib/server/reminders.ts). */
   canRemind: boolean;
-  hasPrimaryAction: boolean;
-  hasAnyAction: boolean;
 };
 
 export function expenseCapabilities(expense: Expense, viewer: Viewer): ExpenseCapabilities {
@@ -110,9 +108,6 @@ export function expenseCapabilities(expense: Expense, viewer: Viewer): ExpenseCa
   const canRevokeDeadlineWaiver = mayWaive && waived;
   const canRemind =
     canSendReminders(viewer.capabilities) && canRemindAboutExpense(expense, viewer.id);
-  // Leading when on offer: a late utlägg is the one thing anybody is waiting for.
-  const hasPrimaryAction =
-    canApprove || canBook || canExport || canSubmit || canReturn || canWaiveDeadline;
 
   return {
     canSubmit,
@@ -133,16 +128,5 @@ export function expenseCapabilities(expense: Expense, viewer: Viewer): ExpenseCa
     canWaiveDeadline,
     canRevokeDeadlineWaiver,
     canRemind,
-    hasPrimaryAction,
-    hasAnyAction:
-      hasPrimaryAction ||
-      canWithdrawAttest ||
-      canRecall ||
-      canRequestChanges ||
-      canEdit ||
-      canDelete ||
-      mayUnexport ||
-      canRevokeDeadlineWaiver ||
-      canRemind,
   };
 }

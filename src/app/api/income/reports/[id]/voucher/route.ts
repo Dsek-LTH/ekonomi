@@ -1,6 +1,5 @@
 // A day's hand-written kontering: save it, or go back to the rows the lines give
 // (lib/income/manual-voucher.ts, used by ../book).
-import { NextResponse } from "next/server";
 
 import { fail, gate } from "@/lib/api/guard";
 import { Prisma } from "@/lib/generated/prisma/client";
@@ -128,7 +127,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
 
   if (saved.count === 0) return fail(409, "income.changedMeanwhile");
 
-  return NextResponse.json({ id, rows: rows.length });
+  return new Response(null, { status: 204 });
 }
 
 /** Back to the rows the lines give. */
@@ -151,5 +150,5 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     },
   });
   if (saved.count === 0) return fail(409, "income.changedMeanwhile");
-  return NextResponse.json({ id, reset: true });
+  return new Response(null, { status: 204 });
 }

@@ -34,7 +34,6 @@ export interface IncomeDayDto {
 
 /** One product line of one Zettle purchase, as rung up. */
 export interface ZettleSaleLine {
-  purchaseId: string;
   /** YYYY-MM-DD, Swedish local day. */
   date: string;
   /** As rung up, prefix included. Splitting it off is routing, and ours. */

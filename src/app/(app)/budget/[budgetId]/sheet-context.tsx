@@ -79,6 +79,7 @@ export interface SheetValue {
   tCol: Translator;
   tRam: Translator;
   tChanges: Translator;
+  tGroup: Translator;
   tAlloc: Translator;
   tBook: Translator;
 

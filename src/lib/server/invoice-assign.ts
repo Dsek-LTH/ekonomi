@@ -11,16 +11,9 @@ import { claimInvoiceReference } from "@/lib/server/expense-reference";
 import { applied } from "@/lib/api/stale-write";
 import { unitOwnersOf } from "@/lib/api/supplier-invoice-access";
 
-export interface AssignableDocument {
+interface MailedDocument {
   id: string;
-  createdAt: Date;
-  uploadedById: string | null;
-  inboundMail: {
-    id: string;
-    senderId: string | null;
-    receivedAt: Date;
-    subject: string | null;
-  } | null;
+  mail: { id: string; receivedAt: Date; subject: string | null };
 }
 
 /**
@@ -32,41 +25,32 @@ export async function assignDocument(
   {
     doc,
     unit,
-    actor,
-    dueDate,
+    sender,
     note,
-    forwarderId,
   }: {
-    doc: AssignableDocument;
+    doc: MailedDocument;
     unit: { id: string; name: string };
-    /** Who gave it, or null for the mail intake. `name` is who the mail says gave it. */
-    actor: { id: string | null; name: string };
-    dueDate: Date | null;
-    /** What the forwarder wrote, shown in the mail to the unit. */
-    note?: { author: string; text: string } | null;
-    /** The member whose mail it came in, who knows already and is not mailed. */
-    forwarderId?: string | null;
+    /** Whose mail it came in: a member, or an address nobody here has. A member knows already and is not mailed. */
+    sender: { id: string | null; name: string };
+    /** What they wrote when forwarding it, shown in the mail to the unit. */
+    note: string | null;
   },
 ): Promise<{ id: string }> {
-  const receivedAt = doc.inboundMail?.receivedAt ?? doc.createdAt;
-  const receivedById = doc.inboundMail ? doc.inboundMail.senderId : doc.uploadedById;
   const now = new Date();
 
   const invoice = await tx.supplierInvoice.create({
     data: {
       reference: await claimInvoiceReference(tx),
       status: "ASSIGNED",
-      source: doc.inboundMail ? "EMAIL" : "UPLOAD",
-      receivedById,
-      inboundMailId: doc.inboundMail?.id ?? null,
+      source: "EMAIL",
+      receivedById: sender.id,
+      inboundMailId: doc.mail.id,
       resultUnitId: unit.id,
-      assignedById: actor.id,
       assignedAt: now,
-      dueDate,
       events: {
         create: [
-          { type: "RECEIVED", actorId: receivedById, createdAt: receivedAt },
-          { type: "ASSIGNED", actorId: actor.id, diff: { from: null, to: unit.name } },
+          { type: "RECEIVED", actorId: sender.id, createdAt: doc.mail.receivedAt },
+          { type: "ASSIGNED", diff: { from: null, to: unit.name } },
         ],
       },
     },
@@ -94,11 +78,11 @@ export async function assignDocument(
     invoiceNotice(
       "assigned",
       // Named in the mail by what the forwarded mail was about, since nobody has said what it is for yet.
-      { ...invoice, description: cleanSubject(doc.inboundMail?.subject) ?? null },
-      { actor: actor.name, unit: unit.name },
-      note ?? undefined,
+      { ...invoice, description: cleanSubject(doc.mail.subject) ?? null },
+      { actor: sender.name, unit: unit.name },
+      note ? { author: sender.name, text: note } : undefined,
     ),
-    { exclude: [actor.id, forwarderId] },
+    { exclude: [sender.id] },
   );
   return { id: invoice.id };
 }

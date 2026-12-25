@@ -9,7 +9,12 @@ import {
 import { isCompleteDate, today } from "@/lib/domain/date";
 import { requireStockPage } from "@/lib/server/stock-page";
 import { titled } from "@/lib/server/page-title";
-import { getReconciliation, getSentVouchers, loadPosting } from "@/lib/server/stock-posting";
+import {
+  getReconciliation,
+  getSentVouchers,
+  LAST_WAITING,
+  loadPosting,
+} from "@/lib/server/stock-posting";
 import { stockPath } from "@/lib/stock/stocks";
 
 import BookkeepingClient from "./bookkeeping-client";
@@ -34,11 +39,8 @@ export default async function StockBookkeepingPage({
   const raw = (await searchParams).through;
   const asked = isDate(raw) ? raw : undefined;
 
-  const first = await loadPosting(stock);
-  // With no date asked for, the preview runs through the last day waiting, which is "send everything".
-  const through = asked ?? first.days.at(-1)?.date;
   const [posting, sent, reconciliation] = await Promise.all([
-    through ? loadPosting(stock, undefined, through) : first,
+    loadPosting(stock, undefined, asked ?? LAST_WAITING),
     getSentVouchers(stock),
     getReconciliation(stock),
   ]);
@@ -49,7 +51,7 @@ export default async function StockBookkeepingPage({
       days={posting.days}
       voucher={posting.voucher}
       voucherRefusal={posting.voucherRefusal}
-      through={through ?? ""}
+      through={asked ?? posting.days.at(-1)?.date ?? ""}
       sentThrough={posting.sentThrough}
       corrections={posting.corrections}
       inFlight={posting.inFlight}

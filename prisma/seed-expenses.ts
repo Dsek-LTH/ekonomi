@@ -14,7 +14,11 @@
 // happen, so the seed is not allowed to write one.
 import { randomUUID } from "node:crypto";
 import type { ExpenseEventType, PrismaClient, Role } from "../src/lib/generated/prisma/client";
-import { REIMBURSEMENT_DEADLINE_DAYS, isOutOfPocket, submitBlocker } from "../src/lib/domain/status";
+import {
+  REIMBURSEMENT_DEADLINE_DAYS,
+  isOutOfPocket,
+  submitBlocker,
+} from "../src/lib/domain/status";
 import { isRevenueAccount, voucherBlocker } from "../src/lib/domain/voucher";
 import { reviewBlocker, voucherTextPrefix } from "../src/lib/domain/review";
 import {
@@ -106,7 +110,13 @@ interface Planned {
   attests: { by: string; at: Date }[];
   booked: Date | null;
   exported: Date | null;
-  lines: { account: string; costCenterCode: string | null; project: string | null; debit: number; credit: number }[];
+  lines: {
+    account: string;
+    costCenterCode: string | null;
+    project: string | null;
+    debit: number;
+    credit: number;
+  }[];
   description: string;
   reference: string | null;
 }
@@ -115,7 +125,11 @@ function plan(spec: SeedExpense, ctx: SeedContext): Planned {
   const purchaseDate = dayBefore(ctx.today, spec.daysAgo);
   const valued = spec.journey
     ? valueJourney(
-        { date: purchaseDate, odometerStart: spec.journey.odometerStart, odometerEnd: spec.journey.odometerEnd },
+        {
+          date: purchaseDate,
+          odometerStart: spec.journey.odometerStart,
+          odometerEnd: spec.journey.odometerEnd,
+        },
         ctx.rates,
       )
     : null;
@@ -126,7 +140,8 @@ function plan(spec: SeedExpense, ctx: SeedContext): Planned {
       : spec.allocations.reduce((s, a) => s + (a.amount ?? 0), 0);
   const allocations = spec.allocations.map((a) => ({
     code: a.costCenterCode,
-    amount: spec.paymentType === "MILEAGE" && spec.allocations.length === 1 ? gross : (a.amount ?? 0),
+    amount:
+      spec.paymentType === "MILEAGE" && spec.allocations.length === 1 ? gross : (a.amount ?? 0),
   }));
 
   // The day's events, each on a later day than the one before, at an hour
@@ -135,15 +150,19 @@ function plan(spec: SeedExpense, ctx: SeedContext): Planned {
   // Sent `submittedAfterDays` after the purchase, and every later step moves
   // with it. A return and a resend take a day each.
   let day = spec.submittedAfterDays ?? 1;
-  const submitted = atLeast(spec.status, "PENDING_APPROVAL") || spec.status === "CHANGES_REQUESTED"
-    ? at(purchaseDate, day, "09:15")
-    : null;
-  const changesRequestedAt = spec.status === "CHANGES_REQUESTED" ? at(purchaseDate, day + 1, "14:40") : null;
+  const submitted =
+    atLeast(spec.status, "PENDING_APPROVAL") || spec.status === "CHANGES_REQUESTED"
+      ? at(purchaseDate, day, "09:15")
+      : null;
+  const changesRequestedAt =
+    spec.status === "CHANGES_REQUESTED" ? at(purchaseDate, day + 1, "14:40") : null;
   const returned = spec.returnedOnce
     ? { at: at(purchaseDate, day + 1, "14:40"), resubmitted: at(purchaseDate, day + 2, "09:15") }
     : null;
   if (returned) day += 2;
-  const attesters = [...new Set(spec.allocations.flatMap((a) => (a.attestedBy ? [a.attestedBy] : [])))];
+  const attesters = [
+    ...new Set(spec.allocations.flatMap((a) => (a.attestedBy ? [a.attestedBy] : []))),
+  ];
   const attests = attesters.map((by, i) => ({ by, at: at(purchaseDate, day + 1 + i, "08:30") }));
   const lastDay = day + attests.length;
   const importedAt = at(purchaseDate, spec.bankImportedAfterDays ?? 1, "08:00");
@@ -154,10 +173,11 @@ function plan(spec: SeedExpense, ctx: SeedContext): Planned {
   // The kontering, as the kontering screen builds it: the locked payment row,
   // then a row per cost centre. A return is the same voucher the other way
   // round, so no amount on it is ever negative.
-  const payment = spec.paymentType === "CARD" ? ctx.settings.bankAccount : ctx.settings.memberDebtAccount;
+  const payment =
+    spec.paymentType === "CARD" ? ctx.settings.bankAccount : ctx.settings.memberDebtAccount;
   const side = (sek: number, debitWhenPositive: boolean) => {
     const amount = ore(Math.abs(sek));
-    const debit = (sek >= 0) === debitWhenPositive;
+    const debit = sek >= 0 === debitWhenPositive;
     return { debit: debit ? amount : 0, credit: debit ? 0 : amount };
   };
   const lines = atLeast(spec.status, "BOOKED")
@@ -225,7 +245,8 @@ function problems(p: Planned, ctx: SeedContext): string[] {
       if (ore(slip) !== ore(p.gross)) say(`the receipt says ${slip} kr and the rows ${p.gross} kr`);
     }
   }
-  if (p.allocations.some((a) => !ctx.costCenter(a.code))) say("names a cost centre the budget does not have");
+  if (p.allocations.some((a) => !ctx.costCenter(a.code)))
+    say("names a cost centre the budget does not have");
 
   // A card purchase settles a row on the submitter's own card.
   if (isMatchable(spec.paymentType) && !ctx.cardOf(submitter)) {
@@ -264,7 +285,8 @@ function problems(p: Planned, ctx: SeedContext): string[] {
     }
   }
   if (spec.returnedOnce) {
-    if (!atLeast(spec.status, "PENDING_APPROVAL")) say("only an utlägg sent again was returned once");
+    if (!atLeast(spec.status, "PENDING_APPROVAL"))
+      say("only an utlägg sent again was returned once");
     const by = spec.returnedOnce.by;
     const may = spec.allocations.some((a) => mayAttest(by, a.costCenterCode));
     if (!may) say(`${by} attests none of it, so could not have returned it`);
@@ -284,7 +306,8 @@ function problems(p: Planned, ctx: SeedContext): string[] {
   }
   for (const a of spec.allocations) {
     if (!a.attestedBy) continue;
-    if (!mayAttest(a.attestedBy, a.costCenterCode)) say(`${a.attestedBy} may not attest ${a.costCenterCode}`);
+    if (!mayAttest(a.attestedBy, a.costCenterCode))
+      say(`${a.attestedBy} may not attest ${a.costCenterCode}`);
   }
   if (spec.changesRequested) {
     if (spec.status !== "CHANGES_REQUESTED") say("only a sent-back utlägg says who sent it back");
@@ -316,7 +339,8 @@ function problems(p: Planned, ctx: SeedContext): string[] {
   // it unless their role is exempt.
   if (spec.status === "EXPORTED") {
     const by = spec.exportedBy;
-    if (!by || !canLogInToFortnox(ctx.capabilitiesOf(by))) say("bokfört by somebody who may bokföra");
+    if (!by || !canLogInToFortnox(ctx.capabilitiesOf(by)))
+      say("bokfört by somebody who may bokföra");
     else if (
       reviewBlocker({
         exempt: canReviewOwnBooking(ctx.capabilitiesOf(by)),
@@ -341,7 +365,8 @@ function problems(p: Planned, ctx: SeedContext): string[] {
     p.exported,
     ...p.attests.map((a) => a.at),
   ];
-  if (moments.some((m) => m && m > ctx.now)) say("has a step dated in the future; raise its daysAgo");
+  if (moments.some((m) => m && m > ctx.now))
+    say("has a step dated in the future; raise its daysAgo");
   return out;
 }
 
@@ -350,7 +375,8 @@ export async function seedExpenses(ctx: SeedContext): Promise<{ receipts: number
   const planned = EXPENSES.map((spec) => plan(spec, ctx));
   const errors = planned.flatMap((p) => problems(p, ctx));
   for (const t of BANK_TRANSACTIONS) {
-    if (t.cardLast4 && !ctx.cardByLast4(t.cardLast4)) errors.push(`bank row "${t.description}": no card ${t.cardLast4}`);
+    if (t.cardLast4 && !ctx.cardByLast4(t.cardLast4))
+      errors.push(`bank row "${t.description}": no card ${t.cardLast4}`);
   }
   if (errors.length > 0) {
     throw new Error(`The seed's utlägg break the app's rules:\n  - ${errors.join("\n  - ")}`);
@@ -359,7 +385,9 @@ export async function seedExpenses(ctx: SeedContext): Promise<{ receipts: number
   // References in the order they were sent in, numbered per year, the way
   // claimReference hands them out.
   const counters = new Map<number, number>();
-  for (const p of [...planned].filter((p) => p.submitted).sort((a, b) => +a.submitted! - +b.submitted!)) {
+  for (const p of [...planned]
+    .filter((p) => p.submitted)
+    .sort((a, b) => +a.submitted! - +b.submitted!)) {
     const year = p.submitted!.getFullYear();
     const n = (counters.get(year) ?? 0) + 1;
     counters.set(year, n);
@@ -378,7 +406,10 @@ export async function seedExpenses(ctx: SeedContext): Promise<{ receipts: number
         amount: ore(t.amount),
         cardId: cardId ?? null,
         cardLast4: t.cardLast4,
-        importedAt: earlier(at(dayBefore(ctx.today, t.daysAgo), t.importedAfterDays ?? 1, "08:00"), ctx.now),
+        importedAt: earlier(
+          at(dayBefore(ctx.today, t.daysAgo), t.importedAfterDays ?? 1, "08:00"),
+          ctx.now,
+        ),
       },
     });
   }
@@ -407,12 +438,14 @@ export async function seedExpenses(ctx: SeedContext): Promise<{ receipts: number
       throw new Error(`"${spec.title}": the matched bank row does not settle it`);
     }
 
-    const events: { type: ExpenseEventType; actorId: string; comment?: string; createdAt: Date }[] = [
-      // Matching and the receipt happened while it was a draft, which writes
-      // nothing to the history (isQuietDraftEdit). Creating it does.
-      { type: "CREATED", actorId: submitterId, createdAt: p.created },
-    ];
-    if (p.submitted) events.push({ type: "SUBMITTED", actorId: submitterId, createdAt: p.submitted });
+    const events: { type: ExpenseEventType; actorId: string; comment?: string; createdAt: Date }[] =
+      [
+        // Matching and the receipt happened while it was a draft, which writes
+        // nothing to the history (isQuietDraftEdit). Creating it does.
+        { type: "CREATED", actorId: submitterId, createdAt: p.created },
+      ];
+    if (p.submitted)
+      events.push({ type: "SUBMITTED", actorId: submitterId, createdAt: p.submitted });
     if (p.returned && spec.returnedOnce) {
       events.push(
         {
@@ -435,13 +468,19 @@ export async function seedExpenses(ctx: SeedContext): Promise<{ receipts: number
     for (const a of p.attests) {
       events.push({ type: "COST_CENTER_APPROVED", actorId: ctx.userId(a.by), createdAt: a.at });
     }
-    if (p.booked) events.push({ type: "BOOKED", actorId: ctx.userId(spec.bookedBy!), createdAt: p.booked });
+    if (p.booked)
+      events.push({ type: "BOOKED", actorId: ctx.userId(spec.bookedBy!), createdAt: p.booked });
 
     const fy = p.exported ? await ctx.financialYearFor(p.purchaseDate) : null;
     const voucherNumber = p.exported ? ctx.nextVoucherNumber() : null;
     const label = voucherNumber ? `A-${voucherNumber}` : null;
     if (p.exported && label) {
-      events.push({ type: "EXPORTED", actorId: ctx.userId(spec.exportedBy!), comment: label, createdAt: p.exported });
+      events.push({
+        type: "EXPORTED",
+        actorId: ctx.userId(spec.exportedBy!),
+        comment: label,
+        createdAt: p.exported,
+      });
     }
 
     const attestAt = new Map(p.attests.map((a) => [a.by, a.at]));
@@ -454,7 +493,6 @@ export async function seedExpenses(ctx: SeedContext): Promise<{ receipts: number
         status: spec.status,
         purchaseDate: new Date(p.purchaseDate),
         grossAmount: ore(p.gross),
-        currency: "SEK",
         matchedTransactionId: matched?.id ?? null,
         odometerStart: spec.journey?.odometerStart ?? null,
         odometerEnd: spec.journey?.odometerEnd ?? null,

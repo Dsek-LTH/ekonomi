@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canAccessSettings } from "@/lib/domain/permissions";
 import { costCentreWhereForPrefixes } from "@/lib/server/result-units";
-import { fail, gate } from "@/lib/api/guard";
+import { fail, gate, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { serializable } from "@/lib/server/tx";
 import { ResultUnitBody } from "@/lib/api/schemas/admin";
@@ -25,23 +25,25 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const existing = await prisma.resultUnit.findUnique({ where: { id } });
   if (!existing) return fail(404, "resultUnit.notFound");
 
-  const clash = await prisma.resultUnit.findUnique({ where: { name } });
-  if (clash && clash.id !== id) return fail(409, "resultUnit.exists", { values: { name } });
-
   if (existing.name === name) return NextResponse.json(existing);
 
   // User.resultUnits holds names, not a foreign key: a rename must update them or canAttestAllocation stops matching and attest queues empty.
   // Both in one serializable transaction.
-  const resultUnit = await serializable(async (tx) => {
-    const updated = await tx.resultUnit.update({ where: { id }, data: { name } });
-    // Every holder, including those reapplyGrants cannot reach. Names are bound values, never interpolated.
-    await tx.$executeRaw`
+  const resultUnit = await orTaken(
+    () =>
+      serializable(async (tx) => {
+        const updated = await tx.resultUnit.update({ where: { id }, data: { name } });
+        // Every holder, including those reapplyGrants cannot reach. Names are bound values, never interpolated.
+        await tx.$executeRaw`
       UPDATE "User"
          SET "resultUnits" = array_replace("resultUnits", ${existing.name}, ${name})
        WHERE ${existing.name} = ANY("resultUnits")
     `;
-    return updated;
-  });
+        return updated;
+      }),
+    () => fail(409, "resultUnit.exists", { values: { name } }),
+  );
+  if (resultUnit instanceof NextResponse) return resultUnit;
   return NextResponse.json(resultUnit);
 }
 

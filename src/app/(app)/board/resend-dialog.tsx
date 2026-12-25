@@ -10,6 +10,7 @@ import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { DateInput, Field } from "@/components/ui/field";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
+import type { ResendBoardInvoice } from "@/lib/api/schemas/board";
 import type { ClosedTabDto } from "@/lib/data/board";
 
 import { CustomerPicker, guessCustomer, useFortnoxCustomers } from "./customer-picker";
@@ -50,7 +51,12 @@ export function ResendDialog({
   async function send() {
     setError(null);
     const done = await mutate(`/api/board/invoices/${invoice.id}/send`, {
-      body: { customerNumber, account, costCenterId: costCenterId || null, invoiceDate },
+      body: {
+        customerNumber,
+        account,
+        costCenterId: costCenterId || null,
+        invoiceDate,
+      } satisfies ResendBoardInvoice,
       error: tTab("resendFailed"),
       success: tTab("resent"),
       onError: setError,

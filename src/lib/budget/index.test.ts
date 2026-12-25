@@ -45,10 +45,6 @@ describe("effectiveKind", () => {
     // Total: a sheet saved before the rule must keep rendering.
     expect(effectiveKind("1930")).toBe("COST");
   });
-
-  it("is the code's answer and nothing else's", () => {
-    expect(effectiveKind.length).toBe(1);
-  });
 });
 
 describe("budgetInForce", () => {

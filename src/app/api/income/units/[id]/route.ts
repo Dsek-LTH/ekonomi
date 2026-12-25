@@ -17,7 +17,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   const parsed = await parseBody(req, UpdateIncomeUnit);
   if (!parsed.ok) return parsed.res;
-  const { properName, description, defaultCostCenterId, active } = parsed.data;
+  const { description, defaultCostCenterId, active } = parsed.data;
 
   if (defaultCostCenterId) {
     const cc = await prisma.costCenter.findUnique({ where: { id: defaultCostCenterId } });
@@ -41,7 +41,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         where: { id },
         data: {
           // An empty string clears back to null ("use the unit's own name").
-          ...(properName !== undefined && { properName: properName || null }),
           ...(description !== undefined && { description }),
           ...(defaultCostCenterId !== undefined && { defaultCostCenterId }),
           ...(active !== undefined && { active }),

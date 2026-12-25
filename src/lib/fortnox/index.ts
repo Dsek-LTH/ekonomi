@@ -201,7 +201,6 @@ export async function saveConnection(
         refreshToken: encryptSecret(token.refresh_token),
         expiresAt,
         scopes: token.scope || SERVICE_SCOPES,
-        tokenType: token.token_type || "Bearer",
         companyName: opts.companyName ?? null,
         orgNumber: opts.orgNumber ?? null,
         connectedById: opts.connectedById ?? null,
@@ -283,7 +282,7 @@ function getUserSession(userId: string) {
 export async function saveUserSession(
   userId: string,
   token: TokenResponse,
-  opts: { fortnoxUserName?: string | null; fortnoxUserEmail?: string | null },
+  opts: { fortnoxUserName?: string | null },
 ) {
   const data = {
     accessToken: encryptSecret(token.access_token),
@@ -292,7 +291,6 @@ export async function saveUserSession(
     sessionExpiresAt: new Date(Date.now() + USER_SESSION_MAX_MS),
     scopes: token.scope || USER_SCOPES,
     fortnoxUserName: opts.fortnoxUserName ?? null,
-    fortnoxUserEmail: opts.fortnoxUserEmail ?? null,
   };
   return prisma.fortnoxUserSession.upsert({
     where: { userId },
@@ -400,6 +398,19 @@ export interface FortnoxFinancialYear {
   toDate: string;
 }
 
+/** Every page of a listing, one at a time: Fortnox says in each answer how many there are. */
+async function* fortnoxPages<T extends object>(path: string, token: string): AsyncGenerator<T> {
+  const separator = path.includes("?") ? "&" : "?";
+  for (let page = 1; ; page++) {
+    const data = await fortnoxGet<T & { MetaInformation?: { "@TotalPages"?: number } }>(
+      `${path}${separator}page=${page}`,
+      token,
+    );
+    yield data as T;
+    if (page >= (data.MetaInformation?.["@TotalPages"] ?? 1)) return;
+  }
+}
+
 export async function listFinancialYears(token: string): Promise<FortnoxFinancialYear[]> {
   const data = await fortnoxGet<{
     FinancialYears?: { Id: number; FromDate: string; ToDate: string }[];
@@ -448,18 +459,14 @@ export async function listVouchers(
       Description?: string;
       Year?: number;
     }[];
-    MetaInformation?: { "@TotalPages"?: number };
   }
 
   const year = range.financialYearId != null ? `&financialyear=${range.financialYearId}` : "";
   const out: FortnoxVoucher[] = [];
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const data = await fortnoxGet<Page>(
-      `/vouchers?fromdate=${range.from}&todate=${range.to}${year}&page=${page}`,
-      token,
-    );
+  for await (const data of fortnoxPages<Page>(
+    `/vouchers?fromdate=${range.from}&todate=${range.to}${year}`,
+    token,
+  )) {
     for (const v of data.Vouchers ?? []) {
       if (!v.VoucherSeries || v.VoucherNumber == null) continue;
       out.push({
@@ -471,9 +478,7 @@ export async function listVouchers(
         year: v.Year ?? null,
       });
     }
-    totalPages = data.MetaInformation?.["@TotalPages"] ?? 1;
-    page++;
-  } while (page <= totalPages);
+  }
 
   return out;
 }
@@ -519,14 +524,10 @@ interface FortnoxProject {
 export async function listProjects(token: string): Promise<FortnoxProject[]> {
   interface Page {
     Projects?: { ProjectNumber: string; Description?: string; Status?: string }[];
-    MetaInformation?: { "@TotalPages"?: number };
   }
 
   const out: FortnoxProject[] = [];
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const data = await fortnoxGet<Page>(`/projects?page=${page}`, token);
+  for await (const data of fortnoxPages<Page>("/projects", token)) {
     for (const p of data.Projects ?? []) {
       out.push({
         number: String(p.ProjectNumber),
@@ -534,9 +535,7 @@ export async function listProjects(token: string): Promise<FortnoxProject[]> {
         active: p.Status !== "COMPLETED",
       });
     }
-    totalPages = data.MetaInformation?.["@TotalPages"] ?? 1;
-    page++;
-  } while (page <= totalPages);
+  }
 
   return out;
 }
@@ -556,17 +555,13 @@ export async function listAccounts(
 ): Promise<FortnoxAccount[]> {
   interface Page {
     Accounts?: { Number: number; Description?: string; Active?: boolean; SRU?: number }[];
-    MetaInformation?: { "@TotalPages"?: number };
   }
 
   const out: FortnoxAccount[] = [];
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const data = await fortnoxGet<Page>(
-      `/accounts?financialyear=${financialYearId}&page=${page}`,
-      token,
-    );
+  for await (const data of fortnoxPages<Page>(
+    `/accounts?financialyear=${financialYearId}`,
+    token,
+  )) {
     for (const a of data.Accounts ?? []) {
       out.push({
         number: String(a.Number),
@@ -575,9 +570,7 @@ export async function listAccounts(
         sru: a.SRU != null ? String(a.SRU) : null,
       });
     }
-    totalPages = data.MetaInformation?.["@TotalPages"] ?? 1;
-    page++;
-  } while (page <= totalPages);
+  }
 
   return out;
 }
@@ -599,23 +592,13 @@ export async function getCompanyInfo(token: string): Promise<FortnoxCompany> {
   };
 }
 
-interface FortnoxMe {
-  name: string | null;
-  email: string | null;
-}
-
-export async function getMe(token: string): Promise<FortnoxMe> {
+/** The name on the login, for display. Null when Fortnox does not say: never a reason to block the login. */
+export async function getMyName(token: string): Promise<string | null> {
   try {
-    const data = await fortnoxGet<{ MeInformation?: { Name?: string; Email?: string } }>(
-      "/me",
-      token,
-    );
-    return {
-      name: data.MeInformation?.Name ?? null,
-      email: data.MeInformation?.Email ?? null,
-    };
+    const data = await fortnoxGet<{ MeInformation?: { Name?: string } }>("/me", token);
+    return data.MeInformation?.Name ?? null;
   } catch {
-    return { name: null, email: null }; // display only, never block login on it
+    return null;
   }
 }
 
@@ -707,57 +690,48 @@ export interface FortnoxSupplier {
   active: boolean;
 }
 
-// Every page of the register; the picker filters in the browser.
-export async function listSuppliers(token: string): Promise<FortnoxSupplier[]> {
-  const out: FortnoxSupplier[] = [];
-  for (let page = 1; ; page++) {
-    const data = await fortnoxGet<{
-      Suppliers?: {
-        SupplierNumber?: string;
-        Name?: string;
-        OrganisationNumber?: string;
-        BG?: string;
-        PG?: string;
-        Active?: boolean;
-      }[];
-      MetaInformation?: { "@TotalPages"?: number };
-    }>(`/suppliers?limit=500&page=${page}`, token);
-    for (const s of data.Suppliers ?? []) {
-      if (!s.SupplierNumber) continue;
-      out.push({
+interface SupplierRow {
+  SupplierNumber?: string;
+  Name?: string;
+  OrganisationNumber?: string;
+  BG?: string;
+  PG?: string;
+  Active?: boolean;
+}
+
+const supplierOf = (s: SupplierRow): FortnoxSupplier | null =>
+  s.SupplierNumber
+    ? {
         number: s.SupplierNumber,
         name: s.Name ?? s.SupplierNumber,
         orgNo: s.OrganisationNumber || null,
         bankgiro: s.BG || null,
         plusgiro: s.PG || null,
         active: s.Active !== false,
-      });
+      }
+    : null;
+
+// The whole register; the picker filters in the browser.
+export async function listSuppliers(token: string): Promise<FortnoxSupplier[]> {
+  const out: FortnoxSupplier[] = [];
+  for await (const data of fortnoxPages<{
+    Suppliers?: SupplierRow[];
+  }>("/suppliers?limit=500", token)) {
+    for (const s of data.Suppliers ?? []) {
+      const supplier = supplierOf(s);
+      if (supplier) out.push(supplier);
     }
-    if (page >= (data.MetaInformation?.["@TotalPages"] ?? 1)) return out;
   }
+  return out;
 }
 
 export async function getSupplier(token: string, number: string): Promise<FortnoxSupplier> {
   const data = await fortnoxGet<{
-    Supplier?: {
-      SupplierNumber?: string;
-      Name?: string;
-      OrganisationNumber?: string;
-      BG?: string;
-      PG?: string;
-      Active?: boolean;
-    };
+    Supplier?: SupplierRow;
   }>(`/suppliers/${encodeURIComponent(number)}`, token);
-  const s = data.Supplier;
-  if (!s?.SupplierNumber) throw new FortnoxError("Leverantören finns inte i Fortnox.", 404);
-  return {
-    number: s.SupplierNumber,
-    name: s.Name ?? s.SupplierNumber,
-    orgNo: s.OrganisationNumber || null,
-    bankgiro: s.BG || null,
-    plusgiro: s.PG || null,
-    active: s.Active !== false,
-  };
+  const supplier = data.Supplier && supplierOf(data.Supplier);
+  if (!supplier) throw new FortnoxError("Leverantören finns inte i Fortnox.", 404);
+  return supplier;
 }
 
 export interface SupplierInvoiceInput {
@@ -790,19 +764,14 @@ export async function findSupplierInvoice(
   invoiceNumber: string,
 ): Promise<string | null> {
   const wanted = invoiceNumber.trim();
-  for (let page = 1; ; page++) {
-    const data = await fortnoxGet<{
-      SupplierInvoices?: {
-        GivenNumber?: string | number;
-        SupplierNumber?: string;
-        InvoiceNumber?: string;
-        Cancelled?: boolean;
-      }[];
-      MetaInformation?: { "@TotalPages"?: number };
-    }>(
-      `/supplierinvoices?suppliernumber=${encodeURIComponent(supplierNumber)}&limit=500&page=${page}`,
-      token,
-    );
+  for await (const data of fortnoxPages<{
+    SupplierInvoices?: {
+      GivenNumber?: string | number;
+      SupplierNumber?: string;
+      InvoiceNumber?: string;
+      Cancelled?: boolean;
+    }[];
+  }>(`/supplierinvoices?suppliernumber=${encodeURIComponent(supplierNumber)}&limit=500`, token)) {
     const hit = (data.SupplierInvoices ?? []).find(
       (i) =>
         !i.Cancelled &&
@@ -810,8 +779,8 @@ export async function findSupplierInvoice(
         (i.InvoiceNumber ?? "").trim() === wanted,
     );
     if (hit?.GivenNumber != null) return String(hit.GivenNumber);
-    if (page >= (data.MetaInformation?.["@TotalPages"] ?? 1)) return null;
   }
+  return null;
 }
 
 export interface FortnoxSupplierInvoice {
@@ -972,16 +941,14 @@ export interface FortnoxCustomer {
 /** Fortnox's customer register. Customers are added in Fortnox only, never from here. */
 export async function listCustomers(token: string): Promise<FortnoxCustomer[]> {
   const out: FortnoxCustomer[] = [];
-  for (let page = 1; ; page++) {
-    const data = await fortnoxGet<{
-      Customers?: {
-        CustomerNumber?: string | number;
-        Name?: string;
-        Email?: string;
-        Active?: boolean;
-      }[];
-      MetaInformation?: { "@TotalPages"?: number };
-    }>(`/customers?limit=500&page=${page}`, token);
+  for await (const data of fortnoxPages<{
+    Customers?: {
+      CustomerNumber?: string | number;
+      Name?: string;
+      Email?: string;
+      Active?: boolean;
+    }[];
+  }>("/customers?limit=500", token)) {
     for (const c of data.Customers ?? []) {
       if (c.CustomerNumber == null || c.CustomerNumber === "") continue;
       const number = String(c.CustomerNumber);
@@ -992,8 +959,8 @@ export async function listCustomers(token: string): Promise<FortnoxCustomer[]> {
         active: c.Active !== false,
       });
     }
-    if (page >= (data.MetaInformation?.["@TotalPages"] ?? 1)) return out;
   }
+  return out;
 }
 
 export interface CustomerInvoiceInput {
@@ -1058,15 +1025,11 @@ export async function findCustomerInvoice(
 ): Promise<string | null> {
   interface Page {
     Invoices?: { DocumentNumber?: string | number; ExternalInvoiceReference1?: string | null }[];
-    MetaInformation?: { "@TotalPages"?: number };
   }
-  let page = 1;
-  let totalPages = 1;
-  do {
-    const data = await fortnoxGet<Page>(
-      `/invoices?customernumber=${encodeURIComponent(customerNumber)}&page=${page}`,
-      token,
-    );
+  for await (const data of fortnoxPages<Page>(
+    `/invoices?customernumber=${encodeURIComponent(customerNumber)}`,
+    token,
+  )) {
     for (const row of data.Invoices ?? []) {
       if (row.DocumentNumber == null) continue;
       let reference = row.ExternalInvoiceReference1;
@@ -1079,8 +1042,6 @@ export async function findCustomerInvoice(
       }
       if (reference === externalReference) return String(row.DocumentNumber);
     }
-    totalPages = data.MetaInformation?.["@TotalPages"] ?? 1;
-    page++;
-  } while (page <= totalPages);
+  }
   return null;
 }

@@ -150,10 +150,11 @@ describe("matchCandidates", () => {
     expect(matchCandidates(many, 250)).toHaveLength(20);
   });
 
-  it("orders two rows of the same size the same way twice", () => {
+  it("orders two rows of the same size the same way however they arrive", () => {
     // Stable order between renders.
-    const same = [txn("b", -250), txn("a", -250)];
-    expect(idsOf(matchCandidates(same, 250))).toEqual(idsOf(matchCandidates(same, 250)));
+    const [a, b] = [txn("a", -250), txn("b", -250)];
+    expect(idsOf(matchCandidates([b, a], 250))).toEqual(["a", "b"]);
+    expect(idsOf(matchCandidates([a, b], 250))).toEqual(["a", "b"]);
   });
 });
 

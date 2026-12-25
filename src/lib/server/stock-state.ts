@@ -4,8 +4,8 @@ import "server-only";
 
 import { impossible, onHand, type OnHand, type StockSubject } from "@/lib/stock/onhand";
 import type { Level, OpenBottles } from "@/lib/stock/levels";
-import type { TxClient } from "@/lib/server/tx";
-import { prisma } from "@/lib/server/db";
+import { Refusal, type TxClient } from "@/lib/server/tx";
+import type { prisma } from "@/lib/server/db";
 
 /** Either the client or a transaction's. Every read here works on both. */
 type StockReader = TxClient | typeof prisma;
@@ -90,15 +90,15 @@ export async function heldOnHandMany(
   return new Map(products.map((p) => [p.id, asHeld(p, sums.get(p.id) ?? empty)]));
 }
 
-/** Thrown by the checks below and turned into a 422 by the routes. An Error so it aborts the transaction it is found in. */
-export const NEGATIVE_STOCK = "stock.wouldGoNegative";
+/** What the checks below refuse with, undoing the transaction. The routes read it back with `orRefusal`. */
+const NEGATIVE_STOCK = "stock.wouldGoNegative";
 
 /** Refuse a shelf that has gone negative. Checked after the write, inside the transaction that can still roll it back. */
 export async function assertPossible(
   db: StockReader,
   product: StockSubject & { id: string },
 ): Promise<void> {
-  if (impossible(product, await heldOnHand(db, product))) throw new Error(NEGATIVE_STOCK);
+  if (impossible(product, await heldOnHand(db, product))) throw new Refusal(NEGATIVE_STOCK);
 }
 
 /** The same over several products, in one group-by rather than one query each. */
@@ -108,6 +108,6 @@ export async function assertAllPossible(
 ): Promise<void> {
   const held = await heldOnHandMany(db, products);
   for (const product of products) {
-    if (impossible(product, held.get(product.id)!)) throw new Error(NEGATIVE_STOCK);
+    if (impossible(product, held.get(product.id)!)) throw new Refusal(NEGATIVE_STOCK);
   }
 }

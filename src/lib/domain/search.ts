@@ -22,8 +22,3 @@ export function foldForSearch(s: string): string {
     .replace(/\p{M}/gu, "")
     .replace(/[øæœßłđðþ]/g, (c) => SPECIAL[c]);
 }
-
-/** Whether `text` contains `query`, ignoring case and accents. An empty query matches. */
-export function searchMatches(text: string | null | undefined, query: string): boolean {
-  return foldForSearch(text ?? "").includes(foldForSearch(query.trim()));
-}

@@ -4,6 +4,7 @@
 //     if (!g.ok) return g.res;
 import { NextResponse } from "next/server";
 import { loadUser, resolveUserId } from "@/lib/server/current-user";
+import { isCollision } from "@/lib/server/unique";
 import type { Capability, Role } from "@/lib/domain/types";
 import type { StockSlug } from "@/lib/stock/stocks";
 
@@ -23,6 +24,22 @@ export async function orNotFound<T>(
   } catch (err) {
     // Duck-typed so this module does not import the generated client.
     if ((err as { code?: unknown })?.code === "P2025") return fail(404, error);
+    throw err;
+  }
+}
+
+/**
+ * Run a write with a unique value in it, answering `taken()` instead of a 500 when that value is somebody else's
+ * already. The index is what decides, so two requests at once cannot both get past it.
+ */
+export async function orTaken<T>(
+  write: () => Promise<T>,
+  taken: () => NextResponse | Promise<NextResponse>,
+): Promise<T | NextResponse> {
+  try {
+    return await write();
+  } catch (err) {
+    if (isCollision(err)) return taken();
     throw err;
   }
 }

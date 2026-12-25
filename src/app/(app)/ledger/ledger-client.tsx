@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
-import { useNotify } from "@/components/shell/notifications";
 import { resolveApiError } from "@/lib/ui/api-error";
 import { useFillViewport } from "@/lib/ui/use-fill-viewport";
 import { useQuery } from "@/components/shell/use-query";
@@ -28,7 +27,7 @@ import {
 import { ReportCharts, type TrendResponse } from "./report-charts";
 import { ReportPrint } from "./report-print";
 import { PrintedAt } from "./printed-at";
-import { reportToCsv, rowKey } from "./report-view";
+import { reportToCsv } from "./report-view";
 import { downloadCsv } from "@/lib/ui/csv";
 import { PanelTools } from "@/components/report-panel";
 import { useFormat } from "@/lib/ui/use-format";
@@ -40,7 +39,6 @@ import {
   type ReportAccount,
   type ReportGroup,
   type ReportResponse,
-  type RowsView,
 } from "./report-types";
 
 import { periodOptions } from "@/lib/ui/period";
@@ -70,7 +68,6 @@ export default function LedgerClient({
   const tCommon = useTranslations("common");
   // Un-namespaced, for resolveApiError: server codes are absolute paths under `errors`.
   const tAll = useTranslations();
-  const notify = useNotify();
   const { date, dateTime } = useFormat();
   const locale = useLocale();
 
@@ -90,12 +87,6 @@ export default function LedgerClient({
   const [mode, setMode] = useState<"TABLE" | "CHART">("TABLE");
 
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [rows, setRows] = useState<Record<string, RowsView>>({});
-  /**
-   * Which report the cached rows belong to. Bumped by `update` (which empties the cache) so a drill-down in flight
-   * when a filter changed cannot refill the cache with last period's transactions.
-   */
-  const reportGeneration = useRef(0);
 
   // Only the newest request may write to state, so a slow early one cannot overwrite a later one.
   const latest = useRef(0);
@@ -190,8 +181,6 @@ export default function LedgerClient({
   // Anything the server decides refetches; the view options below don't.
   function update(patch: Partial<QueryState>) {
     setOpenKey(null);
-    setRows({});
-    reportGeneration.current++;
     // Nothing to drop for the charts: their url is built from `query`.
     const next = { ...query, ...patch };
     // Summed or per cost centre follows from the cost centres asked for: all is one summed report, any means one card each.
@@ -218,44 +207,15 @@ export default function LedgerClient({
     if (prior !== query.prior) update({ prior });
   }
 
-  async function toggleRow(g: ReportGroup, acct: ReportAccount) {
-    const key = rowKey(g, acct);
-    if (openKey === key) {
-      setOpenKey(null);
-      return;
-    }
-    setOpenKey(key);
-    if (!rows[key] && query.year != null) {
-      const generation = reportGeneration.current;
-      const params = new URLSearchParams({
-        year: String(query.year),
-        account: acct.account,
-      });
-      // Per cost centre, the row is that cost centre; summed, every cost centre the report was filtered to.
-      if (query.group === "SPECIFIED") params.set("costCenter", g.costCenterCode ?? "");
-      else for (const cc of query.costCenters) params.append("costCenter", cc);
-      if (query.from) params.set("from", query.from);
-      if (query.to) params.set("to", query.to);
-      // A failed drill-down says so and closes the row, so opening it again tries again.
-      const failed = (message: string) => {
-        notify.error(message);
-        setOpenKey((open) => (open === key ? null : open));
-      };
-      try {
-        const res = await fetch(`/api/ledger/rows?${params.toString()}`);
-        const json = await res.json().catch(() => ({}));
-        // The report moved while this was in flight: its failure is not worth reporting.
-        if (generation !== reportGeneration.current) return;
-        if (!res.ok) {
-          failed(resolveApiError(tAll, json) ?? t("rowsFailed"));
-          return;
-        }
-        setRows((r) => ({ ...r, [key]: { rows: json.rows, more: json.more } }));
-      } catch {
-        if (generation !== reportGeneration.current) return;
-        failed(tCommon("error.network"));
-      }
-    }
+  /** Where the voucher rows behind an account are read. */
+  function rowsUrl(g: ReportGroup, acct: ReportAccount) {
+    const params = new URLSearchParams({ year: String(query.year), account: acct.account });
+    // Per cost centre, the row is that cost centre; summed, every cost centre the report was filtered to.
+    if (query.group === "SPECIFIED") params.set("costCenter", g.costCenterCode ?? "");
+    else for (const cc of query.costCenters) params.append("costCenter", cc);
+    if (query.from) params.set("from", query.from);
+    if (query.to) params.set("to", query.to);
+    return `/api/ledger/rows?${params.toString()}`;
   }
 
   const selectedYear = data?.year ?? null;
@@ -557,8 +517,8 @@ export default function LedgerClient({
                               groupMode={query.group}
                               shape={shape}
                               openKey={openKey}
-                              rows={rows}
-                              onToggle={toggleRow}
+                              rowsUrl={rowsUrl}
+                              onToggle={(key) => setOpenKey((open) => (open === key ? null : key))}
                             />
                           ))}
                           {/* After the last account, the way a printed report closes. */}

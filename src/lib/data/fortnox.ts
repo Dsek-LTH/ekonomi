@@ -27,9 +27,8 @@ export async function getFortnoxCompany(): Promise<string | null> {
 export async function getFortnoxStatus(userId?: string): Promise<FortnoxStatus> {
   const [conn, session] = await Promise.all([
     prisma.fortnoxConnection.findFirst({ orderBy: { createdAt: "desc" } }),
-    userId ? prisma.fortnoxUserSession.findUnique({ where: { userId } }) : null,
+    userId ? getFortnoxSession(userId) : null,
   ]);
-  const live = session && session.sessionExpiresAt.getTime() > Date.now() ? session : null;
   return {
     configured: fortnoxConfigured(),
     connected: Boolean(conn),
@@ -37,12 +36,7 @@ export async function getFortnoxStatus(userId?: string): Promise<FortnoxStatus> 
     refreshFailed: conn?.refreshFailedAt
       ? { at: conn.refreshFailedAt.toISOString(), error: conn.refreshError ?? "" }
       : undefined,
-    session: live
-      ? {
-          fortnoxUserName: live.fortnoxUserName ?? undefined,
-          expiresAt: live.sessionExpiresAt.toISOString(),
-        }
-      : undefined,
+    session: session ?? undefined,
   };
 }
 

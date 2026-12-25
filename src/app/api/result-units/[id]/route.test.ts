@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
   unit: null as { id: string; name: string } | null,
-  clash: null as { id: string; name: string } | null,
   capabilities: ["SETTINGS"] as string[],
   update: vi.fn(),
   executeRaw: vi.fn(),
@@ -24,9 +23,7 @@ vi.mock("@/lib/server/current-user", () => ({
 vi.mock("@/lib/server/db", () => ({
   prisma: {
     resultUnit: {
-      findUnique: vi.fn(async ({ where }: { where: { id?: string; name?: string } }) =>
-        where.id ? h.unit : h.clash,
-      ),
+      findUnique: async () => h.unit,
     },
   },
 }));
@@ -54,7 +51,6 @@ const patch = (name: string) =>
 beforeEach(() => {
   vi.clearAllMocks();
   h.unit = { id: "ru1", name: "Källarmästeriet" };
-  h.clash = null;
   h.capabilities = ["SETTINGS"];
   h.update.mockImplementation(async () => ({ id: "ru1", name: "Källarmästeriet" }));
 });
@@ -84,7 +80,8 @@ describe("PATCH /api/result-units/[id]", () => {
   });
 
   it("refuses a name another result unit already has", async () => {
-    h.clash = { id: "ru2", name: "Sexmästeriet" };
+    // The unique index is what refuses it.
+    h.update.mockRejectedValue(Object.assign(new Error("P2002"), { code: "P2002" }));
     const res = await patch("Sexmästeriet");
     expect(res.status).toBe(409);
     await expect(res.json()).resolves.toMatchObject({ error: "resultUnit.exists" });

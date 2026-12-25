@@ -37,7 +37,7 @@ import { IconBook, IconSync, IconUndo } from "@/components/ui/icons";
 type Tab = "due" | "sent";
 
 /** With its sign, to the öre: these are figures checked against a voucher. */
-const signed = (ore: number) => `${ore > 0 ? "+" : ""}${formatOreKr(ore, { decimals: 2 })}`;
+const signed = (ore: number) => formatOreKr(ore, { decimals: 2, sign: true });
 
 export default function BookkeepingClient({
   stock,
@@ -158,6 +158,25 @@ export default function BookkeepingClient({
     if (done) notify.success(t("sentOne", { label: done.label }));
   }
 
+  /** What a drink type's figures differ by: nothing to compare, agreeing, or the amount. */
+  const diffText = (ore: number | null) =>
+    ore == null ? "-" : ore === 0 ? t("recon.agrees") : signed(ore);
+
+  /** A sent voucher's change to the stock's value. A reconciliation has none. */
+  const changeText = (v: SentVoucherDto) => (v.kind === "RECONCILIATION" ? "-" : signed(v.netOre));
+
+  const undoButton = (v: SentVoucherDto) =>
+    canUndo && (
+      <Button
+        iconOnly={t("undo")}
+        variant="ghost"
+        loading={pending === `undo:${v.id}`}
+        onClick={() => undo(v)}
+      >
+        <IconUndo className="size-4" />
+      </Button>
+    );
+
   const differs = reconciliation.rows.some((r) => r.diffOre);
 
   return (
@@ -228,11 +247,7 @@ export default function BookkeepingClient({
                       r.diffOre ? "text-warning" : "text-muted",
                     )}
                   >
-                    {r.diffOre == null
-                      ? "-"
-                      : r.diffOre === 0
-                        ? t("recon.agrees")
-                        : signed(r.diffOre)}
+                    {diffText(r.diffOre)}
                   </p>
                 </div>
                 <dl className="mt-1.5 grid grid-cols-3 gap-2 text-xs">
@@ -287,11 +302,7 @@ export default function BookkeepingClient({
                         r.diffOre ? "text-warning" : "text-muted",
                       )}
                     >
-                      {r.diffOre == null
-                        ? "-"
-                        : r.diffOre === 0
-                          ? t("recon.agrees")
-                          : signed(r.diffOre)}
+                      {diffText(r.diffOre)}
                     </td>
                   </tr>
                 ))}
@@ -441,9 +452,7 @@ export default function BookkeepingClient({
                     <div className="min-w-0 flex-1">
                       <div className="flex items-baseline justify-between gap-3 text-sm">
                         <p className="min-w-0 truncate font-medium">{v.description}</p>
-                        <p className="shrink-0 tabular-nums">
-                          {v.kind === "RECONCILIATION" ? "-" : signed(v.netOre)}
-                        </p>
+                        <p className="shrink-0 tabular-nums">{changeText(v)}</p>
                       </div>
                       <p className="mt-0.5 truncate text-xs tabular-nums text-muted">
                         {[v.date, v.label, formatOreKr(v.valueAfterOre, { decimals: 2 })]
@@ -451,55 +460,33 @@ export default function BookkeepingClient({
                           .join(" - ")}
                       </p>
                     </div>
-                    {canUndo && (
-                      <Button
-                        iconOnly={t("undo")}
-                        variant="ghost"
-                        loading={pending === `undo:${v.id}`}
-                        onClick={() => undo(v)}
-                      >
-                        <IconUndo className="size-4" />
-                      </Button>
-                    )}
+                    {undoButton(v)}
                   </li>
                 ))}
               </ul>
               <div className="hidden overflow-x-auto border-t border-border md:block">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-border bg-surface text-left text-xs text-muted">
-                      <th className="px-inset py-2 font-medium">{t("col.date")}</th>
-                      <th className="px-3 py-2 font-medium">{t("col.text")}</th>
-                      <th className="px-3 py-2 font-medium">{t("col.voucher")}</th>
-                      <th className="px-3 py-2 text-right font-medium">{t("col.change")}</th>
-                      <th className="px-3 py-2 text-right font-medium">{t("col.valueAfter")}</th>
-                      <th className="px-inset py-2" />
+                    <tr className={HEAD_ROW}>
+                      <th className={TH}>{t("col.date")}</th>
+                      <th className={TH}>{t("col.text")}</th>
+                      <th className={TH}>{t("col.voucher")}</th>
+                      <th className={cn(TH, NUM)}>{t("col.change")}</th>
+                      <th className={cn(TH, NUM)}>{t("col.valueAfter")}</th>
+                      <th className={TH} />
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-divider">
                     {sent.map((v) => (
                       <tr key={v.id}>
-                        <td className="px-inset py-2 tabular-nums">{v.date}</td>
-                        <td className="px-3 py-2">{v.description}</td>
-                        <td className="px-3 py-2 tabular-nums text-muted">{v.label ?? "-"}</td>
-                        <td className="px-3 py-2 text-right tabular-nums">
-                          {v.kind === "RECONCILIATION" ? "-" : signed(v.netOre)}
-                        </td>
-                        <td className="px-3 py-2 text-right tabular-nums text-muted">
+                        <td className={cn(TD, "tabular-nums")}>{v.date}</td>
+                        <td className={TD}>{v.description}</td>
+                        <td className={cn(TD, "tabular-nums text-muted")}>{v.label ?? "-"}</td>
+                        <td className={cn(TD, NUM)}>{changeText(v)}</td>
+                        <td className={cn(TD, NUM, "text-muted")}>
                           {formatOreKr(v.valueAfterOre, { decimals: 2 })}
                         </td>
-                        <td className="px-inset py-2 text-right">
-                          {canUndo && (
-                            <Button
-                              iconOnly={t("undo")}
-                              variant="ghost"
-                              loading={pending === `undo:${v.id}`}
-                              onClick={() => undo(v)}
-                            >
-                              <IconUndo className="size-4" />
-                            </Button>
-                          )}
-                        </td>
+                        <td className={cn(TD, "text-right")}>{undoButton(v)}</td>
                       </tr>
                     ))}
                   </tbody>

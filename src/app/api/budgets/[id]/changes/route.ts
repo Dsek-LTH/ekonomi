@@ -3,7 +3,7 @@ import { prisma } from "@/lib/server/db";
 import { gateEditorialChange } from "@/lib/budget/access";
 import { resolveBudgetAccount } from "@/lib/budget/account-validation";
 import { resultUnitNameForCode, getPrefixes } from "@/lib/server/result-units";
-import { effectiveKind, sheetName, type AccountKind } from "@/lib/budget";
+import { effectiveKind, sheetName } from "@/lib/budget";
 import { fail } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateChange } from "@/lib/api/schemas/budget";
@@ -46,7 +46,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   // Resolve entries first; nothing is written until all of them check out.
   const resolved: ResolvedEntry[] = [];
-  // Keyed on sheet and code so duplicate new accounts hit the duplicate rule.
+  // Keyed on sheet and code, which stands in for the id until the account exists, so duplicate new accounts hit the duplicate rule.
   const toCreate = new Map<string, { budgetCostCenterId: string; accountCode: string }>();
 
   for (const raw of rawEntries) {
@@ -69,29 +69,19 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       : null;
     const withResultUnit = { ...sheet, costCenter: sheet.costCenter ? { resultUnit } : null };
 
-    let accountId: string;
-    let kindOfAccount: AccountKind;
-    if (existing) {
-      accountId = existing.id;
-      kindOfAccount = effectiveKind(existing.accountCode);
-    } else {
+    let accountId = existing?.id;
+    if (accountId === undefined) {
       // Not yet on the sheet: must still be a real account.
       const check = await resolveBudgetAccount(code);
       if (!check.ok) return fail(422, check.error, { values: check.values });
-      accountId = `new:${sheet.id}:${check.code}`;
-      kindOfAccount = effectiveKind(check.code);
-      if (!toCreate.has(accountId)) {
-        toCreate.set(accountId, {
-          budgetCostCenterId: sheet.id,
-          accountCode: check.code,
-        });
-      }
+      accountId = `${sheet.id}:${check.code}`;
+      toCreate.set(accountId, { budgetCostCenterId: sheet.id, accountCode: check.code });
     }
 
     resolved.push({
       accountId,
       amount,
-      kind: kindOfAccount,
+      kind: effectiveKind(code),
       scope: scopeKey(withResultUnit),
       scopeLabel: scopeLabel(withResultUnit, sheetName(sheet)),
     });
@@ -105,10 +95,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const createdIds = new Map<string, string>();
     for (const [key, spec] of toCreate) {
       const created = await tx.budgetAccount.create({
-        data: {
-          budgetCostCenterId: spec.budgetCostCenterId,
-          accountCode: spec.accountCode,
-        },
+        data: spec,
       });
       createdIds.set(key, created.id);
     }
@@ -126,10 +113,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         seq: (last?.seq ?? 0) + 1,
         kind,
         reason,
-        createdById: gate.actorId,
+        createdById: gate.actor.id,
         entries: {
           create: resolved.map((e) => ({
-            accountId: e.accountId.startsWith("new:") ? createdIds.get(e.accountId)! : e.accountId,
+            accountId: createdIds.get(e.accountId) ?? e.accountId,
             amount: e.amount,
           })),
         },

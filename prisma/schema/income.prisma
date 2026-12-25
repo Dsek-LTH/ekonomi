@@ -38,9 +38,8 @@ model ResultUnitIncome {
   // name is editable prose, the key is an identifier.
   key String @unique
 
-  // What the rendered PDF calls it. Null means the result unit's own name,
-  // which is the ordinary case. It is here only for a unit whose documents
-  // need a different form of its name than the settings screens use.
+  // An old name for the documents, from before they took the unit's own. The
+  // app neither reads nor writes it.
   properName String?
 
   // "Sexmästeriets verksamhet". It becomes the verifikationstext, and with the
@@ -239,9 +238,9 @@ model IncomeReport {
   duplicateOfId String?
   duplicates    IncomeReport[] @relation("IncomeReportDuplicate")
 
-  // A voucher Fortnox already holds for this verksamhet on this day, "IR-142".
+  // A voucher Fortnox already holds for this verksamhet on this day, as series and number.
   //
-  // Set at import, when the range is checked against Fortnox's own IR series
+  // Set at import, when the range is checked against the vouchers in Fortnox
   // (lib/income/duplicate.ts). The day is imported all the same: the section may
   // genuinely have two, and refusing to show it would be deciding that for
   // whoever is reviewing. It is flagged instead, and booking it is their call.
@@ -286,8 +285,7 @@ model IncomeReport {
 }
 
 // One product line of a report. Kept because the review screen shows them and
-// the PDF is rendered from them. The service is stateless, so the report has
-// to be sent back to it to be rendered.
+// the PDF is rendered from them (lib/income/document.ts).
 model IncomeLine {
   id       String       @id @default(cuid())
   report   IncomeReport @relation(fields: [reportId], references: [id], onDelete: Cascade)

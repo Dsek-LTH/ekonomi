@@ -3,29 +3,21 @@
 // twice.
 
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
-import { Id, IsoDate, NonEmpty } from "@/lib/api/schemas/common";
+import { ResendBoardInvoice } from "@/lib/api/schemas/board";
 import { canBookkeep } from "@/lib/domain/permissions";
 import { FortnoxError } from "@/lib/fortnox";
 import { userToken } from "@/lib/fortnox/export";
 import { BoardInvoiceError, resendBoardInvoice } from "@/lib/server/board-invoices";
 import { prisma } from "@/lib/server/db";
 
-const Body = z.object({
-  customerNumber: NonEmpty.optional(),
-  account: NonEmpty.optional(),
-  costCenterId: Id.nullable().optional(),
-  invoiceDate: IsoDate.optional(),
-});
-
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const g = await gate(canBookkeep, "auth.bookkeeperExport");
   if (!g.ok) return g.res;
   const { id } = await ctx.params;
 
-  const parsed = await parseBody(req, Body);
+  const parsed = await parseBody(req, ResendBoardInvoice);
   if (!parsed.ok) return parsed.res;
 
   const { costCenterId } = parsed.data;

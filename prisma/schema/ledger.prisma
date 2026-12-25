@@ -1,6 +1,22 @@
 // The read side: a local mirror of the general ledger as Fortnox holds it,
 // pulled from the SIE export. Backs spend reporting and budget-vs-actual.
 
+// ── Fortnox ledger mirror (read side) ─────────────────────────────
+// A local copy of what's actually been bookkept in Fortnox, pulled via the SIE
+// export (one file per financial year). This is the whole general ledger, not
+// just vouchers this app created, so it backs spend reporting (per account per
+// cost centre) and budget-vs-actual. Synced by replacing a whole year at a time
+// (idempotent), so closed years stay stable and the current year just re-pulls.
+model FortnoxFinancialYear {
+  id         Int       @id // Fortnox financial-year id (not the calendar year)
+  fromDate   DateTime  @db.Date
+  toDate     DateTime  @db.Date
+  lastSyncAt DateTime?
+
+  vouchers LedgerVoucher[]
+  balances LedgerAccountBalance[]
+}
+
 model LedgerVoucher {
   id            String               @id @default(cuid())
   financialYear Int // FortnoxFinancialYear.id

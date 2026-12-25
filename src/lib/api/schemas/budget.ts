@@ -73,14 +73,6 @@ export const PatchLineItem = z.object({
   // May be emptied, as a row may be made without one (CreateLineItem), e.g. by moving cut cells.
   description: Trimmed.optional(),
   expression: Trimmed.optional(),
-  sortOrder: z.int().optional(),
-  // The "antal × á-pris" form. Both are expression strings like `expression`
-  // itself, and an empty one clears the pair back to a standalone equation.
-  quantity: Clearable(Trimmed).optional(),
-  unitPrice: Clearable(Trimmed).optional(),
-  // Per-line values for the general-purpose columns, merged into the row's
-  // `values` JSON. An empty string clears that column's cell.
-  columnValues: z.record(z.string(), z.string()).optional(),
 });
 export type PatchLineItem = z.infer<typeof PatchLineItem>;
 

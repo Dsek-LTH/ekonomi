@@ -6,7 +6,8 @@ import { getStockLevels } from "@/lib/data/stock";
 import { userHoldsCard } from "@/lib/data/users";
 import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { today } from "@/lib/domain/date";
-import DeliveryClient, { type Direction } from "./delivery-client";
+import DeliveryClient from "./delivery-client";
+import type { Direction } from "./draft";
 
 // Gated on managing, unlike the other stock screens: the page only writes to the log.
 export async function StockSheetPage({

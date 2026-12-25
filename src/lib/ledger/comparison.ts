@@ -2,8 +2,7 @@
 // Both return raw öre net (debit - credit) keyed `${account}|${costCenterCode}`, as lib/ledger/report expects.
 import { prisma } from "@/lib/server/db";
 import { budgetInForce, effectiveKind } from "@/lib/budget";
-import { evaluate } from "@/lib/budget/eval";
-import { evaluatorInputs } from "@/lib/budget/inputs";
+import { evaluateBudget } from "@/lib/budget/inputs";
 import { isoDay } from "@/lib/domain/date";
 
 export type ComparisonMode = "NONE" | "PRIOR" | "BUDGET";
@@ -86,8 +85,10 @@ export async function budgetOptions(): Promise<BudgetOption[]> {
 export async function resolveBudget(
   calendarYear: number,
   requested?: string | null,
+  /** The list when the caller has it already. */
+  known?: BudgetOption[],
 ): Promise<string | null> {
-  const budgets = await budgetOptions();
+  const budgets = known ?? (await budgetOptions());
   if (requested && budgets.some((b) => b.id === requested)) return requested;
   const own = budgets.filter((b) => b.year === calendarYear);
   if (own.length === 0) return null;
@@ -111,14 +112,7 @@ export async function budgetComparison(budgetId: string): Promise<Map<string, nu
   if (!budget) return null;
 
   // Same inputs as the budget page, so the figures agree. No extra columns: only account totals are wanted.
-  const inputs = evaluatorInputs(budget);
-  const { accounts } = evaluate(
-    inputs.variables,
-    inputs.lineItems,
-    [],
-    inputs.adjustments,
-    inputs.knownAccounts,
-  );
+  const { accounts } = evaluateBudget(budget, []);
 
   const out = new Map<string, number>();
   for (const cc of budget.costCenters) {

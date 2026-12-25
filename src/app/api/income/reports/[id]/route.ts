@@ -27,5 +27,5 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if (result instanceof NextResponse) return result;
   if (!result.ok) return lifecycleFailure(result);
 
-  return NextResponse.json({ id, deleted: true });
+  return new Response(null, { status: 204 });
 }

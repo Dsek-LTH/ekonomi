@@ -1,11 +1,11 @@
 // The Sunday mail: what is waiting on each member, in one message a week. Sections: card transactions with no
-// utlägg (holders), own claims near the filing deadline (submitters), utlägg awaiting their attest (see attestersOf).
+// utlägg (holders), own claims near the filing deadline (submitters), utlägg awaiting their attest (attestersOf in notify.ts).
 // Empty sections are left out and a member with nothing gets no mail, which is why it cannot be switched off.
 // Run by app/api/cron/weekly-digest; a week gets one digest however often it is asked.
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
-import { attestersOf, notify } from "@/lib/server/notify";
+import { attesterFinder, notify } from "@/lib/server/notify";
 import {
   digestEmail,
   emailT,
@@ -16,7 +16,14 @@ import {
   type Waiting,
 } from "@/lib/email/content";
 import type { Email } from "@/lib/email/types";
-import { daysAgo, isoWeek, stockholmDay, today as stockholmToday, isoDay } from "@/lib/domain/date";
+import {
+  addDays,
+  daysAgo,
+  isoWeek,
+  stockholmDay,
+  today as stockholmToday,
+  isoDay,
+} from "@/lib/domain/date";
 import {
   OUT_OF_POCKET,
   REIMBURSEMENT_DEADLINE_DAYS,
@@ -57,38 +64,61 @@ async function collectWaiting(today: string): Promise<Map<string, Waiting>> {
     return w;
   };
 
-  const unmatched = await prisma.bankTransaction.findMany({
-    where: { matchedExpense: { is: null }, card: { holderId: { not: null } } },
-    select: {
-      transactionDate: true,
-      description: true,
-      amount: true,
-      card: { select: { holderId: true } },
-    },
-  });
+  const earliest = new Date(addDays(today, -REIMBURSEMENT_DEADLINE_DAYS));
+  const latest = new Date(addDays(today, DEADLINE_WARNING_DAYS - REIMBURSEMENT_DEADLINE_DAYS));
+  const [unmatched, nearDeadline, pending, attestersOf] = await Promise.all([
+    prisma.bankTransaction.findMany({
+      where: { matchedExpense: { is: null }, card: { holderId: { not: null } } },
+      select: {
+        transactionDate: true,
+        description: true,
+        amount: true,
+        card: { select: { holderId: true } },
+      },
+    }),
+    // Not yet sent, out of pocket, no dispens, between the warning window and the deadline.
+    prisma.expense.findMany({
+      where: {
+        status: { in: SUBMITTABLE_STATUSES },
+        paymentType: { in: [...OUT_OF_POCKET] },
+        deadlineWaivedAt: null,
+        purchaseDate: { gte: earliest, lte: latest },
+      },
+      orderBy: { purchaseDate: "asc" },
+      select: {
+        reference: true,
+        title: true,
+        status: true,
+        purchaseDate: true,
+        submitterId: true,
+      },
+    }),
+    prisma.expense.findMany({
+      where: { status: "PENDING_APPROVAL" },
+      orderBy: { createdAt: "asc" },
+      select: {
+        reference: true,
+        title: true,
+        grossAmount: true,
+        submitterId: true,
+        submitter: { select: { name: true } },
+        allocations: {
+          where: { approvedById: null },
+          select: { costCenter: { select: { code: true } } },
+        },
+        events: {
+          where: { type: "SUBMITTED" },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+          select: { createdAt: true },
+        },
+      },
+    }),
+    attesterFinder(),
+  ]);
+
   for (const t of unmatched) (of(t.card!.holderId!).unmatched ??= []).push(t);
 
-  // Not yet sent, out of pocket, no dispens, between the warning window and the deadline.
-  const earliest = new Date(`${today}T00:00:00Z`);
-  earliest.setUTCDate(earliest.getUTCDate() - REIMBURSEMENT_DEADLINE_DAYS);
-  const latest = new Date(`${today}T00:00:00Z`);
-  latest.setUTCDate(latest.getUTCDate() - (REIMBURSEMENT_DEADLINE_DAYS - DEADLINE_WARNING_DAYS));
-  const nearDeadline = await prisma.expense.findMany({
-    where: {
-      status: { in: SUBMITTABLE_STATUSES },
-      paymentType: { in: [...OUT_OF_POCKET] },
-      deadlineWaivedAt: null,
-      purchaseDate: { gte: earliest, lte: latest },
-    },
-    orderBy: { purchaseDate: "asc" },
-    select: {
-      reference: true,
-      title: true,
-      status: true,
-      purchaseDate: true,
-      submitterId: true,
-    },
-  });
   for (const e of nearDeadline) {
     const bought = isoDay(e.purchaseDate!);
     (of(e.submitterId).deadline ??= []).push({
@@ -104,27 +134,6 @@ async function collectWaiting(today: string): Promise<Map<string, Waiting>> {
   }
 
   // Asked per utlägg, of only the allocations still unsigned. Oldest first, counted from when last sent in.
-  const pending = await prisma.expense.findMany({
-    where: { status: "PENDING_APPROVAL" },
-    orderBy: { createdAt: "asc" },
-    select: {
-      reference: true,
-      title: true,
-      grossAmount: true,
-      submitterId: true,
-      submitter: { select: { name: true } },
-      allocations: {
-        where: { approvedById: null },
-        select: { costCenter: { select: { code: true } } },
-      },
-      events: {
-        where: { type: "SUBMITTED" },
-        orderBy: { createdAt: "desc" },
-        take: 1,
-        select: { createdAt: true },
-      },
-    },
-  });
   const bySubmission = pending
     .map((e) => ({ e, sent: e.events[0] ? stockholmDay.format(e.events[0].createdAt) : today }))
     .sort((a, b) => a.sent.localeCompare(b.sent));

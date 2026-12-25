@@ -4,7 +4,6 @@
 // Let go when the export is recorded or certainly made nothing; otherwise UNCERTAIN until somebody has looked in Fortnox (./release).
 // The lock has an utlägg's time limits (lib/domain/export-claim.ts), so one whose process died does not hold the invoice for ever.
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/server/db";
 import { getObjectBuffer } from "@/lib/server/storage";
 import { mergeCoverAndReceipts, PdfMergeError } from "@/lib/server/pdf-merge";
@@ -28,6 +27,7 @@ import { giroMismatch } from "@/lib/domain/payment-ref";
 import { oreToSEK, sekToOre } from "@/lib/domain/money";
 import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
+import { ExportSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
 import { applied } from "@/lib/api/stale-write";
 import {
   asRead,
@@ -40,19 +40,13 @@ import {
 } from "@/lib/api/supplier-invoice-access";
 import { isoDate } from "@/lib/data/shared";
 
-const ExportBody = z.object({
-  /** The treasurer has seen the bankgiro warning and pays to the invoice's
-   *  number anyway (a supplier who really did change bank). */
-  confirmGiro: z.boolean().optional(),
-});
-
 // POST /api/supplier-invoices/:id/export
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const g = await gate(canBookkeep, "auth.bookkeeperExport");
   if (!g.ok) return g.res;
 
-  const parsed = await parseBody(req, ExportBody);
+  const parsed = await parseBody(req, ExportSupplierInvoice);
   if (!parsed.ok) return parsed.res;
 
   const access = await loadInvoiceFor(g.actor, id);
@@ -145,27 +139,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     });
     if (!done) return fail(409, "supplierInvoice.exportInProgress");
 
-    // The attest page onto the Fortnox invoice, best effort as for an export.
-    let attachFailed: string | null = null;
-    let documentsMissing = 0;
-    try {
-      const pdf = await uploadPdf();
-      documentsMissing = pdf.missing;
-      await connectFileToSupplierInvoice(token, pdf.fileId, givenNumber);
-    } catch (e) {
-      attachFailed = e instanceof Error ? e.message : String(e);
-      console.error(
-        `[supplier-invoices] ${invoice.id}: could not attach the PDF to ${givenNumber}`,
-        e,
-      );
-    }
     return NextResponse.json({
       id: invoice.id,
       status: "EXPORTED",
       givenNumber,
       linked: true,
-      attachFailed,
-      documentsMissing,
+      ...(await attach(givenNumber, uploadPdf)),
     });
   };
 
@@ -221,6 +200,24 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       "inbox_s",
     );
     return { fileId, missing };
+  };
+
+  // Best effort: a failure means attaching by hand in Fortnox, not exporting again.
+  const attach = async (givenNumber: string, pdfOf: typeof uploadPdf) => {
+    let documentsMissing = 0;
+    let attachFailed: string | null = null;
+    try {
+      const { fileId, missing } = await pdfOf();
+      documentsMissing = missing;
+      await connectFileToSupplierInvoice(token, fileId, givenNumber);
+    } catch (e) {
+      attachFailed = e instanceof Error ? e.message : String(e);
+      console.error(
+        `[supplier-invoices] ${invoice.id}: could not attach the PDF to ${givenNumber}`,
+        e,
+      );
+    }
+    return { attachFailed, documentsMissing };
   };
 
   if (existing) return link(existing);
@@ -354,23 +351,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return fail(500, "supplierInvoice.exportUnrecorded", { values: { number: givenNumber } });
   }
 
-  // Attaching is best effort: a failure means attaching by hand in Fortnox, not exporting again.
-  let attachFailed: string | null = null;
-  try {
-    await connectFileToSupplierInvoice(token, pdf.fileId, givenNumber);
-  } catch (e) {
-    attachFailed = e instanceof Error ? e.message : String(e);
-    console.error(
-      `[supplier-invoices] ${invoice.id}: could not attach the PDF to ${givenNumber}`,
-      e,
-    );
-  }
-
   return NextResponse.json({
     id: invoice.id,
     status: "EXPORTED",
     givenNumber,
-    attachFailed,
-    documentsMissing: pdf.missing,
+    ...(await attach(givenNumber, async () => pdf)),
   });
 }

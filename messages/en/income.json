@@ -5,9 +5,9 @@
     "ZETTLE_FEE": "Zettle fees"
   },
   "status": {
-    "DRAFT": "To kontera",
-    "BOOKED": "Konterad",
-    "EXPORTED": "Booked"
+    "DRAFT": "To book",
+    "BOOKED": "Booked",
+    "EXPORTED": "Posted"
   },
   "fetch": {
     "description": "Dates are inclusive, and read as Swedish days.",
@@ -21,8 +21,8 @@
   },
   "fetchDone": "Fetch complete",
   "fetchFailed": "The fetch failed",
-  "bookDone": "Booked",
-  "bookFailed": "Booking failed",
+  "bookDone": "Posted",
+  "bookFailed": "Posting failed",
   "exportDone": "Exported to Fortnox",
   "attachWarning": "The income report could not be attached to the voucher, so attach it by hand in Fortnox: {detail}",
   "exportFailed": "The export failed",
@@ -117,24 +117,24 @@
     "deleteConfirm": "Delete",
     "deleteDone": "The report was deleted.",
     "failed": "That did not work.",
-    "reopenDone": "The kontering is undone. The day waits to be konterad again."
+    "reopenDone": "The booking is undone. The day waits to be booked again."
   },
   "actions": {
     "more": "More",
-    "kontera": "Kontera",
-    "review": "Review and book"
+    "kontera": "Book",
+    "review": "Review and post"
   },
   "tab": {
-    "book": "To kontera",
-    "export": "To book",
-    "done": "Booked",
+    "book": "To book",
+    "export": "To post",
+    "done": "Posted",
     "all": "All"
   },
   "list": {
-    "bookedBy": "Konterad by {name}",
+    "bookedBy": "Booked by {name}",
     "ownBooking": "by you",
-    "ownBookingHint": "You konterade this day yourself, so somebody else needs to review and book it.",
-    "manualStale": "The kontering needs saving again",
+    "ownBookingHint": "You booked this day yourself, so somebody else needs to review and post it.",
+    "manualStale": "The booking needs saving again",
     "ready": "Ready"
   },
   "review": {
@@ -152,7 +152,7 @@
     },
     "unplacedShort": "{count, plural, one {# unmatched} other {# unmatched}}",
     "noCostCenterShort": "{count, plural, one {# without cost centre} other {# without cost centre}}",
-    "konteradAs": "Konteras by {name}"
+    "konteradAs": "Booked by {name}"
   },
   "book": {
     "voucherTitle": "Voucher",
@@ -193,21 +193,21 @@
     "inactiveCostCenter": "A line has an archived cost centre.",
     "noDistributions": "The day has nothing to book.",
     "unbalanced": "The day's total does not match its lines.",
-    "manualStale": "The kontering was written before the lines changed. Save it again or reset it.",
-    "manualInvalid": "The hand-written kontering cannot be booked.",
+    "manualStale": "The booking was written before the lines changed. Save it again or reset it.",
+    "manualInvalid": "The hand-written booking cannot be posted.",
     "unknownProject": "A row has a project Fortnox does not have."
   },
   "manual": {
-    "edit": "Edit kontering",
+    "edit": "Edit booking",
     "by": "Written by hand by {name}, {date}.",
     "reset": "Reset",
-    "stale": "The lines have changed since the kontering was written by hand. Save it again or reset it before booking.",
+    "stale": "The lines have changed since the booking was written by hand. Save it again or reset it before posting.",
     "text": "Text",
     "cancel": "Cancel",
     "save": "Save",
-    "saveFailed": "Could not save the kontering.",
-    "saved": "Kontering saved.",
-    "resetDone": "The kontering follows the lines again.",
+    "saveFailed": "Could not save the booking.",
+    "saved": "Booking saved.",
+    "resetDone": "The booking follows the lines again.",
     "blocker": {
       "noRows": "Add at least one row.",
       "accountRequired": "A row has no account.",
@@ -222,16 +222,16 @@
     "swish": "Swish"
   },
   "bulk": {
-    "book": "Kontera {count}",
-    "export": "Book {count}",
-    "bookDone": "{count} of {total} days konterade.",
+    "book": "Book {count}",
+    "export": "Post {count}",
+    "bookDone": "{count} of {total} days booked.",
     "unattached": "The income report could not be attached in Fortnox for {days}. Attach it by hand.",
-    "exportDone": "{count} of {total} days booked in Fortnox."
+    "exportDone": "{count} of {total} days posted in Fortnox."
   },
   "day": {
     "legacy": "Booked per committee, before the per-day voucher",
     "total": "To account for",
     "text": "Voucher text",
-    "bookedBy": "Konterad by"
+    "bookedBy": "Booked by"
   }
 }

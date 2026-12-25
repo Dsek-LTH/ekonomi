@@ -126,7 +126,6 @@ model SupplierInvoice {
   /// to the amount less this (costTotal in lib/domain/supplier-invoice.ts).
   /// Booked on its own account at the export. Under a krona.
   rounding      Int?
-  currency      String    @default("SEK")
   ocr           String?
   bankgiro      String?
   plusgiro      String?
@@ -139,7 +138,7 @@ model SupplierInvoice {
   ourReference  String?
 
   /// Which of the fields above were read from the PDF's text rather than
-  /// typed, so the page can say so and the treasurer knows what to check.
+  /// typed. No page says so today.
   /// A field typed over afterwards is taken off the list.
   prefilled String[] @default([])
 
@@ -349,11 +348,9 @@ model SupplierInvoiceEvent {
 /// Fortnox's supplier register, as it was last read: what a document in the
 /// Inkorg is matched against, by org number or giro, to say who sent it.
 ///
-/// A copy because the register is only readable through the treasurer's own
-/// login (the service account has no `supplier` scope), and a document arrives
-/// by mail with nobody logged in. Refreshed every time the treasurer's export
-/// step reads the register, and when a supplier is added from there, so it is
-/// as fresh as the last invoice exported. Nothing is decided on it: the export
+/// A copy, so that a document arriving by mail can be matched without asking
+/// Fortnox. Refreshed by the sync through the service connection, and every
+/// time the treasurer's export step reads the register. Nothing is decided on it: the export
 /// reads the register itself.
 model Supplier {
   /// Fortnox's SupplierNumber.

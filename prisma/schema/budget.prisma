@@ -20,7 +20,7 @@
 // accounts, cost centres, variables, its own name and year, and being deleted)
 // while comments stay open, since those are a discussion about the frozen
 // figures rather than an edit to them. Only the skattmästare may lock or unlock
-// (see canLockBudget in lib/permissions.ts); the guard every budget write goes
+// (see canLockBudget in lib/domain/permissions.ts); the guard every budget write goes
 // through is lib/budget/access.ts.
 //
 // A locked budget still moves, but only one way: through a BudgetChange, which
@@ -70,7 +70,6 @@ model BudgetVariable {
   sortOrder  Int    @default(0)
 
   @@unique([budgetId, name])
-  @@index([budgetId])
 }
 
 // A cost center included in a budget. Ordered by sortOrder.
@@ -98,7 +97,6 @@ model BudgetCostCenter {
   accounts     BudgetAccount[]
 
   @@unique([budgetId, costCenterId])
-  @@index([budgetId])
 }
 
 // A BAS account within a cost center. Line items beneath it must sum to its
@@ -117,7 +115,6 @@ model BudgetAccount {
   adjustments        BudgetAdjustment[]
 
   @@unique([budgetCostCenterId, accountCode])
-  @@index([budgetCostCenterId])
 }
 
 // One line item beneath an account. Amount is an expression string so it
@@ -197,7 +194,6 @@ model BudgetChange {
   entries BudgetAdjustment[]
 
   @@unique([budgetId, seq])
-  @@index([budgetId])
 }
 
 // One account's share of a change: a signed amount in the account's own

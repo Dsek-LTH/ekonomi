@@ -7,62 +7,15 @@
 // The documents carry account numbers and names, so they are written outside the repo and never committed.
 // `manifest.json` there holds, per invoice, the booked fields and the files saved under `files/`. Run it again to
 // pick up new invoices: an invoice already in the manifest is not fetched again.
+import { extOf, get, json } from "./fortnox-download";
 import { arg } from "./outside-next";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 
-const API = "https://api.fortnox.se/3";
-
 const OUT = resolve((arg("out") ?? "~/ekonomi-invoice-data").replace(/^~/, homedir()));
 /** Only invoices dated on or after this (YYYY-MM-DD). */
 const SINCE = arg("since");
-
-// Fortnox allows 25 requests in 5 seconds per token. A little under it.
-const GAP_MS = 230;
-let last = 0;
-async function pace() {
-  const wait = last + GAP_MS - Date.now();
-  if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-  last = Date.now();
-}
-
-async function get(token: string, path: string): Promise<Response> {
-  for (let attempt = 0; ; attempt++) {
-    await pace();
-    const res = await fetch(`${API}${path}`, { headers: { Authorization: `Bearer ${token}` } });
-    if (res.status === 429 && attempt < 5) {
-      await new Promise((r) => setTimeout(r, 5000));
-      continue;
-    }
-    return res;
-  }
-}
-
-async function json<T>(token: string, path: string): Promise<T> {
-  const res = await get(token, path);
-  const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(`${path}: ${res.status} ${JSON.stringify(body).slice(0, 300)}`);
-  return body as T;
-}
-
-const EXT: Record<string, string> = {
-  "application/pdf": "pdf",
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/heic": "heic",
-  "image/tiff": "tif",
-};
-
-/** What a file is, by its first bytes: Fortnox's content type is not always set. */
-function extOf(bytes: Uint8Array, type: string | null, name: string): string {
-  if (bytes[0] === 0x25 && bytes[1] === 0x50) return "pdf";
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "jpg";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50) return "png";
-  const byType = type && EXT[type.split(";")[0]!.trim()];
-  if (byType) return byType;
-  return name.split(".").pop()?.toLowerCase() || "bin";
-}
 
 interface Booked {
   givenNumber: string;

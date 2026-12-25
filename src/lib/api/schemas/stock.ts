@@ -15,17 +15,8 @@ const DrinkCategory = z.enum([
   "ALKOHOLDRYCKSLIKNANDE",
 ]);
 
-const StockEntryKind = z.enum([
-  "PURCHASE",
-  "CHECKOUT",
-  "RETURN",
-  "WASTE",
-  "SPOILAGE",
-  "ISSUE",
-  "COUNT",
-  "CORRECTION",
-  "SUPPLIER_RETURN",
-]);
+/** The cellar's own movements. A night's are cells (WriteStockCells) and a place's are moves (CreateStockMove). */
+const CellarKind = z.enum(["PURCHASE", "SPOILAGE", "COUNT", "SUPPLIER_RETURN"]);
 
 /** Which stock a request is about. Checked against the fixed set by the gate (lib/api/stock-gate.ts). */
 const StockSlug = z.enum(["alcohol", "cafe"]);
@@ -100,11 +91,11 @@ const CellLevel = z.union([
 
 /**
  * POST /api/stock/entries: one movement of the log. Quantities are signed deltas; the route refuses a purchase that
- * takes stock away and a serving that adds it (`entryFault` in lib/stock/entry.ts, the same rule the form applies).
+ * takes stock away and a write-off that adds it (`entryFault` in lib/stock/entry.ts, the same rule the form applies).
  */
 export const CreateStockEntry = z.object({
   productId: Id,
-  kind: StockEntryKind,
+  kind: CellarKind,
   occurredAt: IsoDate,
   units: z.int().optional(),
   /**
@@ -133,17 +124,9 @@ export const CreateStockEntry = z.object({
         .optional(),
     })
     .optional(),
-  /** The event this belongs to. Required for the three kinds that make up a night. */
-  eventId: Id.nullish(),
-  /**
-   * On a WASTE: how many things were destroyed, cans or bottles. Its own figure because a spill on an event moves no
-   * stock (the goods left the cellar at check-out). Never on a SPOILAGE, which comes off the shelf through `units` and `open`.
-   */
-  spilledQty: z.int().min(0).optional(),
   /** Which rung the row is about: 0 for a whole thing, or one of the four. A dropped bottle loses everything left in it. */
   level: CellLevel.optional(),
   expenseId: Id.nullish(),
-  correctsId: Id.nullish(),
   note: NonEmpty.max(500).nullish(),
 });
 export type CreateStockEntry = z.infer<typeof CreateStockEntry>;
@@ -186,15 +169,12 @@ export const WriteStockCells = z.object({
     )
     .min(1)
     .max(500),
-  note: NonEmpty.max(500).nullish(),
 });
 export type WriteStockCells = z.infer<typeof WriteStockCells>;
 
 /** PATCH /api/stock/entries/[id]: a delivery or a spill, corrected. Only the size: product, direction and rung are what a row is. */
 export const PatchStockEntry = z.object({
   qty: z.int().min(0).max(1_000_000),
-  occurredAt: IsoDate.optional(),
-  note: NonEmpty.max(500).nullish(),
 });
 export type PatchStockEntry = z.infer<typeof PatchStockEntry>;
 
@@ -213,7 +193,6 @@ export const CreateStockMove = z.object({
     .array(z.object({ productId: Id, units: z.int().min(1).max(100_000) }))
     .min(1)
     .max(200),
-  note: NonEmpty.max(500).nullish(),
 });
 export type CreateStockMove = z.infer<typeof CreateStockMove>;
 
@@ -276,3 +255,9 @@ export const PatchStockPlace = z.object({
   archived: z.boolean().optional(),
 });
 export type PatchStockPlace = z.infer<typeof PatchStockPlace>;
+
+/** POST /api/stock-vouchers/:stock/through/:date/export and .../corrections/export: the figure the sender looked at. */
+export const ExportStockVoucher = z.object({ fingerprint: z.string().min(1).max(32) });
+
+/** POST /api/stock-vouchers/:stock/reconcile. */
+export const ReconcileStock = z.object({ date: IsoDate });

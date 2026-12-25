@@ -134,7 +134,6 @@ model StockPlaceGroup {
   createdAt DateTime @default(now())
 
   @@id([group, placeId])
-  @@index([group])
 }
 
 /// A product type within a stock: beer, cider, wine, spirits. The thing the
@@ -228,7 +227,8 @@ enum StockEntryKind {
   WASTE
   /// What a count found that the log did not predict.
   COUNT
-  /// An entry undoing or amending an earlier one. Never an edit.
+  /// An entry undoing or amending an earlier one. The app no longer makes
+  /// them, since a row is corrected in place. Kept for the rows that exist.
   CORRECTION
   /// Destroyed in the cellar: dropped on the stairs, broken in the crate it
   /// arrived in, out of date on the shelf.
@@ -390,8 +390,9 @@ model StockProduct {
 /// One movement of stock. The log, and the only thing that is true.
 ///
 /// Every quantity is a signed delta, positive in and negative out, so on hand is
-/// their sum and nothing has to be kept in step with anything. There is no
-/// PATCH and no DELETE on this table anywhere in the app.
+/// their sum and nothing has to be kept in step with anything. A row is edited
+/// and removed in place (api/stock/entries/[id]), each time with a StockChange
+/// that says who did it.
 model StockEntry {
   id String @id @default(cuid())
 
@@ -424,7 +425,7 @@ model StockEntry {
   /// stock left the cellar when it was checked out; subtracting it again here
   /// would remove it twice, and the crate would come up two short at the next
   /// stocktake. So the quantity columns above stay at nothing for a spill and
-  /// this pair carries what was lost.
+  /// this column carries what was lost.
   ///
   /// A count rather than a volume, like everything else here. It used to hold
   /// millilitres for a spirit, which meant nobody could say "we dropped one".
@@ -541,7 +542,7 @@ model StockEntry {
   /// a figure recomputed later would not be what this movement was worth.
   ///
   /// The stock's value is the sum of this column, the same way its quantity is
-  /// the sum of the two above. Emptying a product takes its value to exactly
+  /// the sum of the unit and open bottle columns. Emptying a product takes its value to exactly
   /// zero. See `costOfRemoval` in lib/stock/value.ts.
   valueDeltaOre Int @default(0)
 
@@ -569,8 +570,7 @@ model StockEntry {
   /// everything typed row by row.
   batchId String?
 
-  /// A correction names what it corrects. Self-relation, so the chain is
-  /// readable in both directions.
+  /// What an old CORRECTION row corrects. Nothing writes it any more.
   correctsId  String?
   corrects    StockEntry?  @relation("StockCorrection", fields: [correctsId], references: [id], onDelete: Restrict)
   correctedBy StockEntry[] @relation("StockCorrection")
@@ -600,7 +600,6 @@ model StockEntry {
   @@index([productId, occurredAt])
   @@index([occurredAt])
   @@index([kind, occurredAt])
-  @@index([eventId])
   @@index([placeId])
 }
 
@@ -654,21 +653,6 @@ model StockChange {
   fromQty Int?
   toQty   Int?
 
-  /// The same, for the price a row was booked at.
-  ///
-  /// A delivery captures what a unit cost when it was written
-  /// (StockEntry.unitCostOre) and nothing may move it afterwards, because a
-  /// price is a fact about the day stock arrived. The one exception is the
-  /// price having been wrong from the start, and that is not an edit somebody
-  /// should be able to make quietly: correcting it re-values every movement of
-  /// that product after it, so what it was, what it became and who decided that
-  /// is recorded here.
-  ///
-  /// Null on a row that only moved a quantity, which is most of them. A single
-  /// change may carry both.
-  fromUnitCostOre Int?
-  toUnitCostOre   Int?
-
   at      DateTime @default(now())
   actorId String
   actor   User     @relation("StockChangeActor", fields: [actorId], references: [id], onDelete: Restrict)
@@ -719,6 +703,9 @@ model StockSettingsChange {
 /// missing is who typed a figure and when. A price list with dates would answer
 /// "what did we think it cost in March", which nothing in the app asks, and
 /// would put "the current price" in two places at once.
+///
+/// No screen shows it. It is for looking something up in the database, and
+/// StockSettingsChange is the same.
 ///
 /// Everything is text, including the figures. This is read, not computed on:
 /// the field's own name and the two spellings of it are what a person needs to

@@ -1,11 +1,15 @@
 // Order of an utlägg's documents (panel paging, merged PDF). Same gate as adding one (../route.ts).
 import { prisma } from "@/lib/server/db";
-import { isEditable, isRecallable } from "@/lib/domain/status";
 import { fail, gate } from "@/lib/api/guard";
 import { commit } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { ReorderReceipts } from "@/lib/api/schemas/expense";
-import { canEditExpense, denyExpenseView, holdAsRead } from "@/lib/api/expense-access";
+import {
+  canEditExpense,
+  denyByStatus,
+  denyExpenseView,
+  holdAsRead,
+} from "@/lib/api/expense-access";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id: expenseId } = await ctx.params;
@@ -20,13 +24,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
   const hidden = await denyExpenseView(g.actor, expense);
   if (hidden) return hidden;
   if (!canEditExpense(g.actor, expense)) return fail(403, "expense.noReceiptAccess");
-  if (!isEditable(expense.status)) {
-    return isRecallable(expense.status)
-      ? fail(409, "expense.editWhilePendingAttest")
-      : fail(409, "expense.notChangeableInStatus", {
-          values: { status: { key: `common.status.${expense.status}` } },
-        });
-  }
+  const held = denyByStatus(expense.status, "expense.notChangeableInStatus");
+  if (held) return held;
 
   const parsed = await parseBody(req, ReorderReceipts);
   if (!parsed.ok) return parsed.res;

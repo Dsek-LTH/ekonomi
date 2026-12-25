@@ -2,6 +2,7 @@
 
 // The report's grid on CSS grid: the group cards share ONE sideways scrollport, so column alignment is structural.
 // From lg it also scrolls down (the page is sized to the window, see useFillViewport in ledger-client.tsx).
+import { useQuery } from "@/components/shell/use-query";
 import { Fragment } from "react";
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
@@ -283,15 +284,16 @@ export function ReportGroupCard({
   groupMode,
   shape,
   openKey,
-  rows,
+  rowsUrl,
   onToggle,
 }: {
   group: ReportGroup;
   groupMode: GroupMode;
   shape: Shape;
   openKey: string | null;
-  rows: Record<string, RowsView>;
-  onToggle: (group: ReportGroup, account: ReportAccount) => void;
+  /** Where an opened account's voucher rows are read. */
+  rowsUrl: (group: ReportGroup, account: ReportAccount) => string;
+  onToggle: (key: string) => void;
 }) {
   const t = useTranslations("ledger");
   const cols = reportColumns(shape);
@@ -340,7 +342,7 @@ export function ReportGroupCard({
             shape={shape}
             cols={cols}
             openKey={openKey}
-            rows={rows}
+            rowsUrl={rowsUrl}
             onToggle={onToggle}
           />
         ))}
@@ -385,7 +387,7 @@ function SectionRows({
   shape,
   cols,
   openKey,
-  rows,
+  rowsUrl,
   onToggle,
 }: {
   section: ReportSection;
@@ -394,8 +396,9 @@ function SectionRows({
   shape: Shape;
   cols: ColumnSpec[];
   openKey: string | null;
-  rows: Record<string, RowsView>;
-  onToggle: (group: ReportGroup, account: ReportAccount) => void;
+  /** Where an opened account's voucher rows are read. */
+  rowsUrl: (group: ReportGroup, account: ReportAccount) => string;
+  onToggle: (key: string) => void;
 }) {
   const t = useTranslations("ledger");
   const { isBalance } = shape;
@@ -427,7 +430,7 @@ function SectionRows({
               <div role="cell" className="min-w-0 py-2 pl-inset pr-3">
                 <PlainButton
                   aria-expanded={open}
-                  onClick={() => onToggle(group, a)}
+                  onClick={() => onToggle(key)}
                   className="text-left after:absolute after:inset-0"
                 >
                   <span className="font-medium tabular-nums">{a.account}</span>{" "}
@@ -464,7 +467,7 @@ function SectionRows({
             {open && (
               <div role="row" className="col-span-full border-t border-divider bg-surface">
                 <div role="cell" aria-colspan={cols.length} className="px-inset py-3">
-                  <VoucherRows found={rows[key]} showCostCenter={groupMode === "SUMMED"} />
+                  <VoucherRows url={rowsUrl(group, a)} showCostCenter={groupMode === "SUMMED"} />
                 </div>
               </div>
             )}
@@ -484,18 +487,14 @@ function SectionRows({
   );
 }
 
-// The voucher rows behind one account, fetched on first expand: its own small table, unrelated to the report's grid.
-function VoucherRows({
-  found,
-  showCostCenter,
-}: {
-  found: RowsView | undefined;
-  showCostCenter: boolean;
-}) {
+// The voucher rows behind one account, fetched when it is opened: its own small table, unrelated to the report's grid.
+function VoucherRows({ url, showCostCenter }: { url: string; showCostCenter: boolean }) {
   const t = useTranslations("ledger");
   const { date } = useFormat();
-  if (!found) return <p className="text-xs text-muted">{t("loadingVouchers")}</p>;
-  const { rows, more } = found;
+  const { data, error } = useQuery<RowsView>(url, { error: "ledger.rowsFailed" });
+  if (error) return <p className="text-xs text-danger">{error}</p>;
+  if (!data) return <p className="text-xs text-muted">{t("loadingVouchers")}</p>;
+  const { rows, more } = data;
   if (rows.length === 0) return <p className="text-xs text-muted">{t("noVoucherRows")}</p>;
   return (
     <>

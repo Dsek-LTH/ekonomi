@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const h = vi.hoisted(() => ({
-  entry: null as null | { productId: string; kind: string; occurredAt: Date },
+  entry: null as null | { kind: string; occurredAt: Date },
   product: null as null | { id: string; costPriceOre: number | null },
   day: [] as { level: number; units: number; createdAt: Date }[],
   created: vi.fn(),
@@ -28,10 +28,10 @@ vi.mock("@/lib/server/db", () => ({
   prisma: {
     stockEntry: {
       // The gate reads the entry's stock off its product (lib/api/stock-gate.ts).
-      findUnique: async () => h.entry && { ...h.entry, product: { stockId: "alcohol" } },
+      findUnique: async () =>
+        h.entry && { ...h.entry, product: { ...h.product, stockId: "alcohol" } },
       findMany: async () => h.day,
     },
-    stockProduct: { findUnique: async () => h.product },
   },
 }));
 
@@ -55,7 +55,7 @@ const day = new Date("2026-10-01T00:00:00Z");
 const counted = new Date("2026-10-01T18:00:00Z");
 
 beforeEach(() => {
-  h.entry = { productId: "prod", kind: "COUNT", occurredAt: day };
+  h.entry = { kind: "COUNT", occurredAt: day };
   h.product = { id: "prod", costPriceOre: 26900 };
   h.day = [
     { level: 0, units: 6, createdAt: counted },

@@ -83,7 +83,6 @@ vi.mock("@/lib/server/db", () => ({
       findMany: async ({ where }: { where: { code: { in: string[] } } }) =>
         where.code.in.map((code, i) => ({ id: `cc-${i}-${code}`, code, active: true })),
     },
-    user: { findMany: async () => [{ id: "chief" }] },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         supplierInvoice: { updateMany: h.invoiceUpdate },
@@ -100,6 +99,9 @@ vi.mock("@/lib/server/db", () => ({
 }));
 
 vi.mock("@/lib/server/result-units", () => ({
+  getResultUnitOwners: async () => [
+    { id: "chief", resultUnits: ["Sexmästeriet", "Caféutskottet"] },
+  ],
   ownedResultUnits: async () => ({
     names: h.ownedUnits,
     prefixes: h.ownedUnits.length ? ["SEX"] : [],

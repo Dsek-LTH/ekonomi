@@ -36,7 +36,7 @@
   "resize": "Resize the receipt panel",
   "coverLabel": "Expense report",
   "underlagLabel": "Receipt",
-  "invoiceCoverLabel": "Attest",
+  "invoiceCoverLabel": "Approval",
   "invoiceLabel": "Invoice",
   "documents": "Documents",
   "showDocument": "Show document {n}: {name}",

@@ -28,7 +28,6 @@ export interface ZettleProduct {
 }
 
 export interface ZettlePurchase {
-  purchaseUUID?: string;
   timestamp?: string;
   products?: ZettleProduct[];
   discounts?: ZettlePurchaseDiscount[];
@@ -161,7 +160,6 @@ export function normalizePurchases(purchases: readonly ZettlePurchase[]): Zettle
       const unitPrice = p.unitPrice ?? 0;
       const discount = p.discountValue ?? 0;
       return {
-        purchaseId: purchase.purchaseUUID ?? "",
         date,
         name: p.name ?? "",
         ...(p.variantName ? { variant: p.variantName } : {}),

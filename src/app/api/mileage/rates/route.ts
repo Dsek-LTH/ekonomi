@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canAccessSettings } from "@/lib/domain/permissions";
-import { fail, gate } from "@/lib/api/guard";
+import { fail, gate, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { MileageRateInput } from "@/lib/api/schemas/admin";
 
@@ -14,19 +14,19 @@ export async function POST(req: Request) {
   if (!parsed.ok) return parsed.res;
   const { orePerKm, validFrom, note } = parsed.data;
 
-  // Two rates starting the same day cannot be resolved; caught here so the answer is a sentence, not a unique-constraint 500.
-  const clash = await prisma.mileageRate.findUnique({
-    where: { validFrom: new Date(validFrom) },
-  });
-  if (clash) return fail(409, "mileage.rateExists", { values: { date: validFrom } });
-
-  const rate = await prisma.mileageRate.create({
-    data: {
-      orePerKm,
-      validFrom: new Date(validFrom),
-      note: note ?? null,
-      createdById: g.actor.id,
-    },
-  });
+  // Two rates starting the same day cannot be resolved, so the day is unique.
+  const rate = await orTaken(
+    () =>
+      prisma.mileageRate.create({
+        data: {
+          orePerKm,
+          validFrom: new Date(validFrom),
+          note: note ?? null,
+          createdById: g.actor.id,
+        },
+      }),
+    () => fail(409, "mileage.rateExists", { values: { date: validFrom } }),
+  );
+  if (rate instanceof NextResponse) return rate;
   return NextResponse.json({ id: rate.id }, { status: 201 });
 }

@@ -7,27 +7,21 @@
 // Only for an uncertain export (lib/domain/export-claim.ts), which one sent long ago without an answer has become.
 // One still running is not anybody's to settle. EXPORT_UNDO, as for an utlägg.
 import { NextResponse } from "next/server";
-import { z } from "zod";
 import { prisma } from "@/lib/server/db";
 import { canUnexport } from "@/lib/domain/permissions";
 import { exportLock } from "@/lib/domain/export-claim";
 import { fail, gate } from "@/lib/api/guard";
 import { applied, commit } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
-import { Trimmed } from "@/lib/api/schemas/common";
+import { ReleaseSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
 import { asRead, CLEARED, loadInvoiceFor } from "@/lib/api/supplier-invoice-access";
-
-const ReleaseBody = z.discriminatedUnion("outcome", [
-  z.object({ outcome: z.literal("not_created") }),
-  z.object({ outcome: z.literal("created"), givenNumber: Trimmed.regex(/^\d{1,10}$/) }),
-]);
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
   const g = await gate(canUnexport, "supplierInvoice.noReleaseAccess");
   if (!g.ok) return g.res;
 
-  const parsed = await parseBody(req, ReleaseBody);
+  const parsed = await parseBody(req, ReleaseSupplierInvoice);
   if (!parsed.ok) return parsed.res;
   const body = parsed.data;
 

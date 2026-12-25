@@ -66,15 +66,11 @@ export async function POST(req: Request) {
     select: { id: true, last4: true },
   });
   const cardIdByLast4 = new Map(existingCards.map((c) => [c.last4, c.id]));
-  let cardsCreated = 0;
-  for (const last4 of cardLast4s) {
-    if (cardIdByLast4.has(last4)) continue;
-    const created = await prisma.card.create({
-      data: { last4 },
-    });
-    cardIdByLast4.set(last4, created.id);
-    cardsCreated++;
-  }
+  const madeCards = await prisma.card.createManyAndReturn({
+    data: cardLast4s.filter((last4) => !cardIdByLast4.has(last4)).map((last4) => ({ last4 })),
+    select: { id: true, last4: true },
+  });
+  for (const c of madeCards) cardIdByLast4.set(c.last4, c.id);
 
   // Skip transactions already imported (matched on importHash).
   const hashes = transactions.map((t) => t.importHash);
@@ -107,7 +103,7 @@ export async function POST(req: Request) {
   return NextResponse.json({
     imported: fresh.length,
     skipped: transactions.length - fresh.length,
-    cardsCreated,
+    cardsCreated: madeCards.length,
     skippedRows,
   });
 }

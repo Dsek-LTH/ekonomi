@@ -1,7 +1,4 @@
 {
-  "noAccessTitle": "Behörighet saknas",
-  "noAccessDescription": "Endast skattmästare och skattförmän kan kontera utlägg.",
-  "backToExpense": "Tillbaka",
   "lockedTitle": "Kan inte ändras",
   "lockedDescription": "Verifikationen är bokförd i Fortnox och kan inte längre ändras.",
   "notBookableTitle": "Kan inte konteras",

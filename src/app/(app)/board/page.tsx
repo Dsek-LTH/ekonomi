@@ -31,7 +31,7 @@ export default async function BoardPage() {
   const [products, members, logged, open] = await Promise.all([
     getBoardProducts(),
     manage ? getBoardMembers() : [],
-    manage ? getBoardWithdrawals({ loggedById: user.id }) : [],
+    manage ? getBoardWithdrawals({ loggedById: user.id, fresh: true }) : [],
     ownTab ? getBoardWithdrawals({ memberId: user.id, invoiced: false }) : [],
   ]);
 
@@ -41,7 +41,7 @@ export default async function BoardPage() {
       members={manage ? members : null}
       self={member ? user.id : null}
       // Written down today on somebody else's tab, to take back a slip. The reader's own are on their page.
-      loggedForOthers={logged.filter((w) => w.fresh && w.memberId !== user.id)}
+      loggedForOthers={logged.filter((w) => w.memberId !== user.id)}
       tab={
         ownTab
           ? {

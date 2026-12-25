@@ -73,6 +73,8 @@ export async function getBoardWithdrawals(filter: {
   /** Written down by this person, for themselves or on somebody's behalf. */
   loggedById?: string;
   invoiced?: boolean;
+  /** Only those logged today. */
+  fresh?: true;
   from?: string;
   to?: string;
 }): Promise<BoardWithdrawalDto[]> {
@@ -80,6 +82,8 @@ export async function getBoardWithdrawals(filter: {
     where: {
       memberId: filter.memberId,
       loggedById: filter.loggedById,
+      // A day and an hour back, as today can be: which of those are today is settled below.
+      createdAt: filter.fresh && { gte: new Date(Date.now() - 25 * 60 * 60_000) },
       invoiceLineId:
         filter.invoiced === undefined ? undefined : filter.invoiced ? { not: null } : null,
       entry: {
@@ -105,7 +109,7 @@ export async function getBoardWithdrawals(filter: {
     },
   });
   const day = today();
-  return rows.map((w) => ({
+  const found = rows.map((w) => ({
     id: w.id,
     date: isoDay(w.entry.occurredAt),
     memberId: w.memberId,
@@ -118,6 +122,7 @@ export async function getBoardWithdrawals(filter: {
     invoiced: w.invoiceLineId != null,
     fresh: stockholmDay.format(w.createdAt) === day,
   }));
+  return filter.fresh ? found.filter((w) => w.fresh) : found;
 }
 
 export interface BoardEventDto {

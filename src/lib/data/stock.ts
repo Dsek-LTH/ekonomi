@@ -326,8 +326,7 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
       kind: r.kind,
       level: r.level,
       qty: cellQty({
-        productId: r.productId,
-        kind: r.kind as CellKind,
+        kind: r.kind,
         level: r.level,
         units: r.units,
         open: { 80: r.open80, 60: r.open60, 40: r.open40, 20: r.open20 },

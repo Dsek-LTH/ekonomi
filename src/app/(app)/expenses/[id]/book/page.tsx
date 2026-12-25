@@ -5,6 +5,7 @@ import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { getActiveProjects } from "@/lib/data/projects";
 import { isRevenueAccount } from "@/lib/domain/voucher";
 import { getExpense } from "@/lib/data/expenses";
+import { ExpenseMissing } from "../detail-client";
 import BookExpenseClient from "./book-client";
 import { titled } from "@/lib/server/page-title";
 
@@ -19,17 +20,19 @@ export default async function BookExpensePage({ params }: { params: Promise<{ id
   // (a since-retired account), so the expense loads first.
   const [expense, settings] = await Promise.all([getExpense(id, user), getBookkeepingSettings()]);
 
-  const lines = expense?.verification?.lines ?? [];
+  if (!expense) return <ExpenseMissing />;
+
+  const lines = expense.verification?.lines ?? [];
   const [costCenters, accounts, projects] = await Promise.all([
     getActiveCostCenters([
-      ...(expense?.allocations.map((a) => a.costCenterCode) ?? []),
+      ...expense.allocations.map((a) => a.costCenterCode),
       ...lines.flatMap((l) => (l.costCenterCode ? [l.costCenterCode] : [])),
     ]),
     getActiveAccounts([
       settings.bankAccount,
       settings.memberDebtAccount,
       ...lines.map((l) => l.account),
-      ...(expense?.stockPurchase ?? []).flatMap((p) => (p.account ? [p.account] : [])),
+      ...(expense.stockPurchase ?? []).flatMap((p) => (p.account ? [p.account] : [])),
     ]),
     getActiveProjects(lines.flatMap((l) => (l.project ? [l.project] : []))),
   ]);
@@ -37,7 +40,7 @@ export default async function BookExpensePage({ params }: { params: Promise<{ id
   // Keyed on the version: the screen's rows are state seeded from props once, so a new version must remount it.
   return (
     <BookExpenseClient
-      key={expense?.updatedAt ?? "missing"}
+      key={expense.updatedAt}
       expense={expense}
       costCenters={costCenters}
       // No intäktskonton in the picker, but a voucher that already has one keeps it.

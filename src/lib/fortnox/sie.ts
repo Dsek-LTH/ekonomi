@@ -28,7 +28,11 @@ function tokenize(line: string): string[] {
     if (ch === '"') {
       let s = "";
       let j = i + 1;
-      while (j < n && line[j] !== '"') s += line[j++];
+      while (j < n && line[j] !== '"') {
+        // A quote inside the text is written \".
+        if (line[j] === "\\" && line[j + 1] === '"') j++;
+        s += line[j++];
+      }
       out.push(s);
       i = j + 1;
       continue;

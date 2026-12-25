@@ -3,6 +3,7 @@
 
 import { LEVELS, type BottleStock, type Level, type OpenBottles } from "./levels";
 import { tagTotals, type TagSubject, type TagTotals } from "./event";
+import type { StockEntryKind } from "@/lib/domain/types";
 
 /** The three columns. Nothing else is registered against a night. */
 export type CellKind = "CHECKOUT" | "RETURN" | "WASTE";
@@ -32,7 +33,9 @@ export interface CellRow {
 }
 
 /** The figure a row shows in its cell: positive, in things (the ledger stores checkouts as negatives). */
-export function cellQty(row: CellRow): number {
+export function cellQty(
+  row: Omit<CellRow, "kind" | "productId"> & { kind: StockEntryKind },
+): number {
   if (row.kind === "WASTE") return Math.abs(row.spilledQty ?? 0);
   const raw = row.level === WHOLE ? row.units : (row.open?.[row.level as Level] ?? 0);
   return Math.abs(raw);

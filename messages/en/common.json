@@ -10,15 +10,15 @@
   },
   "status": {
     "DRAFT": "Draft",
-    "PENDING_APPROVAL": "Awaiting attest",
+    "PENDING_APPROVAL": "Awaiting approval",
     "CHANGES_REQUESTED": "Changes requested",
-    "APPROVED": "Attested",
+    "APPROVED": "Approved",
     "BOOKED": "Booked",
     "EXPORTED": "Exported"
   },
   "payment": {
     "CARD": {
-      "label": "Section card"
+      "label": "Guild card"
     },
     "REIMBURSEMENT": {
       "label": "Out of pocket"
@@ -99,7 +99,7 @@
   },
   "capability": {
     "ADMIN": "Full authority",
-    "ADMIN_hint": "Attest and edit anybody's expense.",
+    "ADMIN_hint": "Approve and edit anybody's expense.",
     "SETTINGS": "Settings",
     "SETTINGS_hint": "Reach Settings, this page included.",
     "GRANT_ACCESS": "Grant access",
@@ -107,13 +107,13 @@
     "BOOKKEEPING": "Bookkeeping",
     "BOOKKEEPING_hint": "See every expense and book its voucher. Send back one that was approved by mistake.",
     "ATTEST_VIEW": "Approvals view",
-    "ATTEST_VIEW_hint": "See the approvals queue. What can actually be attested is decided per expense.",
+    "ATTEST_VIEW_hint": "See the approvals queue. What can actually be approved is decided per expense.",
     "BUDGET_VIEW": "Budget",
     "BUDGET_VIEW_hint": "See the budget pages.",
     "ALCOHOL_STOCK_VIEW": "Alcohol stock",
     "ALCOHOL_STOCK_VIEW_hint": "Read the alcohol stock's overview and log.",
     "ALCOHOL_STOCK_MANAGE": "Keep the alcohol stock",
-    "ALCOHOL_STOCK_MANAGE_hint": "Book stock movements and run an occasion, from takeout to stocktake.",
+    "ALCOHOL_STOCK_MANAGE_hint": "Book stock movements and run an event, from takeout to stocktake.",
     "CAFE_STOCK_VIEW": "Café stock",
     "CAFE_STOCK_VIEW_hint": "Read the café stock's overview and log.",
     "CAFE_STOCK_MANAGE": "Keep the café stock",
@@ -130,14 +130,14 @@
     "FORTNOX_LOGIN_hint": "Book in Fortnox under their own login.",
     "EXPORT_UNDO": "Undo export",
     "EXPORT_UNDO_hint": "Mark an exported expense as no longer exported.",
-    "EXPENSE_DEADLINE_WAIVE": "Deadline waiver",
-    "EXPENSE_DEADLINE_WAIVE_hint": "Grant one late out-of-pocket expense a waiver, so it may be filed after all. Given before the expense goes for approval, with a reason that goes on the expense report.",
+    "EXPENSE_DEADLINE_WAIVE": "Deadline exemption",
+    "EXPENSE_DEADLINE_WAIVE_hint": "Grant one late out-of-pocket expense an exemption, so it may be filed after all. Given before the expense goes for approval, with a reason that goes on the expense report.",
     "SEND_REMINDERS": "Send reminders",
     "SEND_REMINDERS_hint": "Remind whoever an expense is waiting on, its approvers or the person who submitted it, by email. From the expense, or several at once from the list.",
     "REVIEW_OWN_BOOKING": "Review own booking",
     "REVIEW_OWN_BOOKING_hint": "Post an expense you booked yourself. Otherwise someone else has to review and post it.",
     "BOOKKEEPING_VIEW": "Read bookkeeping",
-    "BOOKKEEPING_VIEW_hint": "See everything Bookkeeping sees: every expense, the section's card purchases and booked income. Without being able to change anything.",
+    "BOOKKEEPING_VIEW_hint": "See everything Bookkeeping sees: every expense, the guild's card purchases and booked income. Without being able to change anything.",
     "AUDIT_REVIEW": "Audit the books",
     "AUDIT_REVIEW_hint": "Review the financial year's vouchers as an auditor: pass them, ask questions and make remarks.",
     "INVOICE_TRIAGE": "Sort supplier invoices",
@@ -147,15 +147,15 @@
   },
   "invoiceStatus": {
     "ASSIGNED": "To allocate",
-    "PENDING_APPROVAL": "Awaiting attest",
+    "PENDING_APPROVAL": "Awaiting approval",
     "CHANGES_REQUESTED": "Changes requested",
-    "APPROVED": "Attested",
+    "APPROVED": "Approved",
     "BOOKED": "Booked",
     "EXPORTED": "In Fortnox"
   },
   "dateOutsideFiscalYear": "The date is outside the financial year {year}. Switch year in the header to enter it there.",
   "allocation": {
-    "costCenter": "Cost center",
+    "costCenter": "Cost centre",
     "amount": "Amount",
     "attest": "Approval",
     "total": "Total"

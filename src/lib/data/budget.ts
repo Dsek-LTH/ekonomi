@@ -3,8 +3,7 @@ import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { resultUnitNameForCode, getPrefixes } from "@/lib/server/result-units";
-import { evaluate } from "@/lib/budget/eval";
-import { evaluatorInputs } from "@/lib/budget/inputs";
+import { evaluateBudget } from "@/lib/budget/inputs";
 import {
   isCommentField,
   toEvaluated,
@@ -130,17 +129,8 @@ export async function getEvaluatedBudget(
   // Unlinked cost centres have none; the client groups them.
   const prefixes = await getPrefixes();
 
-  // The evaluator's inputs, built by lib/budget/inputs.ts, which the browser also uses after a cell edit.
-  const inputs = evaluatorInputs(budget);
-  const figures = withEvaluated
-    ? evaluate(
-        inputs.variables,
-        inputs.lineItems,
-        [...EXTRA_COLUMN_KEYS],
-        inputs.adjustments,
-        inputs.knownAccounts,
-      )
-    : null;
+  // Worked out by lib/budget/inputs.ts, which the browser also uses after a cell edit.
+  const figures = withEvaluated ? evaluateBudget(budget, EXTRA_COLUMN_KEYS) : null;
 
   // Left out rather than sent empty: `actuals: []` would overwrite the client's copy with "none".
   const outcome = withActuals

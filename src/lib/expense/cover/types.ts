@@ -28,18 +28,6 @@ export interface ExpenseCoverJourney {
   rate: string;
 }
 
-/** The dispens that let a late utlägg be filed. The template does not print it. Null when in time. */
-export interface ExpenseCoverWaiver {
-  /** Who granted it. */
-  by: string;
-  /** ISO date it was granted. */
-  at: string;
-  /** Why, in their own words. */
-  reason: string;
-  /** "61 dagar efter köpet": worked out in document.ts. */
-  lateness: string;
-}
-
 /** Who konterade the utlägg. Fortnox names the voucher after the bokförare, so the page says who the kontering's author is. */
 export interface ExpenseCoverBooking {
   by: string;
@@ -70,9 +58,6 @@ export interface ExpenseCoverData {
   allocations: ExpenseCoverAllocation[];
   /** The journey, for a milersättning. Null for anything else. See above. */
   journey: ExpenseCoverJourney | null;
-  /** The dispens from the filing deadline, where one was given. Null
-   *  otherwise. See above. */
-  waiver: ExpenseCoverWaiver | null;
   /** Who konterade it. Null on an utlägg not yet konterat. See above. */
   booking: ExpenseCoverBooking | null;
 }

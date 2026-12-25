@@ -11,6 +11,7 @@ const KNOWN_REASONS = [
   "unknown_company",
   "forbidden",
   "invalid_state",
+  "unconfigured",
 ];
 
 export function FortnoxAuthResult() {

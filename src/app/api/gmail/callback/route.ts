@@ -2,20 +2,12 @@
 // Checks the nonce and the caller's right again, refuses a login to any other mailbox than GMAIL_MAILBOX,
 // then stores the login and starts the watch. Always lands back on Settings > E-post with ?gmail=connected or
 // ?gmail=error&reason=...
-import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { exchangeCode, gmailConfig, profile, revoke } from "@/lib/server/gmail";
 import { connectMailbox } from "@/lib/server/inbound-mail";
 import { canAccessSettings } from "@/lib/domain/permissions";
 import { gate } from "@/lib/api/guard";
-import { RETURN_TO, STATE_COOKIE, redirectUri } from "../oauth";
-
-function back(params: Record<string, string>): NextResponse {
-  return new NextResponse(null, {
-    status: 307,
-    headers: { Location: `${RETURN_TO}?${new URLSearchParams(params)}` },
-  });
-}
+import { STATE_COOKIE, back, redirectUri } from "../oauth";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);

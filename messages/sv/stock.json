@@ -55,7 +55,6 @@
     "purchaseNotPositive": "Ett inköp lägger till i lagret och kan inte vara negativt",
     "removalNotNegative": "Utskänkning och svinn tar från lagret",
     "volumeOnUnitProduct": "Produkten räknas i styck och har ingen egen volym",
-    "correctionNeedsTarget": "En rättelse måste peka ut raden den rättar",
     "calibrationNoVolume": "Behållarens volym måste vara större än noll",
     "openBottlesFirst": "Öppnade flaskor måste tas ut först. Ta med dem, eller lämna den oöppnade",
     "notThatManyOpen": "Det finns inte så många öppnade flaskor på den nivån",

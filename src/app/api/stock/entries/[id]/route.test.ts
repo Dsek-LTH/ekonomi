@@ -48,7 +48,6 @@ vi.mock("@/lib/server/db", () => {
   return {
     prisma: {
       ...tx,
-      stockProduct: { findUnique: async () => ({ id: "p1", kind: "UNIT", volumeMl: 330 }) },
       $transaction: async (fn: (t: unknown) => Promise<unknown>) => fn(tx),
     },
   };
@@ -68,11 +67,10 @@ const row = (over: Record<string, unknown> = {}) => ({
   open20: 0,
   spilledQty: 0,
   occurredAt: new Date("2026-09-01"),
-  createdAt: new Date("2026-09-01"),
-  note: null,
   eventId: null,
   batchId: null,
   placeId: null,
+  product: { id: "p1", kind: "UNIT", volumeMl: 330 },
   ...over,
 });
 const params = { params: Promise.resolve({ id: "e1" }) };
@@ -98,7 +96,7 @@ beforeEach(() => {
 
 describe("a movement of the shelf's own", () => {
   it.each([
-    ["correcting", () => patch({ qty: 12 }), 200],
+    ["correcting", () => patch({ qty: 12 }), 204],
     ["removing", remove, 204],
   ])("checks the shelf after the later counts are settled, when %s", async (_, act, ok) => {
     expect((await act()).status).toBe(ok);
@@ -113,6 +111,21 @@ describe("a movement of the shelf's own", () => {
   });
 });
 
+describe("a row that is not changed here", () => {
+  it.each([
+    [{ eventId: "ev1" }, "stock.onTheSheet"],
+    [{ kind: "WITHDRAWAL" }, "stock.onTheBoardTab"],
+    [{ kind: "COUNT" }, "stock.recountInstead"],
+    [{ kind: "CORRECTION" }, "stock.recountInstead"],
+  ])("is refused: %o", async (over, error) => {
+    h.entry = row(over);
+    const res = await patch({ qty: 1 });
+    expect(res.status).toBe(422);
+    await expect(res.json()).resolves.toMatchObject({ error });
+    expect(h.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("a row of a move between two places", () => {
   const back = row({ kind: "RETURN", units: 6, batchId: "b1", placeId: "fridge" });
   const out = row({ id: "e2", kind: "ISSUE", units: -6, batchId: "b1", placeId: "bar" });
@@ -122,7 +135,7 @@ describe("a row of a move between two places", () => {
   });
 
   it("is corrected together with its other end", async () => {
-    expect((await patch({ qty: 4 })).status).toBe(200);
+    expect((await patch({ qty: 4 })).status).toBe(204);
     expect(h.update.mock.calls.map(([{ where, data }]) => [where.id, data.units])).toEqual([
       ["e1", 4],
       ["e2", -4],

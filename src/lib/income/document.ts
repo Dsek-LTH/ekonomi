@@ -52,7 +52,7 @@ export async function renderIncomeDocument(
         orderBy: { sortOrder: "asc" },
         include: {
           costCenter: { select: { id: true, code: true, name: true } },
-          resultUnit: { select: { name: true, income: { select: { properName: true } } } },
+          resultUnit: { select: { name: true } },
         },
       },
     },
@@ -94,7 +94,7 @@ export async function renderIncomeDocument(
     attestation: { name: attestation.name, studentId: attestation.studentId },
     lines: report.lines.map((l) => ({
       kind: l.kind,
-      unitName: l.resultUnit ? (l.resultUnit.income?.properName ?? l.resultUnit.name) : null,
+      unitName: l.resultUnit?.name ?? null,
       name: l.name,
       variant: l.variant,
       account: l.account,

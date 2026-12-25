@@ -7,7 +7,7 @@ import { after } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { holdersOf } from "@/lib/server/access";
 import { fallsToAdmins } from "@/lib/domain/permissions";
-import { getPrefixes, resultUnitNameForCode } from "@/lib/server/result-units";
+import { getPrefixes, resultUnitNameForCode, getResultUnitOwners } from "@/lib/server/result-units";
 import { sendMail } from "@/lib/server/mail";
 import type { TxClient } from "@/lib/server/tx";
 import { wants } from "@/lib/domain/notifications";
@@ -74,42 +74,39 @@ export async function retryEmail(id: string): Promise<boolean> {
 // Who holds a capability, through a group or a personal grant. Lives in lib/server/access.ts.
 export { holdersOf };
 
+type AttestersOf = (
+  allocations: readonly { costCenterCode: string }[],
+  submitterId: string,
+) => Promise<string[]>;
+
+/** `attestersOf` for many utlägg at once: what it goes by is read here, one time. */
+export async function attesterFinder(): Promise<AttestersOf> {
+  const [prefixes, everyOwner] = await Promise.all([getPrefixes(), getResultUnitOwners()]);
+  let admins: Promise<string[]> | undefined;
+
+  return async (allocations, submitterId) => {
+    const owners = everyOwner.filter((o) => o.id !== submitterId);
+    const ids = new Set<string>();
+    let orphaned = false;
+    for (const a of allocations) {
+      const unit = resultUnitNameForCode(a.costCenterCode, prefixes);
+      if (unit === null || fallsToAdmins(unit, submitterId, owners)) orphaned = true;
+      else for (const o of owners) if (o.resultUnits.includes(unit)) ids.add(o.id);
+    }
+    if (orphaned) {
+      for (const id of await (admins ??= holdersOf("ADMIN"))) if (id !== submitterId) ids.add(id);
+    }
+    return [...ids];
+  };
+}
+
 /**
  * Who should be asked to attest these allocations: the resultatansvarig for each result unit. Admins only
  * for an allocation nobody else can attest (no resultatansvarig, cost centre outside every unit, or the
  * submitter is the only owner). The digest uses the same answer.
  */
-export async function attestersOf(
-  allocations: readonly { costCenterCode: string }[],
-  submitterId: string,
-): Promise<string[]> {
-  const prefixes = await getPrefixes();
-  const units = allocations.map((a) => resultUnitNameForCode(a.costCenterCode, prefixes));
-  const named = [...new Set(units.filter((u): u is string => u !== null))];
-
-  const owners = named.length
-    ? await prisma.user.findMany({
-        where: {
-          active: true,
-          id: { not: submitterId },
-          roles: { has: "RESULTATANSVARIG" },
-          resultUnits: { hasSome: named },
-        },
-        select: { id: true, resultUnits: true },
-      })
-    : [];
-
-  const ids = new Set<string>();
-  let orphaned = false;
-  for (const unit of units) {
-    if (unit === null || fallsToAdmins(unit, submitterId, owners)) orphaned = true;
-    else for (const o of owners) if (o.resultUnits.includes(unit)) ids.add(o.id);
-  }
-  if (orphaned) {
-    for (const id of await holdersOf("ADMIN")) if (id !== submitterId) ids.add(id);
-  }
-  return [...ids];
-}
+export const attestersOf: AttestersOf = async (allocations, submitterId) =>
+  (await attesterFinder())(allocations, submitterId);
 
 // A sender holds a row this long before another may take it over, and it is the least time between tries.
 const LEASE_MS = 5 * 60_000;

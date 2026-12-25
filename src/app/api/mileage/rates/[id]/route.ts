@@ -16,5 +16,5 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   );
   if (deleted instanceof NextResponse) return deleted;
 
-  return NextResponse.json({ id });
+  return new Response(null, { status: 204 });
 }

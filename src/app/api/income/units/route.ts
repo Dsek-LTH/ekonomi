@@ -3,7 +3,7 @@
 
 import { NextResponse } from "next/server";
 
-import { fail, gate } from "@/lib/api/guard";
+import { fail, gate, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateIncomeUnit } from "@/lib/api/schemas/income";
 import { canAccessSettings } from "@/lib/domain/permissions";
@@ -17,7 +17,7 @@ export async function POST(req: Request) {
 
   const parsed = await parseBody(req, CreateIncomeUnit);
   if (!parsed.ok) return parsed.res;
-  const { resultUnitId, description, properName, defaultCostCenterId } = parsed.data;
+  const { resultUnitId, description, defaultCostCenterId } = parsed.data;
 
   const unit = await prisma.resultUnit.findUnique({
     where: { id: resultUnitId },
@@ -44,15 +44,14 @@ export async function POST(req: Request) {
     }
   }
 
-  const income = await prisma.resultUnitIncome.create({
-    data: {
-      resultUnitId,
-      key,
-      description,
-      // Null unless the documents need a different form of the unit's name.
-      properName: properName || null,
-      defaultCostCenterId: defaultCostCenterId ?? null,
-    },
-  });
+  const income = await orTaken(
+    () =>
+      prisma.resultUnitIncome.create({
+        data: { resultUnitId, key, description, defaultCostCenterId: defaultCostCenterId ?? null },
+      }),
+    // Both are looked at above, so this is a second request a moment behind the first.
+    () => fail(409, "income.unitHasIncome", { values: { name: unit.name } }),
+  );
+  if (income instanceof NextResponse) return income;
   return NextResponse.json({ id: income.id }, { status: 201 });
 }

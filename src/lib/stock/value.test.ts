@@ -1,13 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  costBasis,
-  costOfRemoval,
-  purchaseValueOre,
-  revalue,
-  unitCostOre,
-  valueDelta,
-} from "./value";
-import type { StockEntryKind } from "@/lib/domain/types";
+import { costBasis, costOfRemoval, purchaseValueOre, valueDelta } from "./value";
 
 describe("costOfRemoval", () => {
   const held = { qty: 4200, valueOre: 149_400 };
@@ -26,7 +18,7 @@ describe("costOfRemoval", () => {
       valueOre -= cost;
     }
     // Still the same unit cost twelve withdrawals later. No drift.
-    expect(unitCostOre({ qty, valueOre })).toBeCloseTo(35.5714, 3);
+    expect(valueOre / qty).toBeCloseTo(35.5714, 3);
 
     const last = costOfRemoval({ qty, valueOre }, qty);
     expect(last).toBe(valueOre);
@@ -50,21 +42,11 @@ describe("costOfRemoval", () => {
   it("blends a second delivery into what is left, not into what was bought", () => {
     const cost = costOfRemoval(held, 2100);
     const left = { qty: held.qty - 2100, valueOre: held.valueOre - cost };
-    expect(unitCostOre(left)).toBeCloseTo(35.5714, 3);
+    expect(left.valueOre / left.qty).toBeCloseTo(35.5714, 3);
 
     const blended = { qty: left.qty + 2100, valueOre: left.valueOre + 80_700 };
     expect(blended).toEqual({ qty: 4200, valueOre: 155_400 });
-    expect(unitCostOre(blended)).toBe(37);
-  });
-});
-
-describe("unitCostOre", () => {
-  it("has no answer for an empty stock", () => {
-    expect(unitCostOre({ qty: 0, valueOre: 0 })).toBeNull();
-  });
-
-  it("keeps the fraction, because the fraction is the real price", () => {
-    expect(unitCostOre({ qty: 4200, valueOre: 149_400 })).toBeCloseTo(35.5714, 3);
+    expect(blended.valueOre / blended.qty).toBe(37);
   });
 });
 
@@ -176,70 +158,5 @@ describe("valueDelta", () => {
 
   it("has no effect when nothing whole moved", () => {
     expect(valueDelta({ qty: 10, valueOre: 100_000 }, { kind: "RETURN", units: 0 })).toBe(0);
-  });
-});
-
-describe("revalue", () => {
-  const row = (id: string, kind: StockEntryKind, units: number, unitCostOre = 1000) => ({
-    id,
-    kind,
-    units,
-    unitCostOre,
-  });
-
-  it("prices a delivery and what leaves it", () => {
-    const out = revalue([row("a", "PURCHASE", 10, 1000), row("b", "CHECKOUT", -2, 1000)]);
-    expect(out.get("a")).toBe(10_000);
-    expect(out.get("b")).toBe(-2000);
-  });
-
-  it("is not moved by the product being re-priced afterwards", () => {
-    const rows = [row("a", "PURCHASE", 10, 1000), row("b", "CHECKOUT", -2)];
-    expect(revalue(rows)).toEqual(revalue(rows));
-    expect(revalue(rows).get("a")).toBe(10_000);
-  });
-
-  it("re-prices everything after a delivery that changed", () => {
-    const twenty = revalue([row("a", "PURCHASE", 20, 1000), row("b", "CHECKOUT", -2, 1000)]);
-    const twoHundred = revalue([row("a", "PURCHASE", 200, 1000), row("b", "CHECKOUT", -2, 1000)]);
-    expect(twenty.get("b")).toBe(-2000);
-    expect(twoHundred.get("b")).toBe(-2000);
-    // Same per-bottle cost either way here; what differs is the stock left.
-    expect(twenty.get("a")).toBe(20_000);
-    expect(twoHundred.get("a")).toBe(200_000);
-  });
-
-  it("blends two deliveries at different prices", () => {
-    const out = revalue([
-      row("a", "PURCHASE", 10, 1000),
-      row("b", "PURCHASE", 10, 2000),
-      row("c", "CHECKOUT", -1),
-    ]);
-    expect(out.get("c")).toBe(-1500);
-  });
-
-  it("takes the whole remaining value when the last of it leaves", () => {
-    const out = revalue([
-      row("a", "PURCHASE", 3, 3334),
-      row("b", "CHECKOUT", -1),
-      row("c", "CHECKOUT", -2),
-    ]);
-    const total = [...out.values()].reduce((n, v) => n + v, 0);
-    expect(total).toBe(0);
-  });
-
-  it("prices an opening stocktake, which has no delivery behind it", () => {
-    const out = revalue([row("a", "COUNT", 12, 1000), row("b", "CHECKOUT", -1, 1000)]);
-    expect(out.get("a")).toBe(12_000);
-    expect(out.get("b")).toBe(-1000);
-  });
-
-  it("does not re-price a later count from cost, only the one onto an empty shelf", () => {
-    const out = revalue([row("a", "PURCHASE", 10, 1000), row("b", "COUNT", 2, 1000)]);
-    expect(out.get("b")).toBe(2000);
-  });
-
-  it("has nothing to say about an empty log", () => {
-    expect(revalue([]).size).toBe(0);
   });
 });

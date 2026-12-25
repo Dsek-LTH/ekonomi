@@ -20,7 +20,6 @@ const table = (over: Partial<RoutingTable> = {}): RoutingTable => ({
 });
 
 const sale = (over: Partial<ZettleSaleLine> = {}): ZettleSaleLine => ({
-  purchaseId: "p1",
   date: "2026-01-02",
   name: "c-Cola",
   quantity: 1,
@@ -41,7 +40,7 @@ const oneDay = (sales: ZettleSaleLine[]) => {
 
 describe("routeZettleSales", () => {
   it("routes by prefix, strips it, and merges a day's identical lines", () => {
-    const day = oneDay([sale(), sale({ purchaseId: "p2", quantity: 2, total: 2600 })]);
+    const day = oneDay([sale(), sale({ quantity: 2, total: 2600 })]);
 
     expect(day).toMatchObject({ date: "2026-01-02", total: 3900 });
     expect(day.lines).toEqual([

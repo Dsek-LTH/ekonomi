@@ -17,7 +17,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
 
   const doc = await prisma.supplierInvoiceDocument.findFirst({
     where: { id, invoiceId: null },
-    select: { id: true, objectKey: true, mimeType: true, scan: true, scannedAt: true },
+    select: { id: true, objectKey: true, mimeType: true },
   });
   if (!doc) return fail(404, "supplierInvoice.documentNotFound");
 
@@ -28,7 +28,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
         controller.enqueue(encoder.encode(`${JSON.stringify(body)}\n`));
       const step = (s: ReadStep) => send(s);
       try {
-        await scanDocumentNow(doc, step, { fresh: true });
+        await scanDocumentNow(doc, step);
         const row = await getInboxDocument(g.actor, id);
         if (row?.scan)
           step({

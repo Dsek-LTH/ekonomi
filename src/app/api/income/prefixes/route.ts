@@ -1,7 +1,7 @@
 // Create a product-name prefix: the rule that routes "s1 - Öl" to Sexmästeriet's beer account.
 import { NextResponse } from "next/server";
 
-import { fail, gate } from "@/lib/api/guard";
+import { fail, gate, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateIncomePrefix } from "@/lib/api/schemas/income";
 import { canAccessSettings } from "@/lib/domain/permissions";
@@ -15,9 +15,6 @@ export async function POST(req: Request) {
   if (!parsed.ok) return parsed.res;
   const { code, incomeId, account, costCenterId } = parsed.data;
 
-  const existing = await prisma.incomeProductPrefix.findUnique({ where: { code } });
-  if (existing) return fail(409, "income.prefixExists", { values: { code } });
-
   const income = await prisma.resultUnitIncome.findUnique({ where: { id: incomeId } });
   if (!income) return fail(422, "income.committeeNotFound");
 
@@ -26,9 +23,14 @@ export async function POST(req: Request) {
     if (!cc) return fail(422, "income.unknownCostCenter");
   }
 
-  const prefix = await prisma.incomeProductPrefix.create({
-    data: { code, incomeId, account, costCenterId: costCenterId ?? null },
-  });
+  const prefix = await orTaken(
+    () =>
+      prisma.incomeProductPrefix.create({
+        data: { code, incomeId, account, costCenterId: costCenterId ?? null },
+      }),
+    () => fail(409, "income.prefixExists", { values: { code } }),
+  );
+  if (prefix instanceof NextResponse) return prefix;
 
   return NextResponse.json({ id: prefix.id }, { status: 201 });
 }

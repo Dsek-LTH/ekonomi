@@ -7,18 +7,16 @@ import { matchSupplier } from "@/lib/domain/payment-ref";
 import type { InvoiceTextFields } from "@/lib/domain/invoice-extract";
 import type { FortnoxSupplier } from "@/lib/fortnox";
 
-/** The register as Fortnox just listed it, replacing what was kept (suppliers no longer listed are dropped). */
+/** The register as Fortnox just listed it, replacing what was kept. */
 export async function rememberRegister(list: readonly FortnoxSupplier[]): Promise<void> {
   const now = new Date();
   await prisma.$transaction([
-    prisma.supplier.deleteMany({ where: { number: { notIn: list.map((s) => s.number) } } }),
-    ...list.map((s) =>
-      prisma.supplier.upsert({
-        where: { number: s.number },
-        create: { ...s, syncedAt: now },
-        update: { ...s, syncedAt: now },
-      }),
-    ),
+    prisma.supplier.deleteMany(),
+    // Two readings at once write the same rows.
+    prisma.supplier.createMany({
+      data: list.map((s) => ({ ...s, syncedAt: now })),
+      skipDuplicates: true,
+    }),
   ]);
 }
 

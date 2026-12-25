@@ -217,15 +217,11 @@ export function adjustmentRows(changes: BudgetChange[]): Map<string, AdjustmentR
  * unit but not necessarily within one sheet.
  */
 export function changeImpactBySheet(budget: Budget): Map<string, number> {
-  const sheetOfAccount = new Map<string, string>();
-  for (const cc of budget.costCenters) {
-    for (const a of cc.accounts) {
-      sheetOfAccount.set(a.id, compareKey(cc));
-    }
-  }
-  const kindOfAccount = new Map(
+  const accountOf = new Map(
     budget.costCenters.flatMap((cc) =>
-      cc.accounts.map((a) => [a.id, effectiveKind(a.accountCode)] as const),
+      cc.accounts.map(
+        (a) => [a.id, { sheet: compareKey(cc), kind: effectiveKind(a.accountCode) }] as const,
+      ),
     ),
   );
 
@@ -233,10 +229,10 @@ export function changeImpactBySheet(budget: Budget): Map<string, number> {
   for (const change of budget.changes) {
     if (!isActive(change)) continue;
     for (const e of change.entries) {
-      const key = sheetOfAccount.get(e.accountId);
-      const kind = kindOfAccount.get(e.accountId);
-      if (!key || !kind) continue; // an account this budget no longer holds
-      out.set(key, (out.get(key) ?? 0) + resultImpact(kind, e.amount));
+      const account = accountOf.get(e.accountId);
+      if (!account) continue; // an account this budget no longer holds
+      const { sheet, kind } = account;
+      out.set(sheet, (out.get(sheet) ?? 0) + resultImpact(kind, e.amount));
     }
   }
   return out;

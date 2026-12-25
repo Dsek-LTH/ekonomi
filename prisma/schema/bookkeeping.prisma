@@ -5,9 +5,7 @@
 // column is a decision somebody has to make, so none has a default: null is
 // "not chosen yet", and whatever needs the value refuses until it is. No row
 // at all means nothing has been chosen. See lib/server/bookkeeping-settings.ts.
-// These are
-// the accounts the booking view pre-fills, which used to be the ACCOUNT.BANK /
-// ACCOUNT.MEMBER_DEBT constants in lib/accounts.ts. Kept apart from
+// These are the accounts the booking view pre-fills. Kept apart from
 // FortnoxConnection so that disconnecting Fortnox doesn't discard them.
 model BookkeepingSettings {
   id String @id @default("singleton")
@@ -102,6 +100,31 @@ model Verification {
   createdAt DateTime @default(now())
 }
 
+// One posting row (konteringsrad): an account, an optional cost center and
+// project, and a debit or credit amount (öre). A row normally has one of debit/credit set.
+model VerificationLine {
+  id             String       @id @default(cuid())
+  verification   Verification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
+  verificationId String
+
+  account     String // BAS account number, e.g. "1930"
+  accountName String // denormalised label at booking time (chart may change)
+  description String?
+
+  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
+  costCenterId String?
+
+  // Fortnox project number, or null. A plain number like `account`, not a
+  // relation: see Project.
+  project String?
+
+  debit     Int @default(0) // öre
+  credit    Int @default(0) // öre
+  sortOrder Int @default(0)
+
+  @@index([verificationId])
+}
+
 // The org's SERVICE connection to Fortnox: a Fortnox service account, authorised
 // once by a Fortnox system administrator, not tied to any person. There is at
 // most one (the whole section books into a single Fortnox company), so the app
@@ -111,14 +134,13 @@ model Verification {
 //
 // Tokens are refreshed in place: the refresh token is long-lived (~45 days) but
 // ROTATES on every use, so the new pair must be persisted on each refresh.
-// Token columns are encrypted at rest (lib/secrets.ts).
+// Token columns are encrypted at rest (lib/server/secrets.ts).
 model FortnoxConnection {
   id           String   @id @default(cuid())
   accessToken  String
   refreshToken String
   expiresAt    DateTime // when the access token expires
   scopes       String // space-delimited granted scopes
-  tokenType    String   @default("Bearer")
   companyName  String? // from /3/companyinformation, for display
   orgNumber    String? // organisationsnummer, personal logins are checked against it
 
@@ -144,7 +166,7 @@ model FortnoxConnection {
 // Deliberately short-lived: `sessionExpiresAt` is our own hard cap (a few
 // hours). Inside it the ~1h Fortnox access token is refreshed silently; past it
 // the row is useless and the bookkeeper has to log in to Fortnox again. Tokens
-// are encrypted at rest (lib/secrets.ts).
+// are encrypted at rest (lib/server/secrets.ts).
 model FortnoxUserSession {
   id     String @id @default(cuid())
   user   User   @relation("FortnoxUserSession", fields: [userId], references: [id], onDelete: Cascade)
@@ -158,8 +180,7 @@ model FortnoxUserSession {
 
   // Who Fortnox says this is, from /3/me. Shown in the UI so a bookkeeper can
   // tell which Fortnox identity their exports will be signed with.
-  fortnoxUserName  String?
-  fortnoxUserEmail String?
+  fortnoxUserName String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -177,52 +198,8 @@ model FortnoxSync {
 
   lastStartedAt  DateTime?
   lastFinishedAt DateTime?
-  /// What each step did, or why it did not: SyncAllResult in sync.ts.
-  lastResult     Json?
   /// The steps that failed, joined, or null when every step went through.
   lastError      String?
 
   updatedAt DateTime @updatedAt
-}
-
-// ── Fortnox ledger mirror (read side) ─────────────────────────────
-// A local copy of what's actually been bookkept in Fortnox, pulled via the SIE
-// export (one file per financial year). This is the whole general ledger, not
-// just vouchers this app created, so it backs spend reporting (per account per
-// cost centre) and budget-vs-actual. Synced by replacing a whole year at a time
-// (idempotent), so closed years stay stable and the current year just re-pulls.
-model FortnoxFinancialYear {
-  id         Int       @id // Fortnox financial-year id (not the calendar year)
-  fromDate   DateTime  @db.Date
-  toDate     DateTime  @db.Date
-  lastSyncAt DateTime?
-
-  vouchers LedgerVoucher[]
-  balances LedgerAccountBalance[]
-}
-
-// ── One posting row (konteringsrad) ──────────────────────────────
-// One posting row (konteringsrad): an account, an optional cost center and
-// project, and a debit or credit amount (öre). A row normally has one of debit/credit set.
-model VerificationLine {
-  id             String       @id @default(cuid())
-  verification   Verification @relation(fields: [verificationId], references: [id], onDelete: Cascade)
-  verificationId String
-
-  account     String // BAS account number, e.g. "1930"
-  accountName String // denormalised label at booking time (chart may change)
-  description String?
-
-  costCenter   CostCenter? @relation(fields: [costCenterId], references: [id], onDelete: SetNull)
-  costCenterId String?
-
-  // Fortnox project number, or null. A plain number like `account`, not a
-  // relation: see Project.
-  project String?
-
-  debit     Int @default(0) // öre
-  credit    Int @default(0) // öre
-  sortOrder Int @default(0)
-
-  @@index([verificationId])
 }

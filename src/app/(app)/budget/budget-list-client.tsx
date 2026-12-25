@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
+import { FileInput } from "@/components/ui/file-input";
 import { Card } from "@/components/ui/card";
 import { ButtonLink, PlainButton } from "@/components/ui/button";
 import { Menu, MenuItem, MenuLabel, MenuNote, MenuSeparator } from "@/components/ui/menu";
@@ -117,7 +118,6 @@ export function BudgetListClient({
       contentType: "text/csv",
       error: t("importFailed"),
     });
-    if (fileRef.current) fileRef.current.value = "";
     if (!data) return;
 
     notify.success(
@@ -356,16 +356,7 @@ export function BudgetListClient({
           )}
         </div>
       </div>
-      <input
-        ref={fileRef}
-        type="file"
-        accept=".csv,text/csv"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (f) importCsv(f);
-        }}
-      />
+      <FileInput ref={fileRef} accept=".csv,text/csv" onFiles={([file]) => void importCsv(file)} />
 
       {hits && (
         <div>

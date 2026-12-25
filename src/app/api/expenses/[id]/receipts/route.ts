@@ -5,10 +5,15 @@ import { prisma } from "@/lib/server/db";
 import { deleteObjectBestEffort, putObject } from "@/lib/server/storage";
 import { receiptKey } from "@/lib/storage-keys";
 import { readDocumentUpload } from "@/lib/server/document-upload";
-import { isEditable, isQuietDraftEdit, isRecallable } from "@/lib/domain/status";
+import { isQuietDraftEdit } from "@/lib/domain/status";
 import { StaleWrite } from "@/lib/api/stale-write";
 import { fail, gate } from "@/lib/api/guard";
-import { canEditExpense, denyExpenseView, holdAsRead } from "@/lib/api/expense-access";
+import {
+  canEditExpense,
+  denyByStatus,
+  denyExpenseView,
+  holdAsRead,
+} from "@/lib/api/expense-access";
 
 // POST /api/expenses/:id/receipts: multipart form-data, field "file".
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -25,14 +30,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!canEditExpense(g.actor, expense)) {
     return fail(403, "expense.noReceiptAccess");
   }
-  if (!isEditable(expense.status)) {
-    // Same rule as the PATCH beside it: the underlag must not be swapped under an attester who is reading it.
-    return isRecallable(expense.status)
-      ? fail(409, "expense.editWhilePendingAttest")
-      : fail(409, "expense.notChangeableInStatus", {
-          values: { status: { key: `common.status.${expense.status}` } },
-        });
-  }
+  // Same rule as the PATCH beside it: the underlag must not be swapped under an attester who is reading it.
+  const held = denyByStatus(expense.status, "expense.notChangeableInStatus");
+  if (held) return held;
 
   const read = await readDocumentUpload(req);
   if (!read.ok) return read.res;

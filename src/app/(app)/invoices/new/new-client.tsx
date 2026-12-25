@@ -22,8 +22,8 @@ import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useQuery } from "@/components/shell/use-query";
 import { useProgressRouter } from "@/components/shell/route-progress";
-import { oreToSEK, parseOre, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
-import { costTotal, isValidOcr, isValidRounding } from "@/lib/domain/supplier-invoice";
+import { oreToSEK, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
+import { attestBlocker, costTotal, isValidOcr, parseRounding } from "@/lib/domain/supplier-invoice";
 import { isCompleteDate } from "@/lib/domain/date";
 import { matchSupplier } from "@/lib/domain/payment-ref";
 import { formatSEK } from "@/lib/ui/format";
@@ -32,7 +32,8 @@ import type { CostCenter } from "@/lib/domain/types";
 import type { FortnoxSupplier } from "@/lib/fortnox";
 import type { AttestReach } from "@/lib/data/supplier-invoices";
 import type { InboxDocument } from "@/lib/data/invoice-inbox";
-import type { CreateSupplierInvoice, KonteringRow } from "@/lib/api/schemas/supplier-invoice";
+import type { CreateSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
+import { useAttestRows } from "../invoice-shared";
 import { useScanMarks, type ScanField } from "../scan-marks";
 import { ReadingStatus } from "@/components/receipt/reading-status";
 import { allocationColor, useReceiptRows } from "@/components/receipt/use-receipt-rows";
@@ -122,7 +123,6 @@ export function NewInvoiceClient({
   const t = useTranslations("invoices.new");
   const tField = useTranslations("invoices.field");
   const tAllocate = useTranslations("invoices.allocate");
-  const tAction = useTranslations("invoices.action");
   const tWorkspace = useTranslations("invoices.workspace");
   const tInkorg = useTranslations("invoices.inkorg");
   const tErr = useTranslations("errors");
@@ -201,15 +201,14 @@ export function NewInvoiceClient({
     lazy: true,
     kind: "invoice",
   });
-  const split = rows.length > 1;
 
   // ── Money ───────────────────────────────────────────────────────────────
   const total = facts.amount.trim() ? parseSEK(facts.amount) : null;
   const totalOre = total == null || total <= 0 ? null : sekToOre(total);
-  const roundingOre = facts.rounding.trim() ? parseOre(facts.rounding) : 0;
-  const roundingOk = isValidRounding(roundingOre);
+  const rounding = parseRounding(facts.rounding);
+  const roundingOk = rounding !== undefined;
   const ocrBad = facts.ocr.trim() !== "" && !isValidOcr(facts.ocr);
-  const costOre = totalOre == null ? null : costTotal(totalOre, roundingOk ? roundingOre : 0);
+  const costOre = totalOre == null ? null : costTotal(totalOre, rounding);
 
   // ── Fortnox's register ─────────────────────────────────────────────────
   const suppliers = useQuery<FortnoxSupplier[]>(canPickSupplier ? "/api/fortnox/suppliers" : null);
@@ -235,26 +234,7 @@ export function NewInvoiceClient({
   }
 
   // ── Fördelning ─────────────────────────────────────────────────────────
-  const unitOf = useMemo(
-    () => new Map(costCenters.map((c) => [c.code, c.resultUnit ?? null])),
-    [costCenters],
-  );
-  const mayAttest = (code: string) => reach.all || reach.units.includes(unitOf.get(code) ?? "");
-  const chosen = rows.filter((r) => r.costCenterCode);
-  const others = [
-    ...new Set(
-      chosen
-        .filter((r) => !mayAttest(r.costCenterCode))
-        .map((r) => unitOf.get(r.costCenterCode) ?? r.costCenterCode),
-    ),
-  ];
-  const payload: KonteringRow[] = chosen.map((r) => ({
-    costCenterCode: r.costCenterCode,
-    amount: split && r.amount.trim() ? parseOre(r.amount) : null,
-    comment: r.comment.trim() || null,
-  }));
-  const splitSum = payload.reduce((s, r) => s + (r.amount ?? 0), 0);
-  const splitOk = !split || (costOre != null && splitSum === costOre);
+  const { payload, others, label: attestLabel } = useAttestRows(rows, costCenters, reach);
 
   // ── What is missing ────────────────────────────────────────────────────
   const goTo = (key: string) =>
@@ -271,7 +251,7 @@ export function NewInvoiceClient({
         go: () => goTo("description"),
       },
     mode === "self" &&
-      (chosen.length !== rows.length || chosen.length === 0) && {
+      payload.length !== rows.length && {
         label: t("distribution"),
         go: () => goTo("distribution"),
       },
@@ -283,18 +263,17 @@ export function NewInvoiceClient({
       ? "supplierInvoice.badOcr"
       : facts.invoiceDate && !isCompleteDate(facts.invoiceDate)
         ? "supplierInvoice.badInvoiceDate"
-        : mode === "self" && !splitOk
-          ? "supplierInvoice.allocationSumMismatch"
+        : mode === "self" && missing.length === 0
+          ? attestBlocker({
+              documentCount: picked.length,
+              rows: payload,
+              invoiceAmount: totalOre,
+              rounding,
+            })
           : null;
 
   const submitLabel =
-    mode === "send"
-      ? assignee
-        ? t("sendTo", { name: assignee.name })
-        : t("send")
-      : others.length === 0
-        ? tAction("attest")
-        : tAction("sendForAttest");
+    mode === "send" ? (assignee ? t("sendTo", { name: assignee.name }) : t("send")) : attestLabel;
 
   async function submit() {
     const text = (v: string) => v.trim() || null;
@@ -308,7 +287,7 @@ export function NewInvoiceClient({
       invoiceDate: facts.invoiceDate || null,
       dueDate: facts.dueDate,
       amount: totalOre!,
-      rounding: roundingOre || null,
+      rounding: rounding ?? null,
       ocr: text(facts.ocr),
       bankgiro: text(facts.bankgiro),
       plusgiro: text(facts.plusgiro),

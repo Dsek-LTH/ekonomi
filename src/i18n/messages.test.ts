@@ -31,13 +31,13 @@ function flatten(node: Tree, prefix = ""): string[] {
 
 const SRC = join(process.cwd(), "src");
 
-/** Every hand-written source file, read once. */
+/** Every hand-written source file but the tests, read once. */
 function sources(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const p = join(dir, e.name);
     // Prisma's output is generated and mentions no message key.
     if (e.isDirectory()) return e.name === "generated" ? [] : sources(p);
-    return /\.tsx?$/.test(e.name) ? [readFileSync(p, "utf8")] : [];
+    return /\.tsx?$/.test(e.name) && !e.name.includes(".test.") ? [readFileSync(p, "utf8")] : [];
   });
 }
 
@@ -83,5 +83,16 @@ describe("messages", () => {
       return /^\w+$/.test(leaf) ? !written.has(leaf) : !new RegExp(`["'\`.]${leaf}\\b`).test(CODE);
     });
     expect(unused).toEqual([]);
+  });
+
+  it("has a sentence for every refusal a route names", () => {
+    // `fail(409, "budget.locked")` and `gate(isAdmin, "auth.adminOnly")`: the code is a key under `errors`.
+    const named = Array.from(
+      CODE.matchAll(/\b(?:fail\(\s*\d{3}|gate\(\s*\w+),\s*"([\w.]+)"\s*[,)]/g),
+      (m) => `errors.${m[1]}`,
+    );
+    expect(named.length).toBeGreaterThan(200);
+    const have = new Set(svKeys);
+    expect([...new Set(named)].filter((key) => !have.has(key))).toEqual([]);
   });
 });

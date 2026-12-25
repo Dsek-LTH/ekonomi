@@ -1,5 +1,6 @@
 "use client";
 
+import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 import { Notice } from "@/components/ui/notice";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -7,6 +8,9 @@ import { useMutation } from "@/components/shell/use-mutation";
 import type { InvoiceCapabilities } from "@/lib/domain/supplier-invoice";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
+import type { AllocationRow } from "@/components/allocation-editor";
+import { parseOre } from "@/lib/domain/money";
+import { giroMismatch } from "@/lib/domain/payment-ref";
 import type { TransitionSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
 import type {
   AccountRecord,
@@ -153,6 +157,62 @@ export function useReturnToInbox(invoiceId: string, onDone?: WorkspaceProps["onD
     if (res && onDone) onDone("RETURNED");
   }
   return { run, busy: m.busy };
+}
+
+/** The fördelning as it is sent, and who signs what. `label` is what the button does with it. */
+export function useAttestRows(
+  rows: readonly AllocationRow[],
+  costCenters: readonly CostCenter[],
+  reach: AttestReach,
+) {
+  const tAction = useTranslations("invoices.action");
+  const tAttest = useTranslations("invoices.attest");
+  const unitOf = useMemo(
+    () => new Map(costCenters.map((c) => [c.code, c.resultUnit ?? null])),
+    [costCenters],
+  );
+  const mayAttest = (code: string) => reach.all || reach.units.includes(unitOf.get(code) ?? "");
+  const picked = rows.filter((r) => r.costCenterCode);
+  /** The other units asked to sign. */
+  const others = [
+    ...new Set(
+      picked
+        .filter((r) => !mayAttest(r.costCenterCode))
+        .map((r) => unitOf.get(r.costCenterCode) ?? r.costCenterCode),
+    ),
+  ];
+  const signsAny = picked.some((r) => mayAttest(r.costCenterCode));
+  const payload = picked.map((r) => ({
+    costCenterCode: r.costCenterCode,
+    amount: rows.length > 1 && r.amount.trim() ? parseOre(r.amount) : null,
+    comment: r.comment.trim() || null,
+  }));
+  const label =
+    others.length === 0
+      ? tAction("attest")
+      : signsAny
+        ? tAttest("attestAndSend")
+        : tAction("sendForAttest");
+  return { payload, others, signsAny, label };
+}
+
+type Giros = { bankgiro: string | null; plusgiro: string | null };
+
+/** What to say when the invoice asks to be paid somewhere Fortnox's register does not know (invoice fraud), or null. */
+export function useGiroWarning() {
+  const t = useTranslations("invoices.workspace");
+  const tField = useTranslations("invoices.field");
+  return (invoice: Giros, register: Giros | null | undefined): string | null => {
+    const mismatch = register ? giroMismatch(invoice, register) : null;
+    return (
+      mismatch &&
+      t("giroWarning", {
+        field: tField(mismatch.field).toLowerCase(),
+        invoice: mismatch.invoice,
+        register: mismatch.register ?? t("giroNone"),
+      })
+    );
+  };
 }
 
 const EVENT_TONE: Partial<Record<SupplierInvoiceView["events"][number]["type"], string>> = {

@@ -78,6 +78,15 @@ export async function syncCostCenters(token: string): Promise<CostCenterSyncResu
   const fortnoxCcs = await listCostCenters(token);
   const seenCodes = new Set(fortnoxCcs.map((c) => c.code));
 
+  // Counted before the upsert, which is what turns them off.
+  const deactivated = await prisma.costCenter.count({
+    where: {
+      active: true,
+      source: "FORTNOX",
+      code: { in: fortnoxCcs.filter((c) => !c.active).map((c) => c.code) },
+    },
+  });
+
   // One statement per chunk. `id` is written only on insert so existing references hold.
   // Fortnox owns the row from here on: a local cost centre later created for real is
   // adopted (the code is unique).
@@ -138,15 +147,6 @@ export async function syncCostCenters(token: string): Promise<CostCenterSyncResu
       id: { notIn: unreferencedIds },
     },
     data: { source: "LOCAL" },
-  });
-
-  const { count: deactivated } = await prisma.costCenter.updateMany({
-    where: {
-      active: true,
-      source: "FORTNOX",
-      code: { in: fortnoxCcs.filter((c) => !c.active).map((c) => c.code) },
-    },
-    data: { active: false },
   });
 
   return { upserted, deactivated, deleted, madeLocal };
@@ -448,7 +448,6 @@ export async function syncAll(): Promise<SyncAllResult | null> {
       data: {
         runningSince: null,
         lastFinishedAt: new Date(),
-        lastResult: result ? (result as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
         lastError: failure,
       },
     });

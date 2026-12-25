@@ -21,11 +21,10 @@
     "allFine": "Alla utskott följer budgeten.",
     "ownFine": "{count, plural, one {Ditt utskott följer budgeten.} other {Dina utskott följer budgeten.}}",
     "over": "{unit} har gått över kostnadsbudgeten för hela året.",
-    "ahead": "{unit} har använt {used} % av kostnadsbudgeten, och {elapsed} % av året har gått.",
+    "used": "{unit} har använt {used} % av kostnadsbudgeten, och {elapsed} % av året har gått.",
     "noUnit": "Utan resultatenhet",
     "elapsed": "{elapsed} % av året har gått",
     "used": "{used} %",
-    "onTrack": "{unit} har använt {used} % av kostnadsbudgeten, och {elapsed} % av året har gått.",
     "more": "{count, plural, one {1 enhet till} other {# enheter till}}"
   },
   "waiting": {

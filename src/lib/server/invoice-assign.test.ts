@@ -22,19 +22,15 @@ const fakeTx = (docUpdated: number) => ({
       supplierName: null,
       invoiceNumber: null,
       amount: null,
-      dueDate: data.dueDate,
+      dueDate: null,
     })),
   },
   supplierInvoiceDocument: { updateMany: vi.fn(async () => ({ count: docUpdated })) },
 });
 
 const arrived = new Date("2026-11-17T08:00:00Z");
-const mailed = {
-  id: "d1",
-  createdAt: new Date("2026-11-17T09:00:00Z"),
-  uploadedById: null,
-  inboundMail: { id: "m1", senderId: "klara", receivedAt: arrived, subject: "Fwd: Faktura 123" },
-};
+const mailed = { id: "d1", mail: { id: "m1", receivedAt: arrived, subject: "Fwd: Faktura 123" } };
+const klara = { id: "klara", name: "Klara Ström" };
 const unit = { id: "sex", name: "Sexmästeriet" };
 
 beforeEach(() => h.notify.mockReset());
@@ -42,12 +38,11 @@ beforeEach(() => h.notify.mockReset());
 describe("giving a document to a unit", () => {
   it("makes an ASSIGNED invoice with its history from when the document arrived", async () => {
     const tx = fakeTx(1);
-    const due = new Date("2026-12-01T00:00:00Z");
     await assignDocument(tx as never, {
       doc: mailed,
       unit,
-      actor: { id: "kassor", name: "Kassör" },
-      dueDate: due,
+      sender: klara,
+      note: null,
     });
     const { data } = tx.supplierInvoice.create.mock.calls[0][0];
     expect(data).toMatchObject({
@@ -57,12 +52,10 @@ describe("giving a document to a unit", () => {
       receivedById: "klara",
       inboundMailId: "m1",
       resultUnitId: "sex",
-      assignedById: "kassor",
-      dueDate: due,
     });
     expect((data.events as { create: unknown }).create).toEqual([
       { type: "RECEIVED", actorId: "klara", createdAt: arrived },
-      { type: "ASSIGNED", actorId: "kassor", diff: { from: null, to: "Sexmästeriet" } },
+      { type: "ASSIGNED", diff: { from: null, to: "Sexmästeriet" } },
     ]);
     expect(tx.supplierInvoiceDocument.updateMany).toHaveBeenCalledWith({
       where: { id: "d1", invoiceId: null },
@@ -70,35 +63,19 @@ describe("giving a document to a unit", () => {
     });
   });
 
-  it("mails the unit's owners, named by the mail's subject, but not who gave it or forwarded it", async () => {
+  it("mails the unit's owners, named by the mail's subject, but not who forwarded it", async () => {
     await assignDocument(fakeTx(1) as never, {
       doc: mailed,
       unit,
-      actor: { id: null, name: "Klara Ström" },
-      dueDate: null,
-      forwarderId: "klara",
+      sender: klara,
+      note: "Kan ni ta den här?",
     });
     const [, kind, to, email, opts] = h.notify.mock.calls[0];
     expect(kind).toBe("SUPPLIER_INVOICE_ASSIGNED");
     expect(to).toEqual(["chief", "klara"]);
-    expect(opts).toEqual({ exclude: [null, "klara"] });
+    expect(opts).toEqual({ exclude: ["klara"] });
     expect(email.subject).toContain("Faktura 123");
     expect(email.action.url).toContain("/invoices/inv1/allocate");
-  });
-
-  it("is an upload's when there was no mail", async () => {
-    const tx = fakeTx(1);
-    await assignDocument(tx as never, {
-      doc: { ...mailed, uploadedById: "kassor", inboundMail: null },
-      unit,
-      actor: { id: "kassor", name: "Kassör" },
-      dueDate: null,
-    });
-    expect(tx.supplierInvoice.create.mock.calls[0][0].data).toMatchObject({
-      source: "UPLOAD",
-      receivedById: "kassor",
-      inboundMailId: null,
-    });
   });
 
   it("gives nothing that left the Inkorg a moment ago", async () => {
@@ -106,8 +83,8 @@ describe("giving a document to a unit", () => {
       assignDocument(fakeTx(0) as never, {
         doc: mailed,
         unit,
-        actor: { id: "kassor", name: "Kassör" },
-        dueDate: null,
+        sender: klara,
+        note: null,
       }),
     ).rejects.toBeInstanceOf(StaleWrite);
     expect(h.notify).not.toHaveBeenCalled();

@@ -39,7 +39,7 @@ export function groupColor(group: { category?: DrinkCategory }, index: number): 
  * The five drink types on the shared palette: beer amber, wine pink, spirits indigo. Of the assignments keeping those,
  * this one has the largest minimum distance (ΔE 13.2) between neighbours in `CATEGORIES` order.
  */
-export const DRINK_SERIES: Record<DrinkCategory, string> = {
+const DRINK_SERIES: Record<DrinkCategory, string> = {
   OL: "var(--chart-4)", // amber
   OVRIG_JASTDRYCK: "var(--chart-2)", // purple
   VIN: "var(--chart-1)", // pink

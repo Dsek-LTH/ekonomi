@@ -12,6 +12,7 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { useTranslations } from "next-intl";
+import { FileInput } from "@/components/ui/file-input";
 import { ReceiptViewer, type ViewerDocument } from "@/components/receipt/receipt-viewer";
 import { DocumentStrip } from "@/components/receipt/document-strip";
 import { NO_PANEL, arrivalAction, type PanelState } from "@/lib/ui/receipt-arrival";
@@ -559,9 +560,8 @@ export function ReceiptPanelColumn() {
     setCollapsed(false);
   };
 
-  const take = (list: FileList | null | undefined) => {
+  const take = (files: File[]) => {
     if (!upload || upload.uploading) return;
-    const files = Array.from(list ?? []);
     for (const file of upload.multiple ? files : files.slice(0, 1)) upload.onFile(file);
   };
 
@@ -589,7 +589,7 @@ export function ReceiptPanelColumn() {
           e.preventDefault();
           dragDepth.current = 0;
           setOver(false);
-          take(e.dataTransfer.files);
+          take(Array.from(e.dataTransfer.files));
         },
       }
     : {};
@@ -788,16 +788,11 @@ export function ReceiptPanelColumn() {
         className="relative z-20 shrink-0 bg-background empty:hidden md:bg-surface max-md:-mt-3 max-md:rounded-t-panel max-md:shadow-[0_-8px_24px_-6px_rgb(0_0_0/0.3)]"
       />
       {upload && (
-        <input
+        <FileInput
           ref={fileInput}
-          type="file"
           accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
           multiple={upload.multiple}
-          className="hidden"
-          onChange={(e) => {
-            take(e.target.files);
-            e.target.value = "";
-          }}
+          onFiles={take}
         />
       )}
     </ViewerBar.Provider>

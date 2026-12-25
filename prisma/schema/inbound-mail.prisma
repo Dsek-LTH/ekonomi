@@ -83,14 +83,12 @@ model GmailSync {
   /// The OAuth refresh token from logging in as the mailbox once
   /// (api/gmail/connect), encrypted with lib/server/secrets.ts. Null when
   /// not connected, or when Google stopped accepting it (password changed or
-  /// access revoked). Then the mailbox is connected again from the Inkorg.
-  refreshToken     String?
-  /// The address that logged in. Always GMAIL_MAILBOX: the callback refuses
-  /// any other.
-  connectedAddress String?
-  connectedBy      User?     @relation("GmailConnectedBy", fields: [connectedById], references: [id], onDelete: SetNull)
-  connectedById    String?
-  connectedAt      DateTime?
+  /// access revoked). Then the mailbox is connected again in the e-mail
+  /// settings.
+  refreshToken  String?
+  connectedBy   User?     @relation("GmailConnectedBy", fields: [connectedById], references: [id], onDelete: SetNull)
+  connectedById String?
+  connectedAt   DateTime?
 
   updatedAt DateTime @updatedAt
 }

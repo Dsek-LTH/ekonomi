@@ -2,7 +2,6 @@
 // its own task). `checkedAt` pushes the next check out by the lead time (lib/stock/expiry.ts). It
 // records a look, not that the stock is fine: spoiled stock leaves as a SPOILAGE.
 
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { fail } from "@/lib/api/guard";
 import { gateEntry } from "@/lib/api/stock-gate";
@@ -26,5 +25,5 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     data: { checkedAt: new Date(today()) },
   });
 
-  return NextResponse.json({ id });
+  return new Response(null, { status: 204 });
 }

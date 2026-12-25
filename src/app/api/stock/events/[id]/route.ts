@@ -6,9 +6,8 @@ import { fail } from "@/lib/api/guard";
 import { gateEvent } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { PatchStockEvent } from "@/lib/api/schemas/stock";
-import { assertAllPossible } from "@/lib/server/stock-state";
-import { replayProduct } from "@/lib/server/stock-replay";
-import { bulkTransaction } from "@/lib/server/tx";
+import { settleProducts } from "@/lib/server/stock-settle";
+import { bulkTransaction, orRefusal } from "@/lib/server/tx";
 import { isoDay } from "@/lib/domain/date";
 
 /**
@@ -54,19 +53,14 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         select: { productId: true },
         distinct: ["productId"],
       });
-      const productIds = touched.map((t) => t.productId);
-      for (const productId of productIds) await replayProduct(tx, productId);
-
-      // Checked as a removal is: a replay can land a rung below zero.
-      const products = await tx.stockProduct.findMany({
-        where: { id: { in: productIds } },
-        select: { id: true, kind: true, volumeMl: true },
-      });
-      await assertAllPossible(tx, products);
+      await settleProducts(
+        tx,
+        touched.map((t) => t.productId),
+      );
     }
 
     return updated;
-  }).catch((e: Error) => e.message);
+  }).catch(orRefusal<string>);
 
   if (typeof saved === "string") return fail(422, saved);
   return NextResponse.json({
@@ -106,19 +100,12 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     await tx.stockChange.deleteMany({ where: { eventId: id } });
     await tx.stockEvent.delete({ where: { id } });
 
-    for (const productId of productIds) await replayProduct(tx, productId);
-
     // The shelf per product, after every replay. Undoing is not symmetrical (sealed out, 40 % home),
     // so a rung can go negative if the bottle has since gone to another night: a bookkeeping fault.
-    // Read for all products at once, not per product inside the transaction.
-    const products = await tx.stockProduct.findMany({
-      where: { id: { in: productIds } },
-      select: { id: true, kind: true, volumeMl: true },
-    });
-    await assertAllPossible(tx, products);
+    await settleProducts(tx, productIds);
 
     return { entries: entries.count, products: productIds.length };
-  }).catch((e: Error) => e.message);
+  }).catch(orRefusal<string>);
 
   if (typeof gone === "string") return fail(422, gone);
   return NextResponse.json(gone);

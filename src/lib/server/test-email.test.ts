@@ -9,7 +9,7 @@ vi.mock("@/lib/server/db", () => ({
   },
 }));
 vi.mock("@/lib/server/notify", () => ({
-  attestersOf: async () => ["u1"],
+  attesterFinder: async () => async () => ["u1"],
   holdersOf: async () => [],
 }));
 vi.mock("@/lib/server/weekly-digest", () => ({ digestFor: async () => null }));

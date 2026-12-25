@@ -21,10 +21,6 @@ export function costOfRemoval(held: Valued, qtyOut: number): number {
   return Math.round((held.valueOre * qtyOut) / held.qty);
 }
 
-/** Unit cost in öre for display only (a float on purpose). Calculations go through `costOfRemoval`. */
-export const unitCostOre = (held: Valued): number | null =>
-  held.qty > 0 ? held.valueOre / held.qty : null;
-
 /**
  * What a delivery is worth: the unit cost copied off the product when the row is written, times units.
  * Zero when the product is unpriced.
@@ -69,32 +65,4 @@ function supplierReturnOre(held: Valued, change: { units: number; unitCostOre?: 
   if (qtyOut <= 0 || held.qty <= 0) return 0;
   if (qtyOut >= held.qty || change.unitCostOre == null) return costOfRemoval(held, qtyOut);
   return Math.min(purchaseValueOre(qtyOut, change.unitCostOre), held.valueOre);
-}
-
-/**
- * Replays a product's value column from the beginning, since the moving average is order
- * dependent and editing a row changes every later withdrawal. Rows must be in written order.
- * Each row carries its own cost, so a price edit cannot re-price history.
- */
-export function revalue(
-  rows: readonly {
-    id: string;
-    kind: StockEntryKind;
-    units: number;
-    unitCostOre?: number | null;
-  }[],
-): Map<string, number> {
-  const held: Valued = { qty: 0, valueOre: 0 };
-  const out = new Map<string, number>();
-  for (const row of rows) {
-    const delta = valueDelta(held, {
-      kind: row.kind,
-      units: row.units,
-      unitCostOre: row.unitCostOre,
-    });
-    held.qty += costBasis({ units: row.units });
-    held.valueOre += delta;
-    out.set(row.id, delta);
-  }
-  return out;
 }

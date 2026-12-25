@@ -4,7 +4,8 @@ import { cache } from "react";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/server/db";
-import { effectiveAuthority, personalGrants } from "@/lib/server/access";
+import { combine, personalGrants } from "@/lib/server/access";
+import { roleCapabilities } from "@/lib/server/capabilities";
 import type { Capability, Role, SessionUser } from "@/lib/domain/types";
 import { isStockSlug, type StockSlug } from "@/lib/stock/stocks";
 
@@ -41,7 +42,7 @@ export const loadUser = cache(
       personalGrants(id),
       stocksOfPlaces(row.stockPlaceIds),
     ]);
-    const { roles, capabilities } = await effectiveAuthority(row.roles, granted);
+    const { roles, capabilities } = combine(await roleCapabilities(), row.roles, granted);
     return { ...row, roles, capabilities, placeStocks };
   },
 );

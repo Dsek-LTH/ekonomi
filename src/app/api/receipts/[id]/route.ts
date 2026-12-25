@@ -4,11 +4,16 @@
 import { prisma } from "@/lib/server/db";
 import { deleteObject } from "@/lib/server/storage";
 import { fail, gate } from "@/lib/api/guard";
-import { canEditExpense, denyExpenseView, holdAsRead } from "@/lib/api/expense-access";
+import {
+  canEditExpense,
+  denyByStatus,
+  denyExpenseView,
+  holdAsRead,
+} from "@/lib/api/expense-access";
 import { commit } from "@/lib/api/stale-write";
 import { orRefusal, Refusal } from "@/lib/server/tx";
 import { serveStored } from "@/lib/api/serve-stored";
-import { isEditable, isQuietDraftEdit, isRecallable } from "@/lib/domain/status";
+import { isQuietDraftEdit } from "@/lib/domain/status";
 
 const withExpense = {
   include: {
@@ -48,13 +53,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     return fail(403, "expense.noReceiptAccess");
   }
   // The upload route's rule: an utlägg out for attest is not the submitter's to change.
-  if (!isEditable(receipt.expense.status)) {
-    return isRecallable(receipt.expense.status)
-      ? fail(409, "expense.editWhilePendingAttest")
-      : fail(409, "expense.notChangeableInStatus", {
-          values: { status: { key: `common.status.${receipt.expense.status}` } },
-        });
-  }
+  const held = denyByStatus(receipt.expense.status, "expense.notChangeableInStatus");
+  if (held) return held;
 
   // The row and its file together: the file last, so a refusal has taken neither, and the row stays if the file would not go
   // (a file outliving its row is invisible). Retrying finishes the job, since deleting an absent object counts as success.

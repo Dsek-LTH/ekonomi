@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { allowBudgetWrite } from "@/lib/budget/access";
 import { resolveBudgetAccount } from "@/lib/budget/account-validation";
-import { fail } from "@/lib/api/guard";
+import { fail, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateAccount } from "@/lib/api/schemas/budget";
 
@@ -18,10 +18,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; cc
   const check = await resolveBudgetAccount(parsed.data.accountCode, parsed.data.kind);
   if (!check.ok) return fail(422, check.error, { values: check.values });
 
-  // Concurrent adds of the same account are stopped by @@unique([budgetCostCenterId, accountCode]).
-  const account = await prisma.budgetAccount.create({
-    data: { budgetCostCenterId, accountCode: check.code },
-    include: { lineItems: true, comments: true },
-  });
+  const account = await orTaken(
+    () =>
+      prisma.budgetAccount.create({
+        data: { budgetCostCenterId, accountCode: check.code },
+        include: { lineItems: true, comments: true },
+      }),
+    () => fail(409, "budget.accountExists"),
+  );
+  if (account instanceof NextResponse) return account;
   return NextResponse.json({ ...account, accountName: check.name }, { status: 201 });
 }

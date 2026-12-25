@@ -43,13 +43,15 @@ vi.mock("@/lib/server/db", () => ({
     },
   },
 }));
-vi.mock("@/lib/server/tx", () => ({
+vi.mock("@/lib/server/tx", async (original) => ({
+  ...(await original<typeof import("@/lib/server/tx")>()),
   bulkTransaction: async (fn: (t: unknown) => Promise<unknown>) => fn(tx),
 }));
 vi.mock("@/lib/server/stock-replay", () => ({ replayProduct: h.replay }));
 vi.mock("@/lib/server/stock-state", () => ({ assertAllPossible: h.assertAllPossible }));
 
 const { PATCH } = await import("./route");
+const { Refusal } = await import("@/lib/server/tx");
 
 const patch = (body: Record<string, unknown>) =>
   PATCH(
@@ -103,10 +105,17 @@ describe("PATCH /api/stock/events/[id]", () => {
 
   it("refuses a move that would leave stock negative", async () => {
     h.moved = 1;
-    h.assertAllPossible.mockRejectedValue(new Error("stock.wouldGoNegative"));
+    h.assertAllPossible.mockRejectedValue(new Refusal("stock.wouldGoNegative"));
     const res = await patch({ name: "Fredagspub", date: "2026-03-14" });
 
     expect(res.status).toBe(422);
+    await expect(res.json()).resolves.toMatchObject({ error: "stock.wouldGoNegative" });
+  });
+
+  it("does not pass a fault of ours off as a refusal", async () => {
+    h.moved = 1;
+    h.assertAllPossible.mockRejectedValue(new Error("timeout"));
+    await expect(patch({ name: "Fredagspub", date: "2026-03-14" })).rejects.toThrow("timeout");
   });
 
   it("keeps the cost centre when it is not mentioned, sets it, and clears it with null", async () => {

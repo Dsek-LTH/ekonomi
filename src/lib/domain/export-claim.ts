@@ -32,3 +32,10 @@ export interface ExportLockView {
   lock: Exclude<ExportLock, "free">;
   by: { id: string; name: string } | null;
 }
+
+/** The three columns with no lock in them. */
+export const CLEARED = {
+  exportClaimedById: null,
+  exportClaimedAt: null,
+  exportClaimState: null,
+} as const;

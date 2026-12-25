@@ -698,11 +698,6 @@
        shorthand: a separate background-origin is dropped by the CSS minifier when it folds the two together. */
     background: linear-gradient(135deg, var(--color-action-from), var(--color-action-to)) border-box;
     border-color: transparent;
-    transition: box-shadow 150ms var(--ease-out-quint);
-  }
-
-  .action-fill:hover {
-    box-shadow: inset 0 0 0 999px rgb(0 0 0 / 0.08);
   }
 }
 

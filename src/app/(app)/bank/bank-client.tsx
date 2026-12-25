@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import { FileInput } from "@/components/ui/file-input";
 import { PageShell } from "@/components/page-shell";
 import { Card } from "@/components/ui/card";
 import { Button, ButtonLink, PlainButton } from "@/components/ui/button";
@@ -111,7 +112,6 @@ export default function BankClient({
       contentType: "text/csv",
       error: t("importFailed"),
     });
-    if (fileRef.current) fileRef.current.value = "";
     if (!data) return;
     const count = (key: string) => Number(data[key]) || 0;
     const counts: [number, string][] = [
@@ -231,15 +231,10 @@ export default function BankClient({
           action={
             canImport && (
               <>
-                <input
+                <FileInput
                   ref={fileRef}
-                  type="file"
                   accept=".csv,text/csv"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) upload(f);
-                  }}
+                  onFiles={([file]) => void upload(file)}
                 />
 
                 {/* The format help is the "?" at the button's end, from sm. */}

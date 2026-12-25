@@ -3,7 +3,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canAccessSettings } from "@/lib/domain/permissions";
-import { fail, gate } from "@/lib/api/guard";
+import { fail, gate, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { ResultUnitBody } from "@/lib/api/schemas/admin";
 
@@ -15,10 +15,10 @@ export async function POST(req: Request) {
   if (!parsed.ok) return parsed.res;
   const { name } = parsed.data;
 
-  if (await prisma.resultUnit.findUnique({ where: { name } })) {
-    return fail(409, "resultUnit.exists", { values: { name } });
-  }
-
-  const resultUnit = await prisma.resultUnit.create({ data: { name } });
+  const resultUnit = await orTaken(
+    () => prisma.resultUnit.create({ data: { name } }),
+    () => fail(409, "resultUnit.exists", { values: { name } }),
+  );
+  if (resultUnit instanceof NextResponse) return resultUnit;
   return NextResponse.json(resultUnit, { status: 201 });
 }

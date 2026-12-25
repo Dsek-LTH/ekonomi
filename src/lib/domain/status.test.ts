@@ -21,6 +21,7 @@ import {
   isSigned,
   isSubmittable,
   submitBlocker,
+  type SubmitBlocker,
 } from "./status";
 
 /** The day these tests are asked on. The whole suite is asked on one day so the literal fixture dates do not age past the 60-day deadline. */
@@ -243,14 +244,16 @@ describe("submitBlocker", () => {
   });
 
   it("has a hint in every language for every blocker it can return", () => {
-    for (const blocker of [
-      "match",
-      "payout",
-      "receipt",
-      "incomplete",
-      "futureDate",
-      "tooLate",
-    ] as const) {
+    const every: Record<SubmitBlocker, true> = {
+      match: true,
+      payout: true,
+      receipt: true,
+      mileage: true,
+      incomplete: true,
+      futureDate: true,
+      tooLate: true,
+    };
+    for (const blocker of Object.keys(every) as SubmitBlocker[]) {
       expect(sv.expenses.submitBlocker[blocker]).toBeTruthy();
       expect(en.expenses.submitBlocker[blocker]).toBeTruthy();
     }

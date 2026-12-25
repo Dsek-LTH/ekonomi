@@ -1,4 +1,4 @@
-// Pointing a copied row's equations at the copies. A reference to a copied row (`@L<id>:<f>`) is rebound to its copy.
+// Pointing a copied row's equations at the copies, for pasted rows and for a copied sheet or budget (clone.ts). A reference to a copied row (`@L<id>:<f>`) is rebound to its copy.
 // Anything pointing outside the block is left as aimed, like a relative reference in a copied spreadsheet range.
 
 interface RowFormulas {
@@ -8,12 +8,13 @@ interface RowFormulas {
   values: unknown;
 }
 
-const ROW_REF = /@L([a-z0-9]+):([A-Za-z0-9]+)/gi;
+// Hyphens are read here: rows copied before ids were made without them have them.
+const ROW_REF = /@L([a-z0-9-]+)(?=:)/gi;
 
 export function rebindFormula(formula: string, copied: ReadonlyMap<string, string>): string {
-  return formula.replace(ROW_REF, (whole, id: string, field: string) => {
+  return formula.replace(ROW_REF, (whole, id: string) => {
     const to = copied.get(id);
-    return to ? `@L${to}:${field}` : whole;
+    return to ? `@L${to}` : whole;
   });
 }
 

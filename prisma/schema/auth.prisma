@@ -141,7 +141,7 @@ model User {
   // (lib/server/authentik-roles.ts), which is why a session lasts a day. See
   // `session` in src/auth.ts. Authority is still read from this column and
   // never from the token, see lib/server/current-user.ts.
-  roles Role[] @default([ORDINARIE]) // one or more section roles; authority derived in lib/permissions.ts
+  roles Role[] @default([ORDINARIE]) // one or more section roles; authority derived in lib/domain/permissions.ts
 
   // The result units this person answers for, by ResultUnit.name, derived
   // from the same group list, in the same place, at the same moment as
@@ -294,7 +294,6 @@ model GroupRole {
   createdAt DateTime @default(now())
 
   @@id([group, role])
-  @@index([group])
 }
 
 /// An Authentik group, and a result unit holding it makes you answer for.
@@ -314,7 +313,6 @@ model GroupResultUnit {
   createdAt DateTime @default(now())
 
   @@id([group, resultUnitId])
-  @@index([group])
   @@index([resultUnitId])
 }
 
@@ -326,7 +324,6 @@ model RoleCapability {
   createdAt DateTime @default(now())
 
   @@id([role, capability])
-  @@index([role])
 }
 
 /// A role or a capability given to one member by hand, on top of what their

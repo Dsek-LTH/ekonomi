@@ -102,6 +102,20 @@ export const canEnterStock = (who: StockReach, stock: StockSlug) =>
   canMoveStock(who, stock) ||
   canBookStock(who.capabilities);
 
+/** What a page or route asks for. `enter` is the least that lets somebody into a stock: reading it, or logging moves in it. */
+export type StockLevel = "enter" | "view" | "manage" | "move";
+
+const STOCK_LEVELS: Record<StockLevel, (who: StockReach, stock: StockSlug) => boolean> = {
+  enter: canEnterStock,
+  view: (who, stock) => canViewStock(who.capabilities, stock),
+  manage: (who, stock) => canManageStock(who.capabilities, stock),
+  move: canMoveStock,
+};
+
+/** The one table the pages (lib/server/stock-page.ts) and the routes (lib/api/stock-gate.ts) both go by. */
+export const canReachStock = (who: StockReach, stock: StockSlug, level: StockLevel) =>
+  STOCK_LEVELS[level](who, stock);
+
 /** May log their own withdrawals from the café stock as a board member, and see their own tab. */
 export const hasBoardTab = (caps: readonly Capability[]) => has(caps, "BOARD_TAB");
 
@@ -225,31 +239,29 @@ export const GRANTABLE_ROLES: readonly Role[] = ASSIGNABLE_ROLES.filter(
 // Every capability, in the order the Inställningar → Roller grid draws them. A keyed object so the
 // compiler requires all of them.
 const CAPABILITY_ORDER = {
-  ADMIN: 0,
-  SETTINGS: 1,
-  GRANT_ACCESS: 1.5,
-  BOOKKEEPING: 2,
-  ATTEST_VIEW: 3,
-  BUDGET_VIEW: 4,
-  ALCOHOL_STOCK_VIEW: 5,
-  ALCOHOL_STOCK_MANAGE: 6,
-  CAFE_STOCK_VIEW: 6.1,
-  CAFE_STOCK_MANAGE: 6.3,
-  BOARD_TAB: 6.4,
-  BUDGET_COMMENT: 7,
-  BUDGET_LOCK: 8,
-  BUDGET_CHANGE_LOCKED: 9,
-  FORTNOX_LOGIN: 12,
-  EXPORT_UNDO: 13,
-  EXPENSE_DEADLINE_WAIVE: 14,
-  SEND_REMINDERS: 18,
-  INVOICE_TRIAGE: 19,
-  REVIEW_OWN_BOOKING: 20,
-  BOOKKEEPING_VIEW: 21,
-  AUDIT_REVIEW: 22,
-  MEMBER_SCORE_VIEW: 23,
-} satisfies Record<Capability, number>;
+  ADMIN: true,
+  SETTINGS: true,
+  GRANT_ACCESS: true,
+  BOOKKEEPING: true,
+  ATTEST_VIEW: true,
+  BUDGET_VIEW: true,
+  ALCOHOL_STOCK_VIEW: true,
+  ALCOHOL_STOCK_MANAGE: true,
+  CAFE_STOCK_VIEW: true,
+  CAFE_STOCK_MANAGE: true,
+  BOARD_TAB: true,
+  BUDGET_COMMENT: true,
+  BUDGET_LOCK: true,
+  BUDGET_CHANGE_LOCKED: true,
+  FORTNOX_LOGIN: true,
+  EXPORT_UNDO: true,
+  EXPENSE_DEADLINE_WAIVE: true,
+  SEND_REMINDERS: true,
+  INVOICE_TRIAGE: true,
+  REVIEW_OWN_BOOKING: true,
+  BOOKKEEPING_VIEW: true,
+  AUDIT_REVIEW: true,
+  MEMBER_SCORE_VIEW: true,
+} satisfies Record<Capability, true>;
 
-export const CAPABILITIES: readonly Capability[] = (
-  Object.keys(CAPABILITY_ORDER) as Capability[]
-).sort((a, b) => CAPABILITY_ORDER[a] - CAPABILITY_ORDER[b]);
+export const CAPABILITIES = Object.keys(CAPABILITY_ORDER) as readonly Capability[];

@@ -7,6 +7,7 @@ const h = vi.hoisted(() => ({
   incomeVoucherSeries: "A" as string | null,
   /** Whether the report is in the shape booked before the per-day voucher. */
   legacy: false,
+  by: {} as { reviewed: string; created: string; manual: string | null },
   /** Vouchers Fortnox already has: date, description, label. */
   existing: [] as { date: string; description: string; label: string }[],
   /** Whether the look in Fortnox could be made. */
@@ -50,11 +51,14 @@ vi.mock("@/lib/server/db", () => ({
         status: h.status,
         documentKey: h.documentKey,
         updatedAt: READ_AT,
+        reviewedById: h.by.reviewed,
+        manualVoucherById: h.by.manual,
         ...h.claim,
         exportClaimedBy: h.claim.exportClaimState ? { name: "Bokföraren" } : null,
         documentFilename: "intaktsrakning.pdf",
         verification: {
           id: "v1",
+          createdById: h.by.created,
           date: new Date("2026-03-01"),
           description: h.legacy ? "Zettle - Källaren" : "Zettle",
           lines: [
@@ -148,6 +152,7 @@ beforeEach(() => {
   h.documentKey = "doc/1";
   h.incomeVoucherSeries = "A";
   h.legacy = false;
+  h.by = { reviewed: "u2", created: "u2", manual: null };
   h.existing = [];
   h.checked = true;
   h.uploadInboxFile.mockResolvedValue("file-1");
@@ -170,6 +175,19 @@ describe("POST /api/income/reports/[id]/export", () => {
     expect((await exportIt()).status).toBe(403);
     expect(h.calls).toEqual([]);
   });
+
+  it.each(["reviewed", "created", "manual"] as const)(
+    "refuses whoever %s it, unless exempt",
+    async (part) => {
+      h.by = { ...h.by, [part]: "bookkeeper" };
+      const res = await exportIt();
+      expect(res.status).toBe(409);
+      expect((await res.json()).error).toBe("income.ownBooking");
+      expect(h.calls).toEqual([]);
+      h.capabilities = ["BOOKKEEPING", "REVIEW_OWN_BOOKING"];
+      expect((await exportIt()).status).toBe(200);
+    },
+  );
 
   it("refuses a report that has not been booked", async () => {
     for (const status of ["DRAFT", "EXPORTED"]) {

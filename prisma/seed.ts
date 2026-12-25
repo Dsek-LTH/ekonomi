@@ -34,8 +34,7 @@ import { today as stockholmToday } from "../src/lib/domain/date";
 import type { Capability } from "../src/lib/domain/types";
 import { replay, type ReplayRow } from "../src/lib/stock/replay";
 import { buildBudget, loadBudgetJson, type BudgetJson } from "../scripts/import/budget-json";
-import { evaluatorInputs } from "../src/lib/budget/inputs";
-import { evaluate } from "../src/lib/budget/eval";
+import { evaluateBudget } from "../src/lib/budget/inputs";
 import { effectiveKind } from "../src/lib/budget";
 
 // Standalone run (pnpm db:seed). Load .env ourselves.
@@ -130,14 +129,7 @@ async function seedLedger(
       },
     },
   });
-  const inputs = evaluatorInputs(budget);
-  const { accounts } = evaluate(
-    inputs.variables,
-    inputs.lineItems,
-    [],
-    inputs.adjustments,
-    inputs.knownAccounts,
-  );
+  const { accounts } = evaluateBudget(budget, []);
 
   await prisma.fortnoxFinancialYear.create({
     data: {

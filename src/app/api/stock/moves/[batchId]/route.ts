@@ -7,8 +7,7 @@ import { isoDay, stockholmDay } from "@/lib/domain/date";
 import { prisma } from "@/lib/server/db";
 import { fiscalYearAround } from "@/lib/server/fiscal-year";
 import { MOVE_KINDS, removeMoveBatch } from "@/lib/server/stock-move";
-import { NEGATIVE_STOCK } from "@/lib/server/stock-state";
-import { bulkTransaction } from "@/lib/server/tx";
+import { bulkTransaction, orRefusal } from "@/lib/server/tx";
 import { isStockSlug } from "@/lib/stock/stocks";
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ batchId: string }> }) {
@@ -57,8 +56,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ batchId: st
       during,
     );
     return true;
-  }).catch((e: Error) => e.message);
+  }).catch(orRefusal<string>);
 
-  if (done !== true) return fail(422, typeof done === "string" ? done : NEGATIVE_STOCK);
+  if (typeof done === "string") return fail(422, done);
   return new Response(null, { status: 204 });
 }

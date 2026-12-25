@@ -33,7 +33,6 @@ export async function POST(req: Request) {
       lines: body.lines,
       actorId: g.actor.id,
       during,
-      note: body.note,
     }),
   );
   if (!result.ok) return fail(422, result.error, { values: result.values });

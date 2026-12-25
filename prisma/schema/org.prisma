@@ -4,7 +4,7 @@
 // Kostnadsställe, the org unit an expense is booked against.
 // Which result unit a cost centre belongs to is NOT stored here. It is derived
 // from ResultUnitPrefix by matching this `code`, so the two can never drift and
-// a Fortnox sync has nothing to preserve. See lib/result-units.ts.
+// a Fortnox sync has nothing to preserve. See lib/server/result-units.ts.
 // Where a cost centre came from, and therefore who owns its lifecycle.
 // FORTNOX rows are a mirror: the sync creates, renames and retires them.
 // LOCAL rows are created here by an admin and the sync must leave them alone.

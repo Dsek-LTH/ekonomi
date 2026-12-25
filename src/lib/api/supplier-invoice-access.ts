@@ -4,11 +4,11 @@ import "server-only";
 
 import type { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
+import { getResultUnitOwners } from "@/lib/server/result-units";
 import { fail, type Actor } from "@/lib/api/guard";
-import { exportLock } from "@/lib/domain/export-claim";
+import { CLEARED, exportLock } from "@/lib/domain/export-claim";
 import { canReviewOwnBooking } from "@/lib/domain/permissions";
 import { bookedBy, reviewBlocker } from "@/lib/domain/review";
-import { CLEARED } from "@/lib/server/export-claim";
 import {
   invoiceFactsOf,
   invoiceScopeWhere,
@@ -160,9 +160,6 @@ export { CLEARED };
 
 /** Every active resultatansvarig for a unit by name (what User.resultUnits holds): who an assigned invoice's mail goes to. */
 export async function unitOwnersOf(unitName: string): Promise<string[]> {
-  const users = await prisma.user.findMany({
-    where: { active: true, roles: { has: "RESULTATANSVARIG" }, resultUnits: { has: unitName } },
-    select: { id: true },
-  });
-  return users.map((u) => u.id);
+  const owners = await getResultUnitOwners();
+  return owners.filter((o) => o.resultUnits.includes(unitName)).map((o) => o.id);
 }

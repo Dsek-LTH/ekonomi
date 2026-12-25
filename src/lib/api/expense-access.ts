@@ -3,8 +3,9 @@
 import { NextResponse } from "next/server";
 import { expenseScopeOf, scopeIncludes } from "@/lib/data/expense-scope";
 import { isAdmin } from "@/lib/domain/permissions";
-import { isSigned } from "@/lib/domain/status";
-import type { ExpenseStatus } from "@/lib/domain/types";
+import { exportLock } from "@/lib/domain/export-claim";
+import { isEditable, isRecallable, isSigned } from "@/lib/domain/status";
+import type { ExpenseStatus, ExportClaimState } from "@/lib/domain/types";
 import { fail, type Actor } from "@/lib/api/guard";
 import { applied } from "@/lib/api/stale-write";
 import type { TxClient } from "@/lib/server/tx";
@@ -28,6 +29,33 @@ export async function denyExpenseView(
 /** Whether `actor` may change this expense's fields: the submitter or an admin (also limited by status, see `isEditable`). */
 export const canEditExpense = (actor: Actor, expense: { submitterId: string }) =>
   expense.submitterId === actor.id || isAdmin(actor.capabilities);
+
+/**
+ * The answer when the utlägg is no longer the submitter's to change, or null while it is. One out for attest is held,
+ * not stuck: recalling it hands it back. `code` is what to say of the others, which are signed or beyond.
+ */
+export function denyByStatus(
+  status: ExpenseStatus,
+  code: "expense.notEditableInStatus" | "expense.notChangeableInStatus",
+): NextResponse | null {
+  if (isEditable(status)) return null;
+  return isRecallable(status)
+    ? fail(409, "expense.editWhilePendingAttest")
+    : fail(409, code, { values: { status: { key: `common.status.${status}` } } });
+}
+
+/** The answer while an export holds the utlägg, or may have left a voucher in Fortnox. Null when it is free. */
+export function denyWhileExporting(expense: {
+  exportClaimState: ExportClaimState | null;
+  exportClaimedAt: Date | null;
+  exportClaimedBy: { name: string } | null;
+}): NextResponse | null {
+  const lock = exportLock(expense.exportClaimState, expense.exportClaimedAt, Date.now());
+  if (lock === "free") return null;
+  return fail(409, lock === "exporting" ? "expense.exportInProgress" : "expense.exportUncertain", {
+    values: { name: expense.exportClaimedBy?.name ?? "-" },
+  });
+}
 
 /**
  * First in the transaction of a write that goes beside the utlägg's own row (its receipts): holds the row, and stops the

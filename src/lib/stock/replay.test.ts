@@ -100,6 +100,68 @@ describe("replay", () => {
   });
 });
 
+describe("replay, the value of each row", () => {
+  const priced = (id: string, kind: ReplayRow["kind"], units: number, unitCostOre = 1000) =>
+    row({ id, kind, units, unitCostOre });
+  const values = (rows: ReplayRow[]) =>
+    new Map([...replay(rows)].map(([id, settled]) => [id, settled.valueDeltaOre]));
+
+  it("prices a delivery and what leaves it", () => {
+    const out = values([priced("a", "PURCHASE", 10, 1000), priced("b", "CHECKOUT", -2, 1000)]);
+    expect(out.get("a")).toBe(10_000);
+    expect(out.get("b")).toBe(-2000);
+  });
+
+  it("is not moved by the product being re-priced afterwards", () => {
+    const rows = [priced("a", "PURCHASE", 10, 1000), priced("b", "CHECKOUT", -2)];
+    expect(values(rows)).toEqual(values(rows));
+    expect(values(rows).get("a")).toBe(10_000);
+  });
+
+  it("re-prices everything after a delivery that changed", () => {
+    const twenty = values([priced("a", "PURCHASE", 20, 1000), priced("b", "CHECKOUT", -2, 1000)]);
+    const twoHundred = values([
+      priced("a", "PURCHASE", 200, 1000),
+      priced("b", "CHECKOUT", -2, 1000),
+    ]);
+    expect(twenty.get("b")).toBe(-2000);
+    expect(twoHundred.get("b")).toBe(-2000);
+    // Same per-bottle cost either way here; what differs is the stock left.
+    expect(twenty.get("a")).toBe(20_000);
+    expect(twoHundred.get("a")).toBe(200_000);
+  });
+
+  it("blends two deliveries at different prices", () => {
+    const out = values([
+      priced("a", "PURCHASE", 10, 1000),
+      priced("b", "PURCHASE", 10, 2000),
+      priced("c", "CHECKOUT", -1),
+    ]);
+    expect(out.get("c")).toBe(-1500);
+  });
+
+  it("takes the whole remaining value when the last of it leaves", () => {
+    const out = values([
+      priced("a", "PURCHASE", 3, 3334),
+      priced("b", "CHECKOUT", -1),
+      priced("c", "CHECKOUT", -2),
+    ]);
+    const total = [...out.values()].reduce((n, v) => n + v, 0);
+    expect(total).toBe(0);
+  });
+
+  it("prices an opening stocktake, which has no delivery behind it", () => {
+    const out = values([priced("a", "COUNT", 12, 1000), priced("b", "CHECKOUT", -1, 1000)]);
+    expect(out.get("a")).toBe(12_000);
+    expect(out.get("b")).toBe(-1000);
+  });
+
+  it("does not re-price a later count from cost, only the one onto an empty shelf", () => {
+    const out = values([priced("a", "PURCHASE", 10, 1000), priced("b", "COUNT", 2, 1000)]);
+    expect(out.get("b")).toBe(2000);
+  });
+});
+
 describe("differs", () => {
   it("spots a row whose figure has moved", () => {
     const r = row({ id: "a", units: 10, valueDeltaOre: 100 });

@@ -2,6 +2,7 @@
 // Two bookkeepers can have the same utlägg open (lib/domain/presence.ts): each write restates the version its screen showed,
 // and each transaction starts with a conditional update on the utlägg that takes its row lock, so the loser gets a 409.
 // The voucher's date is the utlägg's date. Booking on another day corrects the utlägg, with a reason (lib/domain/correction.ts).
+import { CLEARED } from "@/lib/domain/export-claim";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { loadBookkeepingSettings } from "@/lib/server/bookkeeping-settings";
@@ -11,13 +12,14 @@ import { isRevenueAccount, voucherBlocker } from "@/lib/domain/voucher";
 import type { PaymentType } from "@/lib/domain/types";
 import { fail, gate } from "@/lib/api/guard";
 import { StaleWrite, applied, commit } from "@/lib/api/stale-write";
-import { exportLock } from "@/lib/domain/export-claim";
-import { CLEARED } from "@/lib/server/export-claim";
+import { denyWhileExporting } from "@/lib/api/expense-access";
+import { isCollision } from "@/lib/server/unique";
 import { denyOutsideFiscalYear } from "@/lib/api/fiscal-year";
 import { parseBody } from "@/lib/api/parse";
 import { BookVoucher } from "@/lib/api/schemas/expense";
 import { isFutureDate, isoDay } from "@/lib/domain/date";
 import type { CorrectionDiff } from "@/lib/domain/correction";
+import { readingsOf } from "@/lib/mileage/claim";
 import { valueForStorage } from "@/lib/mileage/store";
 
 interface NormLine {
@@ -30,11 +32,9 @@ interface NormLine {
   credit: number; // öre
 }
 
-// Validate the voucher lines: each row needs an account and the verification must balance. Shapes are the schema's.
-function prepareLines(
-  body: BookVoucher,
-): { ok: true; lines: NormLine[] } | { ok: false; error: string; status: number } {
-  const lines: NormLine[] = body.lines
+// The rows with something on them.
+const normLines = (body: BookVoucher): NormLine[] =>
+  body.lines
     .map((l) => ({
       account: l.account,
       accountName: l.accountName,
@@ -45,17 +45,6 @@ function prepareLines(
       credit: l.credit,
     }))
     .filter((l) => l.account || l.debit || l.credit);
-
-  // The rule is in lib/domain/voucher.ts, so the booking screen gets the same answer.
-  const blocker = voucherBlocker(lines);
-  if (blocker) return { ok: false, error: `voucher.${blocker}`, status: 422 };
-  return { ok: true, lines };
-}
-
-// The first row on an intäktskonto, if any. See isRevenueAccount.
-function revenueLine(lines: NormLine[]): NormLine | undefined {
-  return lines.find((l) => isRevenueAccount(l.account));
-}
 
 // The first project number no synced project has. Fortnox would reject the voucher on export, so it is refused at booking.
 // Closed projects still count (getActiveProjects).
@@ -151,10 +140,12 @@ async function prepareVoucher(
   body: BookVoucher,
   expense: { paymentType: PaymentType; grossAmount: number | null },
 ) {
-  const prepared = prepareLines(body);
-  if (!prepared.ok) return { ok: false as const, res: fail(prepared.status, prepared.error) };
+  const lines = normLines(body);
+  // The rule is in lib/domain/voucher.ts, so the booking screen gets the same answer.
+  const blocker = voucherBlocker(lines);
+  if (blocker) return { ok: false as const, res: fail(422, `voucher.${blocker}`) };
 
-  const revenue = revenueLine(prepared.lines);
+  const revenue = lines.find((l) => isRevenueAccount(l.account));
   if (revenue) {
     return {
       ok: false as const,
@@ -162,7 +153,7 @@ async function prepareVoucher(
     };
   }
 
-  const paymentError = await checkPaymentLine(prepared.lines, expense);
+  const paymentError = await checkPaymentLine(lines, expense);
   if (paymentError) {
     return {
       ok: false as const,
@@ -170,7 +161,7 @@ async function prepareVoucher(
     };
   }
 
-  const resolved = await costCenterIdByCode(prepared.lines);
+  const resolved = await costCenterIdByCode(lines);
   if (!resolved.ok) {
     return {
       ok: false as const,
@@ -178,7 +169,7 @@ async function prepareVoucher(
     };
   }
 
-  const project = await unknownProject(prepared.lines);
+  const project = await unknownProject(lines);
   if (project) {
     return {
       ok: false as const,
@@ -188,7 +179,7 @@ async function prepareVoucher(
 
   return {
     ok: true as const,
-    lines: prepared.lines,
+    lines,
     idByCode: resolved.idByCode,
   };
 }
@@ -223,8 +214,7 @@ async function dateCorrection(
   if (expense.paymentType === "MILEAGE") {
     const valued = await valueForStorage({
       date: to,
-      odometerStart: expense.odometerStart == null ? null : Number(expense.odometerStart),
-      odometerEnd: expense.odometerEnd == null ? null : Number(expense.odometerEnd),
+      ...readingsOf(expense),
     });
     if (valued.orePerKm !== expense.mileageOrePerKm) {
       return { ok: false, res: fail(422, "expense.correctionChangesMileageRate") };
@@ -252,12 +242,8 @@ async function recordDateCorrection(
 }
 
 // A verification already exists: the backstop for a row that reached BOOKED some other way, a 409 instead of the unique index as a 500.
-// Duck-typed on Prisma's error code, as in lib/server/expense-reference.ts.
 function alreadyBooked(err: unknown): never {
-  if (typeof err === "object" && err !== null && (err as { code?: unknown }).code === "P2002") {
-    throw new StaleWrite();
-  }
-  throw err;
+  throw isCollision(err) ? new StaleWrite() : err;
 }
 
 async function newVersion(tx: Prisma.TransactionClient, id: string): Promise<string> {
@@ -349,16 +335,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         });
   }
   // Not while being exported: an amend in between would file the old voucher in Fortnox and record the new one here.
-  const lock = exportLock(expense.exportClaimState, expense.exportClaimedAt, Date.now());
-  if (lock !== "free") {
-    return fail(
-      409,
-      lock === "exporting" ? "expense.exportInProgress" : "expense.exportUncertain",
-      {
-        values: { name: expense.exportClaimedBy?.name ?? "-" },
-      },
-    );
-  }
+  const exporting = denyWhileExporting(expense);
+  if (exporting) return exporting;
   const verification = expense.verification;
   if (!verification) throw new Error(`Expense ${id} is BOOKED but has no verification`);
 

@@ -8,11 +8,9 @@ import { Card, CardBody } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Issue, Notice } from "@/components/ui/notice";
 import { IconCheck, IconChevronLeft, IconUndo } from "@/components/ui/icons";
-import { useRole } from "@/components/shell/role-context";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useFormat } from "@/lib/ui/use-format";
-import { canBookkeep } from "@/lib/domain/permissions";
 import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { expenseDocuments } from "@/lib/expense/document-url";
 import { PageShell } from "@/components/page-shell";
@@ -35,7 +33,7 @@ import { uid } from "@/lib/ui/utils";
 import { useSelectOnce } from "@/lib/ui/use-select-once";
 import type { CostCenter, Expense } from "@/lib/domain/types";
 import { useGoUp } from "@/components/shell/route-history";
-import { withCostCenterTag } from "@/lib/domain/cost-center-tag";
+import { localIn, withCostCenterTag } from "@/lib/domain/cost-center-tag";
 import { useFiscalYear } from "@/components/shell/fiscal-year-context";
 import { fiscalYearLabel, outsideFiscalYear } from "@/lib/ui/fiscal-year";
 import { useBookingPresence } from "@/components/shell/use-booking-presence";
@@ -58,8 +56,7 @@ function paymentSides(gross: number): { debit: number; credit: number } {
 }
 
 // Suggest the debit side from the cost allocations. The credit side is fixed. A local cost centre's code starts in the row text (lib/domain/cost-center-tag).
-function defaultDebitRows(expense: Expense | undefined, costCenters: CostCenter[]): Row[] {
-  if (!expense) return [];
+function defaultDebitRows(expense: Expense, costCenters: CostCenter[]): Row[] {
   const gross = expense.grossAmount;
   // A return has its payment row on the debit side, so the suggestion goes on
   // the credit side, as the magnitude.
@@ -80,8 +77,7 @@ function defaultDebitRows(expense: Expense | undefined, costCenters: CostCenter[
     }));
   }
   if (expense.allocations.length > 0) {
-    const isLocal = (code: string) =>
-      costCenters.some((c) => c.code === code && c.source === "LOCAL");
+    const isLocal = localIn(costCenters);
     return expense.allocations.map((a) => ({
       id: uid(),
       account: "",
@@ -129,7 +125,7 @@ export default function BookExpenseClient({
   settings,
   returnHref,
 }: {
-  expense: Expense | null;
+  expense: Expense;
   costCenters: CostCenter[];
   accounts: AccountRecord[];
   projects: ProjectRecord[];
@@ -139,18 +135,15 @@ export default function BookExpenseClient({
 }) {
   const goUp = useGoUp();
   const t = useTranslations("book");
-  const tDetail = useTranslations("expenses.detail");
   const tReceipt = useTranslations("receipt");
   const tCommon = useTranslations("common");
   const tDraft = useTranslations("common.draft");
   const fiscalYear = useFiscalYear();
-  const { user } = useRole();
   const { busy: submitting, mutate } = useMutation();
   const confirm = useConfirm();
   const { list } = useFormat();
   const selectOnce = useSelectOnce();
-  // `expense` is still nullable here: the not-found case is narrowed further down.
-  const documents = expenseDocuments(expense, `${tReceipt("alt")} - ${expense?.title ?? ""}`, {
+  const documents = expenseDocuments(expense, `${tReceipt("alt")} - ${expense.title}`, {
     cover: tReceipt("coverLabel"),
     underlag: tReceipt("underlagLabel"),
   });
@@ -161,38 +154,31 @@ export default function BookExpenseClient({
 
   // APPROVED → create a voucher; BOOKED → amend it (before export).
   const mode: "create" | "edit" | null =
-    expense?.status === "APPROVED" ? "create" : expense?.status === "BOOKED" ? "edit" : null;
+    expense.status === "APPROVED" ? "create" : expense.status === "BOOKED" ? "edit" : null;
 
-  // Who else has this utlägg open, and whether somebody saved it meanwhile. Only for a screen that can book (use-booking-presence.ts).
+  // Who else has this utlägg open, and whether somebody saved it meanwhile. Only for an utlägg that can be booked (use-booking-presence.ts).
   const presence = useBookingPresence(
-    expense && mode && canBookkeep(user.capabilities)
-      ? `/api/expenses/${expense.id}/presence`
-      : null,
-    expense?.updatedAt ?? null,
+    mode ? `/api/expenses/${expense.id}/presence` : null,
+    expense.updatedAt,
   );
 
   // The voucher text always starts with a fixed, non-editable prefix: the
   // submitter's StiL id for a card purchase, "PU <stilid>" for a reimbursement.
   // The user can only append free text after it.
-  const textPrefix = expense
-    ? voucherTextPrefix(expense.paymentType, expense.submitterStudentId)
-    : "";
+  const textPrefix = voucherTextPrefix(expense.paymentType, expense.submitterStudentId);
 
   // Amending: the voucher's own date. Booking: the day of the purchase. `||` not `??`: purchaseDate is "" when there is none (isoDate in lib/data/shared.ts).
   const [date, setDate] = useState(
-    () => expense?.verification?.date.slice(0, 10) || expense?.purchaseDate || isoDay(new Date()),
+    () => expense.verification?.date.slice(0, 10) || expense.purchaseDate || isoDay(new Date()),
   );
   // Why the date differs from the utlägg's, when it does. Saving then corrects
   // the utlägg to match, so the two never disagree. See lib/domain/correction.ts.
   const [correctionReason, setCorrectionReason] = useState("");
   const [textSuffix, setTextSuffix] = useState(() => {
-    const full = expense?.verification?.description ?? expense?.title ?? "";
+    const full = expense.verification?.description ?? expense.title ?? "";
     // Vouchers booked before the prefix became the StiL id carry the name form: strip it too, or amending would keep the name in the text.
-    const legacyPrefix = expense
-      ? expense.paymentType === "CARD"
-        ? expense.submitterName
-        : `PU ${expense.submitterName}`
-      : "";
+    const legacyPrefix =
+      expense.paymentType === "CARD" ? expense.submitterName : `PU ${expense.submitterName}`;
     for (const prefix of [textPrefix, legacyPrefix]) {
       if (prefix && full.startsWith(prefix)) return full.slice(prefix.length).trim();
     }
@@ -200,13 +186,13 @@ export default function BookExpenseClient({
   });
   const voucherText = textSuffix.trim() ? `${textPrefix} ${textSuffix.trim()}` : textPrefix;
   // `rows` holds every row but the payment one, derived from the expense and rendered separately so it is unremovable.
-  const paymentAccountSetting = expense ? paymentAccountFor(expense, settings) : null;
+  const paymentAccountSetting = paymentAccountFor(expense, settings);
   // Drawn with no account while the setting is unchosen.
   const paymentAccount = paymentAccountSetting ?? "";
   const [rows, setRows] = useState<Row[]>(() =>
-    expense?.status === "BOOKED"
+    expense.status === "BOOKED"
       ? debitRowsFromVerification(expense, paymentAccount)
-      : defaultDebitRows(expense ?? undefined, costCenters),
+      : defaultDebitRows(expense, costCenters),
   );
 
   // Unsaved work is kept as it is typed (use-local-draft.ts), as on the levfaktura's kontering, so leaving never asks.
@@ -215,8 +201,8 @@ export default function BookExpenseClient({
   const [opened] = useState(typed);
   const bookDirty = Boolean(mode) && typed() !== opened;
   const draftStore = useLocalDraft({
-    name: expense && mode ? `expense-book:${expense.id}` : null,
-    version: expense?.updatedAt ?? "",
+    name: mode ? `expense-book:${expense.id}` : null,
+    version: expense.updatedAt,
     value: { date, textSuffix, correctionReason, rows },
     dirty: bookDirty,
     restore: (kept) => {
@@ -235,36 +221,6 @@ export default function BookExpenseClient({
     draftStore.dismiss();
   }
 
-  if (!expense) {
-    return (
-      <EmptyState
-        title={tDetail("missingTitle")}
-        description={tDetail("missingDescription")}
-        action={
-          <ButtonLink href="/expenses">
-            <IconChevronLeft className="size-4" />
-            {tDetail("missingAction")}
-          </ButtonLink>
-        }
-      />
-    );
-  }
-
-  const mayBook = canBookkeep(user.capabilities);
-  if (!mayBook) {
-    return (
-      <EmptyState
-        title={t("noAccessTitle")}
-        description={t("noAccessDescription")}
-        action={
-          <ButtonLink href={`/expenses/${expense.id}`}>
-            <IconChevronLeft className="size-4" />
-            {t("backToExpense")}
-          </ButtonLink>
-        }
-      />
-    );
-  }
   if (!mode) {
     return (
       <EmptyState
@@ -333,7 +289,7 @@ export default function BookExpenseClient({
   const paymentAccountKnown = accountExists(paymentAccount);
   // A new voucher is in the year picked in the header, as the route holds.
   const dateOutsideYear =
-    date !== expense?.verification?.date.slice(0, 10) && outsideFiscalYear(fiscalYear, date);
+    date !== expense.verification?.date.slice(0, 10) && outsideFiscalYear(fiscalYear, date);
   // A voucher on another day than the utlägg says is a correction of the
   // utlägg. An utlägg with no date simply takes the voucher's.
   const correcting = Boolean(expense.purchaseDate) && date !== expense.purchaseDate;
@@ -366,12 +322,12 @@ export default function BookExpenseClient({
     }
 
     presence.pause();
-    const saved = await mutate(`/api/expenses/${expense!.id}/book`, {
+    const saved = await mutate(`/api/expenses/${expense.id}/book`, {
       method: mode === "edit" ? "PATCH" : "POST",
       // The version this screen was built from. If it is no longer the
       // utlägg's, the server answers 409 rather than overwriting.
       body: {
-        expectedUpdatedAt: expense!.updatedAt,
+        expectedUpdatedAt: expense.updatedAt,
         date,
         description: voucherText,
         lines: voucherLines,

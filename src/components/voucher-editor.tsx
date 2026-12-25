@@ -20,7 +20,7 @@ import { withBlankRows } from "@/lib/ui/blank-rows";
 import { sekToInput } from "@/lib/domain/money";
 import { amountFieldProps } from "@/components/ui/amount-input";
 import type { VoucherBlocker } from "@/lib/domain/voucher";
-import { retagRowText } from "@/lib/domain/cost-center-tag";
+import { localIn, retagRowText } from "@/lib/domain/cost-center-tag";
 import type { AccountRecord, CostCenter, ProjectRecord } from "@/lib/domain/types";
 import { cn, uid } from "@/lib/ui/utils";
 import { COLUMN_RULES, GRID_LINES, GRID_TABLE, LIFTED_ROW, ROW_RULES } from "@/lib/ui/grid-table";
@@ -225,8 +225,7 @@ export function VoucherEditor({
   }
 
   // A local cost centre is not sent to Fortnox, so its code goes into the row text (lib/domain/cost-center-tag).
-  const isLocal = (code: string) =>
-    costCenters.some((c) => c.code === code && c.source === "LOCAL");
+  const isLocal = localIn(costCenters);
 
   /**
    * A row's account changed: an empty cost centre takes the voucher's. A cost centre already on the row stays, also on
@@ -622,8 +621,7 @@ export function VoucherCostCenterPicker({
   // Only for a voucher with no rows to read it off yet.
   const [picked, setPicked] = useState("");
   const shared = sharedCostCenter(rows);
-  const isLocal = (code: string) =>
-    costCenters.some((c) => c.code === code && c.source === "LOCAL");
+  const isLocal = localIn(costCenters);
 
   function pick(code: string) {
     setPicked(code);

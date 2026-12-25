@@ -3,6 +3,7 @@
 // the treasurer konterar, then sends to Fortnox. Attest authority is canAttestAllocation in
 // permissions.ts, and the "never your own" clause never applies (no submitter claiming money).
 import { daysBetween } from "./date";
+import { sekToOre } from "./money";
 import { luhn } from "./invoice-extract/values";
 import { canBookkeep, canTriageInvoices, isAdmin } from "./permissions";
 import type { Tone } from "./status";
@@ -22,9 +23,13 @@ export function costTotal(amount: number, rounding: number | null | undefined): 
   return amount - (rounding ?? 0);
 }
 
-/** Whether an öresutjämning is one: whole öre, under a krona either way. */
-export const isValidRounding = (ore: number): boolean =>
-  Number.isInteger(ore) && Math.abs(ore) <= MAX_ROUNDING;
+/** A typed öresutjämning in öre: under a krona, either sign. Null for none, undefined for something that is not one. */
+export function parseRounding(input: string): number | null | undefined {
+  const typed = input.replace(/\s/g, "").replace(",", ".");
+  if (!typed) return null;
+  const ore = sekToOre(Number(typed));
+  return Number.isInteger(ore) && Math.abs(ore) <= MAX_ROUNDING ? ore || null : undefined;
+}
 
 // Colours follow an utlägg's (STATUS_TONE).
 export const INVOICE_STATUS_TONE: Record<SupplierInvoiceStatus, Tone> = {

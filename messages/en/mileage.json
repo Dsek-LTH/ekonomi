@@ -4,7 +4,7 @@
   "descriptionHint": "What the journey was for, e.g. \"Collect the sponsor package in Malmö\".",
   "journeyDate": "Date driven",
   "dateFuture": "The journey is in the future. Correct the date to the day you drove.",
-  "dateTooLate": "Older than {days} days. A mileage claim must be filed within {days} days of the journey. You can apply for a waiver: finish the journey, save it as a draft and get in touch with the skattmästare, who decides whether it is accepted anyway.",
+  "dateTooLate": "Older than {days} days. A mileage claim must be filed within {days} days of the journey. You can apply for an exemption: finish the journey, save it as a draft and get in touch with the treasurer, who decides whether it is accepted anyway.",
   "route": {
     "label": "Route",
     "hint": "Every place you stopped, in order. A town or a name is enough, e.g. \"E-huset\" and \"Snabbgross\". If you came back to where you started, write that place last as well, or the route describes only half the distance the odometer shows.",

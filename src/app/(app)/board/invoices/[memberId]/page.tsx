@@ -39,15 +39,14 @@ export default async function BoardMemberPage({
     getBoardWithdrawals({ memberId, invoiced: false }),
     getClosedTabs(memberId),
     getBoardEvents(memberId),
-    treasury && year ? previewBoardInvoices(year) : [],
+    treasury && year ? previewBoardInvoices(year, memberId) : [],
     manage ? getActiveAccounts() : [],
     manage ? getActiveCostCenters() : [],
   ]);
   const member = members.find((m) => m.id === memberId);
   if (!member) notFound();
   const preview = invoices.find(
-    (i) =>
-      i.memberId === memberId && (i.lines.length > 0 || i.invoices.some((v) => !v.documentNumber)),
+    (i) => i.lines.length > 0 || i.invoices.some((v) => !v.documentNumber),
   );
 
   return (

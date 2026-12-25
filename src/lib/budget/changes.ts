@@ -4,6 +4,7 @@
 // `parseAmount` is the only place kronor become öre.
 import type { AccountKind } from "@/lib/budget";
 import { formatSigned } from "@/lib/ui/format";
+import { evaluate } from "@/lib/domain/arithmetic";
 import { oreToSEK, sekToOre } from "@/lib/domain/money";
 
 export type ChangeKind = "AVSTEG" | "FORFLYTTNING";
@@ -62,58 +63,9 @@ export function parseAmount(raw: string | number): number {
     .replace(/÷/g, "/")
     .replace(/−/g, "-")
     .replace(/(\d),(\d)/g, "$1.$2");
-  if (s === "") return NaN;
-  const kr = evalArithmetic(s);
-  return Number.isFinite(kr) ? sekToOre(kr) : NaN;
-}
-
-// A small recursive descent over numbers, + - * / and brackets: no names and nothing run, so the API can take it
-// from anyone.
-function evalArithmetic(src: string): number {
-  let at = 0;
-  const peek = () => src[at];
-  const number = (): number => {
-    const m = /^(\d+\.?\d*|\.\d+)/.exec(src.slice(at));
-    if (!m) return NaN;
-    at += m[0].length;
-    return Number(m[0]);
-  };
-  const factor = (): number => {
-    const c = peek();
-    if (c === "+" || c === "-") {
-      at++;
-      const v = factor();
-      return c === "-" ? -v : v;
-    }
-    if (c === "(") {
-      at++;
-      const v = sum();
-      if (peek() !== ")") return NaN;
-      at++;
-      return v;
-    }
-    return number();
-  };
-  const product = (): number => {
-    let v = factor();
-    while (peek() === "*" || peek() === "/") {
-      const op = src[at++];
-      const r = factor();
-      v = op === "*" ? v * r : v / r;
-    }
-    return v;
-  };
-  const sum = (): number => {
-    let v = product();
-    while (peek() === "+" || peek() === "-") {
-      const op = src[at++];
-      const r = product();
-      v = op === "+" ? v + r : v - r;
-    }
-    return v;
-  };
-  const v = sum();
-  return at === src.length ? v : NaN;
+  // A comma left over is not a decimal one ("1,2,3", "5,").
+  const kr = s.includes(",") ? null : evaluate(s);
+  return kr === null ? NaN : sekToOre(kr);
 }
 
 /** Why a change may not be recorded. `error` is a code under `errors.budget.changeError`, shown by the form and returned by the API. */

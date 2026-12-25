@@ -1,35 +1,33 @@
 "use client";
 
-import { Fragment, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
-import { Button, ButtonLink } from "@/components/ui/button";
+import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { EmptyState } from "@/components/ui/empty-state";
-import { Notice, type IssueItem } from "@/components/ui/notice";
-import { Tooltip } from "@/components/ui/tooltip";
+import { Notice } from "@/components/ui/notice";
+
 import {
   IconBook,
   IconCheck,
   IconChevronLeft,
-  IconDots,
   IconHierarchy,
   IconShare,
   IconPencil,
 } from "@/components/ui/icons";
-import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { useGoUp } from "@/components/shell/route-history";
-import { giroMismatch } from "@/lib/domain/payment-ref";
+
 import { PAYABLE_ACCOUNT, ROUNDING_ACCOUNT } from "@/lib/domain/supplier-invoice";
 import { formatSEK } from "@/lib/ui/format";
 import { useFormat } from "@/lib/ui/use-format";
-import { cn } from "@/lib/ui/utils";
+
 import type { FortnoxStatus } from "@/lib/domain/types";
 import type { SupplierInvoiceView } from "@/lib/data/supplier-invoices";
 import {
@@ -42,11 +40,13 @@ import {
   type VoucherFact,
   type VoucherLine,
 } from "@/components/record-card";
+import { RecordActionButtons, type RecordAction } from "@/components/record-actions";
 import { UncertainExport } from "../book-view";
 import { DueLabel, InvoiceStatusPill, useInvoiceTitle } from "../invoice-bits";
 import {
   ReturnedNotice,
   Timeline,
+  useGiroWarning,
   useInvoicePanelDocuments,
   useInvoiceUpload,
   useReturnToInbox,
@@ -108,7 +108,7 @@ export function InvoiceRecordClient({
   const [moving, setMoving] = useState(false);
   const uncertain = invoice.exportLock === "uncertain" && can.canBook;
   const documents = useInvoicePanelDocuments(invoice);
-  const sendIssues = useSendIssues(invoice);
+  const giroWarning = useGiroWarning()(invoice, invoice.register);
 
   // The next step beside the title, as on an utlägg. What is worth a look before sending is a notice under the title:
   // a sentence long, beside the button it squeezed the title to a few letters.
@@ -135,13 +135,8 @@ export function InvoiceRecordClient({
       <ReceiptPanelSource documents={documents} {...upload} />
 
       <ReturnedNotice invoice={invoice} />
-      {can.canSend &&
-        !uncertain &&
-        sendIssues.map((i) => (
-          <Notice key={i.key} tone={i.tone}>
-            {i.text}
-          </Notice>
-        ))}
+      {/* Overdue is said on the due date itself, and "Fortnox not connected" on the send button. */}
+      {can.canSend && !uncertain && giroWarning && <Notice tone="danger">{giroWarning}</Notice>}
       {uncertain && <UncertainExport invoice={invoice} mayResolve={mayResolve} />}
 
       <Card>
@@ -191,38 +186,6 @@ function WaitingOn({ invoice }: { invoice: SupplierInvoiceView }) {
   );
 }
 
-/**
- * Worth a look before sending. Overdue is said on the due date itself and "Fortnox not connected" is the send button's
- * disabled reason, so only a bankgiro that differs from Fortnox's register is left: money to the wrong account.
- */
-function useSendIssues(invoice: SupplierInvoiceView): IssueItem[] {
-  const tWs = useTranslations("invoices.workspace");
-  const tField = useTranslations("invoices.field");
-  const mismatch = invoice.register ? giroMismatch(invoice, invoice.register) : null;
-  if (!mismatch) return [];
-  return [
-    {
-      key: "giro",
-      tone: "danger",
-      text: tWs("giroWarning", {
-        field: tField(mismatch.field).toLowerCase(),
-        invoice: mismatch.invoice,
-        register: mismatch.register ?? tWs("giroNone"),
-      }),
-    },
-  ];
-}
-
-type Action = {
-  key: string;
-  label: string;
-  icon?: React.ReactNode;
-  href?: string;
-  onClick?: () => void;
-  disabledReason?: string;
-  danger?: boolean;
-};
-
 function RecordActions({
   invoice,
   can,
@@ -241,7 +204,7 @@ function RecordActions({
   const tAttest = useTranslations("invoices.attest");
   const tBook = useTranslations("invoices.book");
   const tWs = useTranslations("invoices.workspace");
-  const tField = useTranslations("invoices.field");
+  const giroWarning = useGiroWarning()(invoice, invoice.register);
   const confirm = useConfirm();
   const router = useProgressRouter();
   const tr = useTransition(invoice.id);
@@ -314,18 +277,11 @@ function RecordActions({
 
   // Asked first: a supplier invoice made in Fortnox cannot be taken back from here. An unknown bankgiro is named in the question.
   async function send() {
-    const mismatch = invoice.register ? giroMismatch(invoice, invoice.register) : null;
     const ok = await confirm({
       title: t("send"),
-      message: mismatch
-        ? `${tWs("giroWarning", {
-            field: tField(mismatch.field).toLowerCase(),
-            invoice: mismatch.invoice,
-            register: mismatch.register ?? tWs("giroNone"),
-          })} ${tWs("giroConfirm")}.`
-        : t("sendConfirm"),
+      message: giroWarning ? `${giroWarning} ${tWs("giroConfirm")}.` : t("sendConfirm"),
       confirmLabel: t("send"),
-      tone: mismatch ? "danger" : "default",
+      tone: giroWarning ? "danger" : "default",
     });
     if (!ok) return;
     const res = await sender.mutate<{
@@ -333,7 +289,9 @@ function RecordActions({
       linked?: boolean;
       attachFailed: string | null;
       documentsMissing: number;
-    }>(`/api/supplier-invoices/${invoice.id}/export`, { body: { confirmGiro: Boolean(mismatch) } });
+    }>(`/api/supplier-invoices/${invoice.id}/export`, {
+      body: { confirmGiro: Boolean(giroWarning) },
+    });
     if (!res) return;
     const done = res.linked ? tWs("linked", { number: res.givenNumber }) : tWs("exported");
     // It is in Fortnox but not all of its underlag is, so somebody has to attach the rest by hand.
@@ -417,8 +375,8 @@ function RecordActions({
           onClick: () => void remove(),
           danger: true,
         },
-    ] as (Action | false)[]
-  ).filter((a): a is Action => a !== false);
+    ] as (RecordAction | false)[]
+  ).filter((a): a is RecordAction => a !== false);
 
   const [primary, ...rest] = [
     ...actions.filter((a) => !a.danger),
@@ -428,61 +386,19 @@ function RecordActions({
   if (!primary) return null;
 
   // Only the next step leads; quiet actions stay in the menu even alone.
-  const quiet = (a: Action) =>
+  const quiet = (a: RecordAction) =>
     ["redistribute", "withdraw", "move", "send_back", "not_ours", "return", "delete"].includes(
       a.key,
     );
   const lead = quiet(primary) ? null : primary;
-  // The primary button carries a pink icon. The menu keeps its own, so the lead's is chosen here.
-  const leadIcon = lead && (lead.icon ?? LEAD_ICONS[lead.key]);
-  const menu = lead ? rest : [primary, ...rest];
-
   return (
     <div className="flex w-full items-center gap-2.5 sm:w-auto">
-      {lead &&
-        (lead.disabledReason ? (
-          <Tooltip label={lead.disabledReason} align="start" className="flex-1 sm:flex-none">
-            <Button disabled className="w-full">
-              {leadIcon}
-              {lead.label}
-              <span className="sr-only">{`. ${lead.disabledReason}`}</span>
-            </Button>
-          </Tooltip>
-        ) : lead.href ? (
-          <ButtonLink href={lead.href} className="flex-1 sm:flex-none">
-            {leadIcon}
-            {lead.label}
-          </ButtonLink>
-        ) : (
-          <Button loading={busy} onClick={lead.onClick} className="flex-1 sm:flex-none">
-            {leadIcon}
-            {lead.label}
-          </Button>
-        ))}
-      {menu.length > 0 && (
-        <Menu
-          label={t("more")}
-          variant="secondary"
-          disabled={busy}
-          iconOnly
-          icon={<IconDots className="size-4" />}
-          className={cn("shrink-0", !lead && "ml-auto")}
-        >
-          {menu.map((a, i) => (
-            <Fragment key={a.key}>
-              {a.danger && i > 0 && <MenuSeparator />}
-              <MenuItem
-                disabled={busy || Boolean(a.disabledReason)}
-                onClick={() => (a.href ? router.push(a.href) : a.onClick?.())}
-                className={a.danger ? "text-danger" : undefined}
-              >
-                {a.icon}
-                {a.label}
-              </MenuItem>
-            </Fragment>
-          ))}
-        </Menu>
-      )}
+      <RecordActionButtons
+        lead={lead && { ...lead, icon: lead.icon ?? LEAD_ICONS[lead.key] }}
+        menu={lead ? rest : [primary, ...rest]}
+        more={t("more")}
+        busy={busy}
+      />
     </div>
   );
 }
@@ -655,7 +571,7 @@ function BookingSection({ invoice, can }: WorkspaceProps) {
   const sent = invoice.status === "EXPORTED" ? last("EXPORTED") : undefined;
 
   // Read across in pairs from sm: who and which invoice, when and how it is paid. No giro: what matters is one that
-  // differs from Fortnox's register, and that is said before sending (useSendIssues, send).
+  // differs from Fortnox's register, and that is said before sending (giroWarning).
   const facts: VoucherFact[] = [
     { label: tField("supplierName"), value: invoice.supplierName ?? "-" },
     {

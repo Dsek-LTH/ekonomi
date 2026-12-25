@@ -35,8 +35,8 @@ export async function incomeSetupSteps(): Promise<IncomeSetupStep[]> {
   if (!zettleConfigured())
     steps.push({ key: "service", section: "service", blocksFetch: false, inApp: false });
 
-  for (const p of routing) {
-    steps.push({ key: p.blocker, section: "units", blocksFetch: true, inApp: true });
+  for (const key of routing) {
+    steps.push({ key, section: "units", blocksFetch: true, inApp: true });
   }
 
   // What booking needs and fetching does not (see api/income/reports/[id]/book).

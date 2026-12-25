@@ -70,6 +70,15 @@ describe("issueBatch", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("refuses what storage does not hold, naming the product", async () => {
+    expect(await issue([{ productId: "p1", units: 11 }])).toEqual({
+      ok: false,
+      error: "stock.notEnoughOnShelf",
+      values: { name: "p1", have: 10, want: 11 },
+    });
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("writes a new batch", async () => {
     expect(await issue([{ productId: "p1", units: 2 }])).toMatchObject({
       ok: true,

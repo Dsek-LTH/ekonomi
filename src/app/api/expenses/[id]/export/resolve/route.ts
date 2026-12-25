@@ -7,12 +7,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canUnexport } from "@/lib/domain/permissions";
-import { exportLock } from "@/lib/domain/export-claim";
+import { CLEARED, exportLock } from "@/lib/domain/export-claim";
 import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { applied, commit } from "@/lib/api/stale-write";
 import { ResolveExport } from "@/lib/api/schemas/expense";
-import { CLEARED } from "@/lib/server/export-claim";
 import { recordExport } from "@/lib/fortnox/export";
 import { deliverSoon, notify } from "@/lib/server/notify";
 import { expenseNotice } from "@/lib/email/content";

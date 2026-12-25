@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { CardFooterBar } from "@/components/action-bar";
 import { PageShell } from "@/components/page-shell";
@@ -13,110 +13,26 @@ import { AllocationEditor, makeRow, type AllocationRow } from "@/components/allo
 import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { allocationColor, useReceiptRows } from "@/components/receipt/use-receipt-rows";
 import { ReceiptRowsList } from "@/components/receipt/receipt-rows-list";
-import type { ViewerMark } from "@/components/receipt/receipt-viewer-impl";
 import { useGoUp } from "@/components/shell/route-history";
-import { oreToSEK, parseOre, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
-import type { KonteringRow } from "@/lib/api/schemas/supplier-invoice";
-import { attestBlocker, costTotal, isValidRounding } from "@/lib/domain/supplier-invoice";
+import { oreToSEK, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
+import { attestBlocker, costTotal, parseRounding } from "@/lib/domain/supplier-invoice";
 import { isCompleteDate } from "@/lib/domain/date";
 import { cn } from "@/lib/ui/utils";
 import { formatSEK } from "@/lib/ui/format";
 import { useFormat } from "@/lib/ui/use-format";
 import type { CostCenter } from "@/lib/domain/types";
-import type { AttestReach } from "@/lib/data/supplier-invoices";
 import { LABEL } from "@/components/record-card";
 import { useInvoiceTitle } from "../../invoice-bits";
 import {
   ReturnedNotice,
   invoiceDocuments,
+  useAttestRows,
   useInvoiceUpload,
   useReturnToInbox,
   useTransition,
 } from "../../invoice-shared";
 import type { WorkspaceData } from "../../load";
-import { useScanMarks, type ScanMarks } from "../../scan-marks";
-
-export function InvoiceAllocateClient({
-  data,
-  defaults,
-  fromScan,
-}: {
-  data: WorkspaceData;
-  defaults: AllocateDefaults;
-  fromScan: AllocateFromScan;
-}) {
-  const { invoice, can, reach, costCenters } = data;
-  const tAction = useTranslations("invoices.action");
-  const title = useInvoiceTitle();
-  // Back out of the spent step rather than pushing the record in front of it: Back would land on a fördelning
-  // that only redirects to the record again.
-  const goUp = useGoUp();
-  const upload = useInvoiceUpload(invoice, can);
-  const record = `/invoices/${invoice.id}`;
-  const tr = useTransition(invoice.id, () => goUp(record));
-  const back = useReturnToInbox(invoice.id, () => goUp("/invoices"));
-
-  const backLabel = can.canMove ? tAction("return") : tAction("decline");
-  const scan = useScanMarks(invoice.documents);
-
-  return (
-    <AllocateForm
-      title={title(invoice)}
-      subtitle={
-        [invoice.description && invoice.reference, invoice.resultUnitName]
-          .filter(Boolean)
-          .join(" - ") || undefined
-      }
-      back={record}
-      documents={invoice.documents}
-      panel={(rowMarks) => (
-        <ReceiptPanelSource
-          documents={invoiceDocuments(invoice, scan).map((d) => ({
-            ...d,
-            marks: [...(d.marks ?? []), ...rowMarks(d.src)],
-          }))}
-          {...upload}
-        />
-      )}
-      notice={<ReturnedNotice invoice={invoice} />}
-      unitName={invoice.resultUnitName}
-      initialRows={
-        invoice.allocations.length > 0
-          ? invoice.allocations.map((a) =>
-              makeRow(
-                a.costCenterCode,
-                sekToInput(a.amount ?? (invoice.allocations.length === 1 ? defaults.amount : null)),
-                a.comment ?? "",
-              ),
-            )
-          : [makeRow(invoice.suggestedCostCenter ?? "", sekToInput(defaults.amount))]
-      }
-      defaults={defaults}
-      fromScan={fromScan}
-      // Settled by triage when it made the invoice (invoices/new): read here, not asked again.
-      settled={
-        invoice.amount != null && invoice.dueDate
-          ? {
-              supplier: invoice.supplierName,
-              invoiceNumber: invoice.invoiceNumber,
-            }
-          : null
-      }
-      scan={scan}
-      costCenters={costCenters}
-      reach={reach}
-      documentCount={invoice.documents.length}
-      decline={
-        can.canReturnToInbox
-          ? { label: backLabel, busy: back.busy, run: () => void back.run(backLabel) }
-          : null
-      }
-      busy={tr.busy}
-      pending={tr.pending === "attest"}
-      onSubmit={(f) => void tr.run({ action: "attest", ...f })}
-    />
-  );
-}
+import { useScanMarks } from "../../scan-marks";
 
 /** What the form opens on (amount and öresutjämning in kronor). */
 export interface AllocateDefaults {
@@ -148,69 +64,36 @@ type Facts = Pick<
   "invoiceDate" | "invoiceNumber" | "ourReference" | "yourReference"
 >;
 
-export interface AllocateSubmission {
-  rows: KonteringRow[];
-  amount: number; // öre
-  rounding: number | null; // öre, signed
-  dueDate: string;
-  description: string;
-  invoiceDate: string | null;
-  invoiceNumber: string | null;
-  ourReference: string | null;
-  yourReference: string | null;
-}
-
-export function AllocateForm({
-  title,
-  subtitle,
-  back,
-  panel,
-  documents,
-  notice,
-  unitName,
-  initialRows,
+export function InvoiceAllocateClient({
+  data,
   defaults,
   fromScan,
-  settled = null,
-  scan,
-  costCenters,
-  reach,
-  documentCount,
-  decline,
-  busy,
-  pending,
-  onSubmit,
 }: {
-  title: string;
-  subtitle?: string;
-  back: string;
-  /** The document panel, given the marks of the invoice's rows on a document (by its src) once it is split. */
-  panel: (rowMarks: (src: string) => ViewerMark[]) => ReactNode;
-  /** The invoice's documents, to read their rows from. */
-  documents: readonly { id: string; filename: string }[];
-  notice?: ReactNode;
-  unitName: string | null;
-  initialRows: AllocationRow[];
+  data: WorkspaceData;
   defaults: AllocateDefaults;
   fromScan: AllocateFromScan;
-  /** The facts as triage settled them, shown rather than asked. Null asks for them (an invoice the mail made). */
-  settled?: { supplier: string | null; invoiceNumber: string | null } | null;
-  /** Where the fields read off the documents are printed, to point at one from the other. */
-  scan?: ScanMarks;
-  costCenters: CostCenter[];
-  reach: AttestReach;
-  documentCount: number;
-  decline: { label: string; busy: boolean; run: () => void } | null;
-  busy: boolean;
-  pending: boolean;
-  onSubmit: (f: AllocateSubmission) => void;
 }) {
+  const { invoice, can, reach, costCenters } = data;
+  const { documents, resultUnitName: unitName } = invoice;
   const t = useTranslations("invoices.allocate");
   const tField = useTranslations("invoices.field");
   const tAction = useTranslations("invoices.action");
   const tAttest = useTranslations("invoices.attest");
   const tErr = useTranslations("errors");
   const { date } = useFormat();
+  const title = useInvoiceTitle();
+  // Back out of the spent step rather than pushing the record in front of it: Back would land on a fördelning
+  // that only redirects to the record again.
+  const goUp = useGoUp();
+  const upload = useInvoiceUpload(invoice, can);
+  const record = `/invoices/${invoice.id}`;
+  const tr = useTransition(invoice.id, () => goUp(record));
+  const back = useReturnToInbox(invoice.id, () => goUp("/invoices"));
+  const backLabel = can.canMove ? tAction("return") : tAction("decline");
+  // Where the fields read off the documents are printed, to point at one from the other.
+  const scan = useScanMarks(documents);
+  // Settled by triage when it made the invoice (invoices/new): read here, not asked again.
+  const settled = invoice.amount != null && Boolean(invoice.dueDate);
 
   const [totalInput, setTotalInput] = useState(sekToInput(defaults.amount));
   const [dueDate, setDueDate] = useState(defaults.dueDate);
@@ -230,12 +113,21 @@ export function AllocateForm({
   const [roundingInput, setRoundingInput] = useState(
     defaults.rounding ? sekToInput(defaults.rounding) : "",
   );
-  const roundingOre = roundingInput.trim() ? parseOre(roundingInput) : 0;
-  const roundingOk = isValidRounding(roundingOre);
-  const costOre = totalOre == null ? null : costTotal(totalOre, roundingOk ? roundingOre : 0);
+  const rounding = parseRounding(roundingInput);
+  const roundingOk = rounding !== undefined;
+  const costOre = totalOre == null ? null : costTotal(totalOre, rounding);
 
-  const [rows, setRows] = useState<AllocationRow[]>(initialRows);
-  const split = rows.length > 1;
+  const [rows, setRows] = useState<AllocationRow[]>(() =>
+    invoice.allocations.length > 0
+      ? invoice.allocations.map((a) =>
+          makeRow(
+            a.costCenterCode,
+            sekToInput(a.amount ?? (invoice.allocations.length === 1 ? defaults.amount : null)),
+            a.comment ?? "",
+          ),
+        )
+      : [makeRow(invoice.suggestedCostCenter ?? "", sekToInput(defaults.amount))],
+  );
   // The invoice's rows, read once it is split: each given to a fördelning row, whose amount becomes their sum
   // (components/receipt/use-receipt-rows.ts).
   const rowFiles = useMemo(
@@ -250,24 +142,13 @@ export function AllocateForm({
     kind: "invoice",
   });
 
-  const unitOf = useMemo(
-    () => new Map(costCenters.map((c) => [c.code, c.resultUnit ?? null])),
-    [costCenters],
-  );
-  const mayAttest = (code: string) => reach.all || reach.units.includes(unitOf.get(code) ?? "");
+  const { payload, others, signsAny, label } = useAttestRows(rows, costCenters, reach);
 
   const options = useMemo(() => {
     const own = (c: CostCenter) => (c.resultUnit && c.resultUnit === unitName ? 0 : 1);
     return [...costCenters].sort((a, b) => own(a) - own(b) || a.code.localeCompare(b.code));
   }, [costCenters, unitName]);
 
-  const payload = rows
-    .filter((r) => r.costCenterCode)
-    .map((r) => ({
-      costCenterCode: r.costCenterCode,
-      amount: split && r.amount.trim() ? parseOre(r.amount) : null,
-      comment: r.comment.trim() || null,
-    }));
   const blocker = !description.trim()
     ? "supplierInvoice.noDescription"
     : totalOre == null
@@ -281,32 +162,30 @@ export function AllocateForm({
             : payload.length !== rows.length
               ? "supplierInvoice.noAllocations"
               : attestBlocker({
-                  documentCount,
-                  rows: payload.map((p) => ({ amount: p.amount })),
+                  documentCount: documents.length,
+                  rows: payload,
                   invoiceAmount: totalOre,
-                  rounding: roundingOre,
+                  rounding,
                 });
 
-  const picked = rows.filter((r) => r.costCenterCode);
-  const others = [
-    ...new Set(
-      picked
-        .filter((r) => !mayAttest(r.costCenterCode))
-        .map((r) => unitOf.get(r.costCenterCode) ?? r.costCenterCode),
-    ),
-  ];
-  const mineCount = picked.filter((r) => mayAttest(r.costCenterCode)).length;
-  const label =
-    others.length === 0
-      ? tAction("attest")
-      : mineCount > 0
-        ? tAttest("attestAndSend")
-        : tAction("sendForAttest");
-
   return (
-    <PageShell width="content" title={title} subtitle={subtitle} back={back}>
-      {panel(invoiceRows.marksFor)}
-      {notice}
+    <PageShell
+      width="content"
+      title={title(invoice)}
+      subtitle={
+        [invoice.description && invoice.reference, unitName].filter(Boolean).join(" - ") ||
+        undefined
+      }
+      back={record}
+    >
+      <ReceiptPanelSource
+        documents={invoiceDocuments(invoice, scan).map((d) => ({
+          ...d,
+          marks: [...(d.marks ?? []), ...invoiceRows.marksFor(d.src)],
+        }))}
+        {...upload}
+      />
+      <ReturnedNotice invoice={invoice} />
 
       <Card>
         <section className="space-y-3 px-inset py-4">
@@ -323,10 +202,10 @@ export function AllocateForm({
               <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm sm:grid-cols-4">
                 {(
                   [
-                    [tField("supplierName"), settled.supplier],
+                    [tField("supplierName"), invoice.supplierName],
                     [tField("amount"), totalOre == null ? null : formatSEK(oreToSEK(totalOre))],
                     [tField("dueDate"), dueDate ? date(dueDate) : null],
-                    [tField("invoiceNumber"), settled.invoiceNumber],
+                    [tField("invoiceNumber"), invoice.invoiceNumber],
                   ] as const
                 ).map(([label, value]) => (
                   <div key={label} className="min-w-0">
@@ -347,14 +226,14 @@ export function AllocateForm({
                     onChange={(e) => setDescription(e.target.value)}
                   />
                 </Field>
-                <div {...scan?.target("dueDate")}>
+                <div {...scan.target("dueDate")}>
                   <Field label={tField("dueDate")} hint={hint("dueDate")} requirement="required">
                     <DateInput value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
                   </Field>
                 </div>
               </div>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-[12rem_9rem]">
-                <div {...scan?.target("amount")}>
+                <div {...scan.target("amount")}>
                   <Field label={tField("amount")} hint={hint("amount")} requirement="required">
                     <AmountInput
                       width="full"
@@ -365,7 +244,7 @@ export function AllocateForm({
                     />
                   </Field>
                 </div>
-                <div {...scan?.target("rounding")}>
+                <div {...scan.target("rounding")}>
                   <Field
                     label={tField("rounding")}
                     hint={hint("rounding") ?? t("roundingHint")}
@@ -390,7 +269,7 @@ export function AllocateForm({
           <section className="space-y-3 border-t border-divider px-inset py-4">
             <h3 className={LABEL}>{t("factsTitle")}</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div {...scan?.target("invoiceNumber")}>
+              <div {...scan.target("invoiceNumber")}>
                 <Field
                   label={tField("invoiceNumber")}
                   hint={hint("invoiceNumber")}
@@ -403,7 +282,7 @@ export function AllocateForm({
                   />
                 </Field>
               </div>
-              <div {...scan?.target("invoiceDate")}>
+              <div {...scan.target("invoiceDate")}>
                 <Field
                   label={tField("invoiceDate")}
                   hint={hint("invoiceDate")}
@@ -415,7 +294,7 @@ export function AllocateForm({
                   />
                 </Field>
               </div>
-              <div {...scan?.target("ourReference")}>
+              <div {...scan.target("ourReference")}>
                 <Field
                   label={tField("ourReference")}
                   hint={hint("ourReference")}
@@ -428,7 +307,7 @@ export function AllocateForm({
                   />
                 </Field>
               </div>
-              <div {...scan?.target("yourReference")}>
+              <div {...scan.target("yourReference")}>
                 <Field
                   label={tField("yourReference")}
                   hint={hint("yourReference")}
@@ -474,7 +353,7 @@ export function AllocateForm({
           <section className="border-t border-divider px-inset py-4">
             <h3 className={cn(LABEL, "mb-2")}>{tAttest("signersTitle")}</h3>
             <ul className="space-y-1 text-sm">
-              {mineCount > 0 && <li>{tAttest("signerYou")}</li>}
+              {signsAny && <li>{tAttest("signerYou")}</li>}
               {others.map((unit) => (
                 <li key={unit} className="text-muted">
                   {tAttest("signerAsked", { unit })}
@@ -486,9 +365,13 @@ export function AllocateForm({
         )}
 
         <CardFooterBar>
-          {decline ? (
-            <Button variant="ghost" disabled={busy || decline.busy} onClick={decline.run}>
-              {decline.label}
+          {can.canReturnToInbox ? (
+            <Button
+              variant="ghost"
+              disabled={tr.busy || back.busy}
+              onClick={() => void back.run(backLabel)}
+            >
+              {backLabel}
             </Button>
           ) : (
             <span />
@@ -496,13 +379,14 @@ export function AllocateForm({
           <div className="flex items-center gap-3">
             {blocker && <span className="text-xs text-muted">{tErr(blocker)}</span>}
             <Button
-              disabled={Boolean(blocker) || busy}
-              loading={pending}
+              disabled={Boolean(blocker) || tr.busy}
+              loading={tr.pending === "attest"}
               onClick={() =>
-                onSubmit({
+                void tr.run({
+                  action: "attest",
                   rows: payload,
                   amount: totalOre!,
-                  rounding: roundingOre || null,
+                  rounding: rounding ?? null,
                   dueDate,
                   description: description.trim(),
                   invoiceDate: facts.invoiceDate || null,

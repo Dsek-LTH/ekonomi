@@ -1,5 +1,4 @@
-// A document moving between the Inkorg and an invoice, and what it says (read by its text layer or our OCR). The document is claimed out of
-// the Inkorg (still being there is part of the condition) and goes last among the invoice's documents.
+// What a levfaktura's documents say, read by their text layer or our OCR.
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
@@ -7,19 +6,14 @@ import { getObjectBuffer } from "@/lib/server/storage";
 import { readInvoiceDocument, SCAN_VERSION, type InvoiceScan } from "@/lib/server/invoice-prefill";
 import { supplierMatcher, type KnownSupplier } from "@/lib/server/supplier-register";
 import type { InvoiceTextFields } from "@/lib/domain/invoice-extract";
-import type { TxClient } from "@/lib/server/tx";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import type { ReadStep } from "@/lib/receipt-read-steps";
 
-export class DocumentTaken extends Error {}
-
-/** A document as it sits in the Inkorg, ready to move. */
-export interface LooseDocument {
+/** A stored document, as reading it needs it. */
+interface LooseDocument {
   id: string;
   objectKey: string;
   mimeType: string;
-  scan: unknown;
-  scannedAt: Date | null;
 }
 
 /** What an invoice's documents gave, and who that says it is from. */
@@ -34,36 +28,29 @@ export function keptScan(stored: unknown): InvoiceScan | null {
   return s && s.v === SCAN_VERSION && s.fields ? (s as InvoiceScan) : null;
 }
 
-/** What the document says, as kept on it, or read now. */
-export async function scanOf(doc: LooseDocument): Promise<InvoiceScan> {
-  const kept = doc.scannedAt ? keptScan(doc.scan) : null;
-  if (kept) return kept;
+async function readNow(doc: LooseDocument, onStep?: (step: ReadStep) => void) {
+  onStep?.({ step: "fetch" });
   const { bytes } = await getObjectBuffer(doc.objectKey);
-  return readInvoiceDocument(bytes, doc.mimeType);
+  return readInvoiceDocument(bytes, doc.mimeType, onStep);
 }
 
+const keep = (scan: InvoiceScan) => ({
+  scan: scan as unknown as Prisma.InputJsonValue,
+  scannedAt: new Date(),
+});
+
 /**
- * Read a document now and keep what it says: when triage makes an invoice of it (/invoices/new), not as it arrives.
- * A scan kept already, of the shape read today, is used as it is. One that gives nothing (the OCR service down, a
- * file with no text) is not kept, so it is read again next time. `onStep` is told each step (api/.../scan).
+ * Read a document in the Inkorg and keep what it says: when triage makes an invoice of it (/invoices/new), not as it
+ * arrives. What gives nothing (the OCR service down, a file with no text) does not replace what was kept before.
+ * `onStep` is told each step (api/.../scan).
  */
 export async function scanDocumentNow(
   doc: LooseDocument,
   onStep?: (step: ReadStep) => void,
-  { fresh = false }: { fresh?: boolean } = {},
-): Promise<{ scan: InvoiceScan; kept: boolean }> {
-  const kept = !fresh && doc.scannedAt ? keptScan(doc.scan) : null;
-  if (kept) return { scan: kept, kept: true };
-  onStep?.({ step: "fetch" });
-  const { bytes } = await getObjectBuffer(doc.objectKey);
-  const scan = await readInvoiceDocument(bytes, doc.mimeType, onStep);
-  if (Object.keys(scan.fields).length > 0) {
-    await prisma.supplierInvoiceDocument.updateMany({
-      where: { id: doc.id },
-      data: { scan: scan as unknown as Prisma.InputJsonValue, scannedAt: new Date() },
-    });
-  }
-  return { scan, kept: false };
+): Promise<void> {
+  const scan = await readNow(doc, onStep);
+  if (Object.keys(scan.fields).length === 0) return;
+  await prisma.supplierInvoiceDocument.updateMany({ where: { id: doc.id }, data: keep(scan) });
 }
 
 /**
@@ -74,11 +61,9 @@ const waiting = new Map<string, number>();
 const RETRY_AFTER_MS = 5 * 60_000;
 
 /** What an invoice's documents say, read now for any not read before. The first document to say a thing is believed. Best effort. */
-export const readInvoiceScan = (invoiceId: string) => readScan({ invoiceId });
-
-async function readScan(where: { invoiceId: string }): Promise<DocumentReading> {
+export async function readInvoiceScan(invoiceId: string): Promise<DocumentReading> {
   const docs = await prisma.supplierInvoiceDocument.findMany({
-    where,
+    where: { invoiceId },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     select: { id: true, objectKey: true, mimeType: true, scan: true, scannedAt: true },
   });
@@ -91,14 +76,14 @@ async function readScan(where: { invoiceId: string }): Promise<DocumentReading> 
       if ((waiting.get(d.id) ?? 0) > Date.now()) return {};
       waiting.delete(d.id);
       try {
-        const scan = await scanOf({ ...d, scannedAt: null });
+        const scan = await readNow(d);
         if (scan.unread) {
           waiting.set(d.id, Date.now() + RETRY_AFTER_MS);
           return {};
         }
         await prisma.supplierInvoiceDocument.update({
           where: { id: d.id },
-          data: { scan: scan as unknown as Prisma.InputJsonValue, scannedAt: new Date() },
+          data: keep(scan),
         });
         return scan.fields;
       } catch (err) {
@@ -115,26 +100,4 @@ async function readScan(where: { invoiceId: string }): Promise<DocumentReading> 
   }
   const match = await supplierMatcher();
   return { fields, supplier: match(fields) };
-}
-
-/** Put a document from the Inkorg on an invoice. Throws DocumentTaken when it is no longer in the Inkorg (caller answers 409). */
-export async function attachDocument(
-  tx: TxClient,
-  doc: { id: string },
-  invoice: { id: string },
-): Promise<void> {
-  const last = await tx.supplierInvoiceDocument.aggregate({
-    where: { invoiceId: invoice.id },
-    _max: { position: true },
-  });
-  const { count } = await tx.supplierInvoiceDocument.updateMany({
-    where: { id: doc.id, invoiceId: null },
-    data: {
-      invoiceId: invoice.id,
-      position: (last._max.position ?? -1) + 1,
-      returnedFrom: null,
-      returnNote: null,
-    },
-  });
-  if (count === 0) throw new DocumentTaken();
 }

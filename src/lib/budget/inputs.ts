@@ -2,7 +2,13 @@
 // (budget/[budgetId]/recompute.ts) get the same figures. Isomorphic: no `server-only`, no Prisma import.
 import { sheetKey } from ".";
 import { adjustmentsByAccount, type ChangeKind } from "./changes";
-import type { AdjustmentInput, LineItemInput, VariableInput } from "./eval";
+import {
+  evaluate,
+  type AdjustmentInput,
+  type EvalResult,
+  type LineItemInput,
+  type VariableInput,
+} from "./eval";
 
 /** The narrowest budget shape evaluation needs. `values` is `unknown`: Prisma's `JsonValue` on the server, a plain record in the browser. */
 interface EvaluableBudget {
@@ -32,7 +38,7 @@ interface EvaluatorInputs {
   knownAccounts: string[];
 }
 
-export function evaluatorInputs(budget: EvaluableBudget): EvaluatorInputs {
+function evaluatorInputs(budget: EvaluableBudget): EvaluatorInputs {
   const netByAccount = adjustmentsByAccount(budget.changes);
 
   const lineItems: LineItemInput[] = [];
@@ -66,4 +72,16 @@ export function evaluatorInputs(budget: EvaluableBudget): EvaluatorInputs {
     adjustments,
     knownAccounts,
   };
+}
+
+/** Every figure of a budget, editorial changes in it. `columns` are the extra columns to work out beside Belopp. */
+export function evaluateBudget(budget: EvaluableBudget, columns: readonly string[]): EvalResult {
+  const inputs = evaluatorInputs(budget);
+  return evaluate(
+    inputs.variables,
+    inputs.lineItems,
+    [...columns],
+    inputs.adjustments,
+    inputs.knownAccounts,
+  );
 }

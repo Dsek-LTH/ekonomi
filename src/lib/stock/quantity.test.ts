@@ -77,30 +77,19 @@ describe("isQuantityInput", () => {
 describe("quantity", () => {
   it("gives back the sum, rounded to a whole thing", () => {
     // Half a can is not a quantity.
-    expect(quantity("24*10+30")).toEqual({ value: 270, ok: true, capped: false });
-    expect(quantity("1,5")).toEqual({ value: 2, ok: true, capped: false });
+    expect(quantity("24*10+30")).toEqual({ value: 270, ok: true });
+    expect(quantity("1,5")).toEqual({ value: 2, ok: true });
   });
 
   it("holds at nothing rather than going negative", () => {
     // You cannot take a negative number of bottles off a shelf.
-    expect(quantity("-5")).toEqual({ value: 0, ok: true, capped: false });
-    expect(quantity("4-10")).toEqual({ value: 0, ok: true, capped: false });
-  });
-
-  it("holds at what there is, and says it did", () => {
-    expect(quantity("30", 22)).toEqual({ value: 22, ok: true, capped: true });
-    expect(quantity("22", 22)).toEqual({ value: 22, ok: true, capped: false });
-    expect(quantity("24*2", 22)).toEqual({ value: 22, ok: true, capped: true });
+    expect(quantity("-5")).toEqual({ value: 0, ok: true });
+    expect(quantity("4-10")).toEqual({ value: 0, ok: true });
   });
 
   it("counts nothing for text that does not add up", () => {
-    expect(quantity("24*")).toEqual({ value: 0, ok: false, capped: false });
-    expect(quantity("")).toEqual({ value: 0, ok: false, capped: false });
-  });
-
-  it("takes a ceiling of nothing as nothing", () => {
-    // A rung with no bottles on it: anything typed there comes to zero.
-    expect(quantity("5", 0)).toEqual({ value: 0, ok: true, capped: true });
+    expect(quantity("24*")).toEqual({ value: 0, ok: false });
+    expect(quantity("")).toEqual({ value: 0, ok: false });
   });
 });
 

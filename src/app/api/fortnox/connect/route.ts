@@ -5,21 +5,18 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { randomBytes } from "crypto";
 import { authorizeUrl, fortnoxConfigured, type FortnoxAuthMode } from "@/lib/fortnox";
-import { STATE_COOKIE, authorityFor, encodeState } from "@/lib/fortnox/oauth-state";
-import { fail, gate } from "@/lib/api/guard";
+import { STATE_COOKIE, backTo, encodeState, mayStart, ownPath } from "@/lib/fortnox/oauth-state";
+import { gate } from "@/lib/api/guard";
 
 export async function GET(req: Request) {
   const url = new URL(req.url);
   const mode: FortnoxAuthMode = url.searchParams.get("mode") === "user" ? "user" : "service";
-  const returnTo = url.searchParams.get("returnTo") ?? "/expenses?scope=all";
+  const returnTo = ownPath(url.searchParams.get("returnTo"));
 
-  const { can, denied } = authorityFor(mode);
-  const g = await gate(can, denied);
-  if (!g.ok) return g.res;
-
-  if (!fortnoxConfigured()) {
-    return fail(503, "fortnox.unconfigured");
-  }
+  // Opened as a page, so a refusal goes back to one with its reason, as the callback's do.
+  const g = await gate(mayStart(mode));
+  if (!g.ok) return backTo(returnTo, { fortnox: "error", reason: "forbidden" });
+  if (!fortnoxConfigured()) return backTo(returnTo, { fortnox: "error", reason: "unconfigured" });
 
   const nonce = randomBytes(16).toString("hex");
   (await cookies()).set(STATE_COOKIE, encodeState({ nonce, mode, returnTo }), {

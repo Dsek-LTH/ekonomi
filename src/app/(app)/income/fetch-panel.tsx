@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 
+import { FileInput } from "@/components/ui/file-input";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { Button } from "@/components/ui/button";
@@ -132,7 +133,6 @@ function FetchForm({
       contentType: "text/csv",
       error: t("fetchFailed"),
     });
-    if (fileRef.current) fileRef.current.value = "";
     report(result);
   }
 
@@ -164,15 +164,10 @@ function FetchForm({
   const submit =
     source === "SWISH" ? (
       <>
-        <input
+        <FileInput
           ref={fileRef}
-          type="file"
           accept=".csv,text/csv"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) void uploadSwish(file);
-          }}
+          onFiles={([file]) => void uploadSwish(file)}
         />
         <Button onClick={() => fileRef.current?.click()} disabled={!canFetch} loading={busy}>
           <IconUpload className="size-4" />

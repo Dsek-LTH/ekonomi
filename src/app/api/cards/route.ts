@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canAccessSettings } from "@/lib/domain/permissions";
-import { fail, gate } from "@/lib/api/guard";
+import { fail, gate, orTaken } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateCard } from "@/lib/api/schemas/admin";
 
@@ -15,9 +15,10 @@ export async function POST(req: Request) {
   if (!parsed.ok) return parsed.res;
   const { last4 } = parsed.data;
 
-  const existing = await prisma.card.findUnique({ where: { last4 } });
-  if (existing) return fail(409, "card.exists", { values: { last4 } });
-
-  const card = await prisma.card.create({ data: { last4 } });
+  const card = await orTaken(
+    () => prisma.card.create({ data: { last4 } }),
+    () => fail(409, "card.exists", { values: { last4 } }),
+  );
+  if (card instanceof NextResponse) return card;
   return NextResponse.json({ id: card.id }, { status: 201 });
 }

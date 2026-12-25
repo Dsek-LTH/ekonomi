@@ -46,6 +46,12 @@ export function sectionsFor(kind: ReportKind): BasSection[] {
   return kind === "BALANCE" ? BALANCE_SECTIONS : RESULT_SECTIONS;
 }
 
+/** The section an account is printed under, or undefined for one the report does not cover. */
+export function sectionOf(kind: ReportKind, account: string): BasSection | undefined {
+  const n = Number(account);
+  return sectionsFor(kind).find((s) => n >= s.from && n <= s.to);
+}
+
 // The account-number span a report covers.
 export function accountRangeFor(kind: ReportKind): { from: number; to: number } {
   return kind === "BALANCE" ? { from: 1000, to: 2999 } : { from: 3000, to: 8999 };

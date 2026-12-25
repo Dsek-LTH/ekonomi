@@ -3,12 +3,13 @@
 // cannot be deleted through the API, so the fragile half goes first). Written with the bookkeeper's
 // OWN Fortnox login so Fortnox stamps their name. Under the same lock as an utlägg (lib/income/export-claim.ts).
 
+import { CLEARED } from "@/lib/domain/export-claim";
 import { NextResponse } from "next/server";
 
 import { fail, gate, type Actor } from "@/lib/api/guard";
 import { applied } from "@/lib/api/stale-write";
 import { canBookkeep, canReviewOwnBooking } from "@/lib/domain/permissions";
-import { reviewBlocker } from "@/lib/domain/review";
+import { incomeBookedBy, reviewBlocker } from "@/lib/domain/review";
 import {
   createVoucher,
   getConnection,
@@ -30,7 +31,6 @@ import { isLegacyReport } from "@/lib/income/legacy";
 import { incomeVoucherSeries } from "@/lib/income/voucher";
 import { prisma } from "@/lib/server/db";
 import { loadBookkeepingSettings } from "@/lib/server/bookkeeping-settings";
-import { CLEARED } from "@/lib/server/export-claim";
 import { getObjectBuffer } from "@/lib/server/storage";
 import { isoDay } from "@/lib/domain/date";
 
@@ -62,9 +62,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   const own = reviewBlocker({
     exempt: canReviewOwnBooking(g.actor.capabilities),
     viewerId: g.actor.id,
-    bookedBy: [report.reviewedById, verification.createdById, report.manualVoucherById].filter(
-      (x): x is string => Boolean(x),
-    ),
+    bookedBy: incomeBookedBy(report),
   });
   if (own) return fail(409, "income.ownBooking");
 

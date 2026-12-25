@@ -10,7 +10,9 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.mock("@/lib/data/board", () => ({ getBoardWithdrawals: async () => [], BOARD_STOCK: "cafe" }));
-vi.mock("@/lib/data/stock-settings", () => ({ getStockSettings: async () => ({}) }));
+vi.mock("@/lib/data/stock-settings", () => ({
+  getStockSettings: async () => ({ boardSalesAccount: "3001" }),
+}));
 vi.mock("@/lib/fortnox", () => ({
   getServiceToken: async () => "service",
   findCustomerInvoice: h.find,
@@ -20,7 +22,7 @@ vi.mock("@/lib/fortnox", () => ({
 vi.mock("@/lib/server/db", () => {
   const read = async () => ({
     ...h.row,
-    customer: { fortnoxCustomerNumber: null },
+    customer: { name: "Mira Ek" },
     lines: [],
   });
   return {
@@ -28,6 +30,12 @@ vi.mock("@/lib/server/db", () => {
       customerInvoice: {
         findFirst: read,
         findUniqueOrThrow: read,
+        // The rows that match, as invoicing a member reads and releases them.
+        findMany: async () => (h.row.id ? [await read()] : []),
+        count: async () => (h.row.id ? 1 : 0),
+        deleteMany: async () => {
+          if (h.row.exportClaimState === null && h.row.fortnoxDocumentNumber === null) h.row = {};
+        },
         update: async ({ data }: { data: Record<string, unknown> }) => {
           if (h.recordFails && data.fortnoxDocumentNumber) throw new Error("database gone");
           Object.assign(h.row, data);
@@ -39,14 +47,21 @@ vi.mock("@/lib/server/db", () => {
         },
       },
       customerInvoiceLine: { updateMany: h.lineChanges },
-      user: { update: async () => {} },
+      user: { update: async () => {}, findMany: async () => [] },
       $transaction: async (writes: Promise<unknown>[]) => Promise.all(writes),
     },
   };
 });
 
-const { resendBoardInvoice } = await import("./board-invoices");
-const send = (changes = {}) => resendBoardInvoice("inv1", "u1", "token", changes);
+const { invoiceBoardMember, resendBoardInvoice } = await import("./board-invoices");
+const send = (changes = {}) =>
+  resendBoardInvoice("inv1", "u1", "token", {
+    customerNumber: "7",
+    account: "3001",
+    costCenterId: null,
+    invoiceDate: "2026-12-24",
+    ...changes,
+  });
 
 beforeEach(() => {
   h.row = {
@@ -92,6 +107,36 @@ describe("sending a board invoice", () => {
   it("is flagged when it was made and could not be written down", async () => {
     h.recordFails = true;
     await expect(send()).rejects.toThrow("database gone");
+    expect(h.row.exportClaimState).toBe("UNCERTAIN");
+  });
+
+  it("changes nothing and asks nothing once it is in Fortnox", async () => {
+    h.row.fortnoxDocumentNumber = "1001";
+    expect(await send({ account: "3010" })).toBe("1001");
+    expect(h.lineChanges).not.toHaveBeenCalled();
+    expect(h.find).not.toHaveBeenCalled();
+  });
+});
+
+describe("invoicing one member", () => {
+  const year = { id: 1, fromDate: "2026-07-01", toDate: "2027-06-30" };
+  const invoice = () => invoiceBoardMember(year as never, "u1", "token", "member", "7");
+
+  it("sends what did not reach Fortnox before", async () => {
+    expect(await invoice()).toEqual({ sent: ["1001"], failed: null });
+  });
+
+  it("gives the withdrawals back when Fortnox refused", async () => {
+    h.create.mockRejectedValue(Object.assign(new Error("kunden saknas"), { refused: true }));
+    expect(await invoice()).toEqual({
+      sent: [],
+      failed: { error: "kunden saknas", released: true },
+    });
+  });
+
+  it("keeps the invoice when nobody knows whether it was made", async () => {
+    h.create.mockRejectedValue(new Error("timeout"));
+    expect(await invoice()).toEqual({ sent: [], failed: { error: "timeout", released: false } });
     expect(h.row.exportClaimState).toBe("UNCERTAIN");
   });
 });

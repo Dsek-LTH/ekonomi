@@ -19,7 +19,7 @@ it("leaves what is not a draft", () => {
 
 it("knows every key a screen writes a plain draft under", () => {
   const keys = execSync(
-    `grep -rhoE '["\`](stock|board|utlagg|expense|invoice)[a-z:-]*:[^"\`]*["\`]' "src/app/(app)" --include=*.tsx`,
+    `grep -rhoE '["\`](stock|board|utlagg|expense|invoice)[a-z:-]*:[^"\`]*["\`]' "src/app/(app)" --include=*.ts --include=*.tsx`,
   )
     .toString()
     .split("\n")

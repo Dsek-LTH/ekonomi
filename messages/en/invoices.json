@@ -10,7 +10,7 @@
     "all": "All"
   },
   "tab": {
-    "attest": "To attest",
+    "attest": "To approve",
     "book": "To book",
     "send": "To send",
     "exported": "In Fortnox",
@@ -81,22 +81,22 @@
     "amountInvalid": "Write the amount in kronor, for example 1 250,00."
   },
   "action": {
-    "attest": "Attest",
-    "sendForAttest": "Send for attest",
+    "attest": "Approve",
+    "sendForAttest": "Send for approval",
     "decline": "Not ours",
     "request_changes": "Request changes",
-    "withdraw_attest": "Withdraw attest",
+    "withdraw_attest": "Withdraw approval",
     "commentLabel": "Comment",
     "confirm": {
-      "request_changes": "The invoice goes back to the result unit, and every attest on it is removed.",
-      "withdraw_attest": "Your attest is removed and the invoice goes back to waiting for attest.",
+      "request_changes": "The invoice goes back to the result unit, and every approval on it is removed.",
+      "withdraw_attest": "Your approval is removed and the invoice goes back to waiting for approval.",
       "return": "The invoice is removed and its documents go back to the inbox, with your answer as the reason.",
-      "redistribute": "Every attest on the invoice is removed, yours too. The new split is sent to everyone it concerns again."
+      "redistribute": "Every approval on the invoice is removed, yours too. The new split is sent to everyone it concerns again."
     },
     "done": {
       "assign": "The invoice has been assigned",
-      "attest": "Attested",
-      "withdraw_attest": "The attest is withdrawn",
+      "attest": "Approved",
+      "withdraw_attest": "The approval is withdrawn",
       "request_changes": "The invoice is sent back",
       "return": "The documents are back in the inbox",
       "redistribute": "The split can be changed",
@@ -107,7 +107,7 @@
     "redistribute": "Change the split"
   },
   "kontering": {
-    "yoursToAttest": "Waiting for your attest"
+    "yoursToAttest": "Waiting for your approval"
   },
   "mailbox": {
     "title": "Refused mail",
@@ -131,10 +131,10 @@
     "DOCUMENT_UPLOADED": "Document added",
     "DOCUMENT_REMOVED": "Document back in the inbox",
     "ASSIGNED": "Given to {unit}",
-    "COST_CENTER_APPROVED": "Attested",
-    "ATTEST_WITHDRAWN": "Attest withdrawn",
+    "COST_CENTER_APPROVED": "Approved",
+    "ATTEST_WITHDRAWN": "Approval withdrawn",
     "CHANGES_REQUESTED": "Changes requested",
-    "APPROVED": "Fully attested",
+    "APPROVED": "Fully approved",
     "auto": {
       "costCenter": "Automatically: the email mentioned {match}",
       "unitName": "Automatically: the email mentioned {match}",
@@ -169,13 +169,13 @@
     "returnedNoUnit": "Back in the inbox: {reason}"
   },
   "attest": {
-    "signersTitle": "Who attests",
+    "signersTitle": "Who approves",
     "signerYou": "You, for your cost centres, when you send it",
     "signerAsked": "{unit} is asked for its share",
-    "signersHint": "Each unit attests its own share. If the split changes, every attest is removed and everyone is asked again.",
-    "attestAndSend": "Attest and send on",
+    "signersHint": "Each unit approves its own share. If the split changes, every approval is removed and everyone is asked again.",
+    "attestAndSend": "Approve and send on",
     "notOurs": "Not our share",
-    "notOursConfirm": "The invoice goes back to {unit}, who split it, and every attest on it is removed.",
+    "notOursConfirm": "The invoice goes back to {unit}, who split it, and every approval on it is removed.",
     "notOursLabel": "Why? {unit} sees what you write.",
     "distribution": "Cost distribution"
   },
@@ -209,8 +209,8 @@
     "book": "Book",
     "allocate": "Allocate",
     "send": "Send to Fortnox",
-    "sendConfirm": "The invoice is created as a supplier invoice in Fortnox, with the PDF and the attests attached. This cannot be undone from here.",
-    "ownBooking": "You konterade the invoice yourself, so somebody else needs to review and send it.",
+    "sendConfirm": "The invoice is created as a supplier invoice in Fortnox, with the PDF and the approvals attached. This cannot be undone from here.",
+    "ownBooking": "You booked the invoice yourself, so somebody else needs to review and send it.",
     "sendUncertain": "The last attempt to send it ended without a clear answer. Look in Fortnox first.",
     "fortnoxNotConnected": "Fortnox is not connected. Connect it under Settings → Fortnox first.",
     "fortnoxNotSignedIn": "You are not signed in to Fortnox. Sign in from your profile to send it.",
@@ -223,7 +223,7 @@
     "status": "Status",
     "delete": "Delete",
     "deleteTitle": "Delete the invoice?",
-    "deleteMessage": "The invoice and its documents are removed for good, with its split, attests, booking and history. This cannot be undone.",
+    "deleteMessage": "The invoice and its documents are removed for good, with its split, approvals, booking and history. This cannot be undone.",
     "deleted": "The invoice was deleted",
     "deleteFailed": "Could not delete the invoice"
   },
@@ -236,7 +236,7 @@
     "roundingHint": "If the invoice rounds off. The rows add up to the amount less the rounding."
   },
   "presence": {
-    "banner": "{names} {count, plural, one {also has} other {also have}} this invoice open for kontering.",
+    "banner": "{names} {count, plural, one {also has} other {also have}} this invoice open to book it.",
     "confirmTitle": "Someone else is booking this invoice",
     "confirmMessage": "{names} {count, plural, one {also has} other {also have}} it open. If you save now, they will have to reload the page before they can save.",
     "updatedTitle": "This invoice has been updated",
@@ -264,7 +264,7 @@
     "assignee": "Allocated by",
     "assigneePlaceholder": "Pick a person",
     "searchPerson": "Search person",
-    "assigneeHint": "They get an email, allocate the invoice to cost centres and send it for attest.",
+    "assigneeHint": "They get an email, allocate the invoice to cost centres and send it for approval.",
     "sendTo": "Send to {name}",
     "send": "Send",
     "sent": "Sent to {name}",

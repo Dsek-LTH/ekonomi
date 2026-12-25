@@ -7,9 +7,8 @@ import "server-only";
 import { prisma } from "@/lib/server/db";
 import { deleteObjectBestEffort } from "@/lib/server/storage";
 import type { ExportClaimState, IncomeReportStatus } from "@/lib/domain/types";
-import { exportLock } from "@/lib/domain/export-claim";
+import { CLEARED, exportLock } from "@/lib/domain/export-claim";
 import { applied } from "@/lib/api/stale-write";
-import { CLEARED } from "@/lib/server/export-claim";
 import { sameLock } from "./export-claim";
 import { isLegacyReport } from "./legacy";
 

@@ -89,6 +89,8 @@ export function ExpensesClient({
                 phoneIcon={t("downloadPickedReceipts", { count: files })}
                 variant={main ? "primary" : "secondary"}
                 onClick={() => {
+                  // A file to download, not a page the router can open.
+                  // eslint-disable-next-line @next/next/no-location-assign-relative-destination
                   window.location.href = `/api/expenses/receipts?ids=${ticked
                     .filter((e) => e.receipts.length > 0)
                     .map((e) => e.id)

@@ -5,6 +5,7 @@ import Authentik, { type AuthentikProfile } from "next-auth/providers/authentik"
 import Credentials from "next-auth/providers/credentials";
 import { headers } from "next/headers";
 import { prisma } from "@/lib/server/db";
+import { isCollision } from "@/lib/server/unique";
 import { serverEnv } from "@/lib/server/env";
 import { grantsFromGroups, sectionGroups } from "@/lib/server/authentik-roles";
 
@@ -15,7 +16,6 @@ import { grantsFromGroups, sectionGroups } from "@/lib/server/authentik-roles";
 type AppToken = {
   /** Our User.id, the only identity claim the app acts on. */
   uid?: string;
-  studentId?: string;
   name?: string | null;
   email?: string | null;
 };
@@ -114,7 +114,7 @@ async function syncAuthentikUser(identity: {
   } catch (err) {
     // Email unique-index clash (P2002): keep the stored address and let the rest through.
     // Only P2002 is caught so a connection error is not misreported.
-    if ((err as { code?: string })?.code !== "P2002") throw err;
+    if (!isCollision(err)) throw err;
     return prisma.user.update({ where: { studentId }, data: rest });
   }
 }
@@ -163,7 +163,6 @@ export const { handlers, auth } = NextAuth({
             groups: user.groups ?? [],
           });
           t.uid = dbUser.id;
-          t.studentId = dbUser.studentId;
           t.name = dbUser.name;
           t.email = dbUser.email;
           return t;
@@ -171,7 +170,6 @@ export const { handlers, auth } = NextAuth({
 
         if (user.id) {
           t.uid = user.id;
-          t.studentId = user.studentId;
           t.name = user.name;
           t.email = user.email;
         }
@@ -183,7 +181,6 @@ export const { handlers, auth } = NextAuth({
       const t = token as typeof token & AppToken;
       if (t.uid) {
         session.user.id = t.uid;
-        session.user.studentId = t.studentId;
         if (t.name) session.user.name = t.name;
         if (t.email) session.user.email = t.email;
       }

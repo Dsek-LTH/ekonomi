@@ -4,7 +4,7 @@
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
-import { attestersOf, holdersOf } from "@/lib/server/notify";
+import { attesterFinder, holdersOf } from "@/lib/server/notify";
 import { digestFor } from "@/lib/server/weekly-digest";
 import { renderHtml, renderText, type Email } from "@/lib/email/render";
 import {
@@ -73,6 +73,7 @@ async function pickExpense(reader: "submitter" | "attester" | "bookkeeper", user
       take: ATTEST_SCAN,
       select: EXPENSE_SELECT,
     });
+    const attestersOf = await attesterFinder();
     for (const e of pending) {
       const ids = await attestersOf(
         e.allocations.map((a) => ({ costCenterCode: a.costCenter.code })),
