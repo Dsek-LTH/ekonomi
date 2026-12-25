@@ -6,9 +6,7 @@ import { prisma } from "@/lib/server/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { costCentreWhereForPrefixes, ownedResultUnits } from "@/lib/server/result-units";
 import { canViewBookkeeping } from "@/lib/domain/permissions";
-import type { Capability, Role } from "@/lib/domain/types";
-
-export type Viewer = { id: string; roles: Role[]; capabilities: Capability[] };
+import type { Viewer } from "@/lib/domain/types";
 
 /** Everything, or own plus the result units' cost-centre code prefixes (membership is derived from the code). */
 export type ExpenseScope =

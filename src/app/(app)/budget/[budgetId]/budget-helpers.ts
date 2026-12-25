@@ -1,7 +1,7 @@
 // Pure helpers + constants shared across the budget sheets.
 import { effectiveKind, sheetKey } from "@/lib/budget";
 import { isActive, resultImpact } from "@/lib/budget/changes";
-import { compareKey, type Totals } from "@/lib/budget/compare";
+import { codeOfKey, compareKey, type Totals } from "@/lib/budget/compare";
 import type { Budget, BudgetCC, BudgetChange, Evaluated } from "./budget-types";
 
 export const RAMBUDGET = "__rambudget__";
@@ -45,7 +45,7 @@ export const resultUnitOf = (cc: BudgetCC): string =>
 // detached sheet is matched on its label, giving its key the "@"/"#" (compareKey in
 // lib/budget/compare.ts).
 export const resultUnitOfSheet = (s: { key: string; resultUnit: string | null }): string =>
-  /^[@#]/.test(s.key) ? UNLINKED : s.resultUnit || OTHER;
+  codeOfKey(s.key) === null ? UNLINKED : s.resultUnit || OTHER;
 
 // Belopp cells hold the equation ("=2*TROJA_POLICY"), shown with typographic operators plus
 // its result on the Belopp column. Entry is forgiving ("2x3x12" becomes a formula).
@@ -139,7 +139,6 @@ const oreFmt = new Intl.NumberFormat("sv-SE", {
 });
 const kronor = (ore: number) => (ore % 100 === 0 ? wholeFmt : oreFmt).format(ore / 100);
 
-/** A money amount for the sheet: öre in, kronor out (to the öre). Non-money numbers (headcount, share) use `fmtScalar`. */
 /**
  * What a formula cell shows when nobody is editing it: the placeholder for an empty cell, the
  * formula on a cell drawn as one, "fel" for a failed formula, on a wide screen the working and
@@ -161,23 +160,24 @@ export function formulaIdleText(cell: {
   return cell.value;
 }
 
+/** A money amount for the sheet: öre in, kronor out (to the öre). Non-money numbers (headcount, share) use `fmtScalar`. */
 export const fmt = (ore: number | undefined) =>
   ore === undefined || Number.isNaN(ore) ? "" : kronor(ore);
 export const fmtSigned = (ore: number | undefined) =>
   ore === undefined || Number.isNaN(ore) ? "" : (ore > 0 ? "+" : "") + kronor(ore);
 
-/** A dimensionless value printed as it stands (headcount, ratio): no unit conversion, decimals kept. */
 const scalarFmt = new Intl.NumberFormat("sv-SE", { maximumFractionDigits: 4 });
+/** A dimensionless value printed as it stands (headcount, ratio): no unit conversion, decimals kept. */
 export const fmtScalar = (n: number | undefined) =>
   n === undefined || Number.isNaN(n) ? "" : scalarFmt.format(n);
 
 // The budgeted income/cost split for this budget's own figures. Comparisons go through
 // `sheetTotals` in lib/budget/compare.ts, which counts the other side's rows too.
-export function ccTotals(cc: BudgetCC, ev: Evaluated | undefined): Totals {
+export function ccTotals(cc: BudgetCC, ev: Evaluated): Totals {
   let income = 0,
     cost = 0;
   for (const a of cc.accounts) {
-    const t = ev?.accounts[`${sheetKey(cc)}:${a.accountCode}`] ?? 0;
+    const t = ev.accounts[`${sheetKey(cc)}:${a.accountCode}`] ?? 0;
     if (effectiveKind(a.accountCode) === "INCOME") income += t;
     else cost += t;
   }
@@ -187,8 +187,7 @@ export function ccTotals(cc: BudgetCC, ev: Evaluated | undefined): Totals {
 /** How many comments a sheet has, on its accounts and on their lines' cells. */
 export function commentCount(cc: BudgetCC): number {
   return cc.accounts.reduce(
-    (n, a) =>
-      n + a.comments.length + a.lineItems.reduce((m, li) => m + (li.comments?.length ?? 0), 0),
+    (n, a) => n + a.comments.length + a.lineItems.reduce((m, li) => m + li.comments.length, 0),
     0,
   );
 }
@@ -262,12 +261,12 @@ export function compareSheets(
 // table, hence the accessor.
 export function groupByResultUnit<T>(
   items: T[],
-  resultUnitOf: (x: T) => string | null,
+  resultUnitOf: (x: T) => string,
 ): { resultUnit: string; items: T[] }[] {
   const groups: { resultUnit: string; items: T[] }[] = [];
   const byName = new Map<string, T[]>();
   for (const it of items) {
-    const com = resultUnitOf(it) || OTHER;
+    const com = resultUnitOf(it);
     let bucket = byName.get(com);
     if (!bucket) {
       bucket = [];

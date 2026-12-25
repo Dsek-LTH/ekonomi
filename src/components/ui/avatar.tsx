@@ -18,12 +18,10 @@ function Avatar({
   initials,
   src,
   size = "sm",
-  className,
 }: {
   initials: string;
   src?: string;
   size?: AvatarSize;
-  className?: string;
 }) {
   // A failing picture falls back to initials; keyed on src so a new picture gets a chance.
   const [failed, setFailed] = useState<string | null>(null);
@@ -33,7 +31,6 @@ function Avatar({
       className={cn(
         "inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface font-semibold text-muted",
         SIZES[size],
-        className,
       )}
     >
       {shown ? (
@@ -70,21 +67,12 @@ export function UserAvatar({
   userId,
   name,
   size,
-  className,
 }: {
   userId: string | null | undefined;
   name: string;
   size?: AvatarSize;
-  className?: string;
 }) {
-  return (
-    <Avatar
-      initials={initialsOf(name)}
-      src={useAvatarSrc(userId)}
-      size={size}
-      className={className}
-    />
-  );
+  return <Avatar initials={initialsOf(name)} src={useAvatarSrc(userId)} size={size} />;
 }
 
 export function PersonName({

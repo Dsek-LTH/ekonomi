@@ -37,9 +37,8 @@ interface LedgerPeriod {
   years: LedgerYear[];
   /** The one being reported on: the year asked for, else the newest. */
   selected: LedgerYear;
-  /** The financial year's own span, which the period below is clamped into. */
+  /** The financial year's own first day. */
   yearStart: Date;
-  yearEnd: Date;
   from: Date;
   to: Date;
   /** Which cost centres: undefined for every one, else the codes asked for, "" for rows carrying none. */
@@ -63,7 +62,6 @@ export async function resolveLedgerPeriod(url: URL): Promise<LedgerPeriod | null
     years,
     selected,
     yearStart,
-    yearEnd,
     from,
     to,
     costCenterCodes: parseCostCenters(url.searchParams),

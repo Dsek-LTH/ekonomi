@@ -1,8 +1,8 @@
-// Stock on hand and purchased volume, both by replaying the append-only StockEntry log.
+// Stock on hand and purchased volume, both by replaying the StockEntry log.
 // Pure over plain data.
 
 import { LEVELS, openCount, openMl, type OpenBottles } from "./levels";
-import type { DrinkCategory, StockEntryKind, StockKind } from "@/lib/domain/types";
+import type { StockEntryKind, StockKind } from "@/lib/domain/types";
 
 /** One row of the log, as everything here needs it. */
 export interface StockMovement {
@@ -17,8 +17,6 @@ export interface StockMovement {
 /** What a product is, as far as counting it goes. */
 export interface StockSubject {
   kind: StockKind;
-  /** The drink type, in a stock that files the restaurangrapport. */
-  category?: DrinkCategory | null;
   /** What one can holds (UNIT), or one sealed bottle (VOLUME). */
   volumeMl?: number | null;
   abv?: number | null;

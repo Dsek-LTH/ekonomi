@@ -220,7 +220,7 @@ export function SoldLinesTable({
                             {cc.mixed ? (
                               <Tag tone="warning">{t("lines.mixedCostCenters")}</Tag>
                             ) : cc.code ? (
-                              <span className="tnum">{cc.code}</span>
+                              <span className="tabular-nums">{cc.code}</span>
                             ) : (
                               <Tag tone="warning">{t("lines.noCostCenter")}</Tag>
                             )}
@@ -228,7 +228,7 @@ export function SoldLinesTable({
                         )}
                       </td>
                       <td colSpan={columns - 4} />
-                      <td className="tnum px-3 text-right font-semibold">
+                      <td className="tabular-nums px-3 text-right font-semibold">
                         {figure(section.total)}
                       </td>
                     </tr>
@@ -456,14 +456,14 @@ function GroupRows({
             label={t("lines.groupAccount", { account: group.account || t("lines.noAccount") })}
             busy={busy}
           >
-            <span className="tnum font-medium text-foreground">
+            <span className="tabular-nums font-medium text-foreground">
               {group.account || t("lines.noAccount")}
             </span>
             {group.accountName && <span className="text-muted"> - {group.accountName}</span>}
           </ValuePicker>
         </td>
         <td colSpan={columns - 4} />
-        <td className="tnum px-3 text-right font-medium">{figure(group.total)}</td>
+        <td className="tabular-nums px-3 text-right font-medium">{figure(group.total)}</td>
       </tr>
 
       {group.rows.map((row) => {
@@ -570,18 +570,18 @@ function GroupRows({
                 ) : differs ? (
                   <Tag tone="blue">{code}</Tag>
                 ) : (
-                  <span className="tnum">{code}</span>
+                  <span className="tabular-nums">{code}</span>
                 )}
               </ValuePicker>
             </td>
-            <td className="tnum px-3 py-1 text-right">{line.quantity}</td>
-            <td className="tnum px-3 py-1 text-right">{figure(line.unitPrice)}</td>
+            <td className="tabular-nums px-3 py-1 text-right">{line.quantity}</td>
+            <td className="tabular-nums px-3 py-1 text-right">{figure(line.unitPrice)}</td>
             {discounts && (
-              <td className="tnum px-3 py-1 text-right text-muted">
+              <td className="tabular-nums px-3 py-1 text-right text-muted">
                 {line.discount ? figure(line.discount) : ""}
               </td>
             )}
-            <td className="tnum px-3 py-1 text-right font-medium">{figure(line.total)}</td>
+            <td className="tabular-nums px-3 py-1 text-right font-medium">{figure(line.total)}</td>
           </tr>
         );
       })}

@@ -3,13 +3,12 @@ import "server-only";
 import { cache } from "react";
 import { prisma } from "@/lib/server/db";
 import { idsMatching } from "@/lib/server/search";
-import { initials } from "@/lib/ui/format";
 import { ASSIGNABLE_ROLES } from "@/lib/domain/permissions";
 import { roleCapabilities } from "@/lib/server/capabilities";
 import { combine, holdingWhere, inForce, personalGrantsOf } from "@/lib/server/access";
 import type { Role, User } from "@/lib/domain/types";
 
-// Initials, roles and capabilities are derived, not stored: the groups' roles and the personal grants in
+// Roles and capabilities are derived, not stored: the groups' roles and the personal grants in
 // force together (lib/server/access.ts), against one request-cached matrix query.
 async function toUsers(
   rows: { id: string; name: string; email: string; roles: Role[] }[],
@@ -32,7 +31,6 @@ async function toUsers(
       roles,
       capabilities,
       hasPersonalGrants: own !== undefined,
-      initials: initials(u.name),
     };
   });
 }
@@ -58,7 +56,7 @@ export async function getRoleHolders(): Promise<User[]> {
   return toUsers(users);
 }
 
-export async function searchUsers(query: string, take = 20): Promise<User[]> {
+export async function searchUsers(query: string): Promise<User[]> {
   const q = query.trim();
   if (!q) return [];
   const users = await prisma.user.findMany({
@@ -66,7 +64,7 @@ export async function searchUsers(query: string, take = 20): Promise<User[]> {
       OR: [{ id: { in: await idsMatching("User", ["name", "email"], q) } }],
     },
     orderBy: [{ name: "asc" }, { id: "asc" }],
-    take,
+    take: 20,
     select: userSelect,
   });
   return toUsers(users);

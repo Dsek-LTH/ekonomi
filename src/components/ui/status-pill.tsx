@@ -3,7 +3,7 @@ import { STATUS_TONE, TONE_CLASSES } from "@/lib/domain/status";
 import type { ExpenseStatus } from "@/lib/domain/types";
 import { cn } from "@/lib/ui/utils";
 
-export function StatusPill({ status, className }: { status: ExpenseStatus; className?: string }) {
+export function StatusPill({ status }: { status: ExpenseStatus }) {
   const t = useTranslations("common.status");
   return (
     <span
@@ -11,7 +11,6 @@ export function StatusPill({ status, className }: { status: ExpenseStatus; class
         // A transparent border so it is the PaymentTag's height (22px), which has a visible one: the two sit side by side.
         "inline-flex items-center whitespace-nowrap rounded-control border border-transparent px-1.5 py-0.5 text-xs font-medium",
         TONE_CLASSES[STATUS_TONE[status]],
-        className,
       )}
     >
       {t(status)}

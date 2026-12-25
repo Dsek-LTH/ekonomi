@@ -1,6 +1,7 @@
 // The attest page's wording, shared by the server (the PDF that goes to Fortnox, lib/server/invoice-cover.ts) and
 // the browser (the page drawn live while the treasurer konterar, components/typst). Both hand the template the same
 // data, so what is shown while typing is what is sent.
+import { stockholmDay } from "@/lib/domain/date";
 import { formatOreKr } from "@/lib/ui/format";
 
 export interface CoverFacts {
@@ -53,7 +54,7 @@ export interface InvoiceCoverData {
 }
 
 /** The day in Stockholm, as an ISO date. A signature at 00:30 is that day's. */
-const day = (d: Date) => d.toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
+const day = (d: Date) => stockholmDay.format(d);
 
 /** The page as the template draws it. Pure, so the wording can be tested. */
 export function buildInvoiceCoverData(f: CoverFacts): InvoiceCoverData {

@@ -2,13 +2,11 @@
 
 import { useRef } from "react";
 import { useScrollStrip } from "@/lib/ui/scroll-strip";
-import { useChosen, useSlidingPill } from "@/lib/ui/use-sliding-pill";
+import { PILL, useChosen, useSlidingPill } from "@/lib/ui/use-sliding-pill";
 import { cn } from "@/lib/ui/utils";
 import { PlainButton } from "./button";
 
-// Which slice of the collection: a row of pills, the chosen one in the pink hue. Counts belong here, not on the
-// collection switch.
-const PILL = "rounded-full bg-action-from/25";
+// Which slice of the collection: a row of pills. Counts belong here, not on the collection switch.
 
 /**
  * A count inside a pill, rounded concentrically with it: an inner corner is the outer one less the gap between them.
@@ -31,7 +29,6 @@ export function FilterTabs<T extends string>({
   value,
   onChange,
   fill = false,
-  className,
   "aria-label": ariaLabel,
 }: {
   options: FilterTab<T>[];
@@ -39,7 +36,6 @@ export function FilterTabs<T extends string>({
   onChange: (value: T) => void;
   /** Divide the width equally. Off by default (a filter bar's tabs read as one phrase); on for a switcher that is the whole row. */
   fill?: boolean;
-  className?: string;
   "aria-label"?: string;
 }) {
   const bar = useRef<HTMLDivElement>(null);
@@ -59,7 +55,7 @@ export function FilterTabs<T extends string>({
       ref={bar}
       role="tablist"
       aria-label={ariaLabel}
-      className={cn("scroll-strip relative overflow-x-auto py-2", className)}
+      className="scroll-strip relative overflow-x-auto py-2"
     >
       {/* The pill is measured in this row, which scrolls with it, so it stays on its tab however far the strip is
           scrolled. */}

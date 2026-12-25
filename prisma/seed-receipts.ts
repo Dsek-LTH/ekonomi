@@ -43,7 +43,7 @@ function row(left: string, right: string): string {
   return name.padEnd(room, " ") + " " + right;
 }
 
-function receiptSvg(spec: ReceiptSpec): { svg: string; height: number } {
+function receiptSvg(spec: ReceiptSpec): string {
   const total = spec.lines.reduce((s, l) => s + l.amount, 0);
   // A section's purchases carry 25 % moms on most things, which the slip
   // states as the share of the total it is.
@@ -72,21 +72,19 @@ function receiptSvg(spec: ReceiptSpec): { svg: string; height: number } {
     ...body.map((s, i) => text(PAD + LINE * (header + 2 + i), s, 'font-size="19"')),
     centred(height - PAD, "Tack för ditt köp!", 'font-size="18"'),
   ];
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}">
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}">
   <rect width="100%" height="100%" fill="#fbfaf6"/>
   <g font-family="DejaVu Sans Mono, Menlo, Consolas, monospace" fill="#2a2a2a" xml:space="preserve">
     ${rows.join("\n    ")}
   </g>
 </svg>`;
-  return { svg, height };
 }
 
 /** The slip as a JPEG photo: the paper, turned a degree or two, on a table. */
 export async function renderReceipt(spec: ReceiptSpec): Promise<Buffer> {
-  const { svg } = receiptSvg(spec);
   // Between -2.5 and 2.5 degrees, either way.
   const angle = ((spec.seed % 1000) / 1000) * 5 - 2.5;
-  const paper = await sharp(Buffer.from(svg))
+  const paper = await sharp(Buffer.from(receiptSvg(spec)))
     .rotate(angle, { background: { r: 0, g: 0, b: 0, alpha: 0 } })
     .png()
     .toBuffer();

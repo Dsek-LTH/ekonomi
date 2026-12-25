@@ -8,6 +8,7 @@
 // and the best value is taken if it is sure enough. A field left empty is better than one filled wrong. Then the
 // fields are checked against each other (a due date is not before the invoice date). Each value keeps the words it
 // was read from, to mark it on the document.
+import { addDays } from "../date";
 import { charWidth, fold, linesOf, median, type DocWord, type Line } from "./text";
 import { FIELD_KEYS, LEXICON, type FieldKey } from "./lexicon";
 import {
@@ -492,9 +493,7 @@ export function candidatesOf(read: readonly DocWord[], opts: ExtractOptions = {}
   const latest = dates.length ? [...dates].sort().at(-1) : null;
   const earliest = dates.length ? [...dates].sort()[0] : null;
   const today = opts.today ?? null;
-  const oldest = today
-    ? new Date(Date.parse(today) - RECEIPT_DAYS * 86_400_000).toISOString().slice(0, 10)
-    : null;
+  const oldest = today ? addDays(today, -RECEIPT_DAYS) : null;
   /** Whether the value's line holds another word that matches, as a receipt prints a time beside its date. */
   const besideOnLine = (ws: readonly number[], li: number, re: RegExp) =>
     lines[li]!.words.some((i) => !ws.includes(i) && re.test(fold(words[i]!.text)));

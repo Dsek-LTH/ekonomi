@@ -3,6 +3,7 @@ import "server-only";
 // The board's tab, read: what there is to take, what each member has taken, and what they owe. See docs/stock.md.
 import { prisma } from "@/lib/server/db";
 import { holdingWhere, rolesWith } from "@/lib/server/access";
+import type { BoardInvoiceLineDto } from "@/lib/server/board-invoices";
 import { isoDay, stockholmDay, today } from "@/lib/domain/date";
 import type { StockSlug } from "@/lib/stock/stocks";
 
@@ -61,7 +62,7 @@ export interface BoardWithdrawalDto {
   amountOre: number;
   /** Written down by somebody else on the member's behalf. */
   loggedBy: string | null;
-  /** The Fortnox invoice it is on, unconfirmed until it has a number there, or null while it is not invoiced. */
+  /** On an invoice, so it is locked. */
   invoiced: boolean;
   /** Logged today, so the member may still take it back. */
   fresh: boolean;
@@ -236,7 +237,7 @@ export interface ClosedTabDto {
   /** The sales account and cost centre its lines carry, which may be changed before sending it again. */
   account: string;
   costCenterId: string | null;
-  lines: { description: string; qty: number; unitPriceOre: number; amountOre: number }[];
+  lines: BoardInvoiceLineDto[];
 }
 
 /** A member's settled tabs, newest first. */

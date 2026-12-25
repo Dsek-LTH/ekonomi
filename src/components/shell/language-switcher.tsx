@@ -2,9 +2,8 @@
 
 import { useLocale } from "next-intl";
 import { useRouter } from "next/navigation";
-import { useEffect, useTransition } from "react";
 import { cn } from "@/lib/ui/utils";
-import { startRouteProgress } from "@/components/shell/route-progress";
+import { useProgressTransition } from "@/components/shell/route-progress";
 import { FlagSE, FlagGB } from "@/components/ui/icons";
 import { PlainButton } from "@/components/ui/button";
 
@@ -17,15 +16,10 @@ function writeLocaleCookie(next: string) {
   document.cookie = `NEXT_LOCALE=${next}; path=/; max-age=31536000; samesite=lax`;
 }
 
-export function LanguageSwitcher({ round = false }: { round?: boolean }) {
+export function LanguageSwitcher() {
   const locale = useLocale();
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    if (!pending) return;
-    return startRouteProgress();
-  }, [pending]);
+  const [pending, startTransition] = useProgressTransition();
 
   const select = (next: string) => {
     if (next === locale) return;
@@ -44,8 +38,7 @@ export function LanguageSwitcher({ round = false }: { round?: boolean }) {
           aria-pressed={locale === value}
           title={label}
           className={cn(
-            "overflow-hidden flex size-9 items-center justify-center control-fill text-muted transition-colors hover:text-foreground",
-            round ? "rounded-full" : "rounded-control",
+            "overflow-hidden flex size-9 items-center justify-center rounded-full control-fill text-muted transition-colors hover:text-foreground",
             locale === value ? "" : "border-border opacity-50 hover:opacity-100 focus:opacity-100",
           )}
         >

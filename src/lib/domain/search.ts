@@ -20,7 +20,7 @@ export function foldForSearch(s: string): string {
     .toLowerCase()
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replace(/[øæœßłđðþ]/g, (c) => SPECIAL[c] ?? c);
+    .replace(/[øæœßłđðþ]/g, (c) => SPECIAL[c]);
 }
 
 /** Whether `text` contains `query`, ignoring case and accents. An empty query matches. */

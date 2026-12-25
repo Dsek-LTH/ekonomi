@@ -99,7 +99,6 @@
     "products": "Matching the lines to the stock's products",
     "productsMatched": "{matched} of {lines, plural, one {# line} other {# lines}} matched to a product",
     "productsNone": "Found no Systembolaget product lines on the receipt",
-    "kept": "Read before, the details are saved",
     "secondReading": "The text layer was not enough, reading it with the text reader too",
     "fieldsFound": "Found {fields, plural, one {# detail} other {# details}} ({source, select, ocr {from the text reader} text {from the text layer} other {nothing to read}})",
     "supplierKnown": "The supplier is {name}, in Fortnox",

@@ -152,7 +152,7 @@ export default function MileageClient({
   });
 
   // A draft may be saved with readings missing, but not without a title, with a half-typed date (stored as 1 January),
-  // a future day, or past the deadline (PATCH refuses it).
+  // a future day, or one outside the picked year.
   const canPersist =
     title.trim() !== "" && !dateIncomplete && !dateInFuture && !dateOutsideYear && !saving;
   // An attested claim can be corrected but not re-sent from this form.
@@ -396,7 +396,7 @@ export default function MileageClient({
                 ? t("total")
                 : t("sum", {
                     km: km(valued.km),
-                    rate: valued.orePerKm == null ? "-" : money(valued.orePerKm / 100),
+                    rate: valued.orePerKm == null ? "-" : money(oreToSEK(valued.orePerKm)),
                   })}
             </span>
             <span className="text-lg font-semibold tabular-nums">{money(grossSEK)} kr</span>

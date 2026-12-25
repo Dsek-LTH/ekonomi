@@ -4,10 +4,10 @@
 
 /** One cost-centre slice of the utlägg, with the attest that cleared it. */
 interface ExpenseCoverAllocation {
-  /** "SEKT05 - Sexmästeriet": code and name, as the ledger writes it. */
+  /** "SEKT05", the code alone. */
   costCenter: string;
   amount: string;
-  /** The submitter's note, or null. Rendered as a dash. */
+  /** The submitter's note, or null, printed as nothing. */
   comment: string | null;
   /** Who attested this slice, or null where nobody has yet. */
   approvedBy: string | null;
@@ -50,7 +50,7 @@ export interface ExpenseCoverBooking {
 }
 
 export interface ExpenseCoverData {
-  /** "DEK26-0042". An utlägg with no reference yet falls back to its title. */
+  /** "DEK26-0042". A dash before it has a reference. */
   reference: string;
   title: string;
   /** ISO date of the purchase, or null when nobody recorded one. */

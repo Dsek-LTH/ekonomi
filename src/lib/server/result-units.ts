@@ -16,9 +16,9 @@ export const normalisePrefix = (raw: string) => raw.trim().toUpperCase();
 export const getPrefixes = cache(async (): Promise<PrefixRow[]> => {
   const rows = await prisma.resultUnitPrefix.findMany({
     include: { resultUnit: { select: { id: true, name: true } } },
-    // Longest first, in case the non-overlap invariant is violated by a direct database edit.
     orderBy: [{ value: "desc" }],
   });
+  // Longest first, in case the non-overlap invariant is violated by a direct database edit.
   return rows
     .map((p) => ({
       value: p.value,
@@ -47,16 +47,12 @@ interface PrefixConflict {
 }
 
 // The existing prefix that would make `candidate` ambiguous, or null when it is
-// safe to add. `ignoreId` skips a row being edited in place.
-export async function prefixConflict(
-  candidate: string,
-  ignoreId?: string,
-): Promise<PrefixConflict | null> {
+// safe to add.
+export async function prefixConflict(candidate: string): Promise<PrefixConflict | null> {
   const value = normalisePrefix(candidate);
   if (!value) return null;
 
   const existing = await prisma.resultUnitPrefix.findMany({
-    where: ignoreId ? { id: { not: ignoreId } } : {},
     include: { resultUnit: { select: { name: true } } },
   });
 

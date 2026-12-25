@@ -35,24 +35,6 @@ export function rowOf(b: PdfBox): MarkRow {
   );
 }
 
-/**
- * The part of a line's box that holds characters `from` to `to` of its text, where the box says where its pieces are
- * (a PDF's, `PdfBox.spans`): a label and its value, not every column on the same baseline. Within a piece the
- * characters are taken as even in width. The box as it is otherwise.
- */
-export function narrowed(box: PdfBox, [from, to]: [number, number]): PdfBox {
-  if (!box.spans?.length) return box;
-  let x0 = Infinity;
-  let x1 = -Infinity;
-  for (const s of box.spans) {
-    if (s.end <= from || s.start >= to) continue;
-    const per = (s.x1 - s.x0) / Math.max(1, s.end - s.start);
-    x0 = Math.min(x0, s.x0 + per * Math.max(0, from - s.start));
-    x1 = Math.max(x1, s.x0 + per * (Math.min(to, s.end) - s.start));
-  }
-  return x0 < x1 ? { ...box, x0, x1, spans: undefined } : box;
-}
-
 /** The mark for some lines of text, on the page the first of them is on. Null when none of them has a box. */
 export function markOf(rows: number[], at: (PdfBox | undefined)[]): DocumentMark | null {
   const found = rows.flatMap((r) => (at[r] ? [at[r]] : []));

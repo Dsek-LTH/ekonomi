@@ -15,9 +15,9 @@ Conventions and what to run before pushing are in
 
 | Tool | Version | Notes |
 | --- | --- | --- |
-| Node.js | 22 (`.nvmrc`) | 20.9 is the minimum. Next 16 and Prisma 7 refuse older versions. |
+| Node.js | 22 (`.nvmrc`) | 20.19 is the minimum (Prisma 7). |
 | pnpm | pinned in `package.json` | Run `corepack enable` rather than installing pnpm globally. |
-| Docker | any recent | Runs Postgres and MinIO. On Windows, use WSL 2. |
+| Docker | any recent | Runs Postgres, MinIO and the receipt OCR. On Windows, use WSL 2. |
 
 No Authentik credentials, Fortnox account or local Postgres are needed to
 develop.
@@ -28,7 +28,7 @@ develop.
 corepack enable
 pnpm install
 cp .env.example .env   # the defaults match docker-compose.yml
-pnpm db:up             # Postgres on :5432, MinIO on :9000 (console :9001)
+pnpm db:up             # Postgres on :5432, MinIO on :9000 (console :9001), OCR on :8866
 pnpm db:generate       # Prisma client into src/lib/generated (gitignored)
 pnpm db:migrate        # apply migrations
 pnpm db:seed           # test data. Wipes the tables it owns.
@@ -73,15 +73,15 @@ users:
 | `pnpm build` / `pnpm start` | Production build and server |
 | `pnpm test` / `test:watch` | Unit tests (Vitest) |
 | `pnpm typecheck` / `pnpm lint` | `tsc --noEmit` / ESLint |
-| `pnpm db:up` / `db:down` | Postgres and MinIO |
+| `pnpm db:up` / `db:down` | Postgres, MinIO and the receipt OCR |
 | `pnpm app:up` / `app:down` / `app:logs` | The whole stack in Docker, app included |
 | `pnpm db:generate` / `db:migrate` / `db:reset` / `db:seed` | Prisma client, migrations, seed |
 | `pnpm db:studio` | Browse the database |
 | `pnpm fortnox:sync` | Sync accounts, cost centres and the general ledger from Fortnox |
 | `pnpm db:parse-budget` / `db:import-budget` / `budget:to-csv` | Budget spreadsheet import |
 | `pnpm db:import-income-config` | Load the income routing config |
-| `pnpm receipts:gc` | Delete stored receipt files nothing points at |
-| `pnpm stock:revalue` | Replay the stock ledger and rewrite valuations |
+| `pnpm receipts:gc` | Report stored files nothing points at |
+| `pnpm stock:revalue` | Replay the stock ledger and report changed valuations (`--write` saves them) |
 
 ## Project structure
 
@@ -144,7 +144,8 @@ pnpm app:down
 This runs the same image production runs, with the same production rules.
 There is no dev login inside the container, so you sign in through Authentik. A
 `migrate` service runs `prisma migrate deploy` before the app starts. Compose
-reads `.env` and overrides only `DATABASE_URL` and `S3_ENDPOINT`.
+reads `.env` and overrides only `DATABASE_URL`, `S3_ENDPOINT`, `OCR_URL` and
+`AUTH_URL` (which keeps the value in `.env` when it is set).
 If the app container keeps restarting, `pnpm app:logs` names the variable it
 is missing.
 

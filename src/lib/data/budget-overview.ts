@@ -8,13 +8,8 @@ import { budgetComparison, resolveBudget } from "@/lib/ledger/comparison";
 import { financialYearIdForCalendarYear } from "@/lib/ledger";
 import { getPrefixes, resultUnitForCode } from "@/lib/server/result-units";
 
-export type { BudgetFigure, OverviewCostCenter, OverviewUnit } from "@/lib/budget/overview";
-
 export interface BudgetOverview {
-  year: number;
-  budget: { id: string; name: string } | null;
-  /** When the year's ledger was last fetched from Fortnox, or null if never. */
-  lastSyncAt: string | null;
+  budgetId: string | null;
   units: OverviewUnit[];
 }
 
@@ -26,13 +21,7 @@ export async function getBudgetOverview(year: number): Promise<BudgetOverview> {
     prisma.costCenter.findMany({ select: { code: true, name: true } }),
   ]);
 
-  const [budget, planned, booked, fy] = await Promise.all([
-    budgetId
-      ? prisma.budget.findUnique({
-          where: { id: budgetId },
-          select: { id: true, name: true },
-        })
-      : null,
+  const [planned, booked] = await Promise.all([
     budgetId ? budgetComparison(budgetId) : null,
     fyId == null
       ? []
@@ -40,12 +29,6 @@ export async function getBudgetOverview(year: number): Promise<BudgetOverview> {
           by: ["account", "costCenterCode"],
           where: { financialYear: fyId },
           _sum: { debit: true, credit: true },
-        }),
-    fyId == null
-      ? null
-      : prisma.fortnoxFinancialYear.findUnique({
-          where: { id: fyId },
-          select: { lastSyncAt: true },
         }),
   ]);
 
@@ -61,10 +44,5 @@ export async function getBudgetOverview(year: number): Promise<BudgetOverview> {
     new Map(costCenters.map((c) => [c.code, c.name])),
   );
 
-  return {
-    year,
-    budget: budget ?? null,
-    lastSyncAt: fy?.lastSyncAt?.toISOString() ?? null,
-    units,
-  };
+  return { budgetId, units };
 }

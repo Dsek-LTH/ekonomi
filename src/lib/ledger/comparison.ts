@@ -64,7 +64,6 @@ export interface BudgetOption {
   year: number;
   name: string;
   adoptedAt: string | null; // YYYY-MM-DD, or null while it is a draft
-  locked: boolean; // sealed, so almost always the adopted one
 }
 
 // Every budget there is, labelled with the year first. A year's outcome may be held against any year's budget.
@@ -72,14 +71,13 @@ export async function budgetOptions(): Promise<BudgetOption[]> {
   const budgets = await prisma.budget.findMany({
     // Newest year first; within a year, in the order decided (as getBudgetSummaries).
     orderBy: [{ year: "desc" }, { adoptedAt: "asc" }, { createdAt: "asc" }],
-    select: { id: true, year: true, name: true, adoptedAt: true, lockedAt: true },
+    select: { id: true, year: true, name: true, adoptedAt: true },
   });
   return budgets.map((b) => ({
     id: b.id,
     year: b.year,
     name: b.name,
     adoptedAt: b.adoptedAt ? isoDay(b.adoptedAt) : null,
-    locked: b.lockedAt !== null,
   }));
 }
 

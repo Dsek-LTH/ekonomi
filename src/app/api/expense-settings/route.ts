@@ -1,9 +1,7 @@
 // Utlägg settings in Inställningar → Utlägg: the series utlägg are exported into and the accounts the booking view
 // pre-fills. All kept in BookkeepingSettings, so they survive a disconnect.
-import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { canAccessSettings } from "@/lib/domain/permissions";
-import { getBookkeepingSettings } from "@/lib/data/accounts";
 import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { ExpenseSettings } from "@/lib/api/schemas/admin";
@@ -42,5 +40,5 @@ export async function PATCH(req: Request) {
     });
   }
 
-  return NextResponse.json({ settings: await getBookkeepingSettings() });
+  return new Response(null, { status: 204 });
 }

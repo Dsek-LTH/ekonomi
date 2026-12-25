@@ -9,7 +9,6 @@ type AccountRow = {
   number: string;
   name: string;
   active: boolean;
-  sru: string | null;
   lastSyncAt: Date | null;
 };
 
@@ -17,7 +16,6 @@ const toAccount = (a: AccountRow): AccountRecord => ({
   number: a.number,
   name: a.name,
   active: a.active,
-  sru: a.sru ?? undefined,
   lastSyncAt: a.lastSyncAt?.toISOString() ?? undefined,
 });
 

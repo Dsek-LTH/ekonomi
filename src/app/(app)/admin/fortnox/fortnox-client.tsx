@@ -35,12 +35,9 @@ import type {
 import type { FortnoxSyncStatus } from "@/lib/data/fortnox";
 import type { AccountRecord, BookkeepingSettings, FortnoxStatus } from "@/lib/domain/types";
 import { foldForSearch } from "@/lib/domain/search";
+import type { LedgerYear } from "@/lib/ledger";
 
-interface LedgerYear {
-  id: number;
-  year: number;
-  lastSyncAt: string | null;
-}
+const CONNECT_HREF = `/api/fortnox/connect?mode=service&returnTo=${encodeURIComponent("/admin/fortnox")}`;
 
 export function FortnoxClient({
   fortnox,
@@ -208,10 +205,7 @@ export function FortnoxClient({
         title={t("connection")}
         action={
           connected && fortnox.refreshFailed ? (
-            <ButtonLink
-              href={`/api/fortnox/connect?mode=service&returnTo=${encodeURIComponent("/admin/fortnox")}`}
-              size="sm"
-            >
+            <ButtonLink href={CONNECT_HREF} size="sm">
               <IconSync className="size-4" />
               {t("reconnect")}
             </ButtonLink>
@@ -226,10 +220,7 @@ export function FortnoxClient({
               {t("disconnect")}
             </Button>
           ) : fortnox.configured ? (
-            <ButtonLink
-              href={`/api/fortnox/connect?mode=service&returnTo=${encodeURIComponent("/admin/fortnox")}`}
-              size="sm"
-            >
+            <ButtonLink href={CONNECT_HREF} size="sm">
               <IconLink className="size-4" />
               {t("connect")}
             </ButtonLink>

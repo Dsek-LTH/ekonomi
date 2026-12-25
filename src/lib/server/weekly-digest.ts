@@ -17,7 +17,11 @@ import {
 } from "@/lib/email/content";
 import type { Email } from "@/lib/email/types";
 import { daysAgo, isoWeek, stockholmDay, today as stockholmToday, isoDay } from "@/lib/domain/date";
-import { REIMBURSEMENT_DEADLINE_DAYS, SUBMITTABLE_STATUSES } from "@/lib/domain/status";
+import {
+  OUT_OF_POCKET,
+  REIMBURSEMENT_DEADLINE_DAYS,
+  SUBMITTABLE_STATUSES,
+} from "@/lib/domain/status";
 
 // How close to the deadline a claim has to be before the digest mentions it (two digests' worth).
 const DEADLINE_WARNING_DAYS = 14;
@@ -72,7 +76,7 @@ async function collectWaiting(today: string): Promise<Map<string, Waiting>> {
   const nearDeadline = await prisma.expense.findMany({
     where: {
       status: { in: SUBMITTABLE_STATUSES },
-      paymentType: { in: ["REIMBURSEMENT", "MILEAGE"] },
+      paymentType: { in: [...OUT_OF_POCKET] },
       deadlineWaivedAt: null,
       purchaseDate: { gte: earliest, lte: latest },
     },

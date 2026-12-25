@@ -1,21 +1,19 @@
 // Serve the utläggsräkning, the cover page naming who attested what, alone (the underlag is paged separately,
 // lib/expense/document-url.ts, and stapled on only on the way to Fortnox, lib/server/pdf-merge.ts).
-// A booked utlägg's stored cover is served, since those bytes went to Fortnox and must never be re-made.
-// Anything not yet booked gets one drawn on the way past.
+// An exported utlägg's stored cover is served, since those bytes went to Fortnox and must never be re-made.
+// Anything not yet exported gets one drawn on the way past.
 import { fail, gate } from "@/lib/api/guard";
 import { denyExpenseView } from "@/lib/api/expense-access";
 import { renderExpenseDocument, type DocumentFailure } from "@/lib/expense/document";
 import { prisma } from "@/lib/server/db";
-import { getObjectBuffer } from "@/lib/server/storage";
+import { getObjectBuffer, isMissingObject } from "@/lib/server/storage";
 
-function documentFailure(failure: DocumentFailure) {
+function documentFailure(failure: Exclude<DocumentFailure, { reason: "storeFailed" }>) {
   switch (failure.reason) {
     case "expenseNotFound":
       return fail(404, "expense.notFound");
     case "renderFailed":
       return fail(502, "expense.coverRenderFailed", { values: { detail: failure.detail } });
-    case "storeFailed":
-      return fail(502, "expense.coverStoreFailed");
   }
 }
 
@@ -41,7 +39,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const hidden = await denyExpenseView(g.actor, expense);
   if (hidden) return fail(404, "expense.notFound");
 
-  // ── Stored once booked, drawn otherwise ──
+  // ── Stored once exported, drawn otherwise ──
 
   let cover: Uint8Array;
   let filename: string;
@@ -50,8 +48,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
       const obj = await getObjectBuffer(expense.documentKey);
       cover = new Uint8Array(obj.bytes);
     } catch (e) {
-      const name = (e as { name?: string }).name;
-      if (name === "NoSuchKey" || name === "NotFound") {
+      if (isMissingObject(e)) {
         console.error(`[expense] ${id}: cover object ${expense.documentKey} is gone`, e);
         return fail(404, "expense.documentMissing");
       }
@@ -73,7 +70,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   return new Response(new Uint8Array(cover), {
     headers: {
       "Content-Type": "application/pdf",
-      // An unbooked cover is drawn per request from moving attestations, so held briefly and never written to disk.
+      // A cover not yet exported is drawn per request from moving attestations, so held briefly and never written to disk.
       "Cache-Control": "private, max-age=60",
       "Content-Disposition": `inline; filename="${encodeURIComponent(filename)}"`,
     },

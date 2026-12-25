@@ -50,7 +50,7 @@ next-env.d.ts
 # files, not source: they carry real account numbers and member-identifying
 # transactions, and they belong in the section's own storage rather than in a
 # git history that every clone carries forever. A bank export was committed once
-# (see README, "Working with section data") and had to be scrubbed out again.
+# and had to be scrubbed out again.
 *.csv
 *.xlsx
 *.xls
@@ -59,10 +59,7 @@ next-env.d.ts
 # assumed to be that. Keep it synthetic.
 !**/__fixtures__/*.csv
 
-# The intakt service (income reports from Zettle and Swish) is a separate
-# repository, cloned to ./intakt so docker-compose.yml can build it. It carries
-# its own history and belongs to itself, so it is not vendored here and not a
-# submodule. See README, "Optional integrations".
+# The old intakt service, if it is still cloned here. A repository of its own.
 /intakt
 
 # Receipt archives from the utlägg list's download: real receipts, never committed.

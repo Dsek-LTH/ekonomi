@@ -48,6 +48,7 @@ import {
   ReturnedNotice,
   Timeline,
   useInvoicePanelDocuments,
+  useInvoiceUpload,
   useReturnToInbox,
   useTransition,
   type WorkspaceProps,
@@ -120,23 +121,13 @@ function InvoiceRecord({
   fortnox: FortnoxStatus | null;
 }) {
   const { invoice, can, backHref } = props;
-  const tDetail = useTranslations("invoices.detail");
   // The invoice is gone: back out to the list rather than leaving its record in the history.
   const goUp = useGoUp();
-  const docs = useMutation();
+  const upload = useInvoiceUpload(invoice, can);
   const [moving, setMoving] = useState(false);
   const uncertain = invoice.exportState === "UNCERTAIN" && can.canBook;
   const documents = useInvoicePanelDocuments(invoice);
   const sendIssues = useSendIssues(invoice);
-
-  async function uploadDocument(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    await docs.mutate(`/api/supplier-invoices/${invoice.id}/documents`, {
-      body: form,
-      key: "upload",
-    });
-  }
 
   // The next step beside the title, as on an utlägg. What is worth a look before sending is a notice under the title:
   // a sentence long, beside the button it squeezed the title to a few letters.
@@ -153,20 +144,7 @@ function InvoiceRecord({
 
   return (
     <PageShell width="content" title={title} eyebrow={eyebrow} aside={actions} back={backHref}>
-      <ReceiptPanelSource
-        documents={documents}
-        onFile={can.canEditDocuments ? (f) => void uploadDocument(f) : undefined}
-        uploading={docs.pending === "upload"}
-        multiple={can.canEditDocuments}
-        uploadCopy={{
-          lead: tDetail("upload.lead"),
-          leadShort: tDetail("upload.leadShort"),
-          action: tDetail("upload.action"),
-          addLabel: tDetail("upload.add"),
-        }}
-        emptyTitle={tDetail("noDocumentTitle")}
-        emptyDescription={tDetail("noDocument")}
-      />
+      <ReceiptPanelSource documents={documents} {...upload} />
 
       <ReturnedNotice invoice={invoice} />
       {can.canSend &&
@@ -227,7 +205,6 @@ function WaitingOn({ invoice }: { invoice: SupplierInvoiceView }) {
   );
 }
 
-/** Warnings before sending to Fortnox. None blocks, except a missing Fortnox connection. */
 /**
  * Worth a look before sending. Overdue is said on the due date itself and "Fortnox not connected" is the send button's
  * disabled reason, so only a bankgiro that differs from Fortnox's register is left: money to the wrong account.
@@ -459,7 +436,7 @@ function RecordActions({
     );
   const lead = quiet(primary) ? null : primary;
   // The primary button carries a pink icon. The menu keeps its own, so the lead's is chosen here.
-  const leadIcon = lead && (lead.icon ?? LEAD_ICONS[lead.key] ?? <IconCheck className="size-4" />);
+  const leadIcon = lead && (lead.icon ?? LEAD_ICONS[lead.key]);
   const menu = lead ? rest : [primary, ...rest];
 
   return (

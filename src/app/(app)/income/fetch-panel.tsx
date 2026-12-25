@@ -6,21 +6,21 @@ import { useTranslations } from "next-intl";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { DateInput, Field } from "@/components/ui/field";
 import { useFiscalYear } from "@/components/shell/fiscal-year-context";
+import type { IncomeCheckSkip } from "@/lib/income/duplicate";
 import { fiscalYearLabel, outsideFiscalYear } from "@/lib/ui/fiscal-year";
-import { IconDownload, IconUpload, IconX } from "@/components/ui/icons";
+import { IconDownload, IconUpload } from "@/components/ui/icons";
 
 interface FetchResult {
-  batchId: string;
   created: number;
   superseded: number;
   alreadyBooked: string[];
   alreadyInFortnox: string[];
-  fortnoxChecked: boolean;
-  fortnoxCheckSkipped: "notConnected" | "seriesUnset" | "failed" | null;
+  fortnoxCheckSkipped: IncomeCheckSkip | null;
 }
 
 export type FetchSource = "ZETTLE" | "SWISH";
@@ -206,9 +206,7 @@ function FetchForm({
         <ModalFooter blocker={ready ? null : t("fetch.notReady")}>
           <span />
           <div className="flex items-center gap-2.5">
-            <Button iconOnly={tCommon("cancel")} variant="secondary" onClick={onCancel}>
-              <IconX className="size-4" />
-            </Button>
+            <CancelButton onClick={onCancel} />
             {submit}
           </div>
         </ModalFooter>

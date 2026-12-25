@@ -18,16 +18,13 @@
   },
   "payment": {
     "CARD": {
-      "label": "Section card",
-      "description": "Purchase made with the section's card."
+      "label": "Section card"
     },
     "REIMBURSEMENT": {
-      "label": "Out of pocket",
-      "description": "You paid for it yourself and get the money back."
+      "label": "Out of pocket"
     },
     "MILEAGE": {
-      "label": "Mileage",
-      "description": "You drove your own car on the section's errand."
+      "label": "Mileage"
     }
   },
   "role": {
@@ -179,10 +176,6 @@
     "reset": "Undo changes",
     "unsaved": "Unsaved changes",
     "saved": "Saved."
-  },
-  "clamped": {
-    "more": "Show more",
-    "less": "Show less"
   },
   "period": {
     "label": "Period",

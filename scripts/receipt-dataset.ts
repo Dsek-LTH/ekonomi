@@ -1,33 +1,19 @@
 // Utlägg receipts from Fortnox, for training a receipt reader later: every file attached to a voucher dated 2025 or
 // 2026 (FROM..TO, the user's choice) whose title carries a student id (`PU er1234ke-s Mat till ...`, as an utlägg's
-// voucher is titled), with the voucher it
-// is attached to (its rows: account, cost centre, project, amount). Read only. Run locally against the service
-// connection, which needs the `archive` and `connectfile` scopes (lib/fortnox/index.ts):
+// voucher is titled), with the voucher it is attached to (its rows: account, cost centre, project, amount). Read only.
+// Run locally against the service connection, which needs the `archive` and `connectfile` scopes (lib/fortnox/index.ts):
 //
-//   pnpm receipts:dataset [--out ~/ekonomi-receipt-data]
+//   pnpm receipts:dataset [--out ~/ekonomi-receipt-data] [--from 2025-01-01] [--to 2026-12-31]
 //
 // Receipts carry members' names and card digits, so they are written outside the repo and never committed.
 // `manifest.json` there holds, per file, the voucher and where the file was saved under `files/`. Run it again to
 // pick up new ones: a file already in the manifest is not fetched again.
-import Module from "node:module";
+import { arg } from "./outside-next";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadEnvFile } from "./load-env";
-
-loadEnvFile();
-
-// lib/fortnox imports `server-only`, which Next provides and a tsx script does not have.
-const load = (Module as unknown as { _load: (req: string, ...rest: unknown[]) => unknown })._load;
-(Module as unknown as { _load: typeof load })._load = (req, ...rest) =>
-  req === "server-only" ? {} : load(req, ...rest);
 
 const API = "https://api.fortnox.se/3";
-
-function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? process.argv[i + 1] : undefined;
-}
 
 const OUT = resolve((arg("out") ?? "~/ekonomi-receipt-data").replace(/^~/, homedir()));
 
@@ -36,7 +22,7 @@ const FROM = arg("from") ?? "2025-01-01";
 const TO = arg("to") ?? "2026-12-31";
 
 /** A Lund student id, as in "er1234ke-s": letters, four digits, letters, "-s". */
-export const STUDENT_ID = /(?:^|[^a-z0-9])[a-z]{2,4}\d{4}[a-z]{1,3}-s(?:[^a-z0-9]|$)/i;
+const STUDENT_ID = /(?:^|[^a-z0-9])[a-z]{2,4}\d{4}[a-z]{1,3}-s(?:[^a-z0-9]|$)/i;
 
 // Fortnox allows 25 requests in 5 seconds per token. A little under it.
 const GAP_MS = 230;

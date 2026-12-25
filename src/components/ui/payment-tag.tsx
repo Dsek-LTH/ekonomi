@@ -36,11 +36,9 @@ export function PaymentTag({
   type,
   /** Icon alone below md (where DataTable swaps cards for the table). sr-only, not hidden: the word stays in the accessibility tree. */
   compact = false,
-  className,
 }: {
   type: PaymentType;
   compact?: boolean;
-  className?: string;
 }) {
   const t = useTranslations("common.payment");
   const Icon = PAYMENT_ICONS[type];
@@ -51,7 +49,6 @@ export function PaymentTag({
         "inline-flex items-center gap-1.5 whitespace-nowrap rounded-control border text-xs font-medium",
         compact ? "px-1.5 py-1 md:px-2 md:py-0.5" : "px-2 py-0.5",
         PAYMENT_CLASSES[type],
-        className,
       )}
     >
       <Icon className="size-3.5 shrink-0" />

@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 
 import { Amount } from "@/components/ui/amount";
 import { Button, PlainButton } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { Field } from "@/components/ui/field";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
@@ -17,7 +18,7 @@ import { productDisplayName } from "@/lib/income/product-groups";
 import type { AccountRecord } from "@/lib/domain/types";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
 import { cn } from "@/lib/ui/utils";
-import { IconSwap, IconX } from "@/components/ui/icons";
+import { IconSwap } from "@/components/ui/icons";
 
 export interface AssignRequest {
   lines: { id: string; resultUnitId: string; account?: string }[];
@@ -69,7 +70,7 @@ export function MoveLinesDialog({
   const t = useTranslations("income.move");
   const tLines = useTranslations("income.lines");
 
-  // Never the day's own unit (the route refuses it), and not the verksamhet every picked line already has.
+  // Not the verksamhet every picked line already has.
   const current = new Set(lines.map((l) => l.resultUnitId));
   const only = current.size === 1 ? [...current][0] : null;
   const choices = targets.filter((u) => u.resultUnitId !== only);
@@ -194,9 +195,7 @@ export function MoveLinesDialog({
           {t("movingTotal")} <Amount value={total} />
         </span>
         <div className="flex items-center gap-2.5">
-          <Button iconOnly={t("cancel")} variant="secondary" onClick={onCancel}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onCancel} />
           <Button
             loading={busy}
             disabled={!target || lines.length === 0}

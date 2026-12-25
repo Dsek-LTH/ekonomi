@@ -34,7 +34,7 @@ export async function recordSettingsChanges(
   });
 }
 
-/** Whether every account named is in the synced chart. Null and undefined pass: they name none. */
+/** The first account named that is not in the synced chart, or null. Null and undefined are skipped: they name none. */
 export async function unknownAccount(
   tx: TxClient,
   accounts: readonly (string | null | undefined)[],

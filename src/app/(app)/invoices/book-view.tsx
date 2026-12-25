@@ -206,11 +206,11 @@ function parseAmount(raw: string): number | null | undefined {
 function parseRounding(raw: string): number | null | undefined {
   const v = raw.trim();
   if (!v) return null;
-  const ore = Math.round(Number(v.replace(/\s/g, "").replace(",", ".")) * 100);
+  const ore = sekToOre(Number(v.replace(/\s/g, "").replace(",", ".")));
   return Number.isFinite(ore) && Math.abs(ore) <= MAX_ROUNDING ? ore || null : undefined;
 }
 
-type CardProps = WorkspaceProps & { header?: React.ReactNode; cover?: CoverFacts | null };
+type CardProps = WorkspaceProps & { cover?: CoverFacts | null };
 
 /** Attested: the treasurer completes what Fortnox needs. A bankgiro the register does not know is flagged here and again before sending (invoice fraud). */
 export function BookPanel({
@@ -219,7 +219,6 @@ export function BookPanel({
   costCenters,
   projects,
   onDone,
-  header,
   cover = null,
 }: CardProps) {
   const t = useTranslations("invoices.workspace");
@@ -458,8 +457,8 @@ export function BookPanel({
   const debitOre = lines.reduce((sum, l) => sum + l.debit, 0) + Math.max(roundingOre, 0);
   const creditOre =
     lines.reduce((sum, l) => sum + l.credit, 0) + totalOre + Math.max(-roundingOre, 0);
-  const debit = debitOre / 100;
-  const credit = creditOre / 100;
+  const debit = oreToSEK(debitOre);
+  const credit = oreToSEK(creditOre);
 
   // Said once the field has been left, so a number still being typed is not called wrong.
   const badOcr =
@@ -500,10 +499,9 @@ export function BookPanel({
         </Notice>
       )}
       <Card>
-        {header}
         {/* As on /invoices/new, laid out as Fortnox lays out a supplier invoice: twelve columns from 56rem, four beside
             the PDF (36rem), two on a phone. The head is checked against the PDF beside it, not read. */}
-        <div className="@container space-y-3 px-inset py-4">
+        <CardBody className="@container space-y-3">
           <div className="grid grid-cols-2 gap-x-3 gap-y-3 @xl:grid-cols-4 @4xl:grid-cols-12">
             <div {...at("supplierOrgNo", "col-span-2 @4xl:col-span-4")}>
               <FieldGroup label={t("supplier")} requirement="required">
@@ -622,7 +620,7 @@ export function BookPanel({
               </div>
             </div>
           </details>
-        </div>
+        </CardBody>
       </Card>
 
       <Card className="overflow-hidden">
@@ -637,7 +635,7 @@ export function BookPanel({
               account: String(PAYABLE_ACCOUNT),
               accountName: accountName(String(PAYABLE_ACCOUNT)) || tBook("payable"),
               debit: 0,
-              credit: totalOre / 100,
+              credit: oreToSEK(totalOre),
               hint: tBook("payableHint"),
               label: tBook("payable"),
             },
@@ -646,8 +644,8 @@ export function BookPanel({
                   {
                     account: String(ROUNDING_ACCOUNT),
                     accountName: accountName(String(ROUNDING_ACCOUNT)) || tBook("rounding"),
-                    debit: Math.max(roundingOre, 0) / 100,
-                    credit: Math.max(-roundingOre, 0) / 100,
+                    debit: oreToSEK(Math.max(roundingOre, 0)),
+                    credit: oreToSEK(Math.max(-roundingOre, 0)),
                     hint: tBook("roundingHint"),
                     label: tBook("rounding"),
                   },
@@ -685,21 +683,14 @@ export function BookPanel({
 }
 
 /** An export with unknown outcome: only a look in Fortnox settles it. */
-export function UncertainExport({
-  invoice,
-  header,
-}: {
-  invoice: SupplierInvoiceView;
-  header?: React.ReactNode;
-}) {
+export function UncertainExport({ invoice }: { invoice: SupplierInvoiceView }) {
   const t = useTranslations("invoices.workspace");
   const m = useMutation();
   const [number, setNumber] = useState("");
   const url = `/api/supplier-invoices/${invoice.id}/export/release`;
   return (
     <Card>
-      {header}
-      <div className="space-y-3 px-inset py-4">
+      <CardBody className="space-y-3">
         <Notice tone="warning">
           <p className="font-medium">{t("uncertainTitle")}</p>
           <p>{t("uncertainBody", { number: invoice.invoiceNumber ?? "-" })}</p>
@@ -742,7 +733,7 @@ export function UncertainExport({
             </Button>
           </div>
         </div>
-      </div>
+      </CardBody>
     </Card>
   );
 }

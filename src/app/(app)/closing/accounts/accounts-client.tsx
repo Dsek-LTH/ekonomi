@@ -15,8 +15,8 @@ import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
 import { useTableControls, useUrlTab } from "@/lib/data/use-list-query";
 import type { AccountNoteBody, ReconcileAccountBody } from "@/lib/api/schemas/closing";
-import type { ClosingYear } from "@/lib/data/closing";
 import type { BalanceAccount } from "@/lib/data/closing-accounts";
+import type { LedgerYear } from "@/lib/ledger";
 import { useFormat } from "@/lib/ui/use-format";
 import { IconCheck, IconUndo } from "@/components/ui/icons";
 
@@ -25,14 +25,14 @@ export default function AccountsClient({
   accounts,
   canWork,
 }: {
-  year: ClosingYear;
+  year: LedgerYear;
   accounts: BalanceAccount[];
   canWork: boolean;
 }) {
   const t = useTranslations("closing");
   const tAcc = useTranslations("closing.accounts");
   const { dateTime } = useFormat();
-  // As the checklist: whoever does the work opens on what is left. The checklist links to a tab.
+  // Whoever does the work opens on what is left. The bokslut's cards link to a tab.
   const defaultTab = canWork ? "open" : "all";
   const tab = useSearchParams().get("tab") ?? defaultTab;
   const controls = useUrlTab(useTableControls({ tab }), defaultTab);

@@ -7,26 +7,12 @@
 // The documents carry account numbers and names, so they are written outside the repo and never committed.
 // `manifest.json` there holds, per invoice, the booked fields and the files saved under `files/`. Run it again to
 // pick up new invoices: an invoice already in the manifest is not fetched again.
-import Module from "node:module";
+import { arg } from "./outside-next";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadEnvFile } from "./load-env";
-
-loadEnvFile();
-
-// lib/fortnox imports `server-only`, which Next provides and a tsx script does not have. It is a guard with nothing
-// in it, so here it is nothing.
-const load = (Module as unknown as { _load: (req: string, ...rest: unknown[]) => unknown })._load;
-(Module as unknown as { _load: typeof load })._load = (req, ...rest) =>
-  req === "server-only" ? {} : load(req, ...rest);
 
 const API = "https://api.fortnox.se/3";
-
-function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? process.argv[i + 1] : undefined;
-}
 
 const OUT = resolve((arg("out") ?? "~/ekonomi-invoice-data").replace(/^~/, homedir()));
 /** Only invoices dated on or after this (YYYY-MM-DD). */

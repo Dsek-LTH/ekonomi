@@ -1,13 +1,15 @@
-// What an intäktsräkning says, as plain data for the typesetter (lib/income/intakt.typ): strings
-// already in Swedish and formatted, like lib/expense/cover/types.ts. One document per day and
-// source, matching the voucher.
+// What an intäktsräkning says, as plain data for the typesetter (lib/income/typst/intakt.typ):
+// strings already in Swedish and formatted, like lib/expense/cover/types.ts. One document per day
+// and source, matching the voucher.
 
+import { oreToSEK } from "@/lib/domain/money";
+import type { IncomeLineKind } from "@/lib/domain/types";
 import { formatNumber } from "@/lib/ui/format";
 import { byCodePoint, productRows } from "./product-groups";
 
 /** One sold line, as the document is built from it. Amounts in öre. */
 export interface DocumentSourceLine {
-  kind: "SALE" | "FEE";
+  kind: IncomeLineKind;
   /** The verksamhet as the document names it. Null on a fee. */
   unitName: string | null;
   name: string;
@@ -77,7 +79,7 @@ export interface IncomeDocumentData {
 }
 
 /** "1 234,50": the unit is said once in each column's heading. */
-const kr = (ore: number) => formatNumber(ore / 100, 2, 2);
+const kr = (ore: number) => formatNumber(oreToSEK(ore), 2, 2);
 
 const rowsOf = (lines: readonly DocumentSourceLine[]): DocumentRow[] =>
   productRows(lines).map((row) =>

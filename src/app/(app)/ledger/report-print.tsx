@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
 import { printLines, type Figures, type PrintLine } from "./print-layout";
 import type { LedgerReport, ResultColumn, ViewOptions } from "./report-types";
-import { RESULT_COLUMNS } from "./report-types";
+import { resultColumns } from "./report-types";
 import { formatNumber } from "@/lib/ui/format";
 
 // Fortnox's figures: two decimals, a space between thousands, no currency (the header says SEK once).
@@ -72,13 +72,10 @@ export function ReportPrint({
 
   const prior = comparison === "PRIOR";
   // The result report prints the columns picked on screen, in the same order.
-  const resultColumns = RESULT_COLUMNS.filter((c) => picked.includes(c));
   const columns: Column[] = [
     ...(isBalance
       ? (["opening", "amount", "closing"] as const)
-      : (resultColumns.length ? resultColumns : (["period"] as const)).map((c) =>
-          c === "period" ? ("amount" as const) : c,
-        )),
+      : resultColumns(picked).map((c) => (c === "period" ? ("amount" as const) : c))),
     ...(showComparison ? (["comparison"] as const) : []),
     ...(showComparison && view.diff ? (["diff"] as const) : []),
   ];
@@ -259,15 +256,7 @@ export function ReportPrint({
               {
                 kind: "result",
                 label: "beraknatResultatTotalt",
-                figures: {
-                  amount: report.total,
-                  opening: report.opening,
-                  closing: report.closing,
-                  comparison: report.comparison,
-                  accumulated: report.accumulated,
-                  prior: report.prior,
-                  priorAccumulated: report.priorAccumulated,
-                },
+                figures: { ...report, amount: report.total },
               },
               "all",
             )}

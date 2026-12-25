@@ -10,10 +10,7 @@ import type { IncomeDayDto } from "./types";
 import { isoDay } from "@/lib/domain/date";
 
 interface CreateBatchResult {
-  batchId: string;
   created: number;
-  /** The reports that were stored. */
-  reportIds: string[];
   /** Unbooked reports of this source the fetch cleared before storing. A fetch restarts its own source's drafts only, never booked days. */
   superseded: number;
   /** Days imported with a warning because this database has already booked them. */
@@ -64,8 +61,8 @@ async function existingReports(
 export async function createDayBatch(
   input: BatchInput,
   days: readonly IncomeDayDto[],
-  /** What Fortnox already has for this range, when it could be asked. */
-  existing?: FortnoxIncomeVouchers,
+  /** What Fortnox already has for this range. */
+  existing: FortnoxIncomeVouchers,
 ): Promise<CreateBatchResult> {
   const [units, accounts] = await Promise.all([
     prisma.resultUnitIncome.findMany({ select: { key: true, resultUnitId: true } }),
@@ -76,14 +73,14 @@ export async function createDayBatch(
 
   const already = await existingReports(input.source);
   const inFortnox = (date: string) =>
-    existing?.checked ? (existing.forDay(date, input.source) ?? null) : null;
+    existing.checked ? existing.forDay(date, input.source) : null;
 
   const alreadyBooked = days.filter((d) => already.booked.has(d.date)).map((d) => d.date);
   const alreadyInFortnox = days.filter((d) => inFortnox(d.date)).map((d) => d.date);
   const stale = already.unbookedIds;
 
   // One transaction: a half-written batch looks like a complete import of a narrower range.
-  const batch = await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
+  await prisma.$transaction(async (tx: Prisma.TransactionClient) => {
     const created = await tx.incomeBatch.create({
       data: {
         source: input.source,
@@ -96,10 +93,8 @@ export async function createDayBatch(
     // Before the new ones, so a failed import leaves what it was clearing.
     if (stale.length > 0) await tx.incomeReport.deleteMany({ where: { id: { in: stale } } });
 
-    const reportIds: string[] = [];
     for (const day of days) {
-      const row = await tx.incomeReport.create({
-        select: { id: true },
+      await tx.incomeReport.create({
         data: {
           batchId: created.id,
           source: input.source,
@@ -129,16 +124,11 @@ export async function createDayBatch(
           },
         },
       });
-      reportIds.push(row.id);
     }
-
-    return { batch: created, reportIds };
   });
 
   return {
-    batchId: batch.batch.id,
     created: days.length,
-    reportIds: batch.reportIds,
     superseded: stale.length,
     alreadyBooked,
     alreadyInFortnox,

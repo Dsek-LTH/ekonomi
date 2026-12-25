@@ -1,11 +1,10 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
+import type { SearchParams } from "@/lib/data/list-query";
 import { loadUser, resolveUserId } from "@/lib/server/current-user";
 import { getDevUsers } from "./dev-users";
 import { LoginClient } from "./login-client";
-
-type SearchParams = { [key: string]: string | string[] | undefined };
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations("login");

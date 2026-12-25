@@ -155,7 +155,7 @@ export function withComment(
       accounts: cc.accounts.map((a) => ({
         ...a,
         lineItems: a.lineItems.map((li) =>
-          li.id === at.lineId ? { ...li, comments: [...(li.comments ?? []), comment] } : li,
+          li.id === at.lineId ? { ...li, comments: [...li.comments, comment] } : li,
         ),
       })),
     })),
@@ -172,7 +172,7 @@ export function withoutComment(b: Budget, commentId: string): Budget {
       accounts: cc.accounts.map((a) => ({
         ...a,
         comments: a.comments.filter(keep),
-        lineItems: a.lineItems.map((li) => ({ ...li, comments: (li.comments ?? []).filter(keep) })),
+        lineItems: a.lineItems.map((li) => ({ ...li, comments: li.comments.filter(keep) })),
       })),
     })),
   };

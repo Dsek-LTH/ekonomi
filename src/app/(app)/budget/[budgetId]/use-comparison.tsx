@@ -13,16 +13,11 @@ import {
   type Snapshot,
 } from "@/lib/budget/compare";
 import { useQuery } from "@/components/shell/use-query";
+import type { BudgetSummary } from "@/lib/data/budget";
 import type { Budget } from "./budget-types";
 
 // Sentinel target for "this year's outcome from Fortnox". Anything else is a budget id; "" is none.
 const ACTUALS = "__actuals__";
-
-interface BudgetSummary {
-  id: string;
-  year: number;
-  name: string;
-}
 
 // Every label leads with its year so typing "2025" narrows to that year.
 interface CompareOption {
@@ -40,7 +35,7 @@ export interface Comparison {
 export function useComparison(budget: Budget) {
   const [target, setTarget] = useState("");
 
-  const { data: budgets } = useQuery<BudgetSummary[]>("/api/budgets");
+  const { data: budgets } = useQuery<Pick<BudgetSummary, "id" | "year" | "name">[]>("/api/budgets");
 
   // The picked budget, fetched without the outcome (`snapshotOf` never reads the ledger).
   // `keepPrevious` avoids flicker; the stale side is invisible since `comparison` reads it

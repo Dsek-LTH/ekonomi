@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
+import { isoToDate } from "@/lib/domain/date";
 import { canAccessBudget, canLockBudget } from "@/lib/domain/permissions";
 import { fail, gate, orNotFound } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
@@ -69,10 +70,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   // The year decides which financial year's outcome the budget is held against.
   if (body.year !== undefined) data.year = body.year;
 
-  // A plain date: stored as UTC midnight so the reader's timezone cannot shift the day.
-  if (body.adoptedAt !== undefined) {
-    data.adoptedAt = body.adoptedAt === null ? null : new Date(`${body.adoptedAt}T00:00:00Z`);
-  }
+  if (body.adoptedAt !== undefined) data.adoptedAt = isoToDate(body.adoptedAt);
 
   if (Object.keys(data).length === 0) return fail(422, "request.nothingToChange");
 

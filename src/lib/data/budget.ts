@@ -23,7 +23,6 @@ export interface BudgetSummary {
   year: number;
   name: string;
   adoptedAt: string | null;
-  createdAt: string;
   lockedAt: string | null;
 }
 
@@ -60,7 +59,6 @@ export async function getBudgetSummaries(): Promise<BudgetSummary[]> {
       year: true,
       name: true,
       adoptedAt: true,
-      createdAt: true,
       lockedAt: true,
     },
   });
@@ -70,7 +68,6 @@ export async function getBudgetSummaries(): Promise<BudgetSummary[]> {
     name: b.name,
     // Date-only: slicing the ISO string keeps the stored day instead of a timestamp the client would re-zone.
     adoptedAt: b.adoptedAt ? isoDay(b.adoptedAt) : null,
-    createdAt: b.createdAt.toISOString(),
     lockedAt: b.lockedAt?.toISOString() ?? null,
   }));
 }
@@ -98,8 +95,6 @@ export async function getEvaluatedBudget(
   const budget = await prisma.budget.findUnique({
     where: { id },
     include: {
-      createdBy: { select: { name: true } },
-      lockedBy: { select: { name: true } },
       variables: { orderBy: { sortOrder: "asc" } },
       // Oldest first so running numbers come out in order. Revoked ones come along (struck through, not hidden).
       changes: {
@@ -150,7 +145,7 @@ export async function getEvaluatedBudget(
   // Left out rather than sent empty: `actuals: []` would overwrite the client's copy with "none".
   const outcome = withActuals
     ? {
-        actuals: await actualSheets(budget.year, budget.costCenters),
+        actuals: await actualSheets(budget.year),
         actualsSynced: (await financialYearIdForCalendarYear(budget.year)) != null,
         actualsYear: budget.year,
       }
@@ -164,9 +159,7 @@ export async function getEvaluatedBudget(
     year: budget.year,
     // Date-only, not an instant: midnight UTC read west of it in a browser is the day before.
     adoptedAt: budget.adoptedAt ? isoDay(budget.adoptedAt) : null,
-    createdBy: { name: budget.createdBy.name },
     lockedAt: budget.lockedAt?.toISOString() ?? null,
-    lockedBy: budget.lockedBy ? { name: budget.lockedBy.name } : null,
     variables: budget.variables.map((v) => ({
       id: v.id,
       name: v.name,
@@ -225,25 +218,11 @@ export async function getEvaluatedBudget(
 
 // The year's actual outcome from the Fortnox ledger as a side of a comparison (lib/budget/compare.ts).
 // Carries everything the ledger has, including unbudgeted spend. Income = credit-debit, cost =
-// debit-credit, kind taken from the budget where it has one. Left out: postings with no cost centre,
+// debit-credit, the account code decides which. Left out: postings with no cost centre,
 // and accounts outside the result range 3-8.
-async function actualSheets(
-  year: number,
-  budgeted: {
-    costCenter: { code: string } | null;
-    accounts: { accountCode: string }[];
-  }[],
-): Promise<CompareSheet[]> {
+async function actualSheets(year: number): Promise<CompareSheet[]> {
   const raw = await getActualsByAccountCostCenter(year);
   if (raw.size === 0) return [];
-
-  const budgetKind = new Map<string, "INCOME" | "COST">();
-  for (const cc of budgeted) {
-    if (!cc.costCenter) continue;
-    for (const a of cc.accounts) {
-      budgetKind.set(`${cc.costCenter.code}:${a.accountCode}`, effectiveKind(a.accountCode));
-    }
-  }
 
   const [costCenters, chart, prefixes] = await Promise.all([
     prisma.costCenter.findMany({ select: { code: true, name: true, shortName: true } }),
@@ -270,7 +249,7 @@ async function actualSheets(
       };
       sheets.set(code, sheet);
     }
-    const kind = budgetKind.get(`${code}:${accountCode}`) ?? effectiveKind(accountCode);
+    const kind = effectiveKind(accountCode);
     const net = kind === "INCOME" ? sums.credit - sums.debit : sums.debit - sums.credit;
     sheet.accounts.push({
       code: accountCode,

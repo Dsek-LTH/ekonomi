@@ -1,23 +1,15 @@
 // The printed report in Fortnox's resultat-/balansrapport structure (a heading per side, classes with an "S:a" line,
 // intermediate results), unlike the screen's BAS sections. Pure; every figure is summed from the accounts.
-import type { ReportAccount, ReportGroup } from "./report-types";
+import type { ReportAccount, ReportFigures, ReportGroup } from "./report-types";
 import type { ReportKind } from "@/lib/ledger/bas";
 
-export interface Figures {
-  amount: number;
-  opening: number | null;
-  closing: number | null;
-  comparison: number | null;
-  accumulated: number | null;
-  prior: number | null;
-  priorAccumulated: number | null;
-}
+export type Figures = ReportFigures & { amount: number };
 
-/** One printed line. `label` is a key under `ledger.print.layout`; a `partTotal` reads "S:a <part>" via the part's key. */
+/** One printed line. `label` is a key under `ledger.printout.layout`; a `partTotal` reads "S:a <part>" via the part's key. */
 export type PrintLine =
   | { kind: "heading"; label: string }
   | { kind: "part"; label: string }
-  | { kind: "account"; account: ReportAccount; partTotal: Figures }
+  | { kind: "account"; account: ReportAccount }
   | { kind: "partTotal"; label: string; figures: Figures }
   | { kind: "total"; label: string; figures: Figures }
   | { kind: "result"; label: string; figures: Figures };
@@ -95,7 +87,7 @@ const BALANCE_LAYOUT: Block[] = [
 
 const isPart = (item: Part | Result): item is Part => "part" in item;
 
-// Null only when every input is null, as on screen (see report-view's sumOf).
+// Null only when every input is null, as on screen (see sumOrNull in lib/ledger/report.ts).
 function sumNullable(accounts: ReportAccount[], get: (a: ReportAccount) => number | null) {
   return accounts.every((a) => get(a) == null)
     ? null
@@ -138,7 +130,7 @@ export function printLines(group: ReportGroup, kind: ReportKind): PrintLine[] {
         inBlock.push(...list);
         const partTotal = figuresOf(list);
         lines.push({ kind: "part", label: item.part });
-        for (const account of list) lines.push({ kind: "account", account, partTotal });
+        for (const account of list) lines.push({ kind: "account", account });
         lines.push({ kind: "partTotal", label: item.part, figures: partTotal });
       } else {
         if (item.onlyIf && within(item.onlyIf.from, item.onlyIf.to).length === 0) continue;

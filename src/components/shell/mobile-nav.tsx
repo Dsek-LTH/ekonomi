@@ -11,9 +11,10 @@ import { LanguageSwitcher } from "./language-switcher";
 import { IconFortnox } from "./fortnox-mark";
 import { useGuides } from "./guide";
 import { IconCheck, IconChevronRight, IconHelp } from "../ui/icons";
+import type { FortnoxLogin } from "./app-header";
 import type { NavGroup, NavItem } from "./app-shell";
 import { NavCount } from "./nav-count";
-import type { CurrentUser, FortnoxStatus } from "@/lib/domain/types";
+import type { CurrentUser } from "@/lib/domain/types";
 import { useFocusTrap } from "@/lib/ui/focus-trap";
 import { cn } from "@/lib/ui/utils";
 import { PlainButton } from "@/components/ui/button";
@@ -48,7 +49,7 @@ export function MobileNav({
   isActive: (href: string) => boolean;
   counts: Record<string, number>;
   user: CurrentUser;
-  fortnox?: { session: FortnoxStatus["session"] | null; company: string | null };
+  fortnox?: FortnoxLogin;
 }) {
   const t = useTranslations("nav");
   const tc = useTranslations("common");
@@ -208,14 +209,14 @@ export function MobileNav({
             data-tour="theme"
           >
             <span className="text-sm font-medium">{tc("theme")}</span>
-            <ThemeToggle round />
+            <ThemeToggle />
           </div>
           <div
             className="flex min-h-12 items-center justify-between gap-3 px-4 py-2.5"
             data-tour="language"
           >
             <span className="text-sm font-medium">{tc("language")}</span>
-            <LanguageSwitcher round />
+            <LanguageSwitcher />
           </div>
         </div>
       </nav>

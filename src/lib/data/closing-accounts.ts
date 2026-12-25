@@ -1,8 +1,8 @@
 import "server-only";
 
 import { reconciliationState, type ReconciliationState } from "@/lib/closing/reconciliation";
-import type { ClosingYear } from "@/lib/data/closing";
 import { oreToSEK } from "@/lib/domain/money";
+import type { LedgerYear } from "@/lib/ledger";
 import { prisma } from "@/lib/server/db";
 
 export interface BalanceAccount {
@@ -21,7 +21,7 @@ export interface BalanceAccount {
 const isBalanceAccount = (account: string) => account < "3000";
 
 /** Class 1 and 2 accounts with a ledger balance, and whether each is marked reconciled. Accounts that opened and closed at nothing are left out. */
-export async function getBalanceAccounts(year: ClosingYear): Promise<BalanceAccount[]> {
+export async function getBalanceAccounts(year: LedgerYear): Promise<BalanceAccount[]> {
   const [balances, marks, notes] = await Promise.all([
     prisma.ledgerAccountBalance.findMany({
       where: { financialYear: year.id, costCenterCode: "" },

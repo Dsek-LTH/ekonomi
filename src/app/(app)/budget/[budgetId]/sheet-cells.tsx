@@ -54,19 +54,16 @@ export const COMPARE_GROUP = {
 // Column header. Columns have no letters: a reference names a row (`#5`, lib/budget/grid.ts).
 export function Hc({
   align,
-  title,
   ruled = true,
   children,
 }: {
   align?: "right";
-  title?: string;
   /** A rule on the right. Off for the sheet's last column, which the actions sit beside. */
   ruled?: boolean;
   children: React.ReactNode;
 }) {
   return (
     <th
-      title={title}
       className={cn(
         "px-2 py-1",
         ruled && "border-r border-border/60",

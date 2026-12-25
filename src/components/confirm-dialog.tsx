@@ -17,7 +17,6 @@ interface ConfirmOptions {
   title: string;
   message?: string;
   confirmLabel?: string;
-  cancelLabel?: string;
   tone?: "danger" | "default";
   /** Asks for a written reason along with the confirmation. */
   comment?: {
@@ -146,7 +145,7 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
             )}
             <div className="mt-5 flex justify-end gap-2.5">
               <Button
-                iconOnly={pending.cancelLabel ?? t("cancel")}
+                iconOnly={t("cancel")}
                 variant="secondary"
                 size="sm"
                 onClick={() => settle(false)}

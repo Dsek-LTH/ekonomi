@@ -1,5 +1,7 @@
 // Bodies for the bokslut routes under /api/closing.
 import { z } from "zod";
+import { REVIEW_STATUSES } from "@/lib/closing/review";
+import { CLOSING_STAGES } from "@/lib/closing/tasks";
 import { NonEmpty, Trimmed } from "./common";
 
 /** The version of the voucher the screen showed: a changed voucher is refused rather than reviewed unseen. */
@@ -7,7 +9,7 @@ const ContentHash = z.string().min(1);
 
 /** POST /api/closing/[year]/vouchers/[voucher]/review. The pass is the actor's. */
 export const ReviewVoucherBody = z.object({
-  status: z.enum(["OK", "QUESTION", "REMARK"]),
+  status: z.enum(REVIEW_STATUSES),
   contentHash: ContentHash,
 });
 export type ReviewVoucherBody = z.infer<typeof ReviewVoucherBody>;
@@ -29,7 +31,7 @@ export const TaskPatch = z.object({
   title: NonEmpty.optional(),
   guide: Trimmed.optional(),
   note: Trimmed.optional(),
-  stage: z.enum(["TODO", "DOING", "DONE"]).optional(),
+  stage: z.enum(CLOSING_STAGES).optional(),
 });
 export type TaskPatch = z.infer<typeof TaskPatch>;
 

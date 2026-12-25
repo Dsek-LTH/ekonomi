@@ -53,10 +53,7 @@ export async function POST(req: Request) {
       existing,
     );
 
-    return NextResponse.json(
-      { ...result, fortnoxChecked: existing.checked, fortnoxCheckSkipped: existing.skipped },
-      { status: 201 },
-    );
+    return NextResponse.json({ ...result, fortnoxCheckSkipped: existing.skipped }, { status: 201 });
   } catch (e) {
     // Not set up is a configuration answer, not a failure.
     if (e instanceof ZettleNotConfiguredError) return fail(503, "income.zettleUnavailable");

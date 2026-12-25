@@ -21,7 +21,7 @@ import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useQuery } from "@/components/shell/use-query";
 import { useProgressRouter } from "@/components/shell/route-progress";
-import { parseOre, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
+import { oreToSEK, parseOre, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
 import { costTotal, isValidOcr, isValidRounding } from "@/lib/domain/supplier-invoice";
 import { isCompleteDate } from "@/lib/domain/date";
 import { matchSupplier } from "@/lib/domain/payment-ref";
@@ -80,8 +80,8 @@ function factsOf(d: InboxDocument | undefined): Partial<Facts> {
   const f = d?.scan?.fields;
   if (!f) return {};
   const out: Partial<Facts> = {};
-  if (f.amount != null) out.amount = sekToInput(f.amount / 100);
-  if (f.rounding) out.rounding = sekToInput(f.rounding / 100);
+  if (f.amount != null) out.amount = sekToInput(oreToSEK(f.amount));
+  if (f.rounding) out.rounding = sekToInput(oreToSEK(f.rounding));
   for (const k of [
     "supplierName",
     "supplierOrgNo",
@@ -209,7 +209,7 @@ export function NewInvoiceClient({
 
   // ── Money ───────────────────────────────────────────────────────────────
   const total = facts.amount.trim() ? parseSEK(facts.amount) : null;
-  const totalOre = total == null || !Number.isFinite(total) || total <= 0 ? null : sekToOre(total);
+  const totalOre = total == null || total <= 0 ? null : sekToOre(total);
   const roundingOre = facts.rounding.trim() ? parseOre(facts.rounding) : 0;
   const roundingOk = isValidRounding(roundingOre);
   const ocrBad = facts.ocr.trim() !== "" && !isValidOcr(facts.ocr);
@@ -331,7 +331,7 @@ export function NewInvoiceClient({
   const docLabel = (d: InboxDocument) =>
     [
       d.supplier ?? d.filename,
-      d.scan?.fields.amount != null && formatSEK(d.scan.fields.amount / 100),
+      d.scan?.fields.amount != null && formatSEK(oreToSEK(d.scan.fields.amount)),
     ]
       .filter(Boolean)
       .join(" - ");
@@ -634,7 +634,7 @@ export function NewInvoiceClient({
               <>
                 <AllocationEditor
                   costCenters={costCenters}
-                  grossAmount={costOre == null ? 0 : costOre / 100}
+                  grossAmount={costOre == null ? 0 : oreToSEK(costOre)}
                   value={rows}
                   onChange={setRows}
                   colorOf={rowsOf.split ? allocationColor : undefined}
@@ -664,7 +664,7 @@ export function NewInvoiceClient({
         summary={
           <>
             <span className="font-medium tabular-nums">
-              {totalOre == null ? "-" : formatSEK(totalOre / 100)}
+              {totalOre == null ? "-" : formatSEK(oreToSEK(totalOre))}
             </span>
             {(supplier?.name ?? facts.supplierName) && (
               <span className="truncate text-muted">{supplier?.name ?? facts.supplierName}</span>

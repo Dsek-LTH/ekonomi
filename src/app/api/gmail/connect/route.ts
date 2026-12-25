@@ -9,6 +9,8 @@ import { fail, gate } from "@/lib/api/guard";
 import { STATE_COOKIE, redirectUri } from "../oauth";
 
 export async function GET() {
+  // The mailbox is read for the whole section, so connecting it is a settings matter, the same as the Fortnox
+  // service connection.
   const g = await gate(canAccessSettings);
   if (!g.ok) return g.res;
   const c = gmailConfig();

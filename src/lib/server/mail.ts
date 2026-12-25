@@ -26,7 +26,7 @@ export const mailEnabled = (): boolean => !!process.env.SMTP_HOST;
 function sender(): string {
   const from = process.env.MAIL_FROM;
   if (from) return from;
-  if (isProduction && mailEnabled()) throw new Error("MAIL_FROM är inte satt. Se .env.example.");
+  if (isProduction) throw new Error("MAIL_FROM är inte satt. Se .env.example.");
   return "Ekonomi <ekonomi@localhost>";
 }
 

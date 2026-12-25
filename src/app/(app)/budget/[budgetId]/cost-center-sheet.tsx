@@ -6,7 +6,7 @@ import { Kbd } from "@/components/ui/kbd";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { effectiveKind, isResultAccount, type AccountKind } from "@/lib/budget";
-import { sheetTotals, ZERO_TOTALS, type JoinedSheet } from "@/lib/budget/compare";
+import { sheetTotals, ZERO_TOTALS } from "@/lib/budget/compare";
 import { toStored, type BudgetGrid, type ColumnDef } from "@/lib/budget/grid";
 import { belowMiddle, placeAmong, useRowDrag } from "@/lib/ui/use-row-drag";
 import { useFormat } from "@/lib/ui/use-format";
@@ -58,11 +58,12 @@ import {
   headerKey,
   isHeaderKey,
   RANGE_COLS,
+  runsOf,
   useRangeSelect,
 } from "./use-range-select";
 import type { UndoStep } from "./use-undo";
 import { useSheetClipboard } from "./use-sheet-clipboard";
-import { SheetProvider, type SheetValue } from "./sheet-context";
+import { SheetProvider, type SheetCompare, type SheetValue } from "./sheet-context";
 import { SheetGrid, SheetHeader } from "./sheet-section";
 import { useNotify } from "@/components/shell/notifications";
 import type { AccountRecord } from "@/lib/domain/types";
@@ -80,10 +81,11 @@ import type {
   ApiFn,
 } from "./budget-types";
 
-export interface SheetCompare {
-  label: string;
-  sheet: JoinedSheet;
-  vsActuals: boolean;
+/** The line and column of the cell `el` is in, or null when it is in none. */
+function lineCellOf(el: Element | null): { line: string; col: number } | null {
+  const line = el?.closest<HTMLElement>("tr[data-line]")?.dataset.line;
+  const col = Number(el?.closest<HTMLElement>("td[data-range-col]")?.dataset.rangeCol);
+  return line && Number.isFinite(col) ? { line, col } : null;
 }
 
 export function CostCenterSheet(props: {
@@ -140,7 +142,6 @@ export function CostCenterSheet(props: {
   const tAlloc = useTranslations("allocation");
   const tGroup = useTranslations("budget.compareGroups");
   const tBook = useTranslations("book");
-  const tLedger = useTranslations("ledger");
   const { date } = useFormat();
 
   // The block of cells (use-range-select.ts) is made further down, once the rows are known;
@@ -181,7 +182,6 @@ export function CostCenterSheet(props: {
 
   const badLine = new Set(ev.badLineItems);
   const badAccount = new Set(ev.badAccounts);
-  // Accounts whose total is short a row that did not resolve (the figure is the sum of the rest).
   // Left margin: the row number, which is the row's handle as in a spreadsheet. A click
   // selects the row (Shift: the rows to it), a press and drag moves it (`startLineDrag`).
   // `table-fixed` sizes from the colgroup, so a 0px column with padded cells overflows into its
@@ -260,22 +260,15 @@ export function CostCenterSheet(props: {
   const ghostAccounts = showCompare
     ? compare.sheet.accounts.filter((a) => !ownCodes.has(a.code))
     : [];
-  const actualPad = showCompare ? (
-    <>
-      <td className="border-l border-border/40" />
-      <td />
-    </>
-  ) : null;
 
-  const totalCols = columns.length + 2 + (showCompare ? 2 : 0); // full-width spanners
   const liUrl = (id: string) => `/api/budget-line-items/${id}`;
 
   // Fixed widths; Beskrivning is elastic. On a phone (361px) the desktop set leaves
-  // Beskrivning nothing, so chrome shrinks: gutter 58 to 0 (drag is not usable on touch),
+  // Beskrivning nothing, so chrome shrinks: gutter 36 to 0 (drag is not usable on touch),
   // konto 110 to 56 (a four-digit number and its padding, and the header's "Konto"), belopp
   // 260 to 84 (a six-figure amount with its sign; the equation is shown on tap, see `compact`
   // in use-budget-cells.tsx).
-  // The margin holds one thing at a time (number or tick box). The actions hold only the delete
+  // The margin holds the row number. The actions hold only the delete
   // (a 24px icon button and its cell's padding), the same at every width.
   const GUT_W = narrow ? 0 : 36,
     ACT_W = 32;
@@ -372,7 +365,7 @@ export function CostCenterSheet(props: {
   /**
    * Reordering a line by hand, within its account or onto another one, with the row drag shared with the kontering
    * (lib/ui/use-row-drag.ts). The sheet's table keeps separate borders (sheet-section.tsx) so a carried row takes its
-   * column rules with it. Reclassifying a whole account by dropping it on the other section is still HTML5.
+   * column rules with it.
    */
   interface LineDrag {
     id: string;
@@ -467,7 +460,6 @@ export function CostCenterSheet(props: {
       onCopy({
         kind: "accounts",
         ids: [blockAccount.account.id],
-        label: blockAccount.account.accountCode,
         lineIds: blockAccount.lines,
       });
       setHeldCells(null);
@@ -482,9 +474,9 @@ export function CostCenterSheet(props: {
    * what the cell shows, which for a formula is its working too), framed like a block.
    */
   function copyCell(input: HTMLInputElement): boolean {
-    const line = input.closest<HTMLElement>("tr[data-line]")?.dataset.line;
-    const col = Number(input.closest<HTMLElement>("td[data-range-col]")?.dataset.rangeCol);
-    if (!line || !Number.isFinite(col)) return false;
+    const cell = lineCellOf(input);
+    if (!cell) return false;
+    const { line, col } = cell;
     const text = blockText([line], col, col);
     void navigator.clipboard.writeText(text).catch(() => {});
     holdCells([line], col, col, text, false);
@@ -528,12 +520,11 @@ export function CostCenterSheet(props: {
       left = range.rect.left;
       right = range.rect.right;
     } else {
-      const el = document.activeElement as HTMLElement | null;
-      const line = el?.closest<HTMLElement>("tr[data-line]")?.dataset.line;
-      const col = Number(el?.closest<HTMLElement>("td[data-range-col]")?.dataset.rangeCol);
-      if (!line || !sheetRef.current?.contains(el) || !Number.isFinite(col)) return false;
-      lines = [line];
-      left = right = col;
+      const el = document.activeElement;
+      const cell = lineCellOf(el);
+      if (!cell || !sheetRef.current?.contains(el)) return false;
+      lines = [cell.line];
+      left = right = cell.col;
     }
     const text = blockText(lines, left, right);
     void navigator.clipboard.writeText(text).catch(() => {});
@@ -543,6 +534,7 @@ export function CostCenterSheet(props: {
 
   /** Cells copied or cut: framed (and faded, if cut) until pasted, let go or replaced. */
   function holdCells(lines: string[], left: number, right: number, text: string, cut: boolean) {
+    // Copied rows are let go of, or the next paste would bring them and not these cells.
     if (clip) onCopy(null);
     setHeldCells({ lines, left, right, text, cut });
     // Let go of the block, so the bar turns to what was taken and how to paste it.
@@ -560,16 +552,15 @@ export function CostCenterSheet(props: {
     const el = e.target as HTMLElement;
     if (!isAdmin || !(el instanceof HTMLInputElement) || el.dataset.cell === undefined) return;
     if (cellEdit.className.includes("is-editing")) return; // typing: the caret takes it
-    const line = el.closest<HTMLElement>("tr[data-line]")?.dataset.line;
-    const col = Number(el.closest<HTMLElement>("td[data-range-col]")?.dataset.rangeCol);
-    if (!line || !Number.isFinite(col)) return;
+    const cell = lineCellOf(el);
+    if (!cell) return;
     const text = e.clipboardData.getData("text/plain").replace(/\r?\n$/, "");
     const moving = heldCells?.cut === true && text === heldCells.text;
     const rows = text.split(/\r?\n/).map((r) => r.split("\t"));
     if (!moving && rows.length === 1 && rows[0].length === 1) return;
     e.preventDefault();
     e.stopPropagation();
-    void pasteBlock(line, col, rows, moving ? heldCells : null);
+    void pasteBlock(cell.line, cell.col, rows, moving ? heldCells : null);
   }
 
   async function pasteBlock(
@@ -774,14 +765,14 @@ export function CostCenterSheet(props: {
 
   // Rows chosen to act on: those selected whole (by their numbers, or a block across the row).
   // An account's own row is never one of them: rows act on lines (it is copied with them only
-  // as the whole account, `blockIsAccount`).
+  // as the whole account, `blockAccount`).
   const rowsChosen = (): string[] => range.rows.filter((id) => !isHeaderKey(id));
 
   /** Rows onto the page's clipboard. Cut: the next paste moves them there instead. */
   function copyRows(ids: string[], cut: boolean) {
     if (ids.length === 0) return;
     setHeldCells(null);
-    onCopy({ kind: "rows", ids, label: String(ids.length), cut });
+    onCopy({ kind: "rows", ids, cut });
     // Let go of the choice, so the bar turns to what was copied and how to paste it.
     range.clear();
   }
@@ -838,7 +829,7 @@ export function CostCenterSheet(props: {
     // Read when a key arrives: the document listener outlives any one render.
     isEditing: () => cellEdit.className.includes("is-editing"),
     copyRange,
-    // ⌘C on the one selected cell (after a block and ticked rows).
+    // ⌘C on the one selected cell (after a block and chosen rows).
     copyCell,
     // ⌘X: the rows chosen, else the cells selected.
     cutRows: () => {
@@ -849,7 +840,6 @@ export function CostCenterSheet(props: {
       return true;
     },
     clip,
-    onCopy,
     canPaste: isAdmin,
     onPaste: (c, accountId, lineId) =>
       // Cut rows move: onto the end of this account, wherever they were in the budget (the
@@ -924,19 +914,7 @@ export function CostCenterSheet(props: {
   const cutIds = new Set(clip?.kind === "rows" && clip.cut ? clip.ids : []);
   // Rows copied or cut, in runs of neighbours as drawn, each framed (sheet-section.tsx).
   const heldIds = new Set(clip?.kind === "rows" ? clip.ids : []);
-  const heldRuns: string[][] = [];
-  {
-    let run: string[] = [];
-    for (const id of lineOrder) {
-      if (heldIds.has(id)) run.push(id);
-      else if (run.length) {
-        heldRuns.push(run);
-        run = [];
-      }
-    }
-    if (run.length) heldRuns.push(run);
-  }
-  // Accounts copied, framed from the name on their own row to the Belopp of their last line.
+  const heldRuns = runsOf(lineOrder, (id) => heldIds.has(id));
   // The accounts picked, as drawn (Intäkter, then Kostnader), from the one first picked to the last.
   const accountOrder = [...income, ...cost];
   const chosenAccounts = (() => {
@@ -953,12 +931,12 @@ export function CostCenterSheet(props: {
     onCopy({
       kind: "accounts",
       ids: chosenAccounts.map((a) => a.id),
-      label: chosenAccounts[0].accountCode,
     });
     setHeldCells(null);
     setAccountPick(null);
   }
 
+  // Accounts copied, framed from the name on their own row to the Belopp of their last line.
   // With only some of its lines copied, the frame ends at the last of those.
   const heldAccounts =
     clip?.kind === "accounts"
@@ -1098,10 +1076,6 @@ export function CostCenterSheet(props: {
     lineDrag.start(e, li.id, onClick);
   }
 
-  // An account only the other side has, shown read-only so the gap is visible.
-
-  // One section as a card; the whole card is a drop zone that flips a dropped account's kind.
-
   // Drawn twice (phone strip, md tiles) from one place so they cannot disagree.
   const summary = [
     {
@@ -1186,7 +1160,6 @@ export function CostCenterSheet(props: {
     cc,
     record,
     ccCode,
-    budgetId,
     columns,
     grid,
     ev,
@@ -1204,8 +1177,6 @@ export function CostCenterSheet(props: {
     narrow,
     gut,
     del,
-    actualPad,
-    totalCols,
     gutWidth: GUT_W,
     actionsWidth: ACT_W,
     staticWidth,
@@ -1215,13 +1186,11 @@ export function CostCenterSheet(props: {
     tChanges,
     tAlloc,
     tBook,
-    tLedger,
     income,
     cost,
     totals,
     compareTotals,
     compareAccounts,
-    changeImpact,
     badAccount,
     badLine,
     liUrl,
@@ -1244,7 +1213,6 @@ export function CostCenterSheet(props: {
     createLine,
     createAccount,
     comments,
-    thread: comments.thread,
     commentDraft,
     postComment,
     deleteComment,
@@ -1280,7 +1248,7 @@ export function CostCenterSheet(props: {
       >
         {/* Sticky layer is square and opaque; the rounded card inside it would show rows through its corner arcs. */}
         <div className="sticky top-app-bar z-10 bg-canvas md:hidden">
-          {/* `data-card`: edge to edge on a phone, like the grid under it (globals.css, "Cards on the phone"). */}
+          {/* `data-card`: the full width of main's column on a phone, like the grid under it (globals.css, "Cards on the phone"). */}
           <div data-card="" className="rounded-panel border border-border bg-background">
             <PlainButton
               onClick={() => setSummaryOpen((o) => !o)}
@@ -1358,7 +1326,7 @@ export function CostCenterSheet(props: {
           </div>
         </div>
 
-        {/* What can be done with the chosen rows (ticked, or a block of cells over several rows),
+        {/* What can be done with the chosen rows (by their numbers, or a block of cells over several rows),
             floating at the foot of the screen as on the other lists (SelectionBar). Accounts win,
             as a copy takes them over their rows; they can only be copied from here. */}
         {isAdmin &&
@@ -1580,7 +1548,7 @@ function PasteKey({ label }: { label: string }) {
     <span className="flex items-center gap-1.5 text-sm text-muted">
       <IconPaste className="size-4" />
       {label}
-      <Kbd mod k="V" />
+      <Kbd k="V" />
     </span>
   );
 }

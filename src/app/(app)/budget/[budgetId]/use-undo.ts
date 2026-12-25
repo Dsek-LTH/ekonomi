@@ -83,6 +83,7 @@ const LIMIT = 100;
 
 /** A line made again has a new id: the steps still naming the old one, made to name the new one. */
 export function repointSteps(steps: UndoStep[], from: string, to: string): UndoStep[] {
+  // A line's url ends with its id (`/api/budget-line-items/<id>`): matched whole.
   const url = (u: string) =>
     u.endsWith(`/budget-line-items/${from}`) ? u.slice(0, -from.length) + to : u;
   const id = (x: string) => (x === from ? to : x);
@@ -100,15 +101,12 @@ export function repointSteps(steps: UndoStep[], from: string, to: string): UndoS
           : s.kind === "line"
             ? {
                 ...s,
-                lineId: s.lineId === from ? to : s.lineId,
-                order: s.order.map((id) => (id === from ? to : id)),
+                lineId: id(s.lineId),
+                order: s.order.map(id),
               }
             : {
                 ...s,
-                // A line's url ends with its id (`/api/budget-line-items/<id>`): matched whole.
-                url: s.url.endsWith(`/budget-line-items/${from}`)
-                  ? s.url.slice(0, -from.length) + to
-                  : s.url,
+                url: url(s.url),
                 cell: s.cell?.startsWith(`${from}:`) ? to + s.cell.slice(from.length) : s.cell,
               },
   );

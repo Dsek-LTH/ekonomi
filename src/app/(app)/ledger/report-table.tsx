@@ -9,17 +9,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { formatSEK } from "@/lib/ui/format";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
-import { formatPercent, resultTone, rowValue, totalValue } from "./report-view";
+import { formatPercent, resultTone, rowKey, rowValue, totalValue } from "./report-view";
 import type {
   GroupMode,
   LedgerReport,
   ReportAccount,
+  ReportFigures,
   ReportGroup,
   ReportSection,
   ResultColumn,
   RowView,
 } from "./report-types";
-import { RESULT_COLUMNS } from "./report-types";
+import { resultColumns } from "./report-types";
 import { PlainButton } from "@/components/ui/button";
 
 export interface Shape {
@@ -58,9 +59,7 @@ export function reportColumns(shape: Shape): ColumnSpec[] {
       { key: "closing", label: "closing", width: 9 },
     );
   } else {
-    // The reader's pick in fixed order; with nothing picked the period is shown.
-    const picked = RESULT_COLUMNS.filter((c) => shape.columns.includes(c));
-    for (const c of picked.length ? picked : (["period"] as const)) {
+    for (const c of resultColumns(shape.columns)) {
       cols.push(
         c === "period"
           ? { key: "amount", label: "amount", width: 9 }
@@ -137,7 +136,7 @@ function Diff({ value, against }: { value: number; against: number | null }) {
       {pct != null && (
         <span className="text-xs text-muted">
           {diff > 0 ? "+" : ""}
-          {formatPercent(pct, 0)}
+          {formatPercent(pct)}
         </span>
       )}
     </span>
@@ -147,18 +146,7 @@ function Diff({ value, against }: { value: number; against: number | null }) {
 // Every totalling row (section sum, cost-centre heading, bottom line) goes through one renderer so they agree on
 // columns. A figure column reads off a line, account or total alike; `period` is passed in because an account
 // calls it `amount` and a total `total`.
-function figure(
-  key: ColumnSpec["key"],
-  line: {
-    opening: number | null;
-    closing: number | null;
-    comparison: number | null;
-    accumulated: number | null;
-    prior: number | null;
-    priorAccumulated: number | null;
-  },
-  period: number,
-): number | null {
+function figure(key: ColumnSpec["key"], line: ReportFigures, period: number): number | null {
   switch (key) {
     case "opening":
       return line.opening ?? 0;
@@ -189,15 +177,7 @@ function SummaryRow({
   cols: ColumnSpec[];
   shape: Shape;
   label: React.ReactNode;
-  value: {
-    total: number;
-    opening: number | null;
-    closing: number | null;
-    comparison: number | null;
-    accumulated: number | null;
-    prior: number | null;
-    priorAccumulated: number | null;
-  };
+  value: ReportFigures & { total: number };
   tone?: boolean;
   className?: string;
   cellClassName?: string;
@@ -432,7 +412,7 @@ function SectionRows({
       </div>
 
       {section.accounts.map((a) => {
-        const key = `${group.costCenterCode ?? ""}|${a.account}`;
+        const key = rowKey(group, a);
         const open = openKey === key;
         const value = rowValue(a, isBalance);
         return (

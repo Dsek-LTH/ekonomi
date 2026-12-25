@@ -65,7 +65,6 @@ async function load(submitterIds: string[] | null, now: string) {
       select: {
         id: true,
         description: true,
-        amount: true,
         transactionDate: true,
         importedAt: true,
         card: { select: { holderId: true } },
@@ -99,7 +98,6 @@ async function load(submitterIds: string[] | null, now: string) {
     of(e.submitterId).expenses.push({
       id: e.id,
       title: e.title,
-      paymentType: e.paymentType,
       startedOn,
       submittedOn: submitted ? momentDay(submitted.createdAt) : null,
       returned,
@@ -111,7 +109,6 @@ async function load(submitterIds: string[] | null, now: string) {
     of(t.card.holderId).cardPurchases.push({
       id: t.id,
       description: t.description,
-      amount: t.amount,
       startedOn: later(isoDay(t.transactionDate), momentDay(t.importedAt)),
     });
   }

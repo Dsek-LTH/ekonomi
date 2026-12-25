@@ -33,7 +33,6 @@ export async function fiscalYearAround(isoDate: string): Promise<During | null> 
 /** A year's bounds as a Prisma date filter (`during`), for a `@db.Date` column or a timestamp. */
 export type During = { gte: Date; lte: Date };
 
-/** The year's bounds as a Prisma date filter, for a `@db.Date` column. */
 export function fiscalYearWhere(y: FiscalYear): During {
   return {
     gte: new Date(`${y.fromDate}T00:00:00.000Z`),

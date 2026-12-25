@@ -1,27 +1,12 @@
 // The levfaktura test set as the bench and the training read it (scripts/invoice-bench.ts, invoice-train.ts): the
 // manifest from scripts/invoice-dataset.ts, the hand-made labels, the split, and each document's text, read once and
 // cached. Private data: it lives outside the repo, in ~/ekonomi-invoice-data unless --data says otherwise.
-import Module from "node:module";
+import { arg, flag } from "./outside-next";
 import { mkdir, readdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadEnvFile } from "./load-env";
 import type { DocumentText } from "../src/lib/server/invoice-prefill";
 import type { FieldKey } from "../src/lib/domain/invoice-extract/lexicon";
-
-loadEnvFile();
-
-// lib/server imports `server-only`, which Next provides and a tsx script does not have. It is a guard with nothing
-// in it, so here it is nothing.
-const load = (Module as unknown as { _load: (req: string, ...rest: unknown[]) => unknown })._load;
-(Module as unknown as { _load: typeof load })._load = (req, ...rest) =>
-  req === "server-only" ? {} : load(req, ...rest);
-
-export function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? process.argv[i + 1] : undefined;
-}
-export const flag = (name: string) => process.argv.includes(`--${name}`);
 
 export const DATA = resolve((arg("data") ?? "~/ekonomi-invoice-data").replace(/^~/, homedir()));
 
@@ -110,7 +95,7 @@ export function refreshArg(): "none" | "text" | "all" {
  * (lib/server/invoice-cover.ts), which prints the booked fields: its page is left out, so what is read is the
  * supplier's. A page is the cover when it has "Attesteringar" and our running number (LEV26-0027).
  */
-export function withoutCover(doc: Doc): Doc {
+function withoutCover(doc: Doc): Doc {
   const covers = new Set<number>();
   const pages = new Set(doc.words.map((w) => w.page));
   for (const p of pages) {

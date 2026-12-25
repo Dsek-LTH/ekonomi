@@ -47,7 +47,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
     });
   }
   // A reopened pre-per-day-voucher day: reopening is refused (lib/income/lifecycle.ts), so a guard.
-  if (isLegacyReport(report) || report.source === "ZETTLE_FEE") {
+  if (isLegacyReport(report)) {
     return fail(409, "income.reopenLegacy");
   }
   // Some of this day's money is already booked here (the unique index would refuse; this says it).

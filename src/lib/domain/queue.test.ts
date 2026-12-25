@@ -30,7 +30,6 @@ function expense(over: Partial<Expense> & { status: ExpenseStatus }): Expense {
     paymentType: "CARD",
     purchaseDate: "2026-07-01",
     grossAmount: 250,
-    currency: "SEK",
     submitterHasPayout: true,
     revisions: [],
     ...over,

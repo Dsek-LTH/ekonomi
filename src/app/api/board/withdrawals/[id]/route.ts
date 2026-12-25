@@ -43,7 +43,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const { id: entryId, productId, units, occurredAt, product } = w.entry;
   await bulkTransaction(async (tx) => {
     // The withdrawal goes with its entry (onDelete: Cascade). Who took it back stays on the tab's log.
-    await removeIssueEntry(tx, { id: entryId, productId, units, kind: "WITHDRAWAL" }, g.actor.id);
+    await removeIssueEntry(tx, { id: entryId, productId, units }, g.actor.id);
     await tx.boardEvent.create({
       data: {
         kind: "REMOVED",

@@ -11,12 +11,6 @@ import { isoDate } from "@/lib/data/shared";
 import type { LoadedInvoice } from "@/lib/api/supplier-invoice-access";
 import { buildInvoiceCoverData, type CoverFacts } from "@/lib/ui/invoice-cover";
 
-export {
-  buildInvoiceCoverData,
-  type CoverFacts,
-  type InvoiceCoverData,
-} from "@/lib/ui/invoice-cover";
-
 const TEMPLATE = path.join(process.cwd(), "src/lib/server/invoice-cover/invoice-cover.typ");
 
 /**

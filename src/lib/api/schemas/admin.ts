@@ -11,7 +11,6 @@ import type { NotificationKind, Role } from "@/lib/domain/types";
 export const CreateCard = z.object({
   // The last four digits off the card, which is all the bank export gives us.
   last4: Trimmed.regex(/^\d{4}$/),
-  holderId: Clearable(Id).optional(),
 });
 export type CreateCard = z.infer<typeof CreateCard>;
 
@@ -105,7 +104,7 @@ export const FortnoxSync = z.object({
 export type FortnoxSync = z.infer<typeof FortnoxSync>;
 
 /**
- * POST /api/mileage/rates and PATCH /api/mileage/rates/[id]: what a kilometre is worth, from a given day.
+ * POST /api/mileage/rates: what a kilometre is worth, from a given day.
  * `orePerKm`, not kronor per mil (the screen converts). Bounded because a slipped decimal affects every later claim.
  */
 export const MileageRateInput = z.object({
@@ -211,8 +210,8 @@ export const PutSeenGuideSteps = z.object({
 export type PutSeenGuideSteps = z.infer<typeof PutSeenGuideSteps>;
 
 /**
- * POST /api/users/[id]/test-email: send one member a test mail of any kind,
- * the digest included.
+ * POST /api/users/[id]/test-email: send one member a test mail of any kind but a
+ * reminder, the digest included.
  */
 export const SendTestEmail = z.object({
   kind: z.enum(ALL_KINDS as [NotificationKind, ...NotificationKind[]]),

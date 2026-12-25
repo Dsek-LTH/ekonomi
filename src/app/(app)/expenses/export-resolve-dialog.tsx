@@ -3,13 +3,14 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Field, Input, Textarea } from "@/components/ui/field";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Issue, Notice } from "@/components/ui/notice";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { useMutation } from "@/components/shell/use-mutation";
 import type { ResolveExport } from "@/lib/api/schemas/expense";
-import { IconCheck, IconX } from "@/components/ui/icons";
+import { IconCheck } from "@/components/ui/icons";
 
 type Outcome = ResolveExport["outcome"];
 
@@ -116,9 +117,7 @@ export function ExportResolveDialog({
       <ModalFooter blocker={blocker}>
         <span />
         <div className="flex gap-2.5">
-          <Button iconOnly={t("cancel")} variant="secondary" size="sm" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button
             size="sm"
             variant={outcome === "none" ? "danger" : "primary"}

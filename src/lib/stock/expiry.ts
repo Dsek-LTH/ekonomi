@@ -15,7 +15,7 @@ export interface Delivery {
   checkedAt: string | null;
 }
 
-/** Best-before for a delivery made today. Called once, when a PURCHASE row is written. Null when the product has no shelf life. */
+/** Best-before for a delivery that arrived on `occurredAt`. Called once, when a PURCHASE row is written. Null when the product has no shelf life. */
 export function bestBeforeOf(
   occurredAt: string,
   shelfLifeMonths: number | null | undefined,

@@ -19,7 +19,6 @@ import { Button, PlainButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { MenuItem } from "@/components/ui/menu";
 import { ViewerBar, type ViewerTool } from "@/components/receipt/viewer-bar";
-import { FLOAT } from "@/components/receipt/viewer-parts";
 import {
   IconChevronRight,
   IconPlus,
@@ -38,7 +37,11 @@ import {
   RECEIPT_WIDE_WIDTH_COOKIE,
 } from "@/lib/ui/receipt-panel-cookies";
 
+// The same number as --receipt-fold-ms in globals.css, which times the motion. Change both together.
 const RECEIPT_FOLD_MS = 320;
+
+const ICON_TILE =
+  "flex size-12 items-center justify-center rounded-control bg-accent-soft text-accent";
 
 const MIN_WIDTH = RECEIPT_MIN_WIDTH;
 const MAX_FRACTION = RECEIPT_MAX_FRACTION;
@@ -46,13 +49,9 @@ const MAX_FRACTION = RECEIPT_MAX_FRACTION;
 /** The panel's width for CSS: a share of the frame it lies in, never under MIN_WIDTH. */
 const widthCss = (share: number) => `max(${MIN_WIDTH}px, ${(share * 100).toFixed(2)}%)`;
 
-// Floating, as the viewer's own tools (receipt-viewer-impl.tsx), on the same surface.
-const FLOATING_BTN = `flex size-9 items-center justify-center rounded-full text-foreground/60 transition-colors hover:bg-hover hover:text-foreground ${FLOAT}`;
-
 export interface UploadCopy {
   lead?: string;
   leadShort?: string;
-  fileTypes?: string;
   action?: string;
   addLabel?: string;
   /** While `uploading`: what is happening to the file, for a page that does more than store it. */
@@ -99,11 +98,6 @@ type Ctx = {
   setWideWidth: (w: number) => void;
   footerSlot: HTMLElement | null;
   setFooterSlot: (el: HTMLElement | null) => void;
-  coverSlot: HTMLElement | null;
-  setCoverSlot: (el: HTMLElement | null) => void;
-  /** How many ReceiptPanelCovers are mounted. While any is, the documents are hidden under it. */
-  covers: number;
-  setCovers: React.Dispatch<React.SetStateAction<number>>;
   /** Bumped to ask the column to open, with its slide-in: the phone's receipt row lives in the page. */
   openRequests: number;
   requestOpen: () => void;
@@ -167,8 +161,6 @@ export function ReceiptPanelProvider({
   const [width, setWidthState] = useState(defaultWidth);
   const [wideWidth, setWideWidth] = useState(defaultWideWidth);
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
-  const [coverSlot, setCoverSlot] = useState<HTMLElement | null>(null);
-  const [covers, setCovers] = useState(0);
   const [openRequests, setOpenRequests] = useState(0);
   const requestOpen = useCallback(() => setOpenRequests((n) => n + 1), []);
   const pickerRef = useRef<(() => void) | null>(null);
@@ -199,10 +191,6 @@ export function ReceiptPanelProvider({
       setWideWidth,
       footerSlot,
       setFooterSlot,
-      coverSlot,
-      setCoverSlot,
-      covers,
-      setCovers,
       openRequests,
       requestOpen,
       pick,
@@ -216,8 +204,6 @@ export function ReceiptPanelProvider({
       setWidth,
       wideWidth,
       footerSlot,
-      coverSlot,
-      covers,
       openRequests,
       requestOpen,
       pick,
@@ -230,9 +216,7 @@ export function ReceiptPanelProvider({
 
 export function ReceiptPanelSource({
   documents,
-  receiptId = null,
   documentUrl,
-  previewUrl,
   mimeType,
   filename,
   onFile,
@@ -247,9 +231,7 @@ export function ReceiptPanelSource({
   remove,
 }: {
   documents?: ViewerDocument[];
-  receiptId?: string | null;
   documentUrl?: string | null;
-  previewUrl?: string | null;
   mimeType?: string;
   filename?: string;
   onFile?: (file: File) => void;
@@ -318,10 +300,9 @@ export function ReceiptPanelSource({
     copyRef.current = uploadCopy;
   });
 
-  const shorthand = previewUrl ?? documentUrl ?? (receiptId ? `/api/receipts/${receiptId}` : null);
   const docs: ViewerDocument[] =
     documents ??
-    (shorthand ? [{ src: shorthand, mimeType: mimeType ?? "application/pdf", filename }] : []);
+    (documentUrl ? [{ src: documentUrl, mimeType: mimeType ?? "application/pdf", filename }] : []);
 
   const docsKey = JSON.stringify(docs);
   const docsRef = useRef(docs);
@@ -371,19 +352,6 @@ export function ReceiptPanelFooter({ children }: { children: React.ReactNode }) 
   return footerSlot ? createPortal(children, footerSlot) : null;
 }
 
-/**
- * Something to read in the panel in place of the documents, such as the mail they came in. The documents stay
- * mounted underneath, so going back to them keeps their page and zoom. The footer stays.
- */
-export function ReceiptPanelCover({ children }: { children: React.ReactNode }) {
-  const { coverSlot, setCovers } = usePanel();
-  useEffect(() => {
-    setCovers((n) => n + 1);
-    return () => setCovers((n) => n - 1);
-  }, [setCovers]);
-  return coverSlot ? createPortal(children, coverSlot) : null;
-}
-
 export function ReceiptPanelColumn() {
   const {
     source: liveSource,
@@ -394,13 +362,10 @@ export function ReceiptPanelColumn() {
     wideWidth,
     setWideWidth,
     setFooterSlot,
-    setCoverSlot,
-    covers,
     openRequests,
     requestOpen,
     lendPicker,
   } = usePanel();
-  const covered = covers > 0;
   const t = useTranslations("receipt");
   // A page that closes the panel itself (Source.onClose) takes its source away at once. The last one is held here
   // while the panel slides out, so it leaves as it came and does not vanish.
@@ -491,7 +456,7 @@ export function ReceiptPanelColumn() {
   useLayoutEffect(() => {
     const before = wasOpen.current;
     wasOpen.current = open;
-    if ((owned || closable) && open && !before) {
+    if (closable && open && !before) {
       timers.current.forEach(clearTimeout);
       setLeaving(false);
       setEntering(true);
@@ -511,7 +476,7 @@ export function ReceiptPanelColumn() {
         }, RECEIPT_FOLD_MS),
       );
     }
-  }, [owned, closable, open, liveSource, held]);
+  }, [closable, open, liveSource, held]);
 
   // Two frames, not one: a single rAF can still be coalesced into the commit that
   // mounted the panel, and a browser that has never painted the starting value has
@@ -605,7 +570,7 @@ export function ReceiptPanelColumn() {
     // The page's to close: it clears the documents, and the panel goes with them. Folded instead, its tab would only
     // bring back a document the reader has put away.
     if (source.onClose) {
-      source.onClose?.();
+      source.onClose();
       return;
     }
     handBackFocus.current = panelRef.current?.contains(document.activeElement) ?? false;
@@ -655,23 +620,6 @@ export function ReceiptPanelColumn() {
         },
       }
     : {};
-
-  const buttons = (
-    <>
-      {/* From md the panel is put away by the tab on its edge (edgeTab), clear of the document. */}
-      {narrow && (
-        <PlainButton
-          onClick={foldAway}
-          title={t("close")}
-          aria-label={t("close")}
-          aria-expanded
-          className={FLOATING_BTN}
-        >
-          <IconX className="size-4" />
-        </PlainButton>
-      )}
-    </>
-  );
 
   // One way to add a file, and where it is goes by how many there are. With one document the strip of documents
   // is left out, so the document has the panel: adding (and taking it away again, where the page lets it) is in the
@@ -777,14 +725,6 @@ export function ReceiptPanelColumn() {
       </>
     ) : undefined;
 
-  const controls = (
-    // Absolute, so the panel's own safe-area padding does not move it: it adds the
-    // inset itself below md, where the panel covers the screen.
-    <div className="absolute left-2 top-[calc(env(safe-area-inset-top)+0.5rem)] z-20 flex items-center gap-1.5 md:top-2">
-      {buttons}
-    </div>
-  );
-
   const body =
     source.docs.length > 0 ? (
       arrange && strip ? (
@@ -825,9 +765,9 @@ export function ReceiptPanelColumn() {
           over && "bg-accent-soft/40",
         )}
       >
-        {upload?.uploading ? (
+        {upload.uploading ? (
           <div role="status" className="flex flex-col items-center">
-            <span className="flex size-12 items-center justify-center rounded-control bg-accent-soft text-accent">
+            <span className={ICON_TILE}>
               <Spinner size="lg" />
             </span>
             <p className="mt-4 text-sm font-medium">{upload.copy?.busy ?? t("uploading")}</p>
@@ -835,19 +775,19 @@ export function ReceiptPanelColumn() {
           </div>
         ) : (
           <>
-            <span className="flex size-12 items-center justify-center rounded-control bg-accent-soft text-accent">
+            <span className={ICON_TILE}>
               <IconUpload className="size-6" />
             </span>
             <p className="mt-4 hidden text-sm font-medium md:block">
-              {upload?.copy?.lead ?? t("dropzone")}
+              {upload.copy?.lead ?? t("dropzone")}
             </p>
             <p className="mt-4 text-sm font-medium md:hidden">
-              {upload?.copy?.leadShort ?? t("pickReceiptLead")}
+              {upload.copy?.leadShort ?? t("pickReceiptLead")}
             </p>
-            <p className="mt-1 text-xs text-muted">{upload?.copy?.fileTypes ?? t("fileTypes")}</p>
+            <p className="mt-1 text-xs text-muted">{t("fileTypes")}</p>
             <Button className="mt-5" onClick={pick}>
               <IconUpload className="size-4" />
-              {upload?.copy?.action ?? t("pickReceipt")}
+              {upload.copy?.action ?? t("pickReceipt")}
             </Button>
           </>
         )}
@@ -858,23 +798,11 @@ export function ReceiptPanelColumn() {
     <ViewerBar.Provider
       value={narrow ? { slot: barSlot, items: barItems } : { slot: null, tools: hostTools }}
     >
-      {narrow ? phoneBar : controls}
-      <div className="relative flex min-h-0 flex-1 flex-col">
-        {/* Laid out at full size under a cover, never display: none. A viewer with no size refits when it is shown
-            again, and the page would visibly snap into place. Invisible, so it is not read or tabbed into. */}
-        <div className={cn("flex min-h-0 flex-1 flex-col", covered && "invisible")}>{body}</div>
-        {/* Over the documents, below the floating controls (z-20), which sit over its top left. */}
-        <div
-          ref={setCoverSlot}
-          className={
-            // pt-12 clears the floating controls; on a phone the bar is above the cover, not over it.
-            covered ? "absolute inset-0 z-10 overflow-y-auto bg-background pt-4 md:pt-12" : "hidden"
-          }
-        />
-      </div>
+      {narrow && phoneBar}
+      <div className="flex min-h-0 flex-1 flex-col">{body}</div>
       {over && source.docs.length > 0 && !upload?.uploading && (
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/80 text-center backdrop-blur-sm">
-          <span className="flex size-12 items-center justify-center rounded-control bg-accent-soft text-accent">
+          <span className={ICON_TILE}>
             <IconUpload className="size-6" />
           </span>
           <p className="mt-4 text-sm font-medium">{upload?.copy?.addLabel ?? t("replace")}</p>

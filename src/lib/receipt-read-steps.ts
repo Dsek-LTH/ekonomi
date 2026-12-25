@@ -1,4 +1,4 @@
-// The steps of reading a receipt, as the utlägg form shows them while it waits (expenses/new/read-progress.tsx). Some
+// The steps of reading a receipt, as the utlägg form shows them while it waits (components/receipt/reading-status.tsx). Some
 // are taken in this browser (fetching the file, sending it), the rest on our server (api/receipt-rows, which streams
 // them) and in our OCR service (docker/ocr/server.py, /read?progress=1, whose steps are passed on as they come).
 
@@ -51,7 +51,6 @@ export type ReadStep =
   | { step: "products" }
   | { step: "productsMatched"; lines: number; matched: number }
   // A levfaktura (lib/server/invoice-prefill.ts readInvoiceDocument).
-  | { step: "kept" }
   | { step: "secondReading" }
   | { step: "fieldsFound"; fields: number; source: "text" | "ocr" | "none" }
   | { step: "supplierFound"; name: string | null; known: boolean }

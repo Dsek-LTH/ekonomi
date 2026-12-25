@@ -8,14 +8,13 @@ import { IconCheck } from "@/components/ui/icons";
 import { cn } from "@/lib/ui/utils";
 import { useFormat } from "@/lib/ui/use-format";
 
-/** The small capitals every label and column head on the card is set in. */
+/** The small muted text every label and column head on the card is set in. */
 export const LABEL = "text-xs font-medium text-muted";
 
 /** One ruled section of the card. `flush` drops side padding for a table running to the card's edges. */
 export function InspectorSection({
   title,
   aside,
-  action,
   flush = false,
   endsInTable = false,
   children,
@@ -23,7 +22,6 @@ export function InspectorSection({
   title?: string;
   /** Beside the title, in body text: the voucher's number and date. */
   aside?: React.ReactNode;
-  action?: React.ReactNode;
   flush?: boolean;
   /** The last table row has 8px padding of its own, so the section keeps only 8px under it. */
   endsInTable?: boolean;
@@ -31,13 +29,12 @@ export function InspectorSection({
 }) {
   return (
     <section className={cn("border-t border-divider pt-4", endsInTable ? "pb-2" : "pb-4")}>
-      {(title || action) && (
+      {title && (
         <div className="mb-2 flex min-h-6 items-center justify-between gap-3 px-inset">
           <h2 className="flex min-w-0 items-baseline gap-3">
             <span className={LABEL}>{title}</span>
             {aside && <span className="truncate text-sm">{aside}</span>}
           </h2>
-          {action}
         </div>
       )}
       <div className={cn(!flush && "px-inset")}>{children}</div>
@@ -86,13 +83,13 @@ export interface AllocationLine {
   attest: React.ReactNode;
 }
 
+/** The attest box is `p-0.5` bigger than it looks (`-m-0.5`) so a button's focus ring is not clipped. */
+const ATTEST_BOX = "-m-0.5 truncate p-0.5";
+
 /**
  * The cost distribution as line items with the sum as the last line. The total is added up from the
  * rows, so a mismatching split is visible. On a phone the attest column becomes a line under the row.
- * The attest box is `p-0.5` bigger than it looks (`-m-0.5`) so a button's focus ring is not clipped.
  */
-const ATTEST_BOX = "-m-0.5 truncate p-0.5";
-
 export function AllocationTable({ caption, lines }: { caption: string; lines: AllocationLine[] }) {
   const t = useTranslations("common.allocation");
   const total = lines.reduce((sum, l) => sum + (l.amount ?? 0), 0);
@@ -278,57 +275,47 @@ export function FortnoxLine({ number, hint }: { number?: string | null; hint?: s
  */
 export function VoucherSection({
   title,
-  facts = [],
+  facts,
   action,
   lines,
-  people = [],
+  people,
 }: {
   title: string;
-  facts?: VoucherFact[];
+  facts: VoucherFact[];
   action?: React.ReactNode;
   lines: VoucherLine[];
-  people?: VoucherPerson[];
+  people: VoucherPerson[];
 }) {
   const { date } = useFormat();
-  const hasFacts = facts.length > 0;
 
   return (
-    // With facts the title is for screen readers only: the facts head the section instead of a row of its own.
-    <InspectorSection
-      title={hasFacts ? undefined : title}
-      action={hasFacts ? undefined : action}
-      flush
-      endsInTable={people.length === 0}
-    >
-      {hasFacts && (
-        <>
-          <h2 className="sr-only">{title}</h2>
-          {/* 12px from the rule above to the first row's text and from the last row's text to the rule below: the rows' own padding is for the dividers between them. */}
-          <div className="mx-inset -mt-3 mb-1 flex items-start gap-3">
-            {/* Two pairs to a row from sm, a divider between rows and none between the columns: the gap
+    // The title is for screen readers only: the facts head the section instead of a row of its own.
+    <InspectorSection flush endsInTable={people.length === 0}>
+      <h2 className="sr-only">{title}</h2>
+      {/* 12px from the rule above to the first row's text and from the last row's text to the rule below: the rows' own padding is for the dividers between them. */}
+      <div className="mx-inset -mt-3 mb-1 flex items-start gap-3">
+        {/* Two pairs to a row from sm, a divider between rows and none between the columns: the gap
             holds the columns apart. */}
-            <dl className="grid min-w-0 flex-1 gap-x-8 text-sm sm:grid-cols-2">
-              {facts.map((f) => (
-                <div
-                  key={f.label}
-                  className="flex min-w-0 items-baseline gap-4 border-t border-divider py-2 first:border-t-0 sm:nth-2:border-t-0"
-                >
-                  <dt className={cn(LABEL, "w-28 shrink-0")}>{f.label}</dt>
-                  <dd className="flex min-w-0 flex-1 items-baseline gap-2">
-                    <span className={cn("min-w-0 truncate tabular-nums", f.mono && "font-mono")}>
-                      {f.value}
-                    </span>
-                  </dd>
-                </div>
-              ))}
-            </dl>
-            {/* Centred on the first row: 36px tall, the button 32px from sm and 36px below. */}
-            {action && <div className="shrink-0 sm:pt-0.5">{action}</div>}
-          </div>
-          {/* A rule over the table's header so the lines read as their own block. */}
-          <div className="mx-inset mb-3 border-t border-divider" />
-        </>
-      )}
+        <dl className="grid min-w-0 flex-1 gap-x-8 text-sm sm:grid-cols-2">
+          {facts.map((f) => (
+            <div
+              key={f.label}
+              className="flex min-w-0 items-baseline gap-4 border-t border-divider py-2 first:border-t-0 sm:nth-2:border-t-0"
+            >
+              <dt className={cn(LABEL, "w-28 shrink-0")}>{f.label}</dt>
+              <dd className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className={cn("min-w-0 truncate tabular-nums", f.mono && "font-mono")}>
+                  {f.value}
+                </span>
+              </dd>
+            </div>
+          ))}
+        </dl>
+        {/* Centred on the first row: 36px tall, the button 32px from sm and 36px below. */}
+        {action && <div className="shrink-0 sm:pt-0.5">{action}</div>}
+      </div>
+      {/* A rule over the table's header so the lines read as their own block. */}
+      <div className="mx-inset mb-3 border-t border-divider" />
       <VoucherTable lines={lines} />
       {people.length > 0 && (
         <dl className="mx-inset flex flex-wrap gap-x-8 gap-y-1 border-t border-divider pt-3 text-xs">

@@ -37,7 +37,7 @@ export async function financialYearIdForCalendarYear(year: number): Promise<numb
   return fy?.id ?? null;
 }
 
-interface LedgerRowView {
+export interface LedgerRowView {
   id: string;
   date: string; // ISO
   voucher: string; // e.g. "A-42"
@@ -82,7 +82,7 @@ export async function getLedgerRows(
   }));
 }
 
-// Actuals for budget-vs-actual, keyed `${costCenterCode}|${account}` to öre net (signed). Empty map when the year isn't synced.
+// Actuals for budget-vs-actual, keyed `${costCenterCode}|${account}` to the summed debit and credit in öre. Empty map when the year isn't synced.
 export async function getActualsByAccountCostCenter(
   calendarYear: number,
 ): Promise<Map<string, { debit: number; credit: number }>> {

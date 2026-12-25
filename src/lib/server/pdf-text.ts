@@ -10,9 +10,9 @@ const HEAD_PAGES = 3;
 const TAIL_PAGES = 2;
 
 /** The pages read of a PDF of `count` pages, numbered from 1. */
-export function pagesToRead(count: number, all = ALL_PAGES): number[] {
+function pagesToRead(count: number): number[] {
   const every = Array.from({ length: count }, (_, i) => i + 1);
-  if (count <= all) return every;
+  if (count <= ALL_PAGES) return every;
   return [...every.slice(0, HEAD_PAGES), ...every.slice(-TAIL_PAGES)];
 }
 
@@ -52,7 +52,7 @@ export interface PdfBox {
   /**
    * Where each piece of a PDF line's text is across the page: the characters it holds in the line's text (`start` to
    * `end`) and its left and right edges, in the same shares. A row joins every column on its baseline, so this is how
-   * one part of it (a label and its value) is told from the rest (lib/document-marks.ts, `narrowed`).
+   * one part of it (a label and its value) is told from the rest (`wordsOfRow`).
    */
   spans?: { start: number; end: number; x0: number; x1: number }[];
 }
@@ -131,8 +131,8 @@ const ACCENTS: Record<string, string> = {
 function withAccents(words: DocWord[]): DocWord[] {
   if (!words.some((w) => /[\u00a8\u02da\u00b4`]/.test(w.text))) return words;
   const compose = (t: string) =>
-    t.replace(/[\u00a8\u02da\u00b4`]([A-Za-z])/g, (_, c: string, at: number, all: string) =>
-      at === 0 && all.length === 1 ? _ : (c + ACCENTS[_[0]!]!).normalize("NFC"),
+    t.replace(/[\u00a8\u02da\u00b4`]([A-Za-z])/g, (m, c: string) =>
+      (c + ACCENTS[m[0]!]!).normalize("NFC"),
     );
   const out: DocWord[] = [];
   for (const w of words) {
@@ -148,7 +148,7 @@ function withAccents(words: DocWord[]): DocWord[] {
   return out;
 }
 
-/** The text of the first pages, one string per printed line, top to bottom (items grouped by baseline). */
+/** The text alone, one string per printed line (see pdfRows). */
 export async function pdfLines(bytes: Uint8Array): Promise<string[]> {
   return (await pdfRows(bytes)).map((r) => r.text);
 }

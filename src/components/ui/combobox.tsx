@@ -53,7 +53,6 @@ type SharedProps = {
   /** A pill, for a picker of what is shown rather than a value being entered (the shape rule in globals.css). */
   pill?: boolean;
   chevronClassName?: string; // for triggers on a coloured background
-  invalid?: boolean;
   /** Opens its list on mount, for a picker a click has just put in place of something else. */
   openOnMount?: boolean;
   onClose?: () => void;
@@ -127,7 +126,6 @@ function ComboboxBase({
   buttonClassName,
   pill = false,
   chevronClassName,
-  invalid,
   autoFocus,
   openOnMount = false,
   onClose,
@@ -234,11 +232,11 @@ function ComboboxBase({
     // Counted from the whole list, so the menu does not hop as somebody types.
     const listRows = options.length + (onClear ? 1 : 0) + (onCreate ? 1 : 0);
     const wanted = CHROME + Math.min(240, Math.max(1, listRows) * ROW);
-    // No `cap`: this list knows how tall it wants to be.
+    // Capped at `wanted`, since this list counts its rows and knows how tall it wants to be.
     return placeAnchored(rect, { wanted, cap: true, width: Math.max(rect.width, 240) });
   }
 
-  // Focus the search when opening, else the list (it must hold focus for the arrows and Enter). Close on outside click, scroll, resize.
+  // Focus the search when opening, else the list (it must hold focus for the arrows and Enter).
   useEffect(() => {
     if (!open) return;
     if (searchable) searchRef.current?.focus();
@@ -290,6 +288,22 @@ function ComboboxBase({
     }
   }
 
+  // The search box, the same in the field as in the panel.
+  const searchProps = {
+    id: `${listId}-search`,
+    role: "combobox",
+    "aria-expanded": true,
+    "aria-controls": listId,
+    "aria-activedescendant": active < stops ? optionId(active) : undefined,
+    "aria-autocomplete": "list",
+    value: query,
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      setQuery(e.target.value);
+      setActive(0);
+    },
+    onKeyDown: onSearchKey,
+  } as const;
+
   return (
     // min-w-0: a truncate label floors the flex item at its whole string, so the field would not shrink below its placeholder.
     <div className={cn("relative min-w-0", FIELD_WIDTH[width], className)}>
@@ -330,7 +344,6 @@ function ComboboxBase({
               : pill
                 ? "field-ring h-9 rounded-full field-fill pl-3.5 pr-3 sm:h-8"
                 : cn(CONTROL_SIZES[size], "field-fill")),
-          invalid && "text-danger",
         )}
       >
         <span
@@ -356,20 +369,9 @@ function ComboboxBase({
       {open && inline && (
         <input
           ref={searchRef}
-          id={`${listId}-search`}
-          role="combobox"
-          aria-expanded
-          aria-controls={listId}
-          aria-activedescendant={active < stops ? optionId(active) : undefined}
-          aria-autocomplete="list"
+          {...searchProps}
           data-combobox-search=""
           aria-label={ariaLabel ?? searchPlaceholder ?? t("searchPlaceholder")}
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setActive(0);
-          }}
-          onKeyDown={onSearchKey}
           placeholder={
             multiple
               ? (searchPlaceholder ?? t("searchPlaceholder"))
@@ -422,18 +424,7 @@ function ComboboxBase({
               <div className={cn("shrink-0 border-b border-border", phone ? "px-4 pb-3" : "p-2")}>
                 <input
                   ref={searchRef}
-                  id={`${listId}-search`}
-                  role="combobox"
-                  aria-expanded
-                  aria-controls={listId}
-                  aria-activedescendant={active < stops ? optionId(active) : undefined}
-                  aria-autocomplete="list"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
-                    setActive(0);
-                  }}
-                  onKeyDown={onSearchKey}
+                  {...searchProps}
                   placeholder={searchPlaceholder ?? t("searchPlaceholder")}
                   // 16px on a phone: iOS zooms in on smaller fields.
                   className={cn(

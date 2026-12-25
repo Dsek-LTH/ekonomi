@@ -1,7 +1,7 @@
 "use client";
 
-// How each stock is booked. Everything saves as it is picked, like the income settings, and nothing is exported
-// for a stock until what its own vouchers need has been chosen (lib/stock/setup.ts).
+// How each stock is booked. Values wait for the page's Spara (docs/settings.md), and nothing is exported for a
+// stock until what its own vouchers need has been chosen (lib/stock/setup.ts).
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 
@@ -422,7 +422,6 @@ function GroupTable({
               {group.products === 0 && !(byCategory && group.category) && (
                 <IconButton
                   label={t("groups.remove")}
-                  title={t("groups.remove")}
                   loading={pending === `${group.id}.remove`}
                   onClick={() => remove(group)}
                 >

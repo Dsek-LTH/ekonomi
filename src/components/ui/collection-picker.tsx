@@ -11,19 +11,18 @@ import { IconCheck, IconChevronDown } from "./icons";
 import { Menu, MenuItem } from "./menu";
 
 export function CollectionPlacement({
-  hidden,
   className,
   ...collections
-}: Collections & { hidden?: boolean; className?: string }) {
+}: Collections & { className?: string }) {
   const slot = usePhoneTitleSlot();
   if (!slot) {
     return (
-      <div className={className} inert={hidden}>
+      <div className={className}>
         <CollectionSwitch {...collections} />
       </div>
     );
   }
-  return hidden ? null : createPortal(<CollectionPicker {...collections} />, slot);
+  return createPortal(<CollectionPicker {...collections} />, slot);
 }
 
 function CollectionPicker({ label, value, options, href, onChange }: Collections) {

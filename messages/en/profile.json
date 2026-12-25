@@ -67,7 +67,6 @@
     "hint": "Drag to move the picture and zoom with the slider. What shows in the circle becomes your picture.",
     "frameLabel": "Picture crop",
     "zoom": "Zoom",
-    "cancel": "Cancel",
     "save": "Save",
     "useAnyway": "Upload anyway",
     "cannotPreview": "Your browser cannot show this picture, so it cannot be cropped here. If you upload it anyway, the middle of the picture is used.",

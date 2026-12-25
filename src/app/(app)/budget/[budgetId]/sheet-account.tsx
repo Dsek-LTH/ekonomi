@@ -39,7 +39,7 @@ function lineCell(sheet: SheetValue, col: ColumnDef, li: LineItem) {
   // Beskrivning and Belopp take comments of their own: a pink corner, the thread on pointing.
   const field: CommentField = k === "beskrivning" ? "description" : "expression";
   const target: CommentTarget = { kind: "line", lineId: li.id, field };
-  const count = (li.comments ?? []).filter((c) => c.field === field).length;
+  const count = li.comments.filter((c) => c.field === field).length;
   // Beskrivning is the block's first column, Belopp its second (use-range-select.ts).
   const rangeCol = field === "description" ? 0 : 1;
   // Cut with ⌘X and waiting to be pasted: faded where it still is (framed in sheet-section.tsx).
@@ -76,7 +76,6 @@ function lineCell(sheet: SheetValue, col: ColumnDef, li: LineItem) {
           placeholder: tCol("beskrivning"),
           url: liUrl(li.id),
           payload: (v) => ({ description: v }),
-          gated: true,
         })}
       </td>
     );
@@ -94,7 +93,6 @@ function lineCell(sheet: SheetValue, col: ColumnDef, li: LineItem) {
         placeholder: "0",
         url: liUrl(li.id),
         payload: (v) => ({ expression: v }),
-        gated: true,
         editing,
       })}
     </td>
@@ -106,7 +104,6 @@ export function AccountBlock({ account }: { account: Account }) {
   const {
     accountOptionsFor,
     accounts,
-    actualPad,
     adjustments,
     api,
     record,
@@ -153,7 +150,6 @@ export function AccountBlock({ account }: { account: Account }) {
   // Off the rows as drawn: a dragged row's comparison travels with it.
   const lines = linesOf(account);
   const keys = lineKeys(lines);
-  const cmpLines = new Map((cmp?.lines ?? []).map((l) => [l.key, l]));
   const ghostLines = (cmp?.lines ?? []).filter((l) => !keys.includes(l.key));
 
   // Editorial changes in force. They are already inside `total` (lib/budget/eval.ts); the
@@ -287,9 +283,6 @@ export function AccountBlock({ account }: { account: Account }) {
         >
           {fmt(total)}
         </td>
-        {showCompare && (
-          <CompareCells other={cmp?.totals[1]} own={total} incomeLike={incomeLike} strong />
-        )}
         <td className="whitespace-nowrap px-1 text-left text-xs text-muted">
           <span className="flex items-center">
             {isAdmin &&
@@ -304,7 +297,7 @@ export function AccountBlock({ account }: { account: Account }) {
         </td>
       </tr>
 
-      {lines.map((li, i) => (
+      {lines.map((li) => (
         <tr
           key={li.id}
 
@@ -328,13 +321,6 @@ export function AccountBlock({ account }: { account: Account }) {
             onPointerDown: (e) => pressRowNumber(e, li),
           })}
           {columns.map((col) => lineCell(sheet, col, li))}
-          {showCompare && (
-            <CompareCells
-              other={cmpLines.get(keys[i])?.values[1]}
-              own={ev.lineItems[li.id]}
-              incomeLike={incomeLike}
-            />
-          )}
           <td className="px-1 text-left text-muted">
             {isAdmin &&
               del(() => {
@@ -390,7 +376,6 @@ export function AccountBlock({ account }: { account: Account }) {
               );
             return <td key={col.key} className={rule(col)} />;
           })}
-          {actualPad}
           <td />
         </tr>
       ))}
@@ -461,7 +446,6 @@ export function AccountBlock({ account }: { account: Account }) {
               );
             return <td key={col.key} className={rule(col)} />;
           })}
-          {actualPad}
           <td />
         </tr>
       )}
@@ -495,8 +479,7 @@ export function GhostAccountBlock({ account }: { account: JoinedAccount }) {
 }
 
 export function AddAccountRow({ kind }: { kind: AccountKind }) {
-  const { accountOptionsFor, accounts, actualPad, columns, createAccount, isAdmin, t, tBook } =
-    useSheet();
+  const { accountOptionsFor, accounts, columns, createAccount, isAdmin, t, tBook } = useSheet();
   if (!isAdmin) return null;
   return (
     <tbody>
@@ -517,7 +500,6 @@ export function AddAccountRow({ kind }: { kind: AccountKind }) {
           />
         </td>
         <td />
-        {actualPad}
         <td />
       </tr>
     </tbody>

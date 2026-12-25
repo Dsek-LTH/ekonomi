@@ -13,8 +13,7 @@ import type { Column } from "@/components/ui/data-table";
 import { Tag } from "@/components/ui/status-pill";
 import type { BoardMemberDto } from "@/lib/data/board";
 import { useTableControls } from "@/lib/data/use-list-query";
-
-import { kronor } from "../tab-view";
+import { oreToSEK } from "@/lib/domain/money";
 
 export default function InvoicesClient({
   members,
@@ -69,7 +68,7 @@ export default function InvoicesClient({
       mobile: "trailing",
       cell: (m) => (
         <Amount
-          value={kronor(m.uninvoicedOre)}
+          value={oreToSEK(m.uninvoicedOre)}
           className={m.uninvoicedOre === 0 ? "font-normal text-muted" : undefined}
         />
       ),
@@ -81,7 +80,7 @@ export default function InvoicesClient({
       value: (m) => m.invoicedOre,
       sortable: true,
       mobile: "hide",
-      cell: (m) => <Amount value={kronor(m.invoicedOre)} className="font-normal text-muted" />,
+      cell: (m) => <Amount value={oreToSEK(m.invoicedOre)} className="font-normal text-muted" />,
     },
   ];
 
@@ -98,7 +97,7 @@ export default function InvoicesClient({
           summary={
             <>
               <span className="text-muted">{t("members.total")}</span>
-              <Amount value={kronor(owed)} />
+              <Amount value={oreToSEK(owed)} />
             </>
           }
           empty={t("members.none")}

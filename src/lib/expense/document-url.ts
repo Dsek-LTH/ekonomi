@@ -10,7 +10,7 @@ interface ExpenseDocumentSubject {
   status: string;
   /** How it was paid. Only MILEAGE matters: it has no underlag, the journey is on the cover. */
   paymentType?: string;
-  /** Every underlag attached, oldest first: the order they are stapled
+  /** Every underlag attached, in the reader's order (RECEIPT_ORDER): the order they are stapled
    *  behind the cover for Fortnox. Empty on an utlägg with none. */
   receipts: { id: string; mimeType: string; filename: string }[];
 }
@@ -37,7 +37,7 @@ export function underlagCaption(
   return filename ? `${numbered} - ${filename}` : numbered;
 }
 
-/** The documents for the receipt panel: the utläggsräkning first, then every underlag, oldest first (the stapling order for Fortnox).
+/** The documents for the receipt panel: the utläggsräkning first, then every underlag in the reader's order (RECEIPT_ORDER, the stapling order for Fortnox).
  * Empty with no receipt, so the empty panel can say a voucher is about to be booked with nothing behind it.
  * A draft gets its underlag and no cover (nothing attested, no reference yet, a render per open),
  * except a mileage draft, whose cover carries the journey. */

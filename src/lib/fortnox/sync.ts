@@ -72,7 +72,7 @@ export interface CostCenterSyncResult {
 // result unit + attestant. Archived ones are only deactivated. Ones Fortnox dropped are
 // removed unless something local references them (expense allocation, verification line,
 // budget sheet), in which case they are marked local (active left as is): Fortnox does
-// not have the code, so the export must not send it (see lib/fortnox/export). Local cost
+// not have the code, so the export must not send it (see lib/fortnox/rows.ts). Local cost
 // centres are excluded here, or they would be retired on every sync.
 export async function syncCostCenters(token: string): Promise<CostCenterSyncResult> {
   const fortnoxCcs = await listCostCenters(token);
@@ -234,7 +234,6 @@ interface YearSyncResult {
   financialYear: number;
   vouchers: number;
   rows: number;
-  balances: number;
 }
 
 // Replace one financial year's ledger from its SIE export. The FortnoxFinancialYear row
@@ -329,7 +328,6 @@ async function syncYear(token: string, fyId: number): Promise<YearSyncResult> {
     financialYear: fyId,
     vouchers: voucherRecords.length,
     rows: rowRecords.length,
-    balances: balanceRecords.length,
   };
 }
 
@@ -339,7 +337,7 @@ interface LedgerSyncResult {
 }
 
 // scope "current" syncs the year containing today, "all" every financial year, or pass
-// `year` (Fortnox FY id) for one.
+// `financialYearId` for one.
 export async function syncLedger(opts: {
   scope: "current" | "all";
   /** Fortnox's id for one financial year, not a calendar year. */
@@ -386,7 +384,7 @@ export async function syncSuppliers(token: string): Promise<SupplierSyncResult> 
   return { suppliers: suppliers.length };
 }
 
-function yearContaining(
+export function yearContaining(
   years: readonly FortnoxFinancialYear[],
   date = isoDay(new Date()),
 ): FortnoxFinancialYear | undefined {

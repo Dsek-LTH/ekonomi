@@ -1,6 +1,6 @@
 // The variables sheet: named values and expressions usable from any cell. Variables are a
 // flat namespace matched across budgets by name, so a comparison shows the other side's
-// value and the ones only it defines. Editable columns are gated cells (Enter edits).
+// value and the ones only it defines. Editable columns are cells selected first (Enter edits).
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
 import { IconButton } from "@/components/ui/icon-button";
@@ -75,7 +75,6 @@ export function VariablesSheet({
                       mono: true,
                       url,
                       payload: (x) => ({ name: x.toUpperCase() }),
-                      gated: true,
                     })}
                   </td>
                   <td className="border-r border-border/60 p-0">
@@ -90,7 +89,6 @@ export function VariablesSheet({
                       bad,
                       url,
                       payload: (x) => ({ expression: x }),
-                      gated: true,
                     })}
                   </td>
                   <td className={cn("px-3 py-1.5 text-right tabular-nums", bad && "text-danger")}>

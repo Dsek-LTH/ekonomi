@@ -1,12 +1,12 @@
 "use client";
 
-// ReportParameters is what the report is *of* (one decision per row); ReportBar is what you do with the result
-// (find a row, pick columns), pinned above the table.
+// ReportParameters is what the report is *of* (one decision per row).
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
 import { Combobox, MultiCombobox, type ComboOption } from "@/components/ui/combobox";
 import { Checkbox } from "@/components/ui/checkbox";
 import { budgetLabel } from "@/lib/budget/compare";
+import { ANY_CC, NO_CC } from "@/lib/ledger/cost-center-filter";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import {
   PANEL_PILLS,
@@ -29,7 +29,7 @@ function costCenterOptions(
 ): ComboOption[] {
   return [
     { value: CC_NONE, label: noneLabel },
-    { value: "*", label: anyLabel },
+    { value: ANY_CC, label: anyLabel },
     ...costCenters.map((c, i) => ({
       value: c.code,
       label: `${c.code} - ${c.name}`,
@@ -65,7 +65,7 @@ function PeriodRows({
             size="sm"
             options={ccOptions}
             values={query.costCenters.map((c) => c || CC_NONE)}
-            onChange={(vs) => onQuery({ costCenters: vs.map((v) => (v === CC_NONE ? "" : v)) })}
+            onChange={(vs) => onQuery({ costCenters: vs.map((v) => (v === CC_NONE ? NO_CC : v)) })}
             placeholder={t("allCostCenters")}
             searchPlaceholder={tAlloc("search")}
             emptyText={t("noCostCenters")}

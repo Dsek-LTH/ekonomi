@@ -74,7 +74,6 @@ export interface SeedContext {
   studentIdOf: (name: string) => string;
   /** Result units the person answers for. */
   ownedUnitsOf: (name: string) => string[];
-  hasPayout: (name: string) => boolean;
   costCenter: (code: string) => { id: string; name: string; resultUnit: string | null } | undefined;
   /** The section card a person holds, if any. */
   cardOf: (name: string) => { id: string; last4: string } | undefined;
@@ -95,7 +94,6 @@ interface Planned {
   /** SEK, signed. */
   gross: number;
   allocations: { code: string; amount: number }[];
-  km: number | null;
   orePerKm: number | null;
   created: Date;
   submitted: Date | null;
@@ -149,7 +147,7 @@ function plan(spec: SeedExpense, ctx: SeedContext): Planned {
   const attests = attesters.map((by, i) => ({ by, at: at(purchaseDate, day + 1 + i, "08:30") }));
   const lastDay = day + attests.length;
   const importedAt = at(purchaseDate, spec.bankImportedAfterDays ?? 1, "08:00");
-  const imported = spec.paymentType === "CARD" ? (importedAt > ctx.now ? ctx.now : importedAt) : null;
+  const imported = spec.paymentType === "CARD" ? earlier(importedAt, ctx.now) : null;
   const booked = atLeast(spec.status, "BOOKED") ? at(purchaseDate, lastDay + 1, "13:45") : null;
   const exported = spec.status === "EXPORTED" ? at(purchaseDate, lastDay + 2, "10:20") : null;
 
@@ -180,7 +178,6 @@ function plan(spec: SeedExpense, ctx: SeedContext): Planned {
     purchaseDate,
     gross,
     allocations,
-    km: valued?.km ?? null,
     orePerKm: valued?.orePerKm ?? null,
     created,
     submitted,
@@ -208,6 +205,14 @@ function problems(p: Planned, ctx: SeedContext): string[] {
   const out: string[] = [];
   const say = (msg: string) => out.push(`"${spec.title}": ${msg}`);
   const submitter = spec.submitterName;
+  const mayAttest = (by: string, code: string) =>
+    canAttestAllocation({
+      actorCapabilities: ctx.capabilitiesOf(by),
+      actorRoles: ctx.rolesOf(by),
+      actorIsSubmitter: by === submitter,
+      actorOwnedResultUnits: ctx.ownedUnitsOf(by),
+      allocationResultUnit: ctx.costCenter(code)?.resultUnit ?? null,
+    });
 
   // The receipt, or the journey that stands in for one.
   if (spec.paymentType === "MILEAGE") {
@@ -236,7 +241,8 @@ function problems(p: Planned, ctx: SeedContext): string[] {
       grossAmount: p.gross,
       paymentType: spec.paymentType,
       matchedTransactionId: spec.paymentType === "CARD" ? "seeded" : undefined,
-      submitterHasPayout: ctx.hasPayout(submitter),
+      // Everyone seeded has their payout account filled in (payoutFor in seed.ts).
+      submitterHasPayout: true,
       hasReceipt: Boolean(spec.receipt),
       mileageBlocker: spec.journey
         ? claimBlocker({ ...spec.journey, date: p.purchaseDate }, ctx.rates)
@@ -260,15 +266,7 @@ function problems(p: Planned, ctx: SeedContext): string[] {
   if (spec.returnedOnce) {
     if (!atLeast(spec.status, "PENDING_APPROVAL")) say("only an utlägg sent again was returned once");
     const by = spec.returnedOnce.by;
-    const may = spec.allocations.some((a) =>
-      canAttestAllocation({
-        actorCapabilities: ctx.capabilitiesOf(by),
-        actorRoles: ctx.rolesOf(by),
-        actorIsSubmitter: by === submitter,
-        actorOwnedResultUnits: ctx.ownedUnitsOf(by),
-        allocationResultUnit: ctx.costCenter(a.costCenterCode)?.resultUnit ?? null,
-      }),
-    );
+    const may = spec.allocations.some((a) => mayAttest(by, a.costCenterCode));
     if (!may) say(`${by} attests none of it, so could not have returned it`);
   }
 
@@ -286,27 +284,12 @@ function problems(p: Planned, ctx: SeedContext): string[] {
   }
   for (const a of spec.allocations) {
     if (!a.attestedBy) continue;
-    const ok = canAttestAllocation({
-      actorCapabilities: ctx.capabilitiesOf(a.attestedBy),
-      actorRoles: ctx.rolesOf(a.attestedBy),
-      actorIsSubmitter: a.attestedBy === submitter,
-      actorOwnedResultUnits: ctx.ownedUnitsOf(a.attestedBy),
-      allocationResultUnit: ctx.costCenter(a.costCenterCode)?.resultUnit ?? null,
-    });
-    if (!ok) say(`${a.attestedBy} may not attest ${a.costCenterCode}`);
+    if (!mayAttest(a.attestedBy, a.costCenterCode)) say(`${a.attestedBy} may not attest ${a.costCenterCode}`);
   }
   if (spec.changesRequested) {
     if (spec.status !== "CHANGES_REQUESTED") say("only a sent-back utlägg says who sent it back");
     const by = spec.changesRequested.by;
-    const may = spec.allocations.some((a) =>
-      canAttestAllocation({
-        actorCapabilities: ctx.capabilitiesOf(by),
-        actorRoles: ctx.rolesOf(by),
-        actorIsSubmitter: by === submitter,
-        actorOwnedResultUnits: ctx.ownedUnitsOf(by),
-        allocationResultUnit: ctx.costCenter(a.costCenterCode)?.resultUnit ?? null,
-      }),
-    );
+    const may = spec.allocations.some((a) => mayAttest(by, a.costCenterCode));
     if (!may) say(`${by} attests none of it, so could not have sent it back`);
   } else if (spec.status === "CHANGES_REQUESTED") {
     say("a sent-back utlägg says who sent it back");

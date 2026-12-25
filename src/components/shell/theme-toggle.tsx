@@ -1,7 +1,6 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { cn } from "@/lib/ui/utils";
 import { IconSun, IconMoon } from "../ui/icons";
 import { resolvedTheme, themeCookie, type Theme } from "@/lib/ui/theme";
 import { switchTheme } from "@/lib/ui/theme-transition";
@@ -14,7 +13,7 @@ function apply(next: Theme) {
   document.cookie = themeCookie(next);
 }
 
-export function ThemeToggle({ round = false }: { round?: boolean }) {
+export function ThemeToggle() {
   const t = useTranslations("common.themeMode");
 
   function toggle() {
@@ -27,10 +26,7 @@ export function ThemeToggle({ round = false }: { round?: boolean }) {
       onClick={toggle}
       title={t("toggle")}
       aria-label={t("toggle")}
-      className={cn(
-        "relative flex size-9 items-center justify-center overflow-hidden control-fill text-muted transition-colors hover:text-foreground",
-        round ? "rounded-full" : "rounded-control",
-      )}
+      className="relative flex size-9 items-center justify-center overflow-hidden rounded-full control-fill text-muted transition-colors hover:text-foreground"
     >
       <IconSun
         aria-hidden

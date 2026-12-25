@@ -87,7 +87,6 @@ export default function BookkeepingClient({
   const [reconDate, setReconDate] = useState(today);
 
   const blocked = gaps.length > 0 || inFlight.length > 0;
-  const ready = canExport && !blocked;
 
   /** A new date draws its voucher on the server, so the preview is the figure that will be sent. */
   const pickThrough = (date: string) => {
@@ -372,7 +371,7 @@ export default function BookkeepingClient({
                         <Button
                           size="sm"
                           className="ml-auto"
-                          disabled={!ready || !voucher?.lines}
+                          disabled={blocked || !voucher?.lines}
                           loading={pending === "through"}
                           onClick={() => voucher && sendThrough(voucher)}
                         >
@@ -420,7 +419,7 @@ export default function BookkeepingClient({
                           <Button
                             size="sm"
                             variant="secondary"
-                            disabled={!ready || !corrections.lines}
+                            disabled={blocked || !corrections.lines}
                             loading={pending === "corrections"}
                             onClick={() => sendCorrections(corrections)}
                           >

@@ -33,7 +33,6 @@ const StockSlug = z.enum(["alcohol", "cafe"]);
 /** Alcohol by volume, per cent, two decimals (the column's precision). */
 const Abv = z.number().min(0).max(100);
 
-/** POST /api/stock/products, and PATCH with everything optional. */
 /** A barcode as scanned or typed: a valid GS1 code with check digit (lib/stock/barcode.ts); the section's own codes are valid too. */
 const Ean = Trimmed.refine(validGtin, { error: "not a valid barcode" });
 
@@ -55,6 +54,7 @@ const Tags = z
   .transform(cleanTags);
 
 /**
+ * POST /api/stock/products, and PATCH with everything optional.
  * A product, and everything it needs before it can be one. Only the tags are optional. Barcode, strength and size feed
  * the restaurangrapport and the cost feeds the shelf value. Which of the two sizes applies follows from the kind, so
  * that pair stays nullable and the route decides (a `.refine` would break `.partial()` for PatchStockProduct).
@@ -89,6 +89,14 @@ export type CreateStockProduct = z.infer<typeof CreateStockProduct>;
 
 export const PatchStockProduct = CreateStockProduct.omit({ stock: true }).partial();
 export type PatchStockProduct = z.infer<typeof PatchStockProduct>;
+
+const CellLevel = z.union([
+  z.literal(0),
+  z.literal(80),
+  z.literal(60),
+  z.literal(40),
+  z.literal(20),
+]);
 
 /**
  * POST /api/stock/entries: one movement of the log. Quantities are signed deltas; the route refuses a purchase that
@@ -133,9 +141,7 @@ export const CreateStockEntry = z.object({
    */
   spilledQty: z.int().min(0).optional(),
   /** Which rung the row is about: 0 for a whole thing, or one of the four. A dropped bottle loses everything left in it. */
-  level: z
-    .union([z.literal(0), z.literal(80), z.literal(60), z.literal(40), z.literal(20)])
-    .optional(),
+  level: CellLevel.optional(),
   expenseId: Id.nullish(),
   correctsId: Id.nullish(),
   note: NonEmpty.max(500).nullish(),
@@ -162,14 +168,6 @@ export type PatchStockEvent = z.infer<typeof PatchStockEvent>;
  * a row (event, product, direction, rung) and zero means no row. `expected` is what the cell showed when `qty` was
  * decided; if the row has moved since, the cell is refused with the figure it should have read.
  */
-const CellLevel = z.union([
-  z.literal(0),
-  z.literal(80),
-  z.literal(60),
-  z.literal(40),
-  z.literal(20),
-]);
-
 export const WriteStockCells = z.object({
   occurredAt: IsoDate,
   cells: z

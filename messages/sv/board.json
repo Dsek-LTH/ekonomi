@@ -64,8 +64,7 @@
     "accountPlaceholder": "Välj konto",
     "costCenter": "Kostnadsställe",
     "noCostCenter": "Inget kostnadsställe",
-    "invoiceDate": "Fakturadatum",
-    "cancel": "Avbryt"
+    "invoiceDate": "Fakturadatum"
   },
   "loggedBy": "Loggat av {name}",
   "remove": "Ta bort",

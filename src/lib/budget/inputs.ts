@@ -54,7 +54,7 @@ export function evaluatorInputs(budget: EvaluableBudget): EvaluatorInputs {
         });
       }
 
-      // A zero-net change is left out: the evaluator reads the list's length to decide whether an account was adjusted.
+      // A net of zero is left out, so an account with no rows gets no total rather than a zero.
       const amount = netByAccount.get(account.id);
       if (amount !== undefined && amount !== 0) adjustments.push({ accountKey, amount });
     }

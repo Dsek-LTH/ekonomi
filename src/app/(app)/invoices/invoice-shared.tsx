@@ -29,11 +29,10 @@ export const invoiceDocuments = (invoice: SupplierInvoiceView, scan?: ScanMarks)
     marks: scan?.marksFor(d.where),
   }));
 
-/** The attest page, then the documents, in the order they are stapled for Fortnox. Not on the fördelning. */
 /**
- * The attest page and the invoice's own files, for the panel. `live` is the attest page drawn in the browser while
- * the treasurer konterar: it stands in for the server's PDF once ready, and the server's URL then stops following
- * every save, which would only fetch and redraw a page nobody sees.
+ * The attest page, then the invoice's own files, in the order they are stapled for Fortnox. Not on the fördelning.
+ * `live` is the attest page drawn in the browser while the treasurer konterar: it stands in for the server's PDF once
+ * ready, and the server's URL then stops following every save, which would only fetch and redraw a page nobody sees.
  */
 export function useInvoicePanelDocuments(
   invoice: SupplierInvoiceView,
@@ -63,6 +62,35 @@ export function useInvoicePanelDocuments(
       marks: scan?.marksFor(d.where),
     })),
   ];
+}
+
+/** Adding a document to the invoice from the panel: the props ReceiptPanelSource takes for it, on the record and the fördelning. */
+export function useInvoiceUpload(invoice: SupplierInvoiceView, can: InvoiceCapabilities) {
+  const t = useTranslations("invoices.detail");
+  const docs = useMutation();
+
+  async function uploadDocument(file: File) {
+    const form = new FormData();
+    form.append("file", file);
+    await docs.mutate(`/api/supplier-invoices/${invoice.id}/documents`, {
+      body: form,
+      key: "upload",
+    });
+  }
+
+  return {
+    onFile: can.canEditDocuments ? (f: File) => void uploadDocument(f) : undefined,
+    uploading: docs.pending === "upload",
+    multiple: can.canEditDocuments,
+    uploadCopy: {
+      lead: t("upload.lead"),
+      leadShort: t("upload.leadShort"),
+      action: t("upload.action"),
+      addLabel: t("upload.add"),
+    },
+    emptyTitle: t("noDocumentTitle"),
+    emptyDescription: t("noDocument"),
+  };
 }
 
 export interface WorkspaceProps {

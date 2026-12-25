@@ -17,9 +17,7 @@
     "impossible": "Omöjligt saldo"
   },
   "empty": {
-    "title": "Inga produkter ännu",
-    "description": "Lägg upp det som ska lagerföras, så börjar loggen räkna.",
-    "action": "Lägg upp produkter"
+    "description": "Lägg upp det som ska lagerföras, så börjar loggen räkna."
   },
   "category": {
     "OL": "Öl",
@@ -49,8 +47,6 @@
   },
   "field": {
     "date": "Datum",
-    "units": "Antal",
-    "sealed": "Oöppnad flaska",
     "note": "Anteckning",
     "levelOf": "{level} % kvar"
   },
@@ -103,12 +99,10 @@
       "product": "Produkt",
       "kind": "Vad hände",
       "units": "Antal",
-      "volume": "Volym",
       "actor": "Registrerad av",
       "note": "Anteckning",
       "open": "Öppnade",
       "value": "Värde",
-      "out": "Ute",
       "event": "Tillfälle",
       "place": "Plats"
     },
@@ -137,7 +131,6 @@
     "removedWithLog": "Produkten togs bort, och med den {count, plural, =1 {1 rörelse} other {# rörelser}} i loggen.",
     "removeDescription": "Ingen rörelse är bokförd på produkten, så ingenting annat ändras av att den försvinner.",
     "removeUsed": "{count, plural, =1 {1 rörelse} other {# rörelser}} i loggen tas bort tillsammans med produkten: leveranser, inventeringar och det som bokats på tillfällen. Lagervärdet räknas om utan dem, och de inköpta volymer en redan lämnad restaurangrapport bygger på går inte längre att få fram. Det går inte att ångra.",
-    "empty": "Inga produkter upplagda ännu.",
     "saved": "Produkten sparades.",
     "saveFailed": "Kunde inte spara produkten",
     "field": {
@@ -169,9 +162,7 @@
     "col": {
       "name": "Produkt",
       "category": "Dryckesslag",
-      "kind": "Räknas som",
       "size": "Volym",
-      "abv": "Alkoholhalt",
       "alcoholPerKrona": "Alkohol per krona",
       "onHand": "I lager",
       "litres": "Liter",
@@ -190,7 +181,6 @@
     "subtitle": "Rikta kameran mot streckkoden på burken eller flaskan.",
     "hint": "Håll koden inom ramen.",
     "flip": "Byt kamera",
-    "found": "{name} valdes.",
     "unknown": "Ingen produkt har den streckkoden. Lägg upp produkten först.",
     "noCamera": "Kameran kunde inte startas. Skriv in koden nedan i stället.",
     "needsHttps": "Kameran kräver en säker anslutning (https). Öppna sidan över https, eller skriv in koden nedan.",
@@ -361,7 +351,6 @@
     "removeFailed": "Kunde inte ta bort tillfället",
     "removed": "Tillfället togs bort.",
     "removedWithLog": "Tillfället togs bort, och med det {count, plural, =1 {1 rörelse} other {# rörelser}} i loggen.",
-    "sold": "Vad som gick åt",
     "nothing": "Inget är bokfört på det här tillfället ännu. Lägg till en produkt nedan.",
     "movements": "{count, plural, =1 {1 rörelse i loggen} other {# rörelser i loggen}}",
     "field": {
@@ -379,12 +368,10 @@
       "product": "Produkt",
       "name": "Tillfälle",
       "date": "Datum",
-      "products": "Produkter",
       "out": "Ut",
       "back": "Tillbaka",
       "spilled": "Spill",
-      "sold": "Gick åt",
-      "value": "Värde"
+      "sold": "Gick åt"
     },
     "sheet": {
       "column": "Vilken kolumn",
@@ -434,12 +421,10 @@
   },
   "changes": {
     "none": "Inget har ändrats ännu.",
-    "inTheCellar": "I lagret",
     "col": {
       "at": "När",
       "actor": "Vem",
       "product": "Produkt",
-      "event": "Tillfälle",
       "what": "Vad",
       "change": "Ändring"
     },
@@ -476,13 +461,6 @@
     "valueOfWhole": "av hela lagrets {whole}",
     "chartAlt": "Lagervärdet över tid, staplat per dryckesslag.",
     "total": "Totalt",
-    "category": {
-      "OL": "Öl",
-      "OVRIG_JASTDRYCK": "Övrig jästdryck",
-      "VIN": "Vin",
-      "SPRITDRYCK": "Spritdryck",
-      "ALKOHOLDRYCKSLIKNANDE": "Alkoholdrycksliknande preparat"
-    },
     "placesTitle": "Per plats",
     "report": {
       "title": "Under perioden",
@@ -530,7 +508,6 @@
     "checkedDone": "Noterat att du kollat. Vi frågar igen om ett tag.",
     "checkFailed": "Kunde inte notera kontrollen",
     "title": "Bäst före",
-    "none": "Inga leveranser att hålla koll på.",
     "deliveredOn": "Levererat {date}",
     "stateOver": "Passerat med {days} d",
     "stateSoon": "Om {days} d",
@@ -653,7 +630,6 @@
     "noName": "Namn saknas",
     "inconsistent": "Antal gånger pris blir inte radens summa. Kontrollera raden.",
     "qtyAt": "{qty} st à {price}",
-    "deposit": "pant {deposit}",
     "skip": "Hoppa över",
     "pick": "Välj produkt",
     "search": "Sök produkt...",
@@ -674,7 +650,6 @@
     "emptyLead": "Läs kvittot så fylls raderna i",
     "emptyLeadReturn": "Läs returkvittot så fylls raderna i",
     "emptyHint": "Dra hit kvittot eller välj en fil. Du kan också skriva in produkterna nedan.",
-    "create": "Ny produkt",
     "createFor": "Lägg upp {name} som ny produkt",
     "from": "Kvitto: {name}",
     "missed": "{count, plural, one {En rad på kvittot} other {# rader på kvittot}} kunde inte läsas som en vara. {count, plural, one {Den är markerad} other {De är markerade}} i grått. Lägg till det som saknas för hand.",

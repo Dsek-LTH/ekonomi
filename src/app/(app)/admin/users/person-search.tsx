@@ -13,16 +13,10 @@ import { PlainButton } from "@/components/ui/button";
 
 export function PersonSearch({
   onSelect,
-  placeholder,
-  exclude = [],
   className,
-  autoFocus,
 }: {
   onSelect: (user: User) => void;
-  placeholder?: string;
-  exclude?: string[];
   className?: string;
-  autoFocus?: boolean;
 }) {
   const t = useTranslations("admin.users");
   const [query, setQuery] = useState("");
@@ -38,7 +32,7 @@ export function PersonSearch({
 
   useDismissOnOutside(open, boxRef, () => setOpen(false));
 
-  const shown = query.trim() ? results.filter((u) => !exclude.includes(u.id)) : [];
+  const shown = q ? results : [];
 
   function pick(user: User) {
     onSelect(user);
@@ -49,7 +43,6 @@ export function PersonSearch({
   return (
     <div ref={boxRef} className={cn("relative", className)}>
       <SearchInput
-        autoFocus={autoFocus}
         value={query}
         onChange={(e) => {
           setQuery(e.target.value);
@@ -60,7 +53,7 @@ export function PersonSearch({
           if (e.key === "Escape") setOpen(false);
           if (e.key === "Enter" && shown.length === 1) pick(shown[0]);
         }}
-        placeholder={placeholder ?? t("searchPlaceholder")}
+        placeholder={t("searchPlaceholder")}
       />
 
       {loading && (
@@ -70,7 +63,7 @@ export function PersonSearch({
         />
       )}
 
-      {open && query.trim() && (
+      {open && q && (
         <div className="absolute z-40 mt-1 w-full min-w-64 overflow-hidden rounded-panel border border-border bg-background shadow-[var(--shadow-pop)]">
           {loading && shown.length === 0 ? (
             <p className="flex items-center gap-2 px-3 py-3 text-sm text-muted">

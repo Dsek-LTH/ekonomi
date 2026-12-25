@@ -6,7 +6,7 @@
 // Näringslivsutskottet and Infoutskottet), so each sign-in has something waiting.
 //
 // Every PDF is drawn here with pdf-lib and has a text layer laid out the way a supplier's is, with the labels
-// lib/domain/invoice-text.ts reads ("Att betala", "Förfallodatum", "OCR"), so the fördelning's prefill works on them.
+// lib/domain/invoice-extract reads ("Att betala", "Förfallodatum", "OCR"), so the fördelning's prefill works on them.
 import { randomUUID } from "node:crypto";
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";
 import type { PrismaClient, SupplierInvoiceEventType } from "../src/lib/generated/prisma/client";
@@ -48,7 +48,7 @@ function withCheckDigit(base: string): string {
 const total = (pdf: InvoicePdf) => pdf.lines.reduce((s, l) => s + l.amount, 0);
 
 /** One A4 invoice page, plain the way a small supplier's is. */
-export async function renderInvoice(pdf: InvoicePdf): Promise<Buffer> {
+async function renderInvoice(pdf: InvoicePdf): Promise<Buffer> {
   const doc = await PDFDocument.create();
   const page = doc.addPage([595, 842]);
   const font = await doc.embedFont(StandardFonts.Helvetica);
@@ -241,7 +241,6 @@ export async function seedSupplierInvoices(ctx: SeedInvoicesCtx) {
     bytes: Buffer;
     createdAt: Date;
     invoiceId?: string;
-    position?: number;
     inboundMailId?: string | null;
     uploadedById?: string | null;
     returnedFrom?: string;
@@ -260,7 +259,7 @@ export async function seedSupplierInvoices(ctx: SeedInvoicesCtx) {
         mimeType: "application/pdf",
         byteSize: opts.bytes.length,
         invoiceId: opts.invoiceId ?? null,
-        position: opts.position ?? 0,
+        position: 0,
         inboundMailId: opts.inboundMailId ?? null,
         uploadedById: opts.uploadedById ?? null,
         returnedFrom: opts.returnedFrom ?? null,
@@ -680,7 +679,7 @@ export async function seedSupplierInvoices(ctx: SeedInvoicesCtx) {
       },
     );
 
-    if (!opts.rows) return id;
+    if (!opts.rows) return;
     const split = opts.rows.length > 1;
     const fordeladAt = at(-(opts.fordeladAt ?? 0), "19:45");
     for (const [position, r] of opts.rows.entries()) {
@@ -758,7 +757,6 @@ export async function seedSupplierInvoices(ctx: SeedInvoicesCtx) {
         comment: String(400 + counter),
         createdAt: at(-(opts.exportedAt ?? 0), "15:10"),
       });
-    return id;
   }
 
   const forwardText = (who: string) =>

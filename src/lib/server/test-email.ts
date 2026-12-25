@@ -7,14 +7,7 @@ import { prisma } from "@/lib/server/db";
 import { attestersOf, holdersOf } from "@/lib/server/notify";
 import { digestFor } from "@/lib/server/weekly-digest";
 import { renderHtml, renderText, type Email } from "@/lib/email/render";
-import {
-  appUrl,
-  emailT,
-  expenseNotice,
-  frame,
-  invoiceNotice,
-  transactionsBlock,
-} from "@/lib/email/content";
+import { cardTransactionsEmail, emailT, expenseNotice, invoiceNotice } from "@/lib/email/content";
 import { loadUser } from "@/lib/server/current-user";
 import { invoiceScopeWhere, invoiceViewerOf } from "@/lib/data/supplier-invoices";
 import { REIMBURSEMENT_DEADLINE_DAYS } from "@/lib/domain/status";
@@ -114,23 +107,7 @@ async function cardEmail(userId: string): Promise<Email | null> {
       card: { select: { last4: true } },
     },
   });
-  const cards = [...new Set(txns.map((t) => t.card!.last4))]
-    .map((l) => emailT("cardMask", { last4: l }))
-    .join(", ");
-  const count = txns.length;
-  const url = appUrl("/bank?scope=mine");
-  // Worded the way app/api/bank/import/route.ts words it.
-  return {
-    subject: emailT("cardTransactions.subject", { count }),
-    tone: "card",
-    eyebrow: emailT("cardTransactions.eyebrow", { cards }),
-    heading: emailT("cardTransactions.heading", { count }),
-    intro: emailT("cardTransactions.intro"),
-    blocks: [transactionsBlock(txns, 30)],
-    action: { label: emailT("cardTransactions.button"), url },
-    orOpen: emailT("orOpen", { url }),
-    ...frame(emailT("reason.cardHolder", { cards })),
-  };
+  return cardTransactionsEmail(txns, [...new Set(txns.map((t) => t.card!.last4))]);
 }
 
 /** A levfaktura mail about the newest invoice this member may open. */

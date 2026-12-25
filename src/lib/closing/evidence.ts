@@ -32,8 +32,6 @@ export type VoucherEvidence =
     })
   | { kind: "none" };
 
-export type EvidenceKind = VoucherEvidence["kind"];
-
 /** Index the app's vouchers for a year by key. A key can hold several (export, deletion in Fortnox, re-export under the same number); `evidenceFor` picks. */
 export function indexAppVouchers(vouchers: readonly AppVoucher[]): Map<string, AppVoucher[]> {
   const byKey = new Map<string, AppVoucher[]>();

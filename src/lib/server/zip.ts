@@ -48,11 +48,9 @@ export function zipStream(
   const central: Uint8Array[] = [];
   let offset = 0;
   let count = 0;
-  let done = false;
 
   return new ReadableStream<Uint8Array>({
     async pull(controller) {
-      if (done) return;
       const entry = await next();
       if (entry) {
         const name = encoder.encode(entry.name);
@@ -109,7 +107,6 @@ export function zipStream(
       end.setUint32(12, dirSize, true);
       end.setUint32(16, dirStart, true);
       controller.enqueue(new Uint8Array(end.buffer));
-      done = true;
       controller.close();
     },
   });

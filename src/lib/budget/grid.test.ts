@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildGrid, orderedColumns, toDisplay, toStored, type GridSheet } from "./grid";
-
-const columns = orderedColumns();
+import { buildGrid, COLUMNS, toDisplay, toStored, type GridSheet } from "./grid";
 
 // SEX02: an income account (1 section, 2 account 3010, 3 line li1), then a cost account (4 section, 5 account 4010, 6-7 lines).
 // KM01 has no income, but both section rows are still emitted: 1 section (income), 2 section (cost), 3 account 4010, 4 line li9.
@@ -19,11 +17,11 @@ const sheets: GridSheet[] = [
   },
 ];
 
-const grid = buildGrid(sheets, columns);
+const grid = buildGrid(sheets);
 
-describe("orderedColumns", () => {
+describe("COLUMNS", () => {
   it("lays out Konto, Beskrivning, Belopp in that order", () => {
-    expect(columns.map((c) => c.key)).toEqual(["konto", "beskrivning", "expression"]);
+    expect(COLUMNS.map((c) => c.key)).toEqual(["konto", "beskrivning", "expression"]);
   });
 });
 
@@ -136,22 +134,19 @@ describe("round trip", () => {
   it("follows a row that has moved", () => {
     const stored = toStored("=#6", "SEX02", grid); // li2, currently row 6
     // A row is inserted above li2, pushing it down one.
-    const moved = buildGrid(
-      [
-        {
-          code: "SEX02",
-          accounts: [
-            { id: "a1", accountCode: "3010", lineItems: [{ id: "li1" }] },
-            {
-              id: "a2",
-              accountCode: "4010",
-              lineItems: [{ id: "li0" }, { id: "li2" }, { id: "li3" }],
-            },
-          ],
-        },
-      ],
-      columns,
-    );
+    const moved = buildGrid([
+      {
+        code: "SEX02",
+        accounts: [
+          { id: "a1", accountCode: "3010", lineItems: [{ id: "li1" }] },
+          {
+            id: "a2",
+            accountCode: "4010",
+            lineItems: [{ id: "li0" }, { id: "li2" }, { id: "li3" }],
+          },
+        ],
+      },
+    ]);
     expect(toDisplay(stored, "SEX02", moved)).toBe("=#7");
   });
 });

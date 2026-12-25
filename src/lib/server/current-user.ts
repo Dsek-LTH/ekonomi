@@ -5,11 +5,10 @@ import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { prisma } from "@/lib/server/db";
 import { effectiveAuthority, personalGrants } from "@/lib/server/access";
-import { initials } from "@/lib/ui/format";
 import type { Capability, Role, SessionUser } from "@/lib/domain/types";
 import { isStockSlug, type StockSlug } from "@/lib/stock/stocks";
 
-/** Deduped per request: the shell and the page both call `requireUser()` concurrently, and two decodes race for one refresh token. */
+/** Deduped per request, since the shell and the page both call `requireUser()`. */
 export const resolveUserId = cache(async (): Promise<string | null> => {
   const session = await auth();
   return session?.user?.id ?? null;
@@ -75,7 +74,6 @@ async function resolveSessionUser(): Promise<SessionUser | null> {
     capabilities: row.capabilities,
     stockPlaceIds: row.stockPlaceIds,
     placeStocks: row.placeStocks,
-    initials: initials(name),
   };
 }
 

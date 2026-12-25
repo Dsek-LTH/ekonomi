@@ -4,10 +4,12 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { SettingsCard } from "@/components/settings/settings-card";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
+import { CardBody } from "@/components/ui/card";
 import { IconButton } from "@/components/ui/icon-button";
 import { Field, Input, DateInput } from "@/components/ui/field";
 import { Tag } from "@/components/ui/status-pill";
-import { IconCheck, IconPlus, IconTrash, IconX } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconTrash } from "@/components/ui/icons";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import { oreToSEK, parseSEK } from "@/lib/domain/money";
@@ -27,7 +29,6 @@ const perKm = (orePerKm: number) => formatNumber(oreToSEK(orePerKm), 2, 2);
 
 export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
   const t = useTranslations("mileage.rates");
-  const tCommon = useTranslations("common");
   const { date } = useFormat();
   const confirm = useConfirm();
   const { pending, mutate } = useMutation();
@@ -116,7 +117,7 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
 
   return (
     <SettingsCard title={t("title")}>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 px-inset py-4">
+      <CardBody className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {current ? (
           // basis-60: on a phone the buttons wrap under the rate instead of squeezing it into a narrow column.
           <div className="min-w-0 flex-1 basis-60">
@@ -155,7 +156,7 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
             </IconButton>
           )}
         </div>
-      </div>
+      </CardBody>
 
       {adding && (
         <div className="grid gap-3 border-t border-border bg-surface px-inset py-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)_minmax(0,1fr)] sm:items-start">
@@ -183,14 +184,7 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
               <IconCheck className="size-4" />
               {t("save")}
             </Button>
-            <Button
-              iconOnly={tCommon("cancel")}
-              variant="secondary"
-              size="sm"
-              onClick={() => setAdding(false)}
-            >
-              <IconX className="size-4" />
-            </Button>
+            <CancelButton onClick={() => setAdding(false)} />
           </div>
         </div>
       )}

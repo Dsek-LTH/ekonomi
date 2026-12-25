@@ -7,13 +7,11 @@ import { IconSearch } from "./icons";
 
 export function SearchInput({
   className,
-  inputClassName,
   action,
   id,
   ...props
 }: {
   className?: string;
-  inputClassName?: string;
   /** A FieldAction at the field's end, inside its border (the scanner beside a product search). */
   action?: React.ReactNode;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "className">) {
@@ -35,7 +33,6 @@ export function SearchInput({
           "text-ellipsis",
           // Room for the action: its 32px (24px from sm) and the gap to the border.
           action ? "pr-11 sm:pr-10" : undefined,
-          inputClassName,
         )}
         {...props}
       />

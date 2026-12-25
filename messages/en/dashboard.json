@@ -1,5 +1,4 @@
 {
-  "title": "Overview",
   "greeting": "Hi, {name}",
   "firstRun": {
     "title": "How an expense works",
@@ -32,7 +31,6 @@
   "waiting": {
     "title": "Waiting on others",
     "all": "All expenses",
-    "empty": "None of your expenses are with anyone else right now.",
     "untitled": "Untitled",
     "PENDING_APPROVAL": "Waiting on attest",
     "APPROVED": "The treasury is booking it",

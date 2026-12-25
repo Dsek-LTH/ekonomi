@@ -34,7 +34,7 @@ export const InvoiceLine = z.object({
 export type InvoiceLine = z.infer<typeof InvoiceLine>;
 
 /**
- * PATCH /api/supplier-invoices/[id]: the treasurer's kontering, a field at a time. Absent means "leave it". Lines are
+ * PATCH /api/supplier-invoices/[id]: the treasurer's kontering, head and lines together. Absent means "leave it". Lines are
  * sent whole and replace the saved ones; the fördelning is sent with its attest instead.
  */
 export const PatchSupplierInvoice = z.object({

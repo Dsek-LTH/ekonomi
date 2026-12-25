@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 
+import { isPlainClick } from "@/lib/ui/plain-click";
 import { cn } from "@/lib/ui/utils";
-import { useChosen, useSlidingPill } from "@/lib/ui/use-sliding-pill";
+import { PILL, useChosen, useSlidingPill } from "@/lib/ui/use-sliding-pill";
 import { PlainButton } from "./button";
 
 export interface CollectionOption {
@@ -23,14 +24,25 @@ export type Collections = {
   | { onChange: (value: string) => void; href?: never }
 );
 
+/** The Mina/Alla track of a list: nothing for a reader with one scope. `t` is the list's own, with `scopeLabel` and `scope`. */
+export function scopeCollections(
+  t: (key: string) => string,
+  scope: string,
+  scopes: string[],
+  onChange: (scope: string) => void,
+): Collections | undefined {
+  if (scopes.length <= 1) return undefined;
+  return {
+    label: t("scopeLabel"),
+    value: scope,
+    options: scopes.map((s) => ({ value: s, label: t(`scope.${s}`) })),
+    onChange,
+  };
+}
+
 // `relative`: the pill is laid over the track. On a phone the options share the leftover width (flex-auto) so "Min resultatenhet" stays on one line.
 const TRACK =
   "relative inline-flex rounded-full border border-transparent bg-surface p-0.5 max-md:flex max-md:w-full";
-
-// A pill in a pill: both fully round, so the curves run parallel at any height. Round is the shape of choosing what you
-// see (as ViewToggle), so a switch between views is never taken for a button (globals.css, the radius note).
-// The pink hue, not the primary button: which collection is shown is a view, not the next step.
-const PILL = "rounded-full bg-action-from/25";
 
 const Count = ({ count }: { count?: number }) =>
   count ? <span className="ml-1.5 tabular-nums opacity-70">{count}</span> : null;
@@ -71,8 +83,7 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
             aria-current={o.value === value ? "page" : undefined}
             onClick={(e) => {
               // A click that opens a new tab leaves this page where it is.
-              if (e.button === 0 && !e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey)
-                choose(o.value);
+              if (isPlainClick(e)) choose(o.value);
             }}
             data-tour={`scope:${o.value}`}
             className={item(o.value === chosen)}

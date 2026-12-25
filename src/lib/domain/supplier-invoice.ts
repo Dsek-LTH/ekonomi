@@ -2,9 +2,11 @@
 // of domain/. The resultatansvarig fördelar (cost centres, amount, due date) and signs their rows;
 // the treasurer konterar, then sends to Fortnox. Attest authority is canAttestAllocation in
 // permissions.ts, and the "never your own" clause never applies (no submitter claiming money).
+import { daysBetween } from "./date";
+import { luhn } from "./invoice-extract/values";
 import { canBookkeep, canTriageInvoices, isAdmin } from "./permissions";
 import type { Tone } from "./status";
-import type { Capability, Role, SupplierInvoiceStatus } from "./types";
+import type { SupplierInvoiceStatus, Viewer } from "./types";
 
 /** The leverantörsskuld account, BAS standard. Every invoice total is credited to it until paid. */
 export const PAYABLE_ACCOUNT = 2440;
@@ -81,15 +83,7 @@ export function ocrDigits(ocr: string): string {
 /** Whether Fortnox will take it as an OCR: 2 to 25 digits with a valid modulus 10 check digit. Checked at Spara so the export never meets Fortnox's refusal. */
 export function isValidOcr(ocr: string): boolean {
   const digits = ocrDigits(ocr);
-  if (!/^\d{2,25}$/.test(digits)) return false;
-  // From the right: every second digit doubled, its digits summed.
-  let sum = 0;
-  for (let i = 0; i < digits.length; i++) {
-    let d = Number(digits[digits.length - 1 - i]);
-    if (i % 2 === 1) d = d * 2 > 9 ? d * 2 - 9 : d * 2;
-    sum += d;
-  }
-  return sum % 10 === 0;
+  return /^\d{2,25}$/.test(digits) && luhn(digits);
 }
 
 export interface ExportFacts {
@@ -130,10 +124,7 @@ export function exportBlocker(f: ExportFacts): string | null {
 }
 
 /** `ownedResultUnitIds` is empty for anyone without RESULTATANSVARIG (ownedResultUnits in lib/server/result-units.ts). */
-export interface InvoiceViewer {
-  id: string;
-  roles: readonly Role[];
-  capabilities: readonly Capability[];
+export interface InvoiceViewer extends Viewer {
   ownedResultUnitIds: readonly string[];
 }
 
@@ -247,8 +238,7 @@ export const invoiceWaitsOn = (viewer: InvoiceViewer, invoice: InvoiceFacts): bo
 /** Whole days from `today` until `dueDate`, negative once passed, null with no due date. Both `YYYY-MM-DD`. */
 export function daysUntilDue(dueDate: string | null, today: string): number | null {
   if (!dueDate) return null;
-  const ms = Date.parse(`${dueDate}T00:00:00Z`) - Date.parse(`${today}T00:00:00Z`);
-  return Math.round(ms / 86_400_000);
+  return daysBetween(today, dueDate);
 }
 
 /** Another invoice with the same supplier and invoice number, here or in Fortnox (lib/server/supplier-invoice-duplicates). */

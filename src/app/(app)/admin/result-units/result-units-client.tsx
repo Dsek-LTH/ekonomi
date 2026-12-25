@@ -7,10 +7,11 @@ import { SettingsCard, SettingsStack } from "@/components/settings/settings-card
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import { type Column } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/field";
-import { IconPlus, IconX } from "@/components/ui/icons";
+import { IconPlus } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
 import { useTableControls } from "@/lib/data/use-list-query";
@@ -25,7 +26,6 @@ export function ResultUnitsClient({
   unassigned: ResultUnitCostCenter[];
 }) {
   const t = useTranslations("admin.resultUnits");
-  const tCommon = useTranslations("common");
   const { pending, mutate } = useMutation();
   const controls = useTableControls({ sortKey: "name" });
 
@@ -38,7 +38,7 @@ export function ResultUnitsClient({
   async function createResultUnit() {
     const name = newName.trim();
     if (!name) return;
-    const created = await mutate("/api/result-units", {
+    const created = await mutate<{ id: string }>("/api/result-units", {
       key: "new-resultUnit",
       body: { name },
       error: t("createFailed"),
@@ -47,7 +47,7 @@ export function ResultUnitsClient({
     if (!created) return;
     setNewName("");
     setAdding(false);
-    if (typeof created.id === "string") router.push(`/admin/result-units/${created.id}`);
+    router.push(`/admin/result-units/${created.id}`);
   }
 
   const columns: Column<ResultUnit>[] = [
@@ -172,14 +172,7 @@ export function ResultUnitsClient({
                   <IconPlus className="size-4" />
                   {t("create")}
                 </Button>
-                <Button
-                  iconOnly={tCommon("cancel")}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setAdding(false)}
-                >
-                  <IconX className="size-4" />
-                </Button>
+                <CancelButton onClick={() => setAdding(false)} />
               </div>
             )
           }

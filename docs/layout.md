@@ -12,9 +12,10 @@ crowding. These rules keep every form and card on one scale.
 - A required field has a star on its name. An optional field has no marker:
   the absence of the star says it.
 - Every control that can sit beside another is one height: 32px from sm up,
-  40px on a phone. That is fields, comboboxes, buttons of both sizes, menu
-  buttons, the segmented control and the toggles. `size="sm"` changes padding
-  and text, never height.
+  36px on a phone. That is fields, comboboxes, buttons of both sizes, menu
+  buttons, the segmented control and the toggles. `sm` and `md` look the same
+  on buttons and fields. In `SegmentedControl`, `size="sm"` is smaller text and
+  less padding, never another height.
 - Larger gaps are for separating whole cards on a page (`space-y-4` and up),
   never fields inside one.
 - A field that is rarely needed goes under a folded "Ytterligare uppgifter",

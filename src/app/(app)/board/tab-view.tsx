@@ -19,15 +19,13 @@ import { FilterTabs } from "@/components/ui/filter-tabs";
 import { Tag } from "@/components/ui/status-pill";
 import type { BoardEventDto, BoardWithdrawalDto, ClosedTabDto } from "@/lib/data/board";
 import { useTableControls } from "@/lib/data/use-list-query";
+import { oreToSEK } from "@/lib/domain/money";
 import { formatOreKr } from "@/lib/ui/format";
 import { useFormat } from "@/lib/ui/use-format";
 
 import { ResendDialog, type ResendOptions } from "./resend-dialog";
 
 export const kr = (ore: number) => formatOreKr(ore, { decimals: 2 });
-
-/** Öre to the kronor `Amount` takes. */
-export const kronor = (ore: number) => ore / 100;
 
 /** Takes a withdrawal back, which also takes it out of the stock's log. */
 export function useRemoveWithdrawal() {
@@ -129,7 +127,7 @@ export function OpenTab({
       value: (l) => l.amountOre,
       sortable: true,
       mobile: "trailing",
-      cell: (l) => <Amount value={kronor(l.amountOre)} />,
+      cell: (l) => <Amount value={oreToSEK(l.amountOre)} />,
     },
   ];
 
@@ -142,7 +140,7 @@ export function OpenTab({
         action={
           <div className="ml-auto flex items-center gap-4">
             {since && (
-              <Amount value={kronor(open.reduce((sum, w) => sum + w.amountOre, 0))} size="md" />
+              <Amount value={oreToSEK(open.reduce((sum, w) => sum + w.amountOre, 0))} size="md" />
             )}
             {action}
           </div>
@@ -266,7 +264,7 @@ function TabLog({ events }: { events: BoardEventDto[] }) {
       header: t("col.amount"),
       align: "right",
       mobile: "trailing",
-      cell: (e) => <Amount value={kronor(e.amountOre)} className="font-normal" />,
+      cell: (e) => <Amount value={oreToSEK(e.amountOre)} className="font-normal" />,
     },
   ];
 
@@ -337,7 +335,7 @@ function ClosedTabs({ closed, resend }: { closed: ClosedTabDto[]; resend?: Resen
       value: (c) => c.totalOre,
       sortable: true,
       mobile: "trailing",
-      cell: (c) => <Amount value={kronor(c.totalOre)} />,
+      cell: (c) => <Amount value={oreToSEK(c.totalOre)} />,
     },
     ...(resend
       ? [

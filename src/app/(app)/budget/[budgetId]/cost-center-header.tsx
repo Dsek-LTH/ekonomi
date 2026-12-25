@@ -7,11 +7,13 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
+import { CardBody } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { EditableText } from "@/components/ui/editable-text";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
-import { IconCheck, IconCopy, IconDots, IconLink, IconTrash, IconX } from "@/components/ui/icons";
+import { IconCheck, IconCopy, IconDots, IconLink, IconTrash } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
 import { useConfirm } from "@/components/confirm-dialog";
 import { sheetName } from "@/lib/budget";
@@ -147,7 +149,7 @@ function LinkDialog({
   return (
     <Modal label={title} onClose={onClose} className="max-w-md">
       <ModalHeader title={title} />
-      <div className="px-inset py-4">
+      <CardBody>
         <Combobox
           options={[
             { value: "", label: t("unlinked") },
@@ -168,12 +170,10 @@ function LinkDialog({
           emptyText={t("noFreeCostCenters")}
           aria-label={t("linkToAria")}
         />
-      </div>
+      </CardBody>
       <ModalFooter>
         <div className="ml-auto flex items-center gap-2">
-          <Button iconOnly={tCommon("cancel")} variant="secondary" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button onClick={save} loading={saving} disabled={value === (linked?.id ?? "")}>
             <IconCheck className="size-4" />
             {tCommon("settingsForm.save")}

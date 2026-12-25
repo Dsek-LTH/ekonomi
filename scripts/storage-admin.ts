@@ -1,10 +1,9 @@
 // Bucket access for standalone scripts (seed, gc-receipts).
 //
 // The app's own client lives in lib/server/storage.ts, but that module is
-// `server-only` and reads config through lib/server/env.ts, which is too.
-// neither can be imported from a tsx script. So the client is built again here.
-// The settings it is built from are not copied any more, only the way of
-// reading them: they come from lib/s3-config.ts, which both sides share.
+// `server-only`, as is the lib/server/env.ts it reads, so neither can be
+// imported from a tsx script. The client is built here from the settings both
+// sides share (lib/s3-config.ts).
 //
 // The reading is where this legitimately differs from the app. A script takes
 // the development fallback and gets on with it; the server refuses to start.

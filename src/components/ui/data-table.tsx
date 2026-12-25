@@ -54,18 +54,15 @@ function FilterPicker({
   filter,
   controls,
   size,
-  className,
 }: {
   filter: SelectFilter;
   controls: TableControlState;
   size?: "sm" | "md";
-  className?: string;
 }) {
   const own = new Set(filter.options.map((o) => o.value));
   return (
     <MultiCombobox
       size={size}
-      className={className}
       options={filter.options}
       values={controls.picks.filter((v) => own.has(v))}
       onChange={(next) =>
@@ -240,6 +237,10 @@ const alignCls = (a?: Column<unknown>["align"]) =>
 /** A right-aligned column is a column of figures, so it gets NUM's width and never wraps. */
 const numCls = (a?: Column<unknown>["align"]) => (a === "right" ? NUM : undefined);
 
+/** What a column adds to its head and to its cells alike. */
+const cellCls = (c: Pick<Column<unknown>, "align" | "from" | "className">) =>
+  cn(alignCls(c.align), numCls(c.align), c.from && FROM_CLS[c.from], c.className);
+
 type MobileGroups<T> = {
   title: Column<T> | undefined;
   trailing: Column<T>[];
@@ -355,7 +356,6 @@ export function DataTable<T>({
 
   // Below sm the narrowing folds into one button with a count badge (so a forgotten filter stays visible); the search stays out. From sm the controls sit in the row.
   const [filtering, setFiltering] = useState(false);
-  // On a phone a row is one tap that opens it. Picking rows is a mode of its own, behind Välj.
   const filters = asFilters(filter);
   const activeFilters =
     controls.picks.length +
@@ -395,27 +395,12 @@ export function DataTable<T>({
               sortKey={c.key}
               controls={controls}
               arrowFirst={c.align === "right"}
-              className={cn(
-                TH,
-                alignCls(c.align),
-                numCls(c.align),
-                c.from && FROM_CLS[c.from],
-                c.className,
-              )}
+              className={cn(TH, cellCls(c))}
             >
               {c.header}
             </SortableHeader>
           ) : (
-            <th
-              key={c.key}
-              className={cn(
-                TH,
-                alignCls(c.align),
-                numCls(c.align),
-                c.from && FROM_CLS[c.from],
-                c.className,
-              )}
-            >
+            <th key={c.key} className={cn(TH, cellCls(c))}>
               {c.header}
             </th>
           ),
@@ -741,16 +726,7 @@ export function DataTable<T>({
                         )}
                       >
                         {cols.map((c) => (
-                          <td
-                            key={c.key}
-                            className={cn(
-                              TD,
-                              alignCls(c.align),
-                              numCls(c.align),
-                              c.from && FROM_CLS[c.from],
-                              c.className,
-                            )}
-                          >
+                          <td key={c.key} className={cn(TD, cellCls(c))}>
                             {/* The link goes in the title cell only; before: stretches its hit area over the row. A cell with its own control needs relative z-10 to climb over that overlay (see budget-list-client.tsx). */}
                             {href && c === slots.title ? (
                               <Link

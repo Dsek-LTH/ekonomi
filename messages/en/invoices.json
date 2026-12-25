@@ -33,7 +33,6 @@
   },
   "field": {
     "supplierName": "Supplier",
-    "supplierOrgNo": "Organisation number",
     "amount": "Amount",
     "invoiceNumber": "Invoice number",
     "invoiceDate": "Invoice date",
@@ -47,9 +46,6 @@
     "rounding": "Rounding"
   },
   "detail": {
-    "save": "Save",
-    "saved": "Saved",
-    "documents": "Documents",
     "noDocumentTitle": "Invoice",
     "noDocument": "No PDF attached yet.",
     "upload": {
@@ -154,7 +150,6 @@
     "pick": "Choose files",
     "uploaded": "{name} is in the inbox",
     "emptyTitle": "The inbox is empty",
-    "emptyDescription": "Invoices mailed in land here, and the documents of invoices that are sent back. You can also add PDFs yourself.",
     "uploadedByUnknown": "Unknown",
     "delete": "Delete",
     "deleteConfirm": "{name} is deleted completely. This cannot be undone.",
@@ -184,7 +179,6 @@
     "sendBack": "Send back to {unit}",
     "total": "Total",
     "more": "More details",
-    "kontering": "Accounting",
     "payable": "Accounts payable",
     "supplierRef": "Supplier's reference",
     "payableHint": "Accounts payable is credited with the whole invoice amount, so that row is not changed here.",
@@ -270,7 +264,6 @@
     "send": "Send",
     "sent": "Sent to {name}",
     "created": "The invoice is created",
-    "more": "More details",
     "new": "New invoice",
     "createFrom": "Create",
     "missing": "Missing",

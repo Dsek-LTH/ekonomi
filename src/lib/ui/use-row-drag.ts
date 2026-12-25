@@ -8,7 +8,7 @@
 // scrolling at the edge, and keeping the lifted row under the pointer. The caller owns the order: `over` is told what
 // is under the pointer and moves the row in its own state, and `drop` or `cancel` ends it.
 //
-// The table must keep separate borders (gridTable in lib/ui/grid-table.ts), or the lifted row leaves its column rules
+// The table must keep separate borders (GRID_TABLE in lib/ui/grid-table.ts), or the lifted row leaves its column rules
 // behind.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";

@@ -9,6 +9,7 @@ import { IconCheck } from "@/components/ui/icons";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
 import { AttestUnits } from "@/components/attest-units";
+import { oreToSEK } from "@/lib/domain/money";
 import { formatSEK } from "@/lib/ui/format";
 import type { AllocationRow } from "@/components/allocation-editor";
 import { allocationColor, type ListedReceiptRow } from "./use-receipt-rows";
@@ -140,12 +141,12 @@ export function ReceiptRowsList({
                   {r.text}
                 </span>
                 <span className="text-right tabular-nums">
-                  {formatSEK(r.amount / 100)}
+                  {formatSEK(oreToSEK(r.amount))}
                   {/* With the moms the invoice prints it without: what it was, and at what rate. */}
                   {r.net != null && (
                     <span
                       className="block text-xs text-muted"
-                      title={t("rowsNet", { net: formatSEK(r.net / 100) })}
+                      title={t("rowsNet", { net: formatSEK(oreToSEK(r.net)) })}
                     >
                       {r.rate != null ? t("rowsRate", { rate: r.rate }) : t("rowsVatShare")}
                     </span>
@@ -206,7 +207,7 @@ export function ReceiptRowsList({
           {open.length === 0 && <IconCheck className="size-4" />}
           {open.length === 0
             ? t("rowsAllGiven")
-            : t("rowsOpen", { count: open.length, amount: formatSEK(Math.abs(openSum) / 100) })}
+            : t("rowsOpen", { count: open.length, amount: formatSEK(oreToSEK(Math.abs(openSum))) })}
         </p>
       </div>
     </div>

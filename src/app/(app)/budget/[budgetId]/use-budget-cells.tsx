@@ -227,8 +227,8 @@ export function useBudgetCells({
    * the caret. Saved without leaving the cell, which would flash its idle look in between.
    * The first line only, since a cell holds one.
    */
-  function pastedText(e: React.ClipboardEvent<HTMLInputElement>, gated?: boolean): string | null {
-    if (!gated || e.currentTarget.closest(".is-editing")) return null;
+  function pastedText(e: React.ClipboardEvent<HTMLInputElement>): string | null {
+    if (e.currentTarget.closest(".is-editing")) return null;
     e.preventDefault();
     return e.clipboardData.getData("text/plain").split(/\r?\n/)[0].trim();
   }
@@ -250,14 +250,15 @@ export function useBudgetCells({
     mono,
     url,
     payload,
-    gated,
   }: CellArgs) => {
     if (!isAdmin) {
-      // Read-only a gated cell is still a stop for the arrow keys (use-cell-edit.ts). One line,
+      // Read-only a cell is still a stop for the arrow keys (use-cell-edit.ts). One line,
       // cut short like the input it stands in for, or a long word runs over the column rule.
       return (
         <div
-          {...(gated && { tabIndex: 0, "data-cell": `${id}:${field}` })}
+          // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+          tabIndex={0}
+          data-cell={`${id}:${field}`}
           title={actual || undefined}
           className={cn(
             "min-h-7 truncate px-2 py-1 outline-none",
@@ -271,12 +272,12 @@ export function useBudgetCells({
     }
     return (
       <input
-        data-cell={gated ? `${id}:${field}` : undefined}
+        data-cell={`${id}:${field}`}
         value={pVal(id, field, actual)}
         onChange={(e) => setP(id, field, e.target.value)}
         onBlur={() => commit(id, field, actual, url, payload)}
         onPaste={(e) => {
-          const text = pastedText(e, gated);
+          const text = pastedText(e);
           if (text === null) return;
           clearP(id, field);
           if (text !== actual.trim()) void save(id, field, url, payload, actual, text);
@@ -303,9 +304,7 @@ export function useBudgetCells({
     placeholder,
     url,
     payload,
-    className,
     display = "value",
-    gated,
     unit = "ore",
     editing,
   }: FormulaArgs) => {
@@ -352,7 +351,7 @@ export function useBudgetCells({
           // Focusable as a spreadsheet's cell is: selecting it is what fills the formula bar.
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
           tabIndex={0}
-          data-cell={gated ? key : undefined}
+          data-cell={key}
           data-formula-key={key}
           onFocus={() => setActive({ key, id, field, raw, sheet, url, payload, editText })}
           onBlur={(e) => {
@@ -366,7 +365,6 @@ export function useBudgetCells({
             split && "flex items-center justify-end",
             empty && "text-muted",
             bad && !empty && "text-danger",
-            className,
           )}
           title={isFormula ? formulaText : undefined}
         >
@@ -377,12 +375,12 @@ export function useBudgetCells({
     return (
       <div className="relative">
         <input
-          data-cell={gated ? key : undefined}
+          data-cell={key}
           value={showing ? (pending[key] ?? editText) : empty ? "" : idle}
           placeholder={placeholder}
           title={isFormula && !showing ? formulaText : undefined}
           // Focusing swaps the display to the formula, so the caret is placed after that
-          // re-render. A gated cell is only selected on focus: leave a collapsed caret.
+          // re-render. A cell is only selected on focus: leave a collapsed caret.
           data-formula-key={key}
           onFocus={(e) => {
             setFocusKey(key);
@@ -393,8 +391,7 @@ export function useBudgetCells({
             if (editing === undefined && pending[key] === undefined) setP(id, field, editText);
             const el = e.currentTarget;
             requestAnimationFrame(() => {
-              if (gated) el.setSelectionRange(el.value.length, el.value.length);
-              else el.select();
+              el.setSelectionRange(el.value.length, el.value.length);
             });
           }}
           onChange={(e) => setP(id, field, e.target.value)}
@@ -405,7 +402,7 @@ export function useBudgetCells({
             void commitFormula(id, field, raw, sheet, url, payload);
           }}
           onPaste={(e) => {
-            const text = pastedText(e, gated);
+            const text = pastedText(e);
             if (text === null) return;
             const stored = toStored(normalizeFormula(text), sheet, grid);
             // The cell keeps focus, so it goes on showing the formula, now the pasted one.
@@ -420,7 +417,6 @@ export function useBudgetCells({
             bad && !empty && "text-danger",
             // The overlay below draws the text; the input keeps it for copying and screen readers.
             split && "text-transparent",
-            className,
           )}
         />
         {split && (

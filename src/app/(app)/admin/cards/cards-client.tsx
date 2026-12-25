@@ -10,13 +10,15 @@ import {
   useDraftRows,
 } from "@/components/settings/settings-draft";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { ClientDataTable, type ClientTabFilter } from "@/components/ui/client-data-table";
 import { Combobox } from "@/components/ui/combobox";
 import { type Column } from "@/components/ui/data-table";
 import { Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconPlus, IconTrash, IconX } from "@/components/ui/icons";
+import { IconPlus, IconTrash } from "@/components/ui/icons";
 import { Tag } from "@/components/ui/status-pill";
+import { cardMask } from "@/components/columns/bank-columns";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
@@ -39,7 +41,6 @@ export function CardsClient(props: CardsProps) {
 
 function CardsTable({ cards, users, resultUnits }: CardsProps) {
   const t = useTranslations("admin.cards");
-  const tCommon = useTranslations("common");
   const notify = useNotify();
   const confirm = useConfirm();
   const { pending, mutate } = useMutation();
@@ -124,7 +125,7 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
       searchable: true,
       mobile: "title",
       className: "w-32",
-      cell: (c) => <Tag className="font-semibold tabular-nums">····{c.last4}</Tag>,
+      cell: (c) => <Tag className="font-semibold tabular-nums">{cardMask(c.last4)}</Tag>,
     },
     {
       key: "holder",
@@ -259,14 +260,7 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
                 <IconPlus className="size-4" />
                 {t("add")}
               </Button>
-              <Button
-                iconOnly={tCommon("cancel")}
-                variant="secondary"
-                size="sm"
-                onClick={() => setAdding(false)}
-              >
-                <IconX className="size-4" />
-              </Button>
+              <CancelButton onClick={() => setAdding(false)} />
               <p className="w-full text-xs text-muted">{t("addHint")}</p>
             </div>
           )

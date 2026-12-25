@@ -4,7 +4,7 @@
 // more every day they wait. The submit clock starts when the member could first send: the purchase
 // day, or for a card purchase the later of purchase and bank import. The attest clock starts when
 // the record reached the attester. Visibility: canViewMemberScores.
-import type { PaymentType } from "@/lib/domain/types";
+import { daysBetween } from "./date";
 
 /** How far back the score looks, in days. Rolling. */
 export const SCORE_WINDOW_DAYS = 365;
@@ -70,7 +70,6 @@ export const attestPoints = (days: number) =>
 export interface ScoreExpense {
   id: string;
   title: string;
-  paymentType: PaymentType;
   /** YYYY-MM-DD the clock started (see the top of the file). Null for a card purchase whose bank row is not in the app yet. */
   startedOn: string | null;
   /** YYYY-MM-DD it was first sent for attest. A recall and a resend do not restart it. */
@@ -85,8 +84,6 @@ export interface ScoreExpense {
 export interface ScoreCardPurchase {
   id: string;
   description: string;
-  /** Öre, negative. */
-  amount: number;
   /** YYYY-MM-DD: the later of the purchase and its bank row's import. */
   startedOn: string;
 }
@@ -153,19 +150,15 @@ export interface MemberScore {
   returnedAttests: ScoreAttest[];
 }
 
-const DAY_MS = 86_400_000;
-const daysBetween = (from: string, to: string) =>
-  Math.max(
-    0,
-    Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS),
-  );
+/** Whole days from one day to another, never below 0. */
+const daysWaited = (from: string, to: string) => Math.max(0, daysBetween(from, to));
 
 /** The recency-weighted average of the items' points, with the prior. */
 function timed(items: readonly ScoreItem[], today: string): SubScore {
   let sum = PRIOR.points * PRIOR.weight;
   let weight = PRIOR.weight;
   for (const i of items) {
-    const w = daysBetween(i.startedOn, today) <= RECENT_DAYS ? 1 : 0.5;
+    const w = daysWaited(i.startedOn, today) <= RECENT_DAYS ? 1 : 0.5;
     sum += i.points * w;
     weight += w;
   }
@@ -194,12 +187,12 @@ export function memberScore(input: {
   attests?: readonly ScoreAttest[];
 }): MemberScore {
   const { today } = input;
-  const inWindow = (day: string) => daysBetween(day, today) <= SCORE_WINDOW_DAYS && day <= today;
+  const inWindow = (day: string) => daysWaited(day, today) <= SCORE_WINDOW_DAYS && day <= today;
 
   const items: ScoreItem[] = [];
   for (const e of input.expenses) {
     if (!e.startedOn || !inWindow(e.startedOn)) continue;
-    const days = daysBetween(e.startedOn, e.submittedOn ?? today);
+    const days = daysWaited(e.startedOn, e.submittedOn ?? today);
     // Not sent and still inside the grace days: nothing is late yet.
     if (!e.submittedOn && days <= SUBMIT_GRACE_DAYS) continue;
     items.push({
@@ -213,7 +206,7 @@ export function memberScore(input: {
   }
   for (const p of input.cardPurchases) {
     if (!inWindow(p.startedOn)) continue;
-    const days = daysBetween(p.startedOn, today);
+    const days = daysWaited(p.startedOn, today);
     if (days <= SUBMIT_GRACE_DAYS) continue;
     items.push({
       kind: "cardPurchase",
@@ -233,7 +226,7 @@ export function memberScore(input: {
   const attests: ScoreItem[] = [];
   const settled: ScoreAttest[] = [];
   for (const a of input.attests ?? []) {
-    const days = daysBetween(a.readyOn, a.signedOn ?? today);
+    const days = daysWaited(a.readyOn, a.signedOn ?? today);
     if (!inWindow(a.signedOn ?? a.readyOn)) continue;
     if (a.outcome !== "open") settled.push(a);
     if (!a.signedOn && days <= ATTEST_GRACE_DAYS) continue;

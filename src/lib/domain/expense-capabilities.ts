@@ -20,7 +20,7 @@ import {
 } from "./status";
 import { canRemindAboutExpense } from "./reminders";
 import { namedStops } from "@/lib/mileage/claim";
-import type { Capability, Expense, Role } from "./types";
+import type { Expense, Viewer } from "./types";
 
 export type ExpenseCapabilities = {
   canSubmit: boolean;
@@ -50,10 +50,7 @@ export type ExpenseCapabilities = {
   hasAnyAction: boolean;
 };
 
-export function expenseCapabilities(
-  expense: Expense,
-  viewer: { id: string; roles: readonly Role[]; capabilities: readonly Capability[] },
-): ExpenseCapabilities {
+export function expenseCapabilities(expense: Expense, viewer: Viewer): ExpenseCapabilities {
   const bookkeeper = canBookkeep(viewer.capabilities);
   const admin = isAdmin(viewer.capabilities);
   const isOwner = expense.submitterId === viewer.id;

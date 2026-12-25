@@ -8,7 +8,6 @@
 // Then `pnpm invoices:bench` measures it on the validation set.
 import { writeFile } from "node:fs/promises";
 import {
-  arg,
   loadLabels,
   loadManifest,
   loadSplit,
@@ -18,6 +17,7 @@ import {
   readAsApp,
   wanted,
 } from "./invoice-data";
+import { arg } from "./outside-next";
 import { FIELD_KEYS, type FieldKey } from "../src/lib/domain/invoice-extract/lexicon";
 import { fit, type Choice } from "./softmax-fit";
 

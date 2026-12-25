@@ -45,7 +45,7 @@ export interface MatchCandidate<T> {
 }
 
 /** Every bank row, ranked for this claim, each saying whether it settles it and why not. Nothing is filtered out: a row that cannot be picked carries its reason.
- * @param grossAmount The claim as a *signed* amount: positive for money spent, negative for money coming back (the wizard's form holds a magnitude and a separate sign toggle).
+ * @param grossAmount The claim as a *signed* amount: positive for money spent, negative for money coming back (the wizard's form holds a magnitude, and the claim picked holds the sign).
  * @param keepTransactionId The transaction id the claim already holds; counts as free so it shows as picked while editing. */
 export function matchCandidates<T extends MatchableTransaction>(
   transactions: readonly T[],
@@ -84,18 +84,13 @@ export function matchCandidates<T extends MatchableTransaction>(
         // Magnitudes, so a purchase and a return read the same: how far off is this row.
         offBy: Math.round((Math.abs(txn.amount) - magnitude) * 100) / 100,
         daysOff,
-        fixable:
-          blocked === "amount" &&
-          !taken &&
-          magnitude > 0 &&
-          daysOff !== null &&
-          daysOff <= NEAR_DAYS,
+        fixable: blocked === "amount" && magnitude > 0 && daysOff !== null && daysOff <= NEAR_DAYS,
       };
     })
     .sort(
       (a, b) =>
-        // Selectable first, then closest by size, so a row someone else claimed for exactly this amount
-        // sits under the ones that work. Then by day: same-day with a 3 kr difference is a mistyped purchase.
+        // Selectable first, then nearest the purchase day, then closest by size: a row from the same day that
+        // differs by 3 kr is a mistyped purchase, one from last month that differs by 1 kr is another purchase.
         Number(b.selectable) - Number(a.selectable) ||
         (a.daysOff ?? Infinity) - (b.daysOff ?? Infinity) ||
         Math.abs(a.offBy) - Math.abs(b.offBy) ||

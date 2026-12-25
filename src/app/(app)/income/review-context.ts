@@ -10,7 +10,6 @@ import {
 } from "@/lib/data/income";
 import { getIncomeSettings, type IncomeSettingsRow } from "@/lib/data/income-config";
 import type { AccountRecord, CostCenter, ProjectRecord } from "@/lib/domain/types";
-import { prisma } from "@/lib/server/db";
 
 interface IncomeReviewContext {
   settings: IncomeSettingsRow;
@@ -18,8 +17,6 @@ interface IncomeReviewContext {
   accounts: AccountRecord[];
   moveTargets: IncomeMoveTarget[];
   projects: ProjectRecord[];
-  /** The verksamhet that sales matching no prefix are routed to, as a result unit. Null while no reserv is set. */
-  fallbackResultUnitId: string | null;
 }
 
 /** The pickers offer active accounts and cost centres plus whatever the days in front already point at, so retiring one does not strand assigned takings. */
@@ -47,19 +44,11 @@ export async function loadReviewContext(
     getActiveProjects(),
   ]);
 
-  const fallback = settings.incomeFallbackIncomeId
-    ? await prisma.resultUnitIncome.findUnique({
-        where: { id: settings.incomeFallbackIncomeId },
-        select: { resultUnitId: true },
-      })
-    : null;
-
   return {
     settings,
     costCenters,
     accounts,
     projects,
     moveTargets,
-    fallbackResultUnitId: fallback?.resultUnitId ?? null,
   };
 }

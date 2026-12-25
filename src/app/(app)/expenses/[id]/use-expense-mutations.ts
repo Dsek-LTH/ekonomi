@@ -6,19 +6,9 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { useGoUp } from "@/components/shell/route-history";
+import type { TransitionExpense } from "@/lib/api/schemas/expense";
 
-type TransitionAction =
-  | "submit"
-  | "approve"
-  | "withdraw_attest"
-  | "recall"
-  | "request_changes"
-  | "return_approved"
-  | "unexport"
-  // Neither of these moves the status. They decide whether the filing
-  // deadline stands in the way of the submit that follows.
-  | "waive_deadline"
-  | "revoke_deadline_waiver";
+type TransitionAction = TransitionExpense["action"];
 
 // Every write the detail page can make, over the /api/expenses/:id/* routes.
 // Matching gets its own busy scope so picking a transaction doesn't grey out

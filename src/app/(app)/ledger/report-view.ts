@@ -1,6 +1,16 @@
-import type { LedgerReport, ReportAccount, ResultColumn } from "./report-types";
-import { RESULT_COLUMNS } from "./report-types";
+import type {
+  LedgerReport,
+  ReportAccount,
+  ReportFigures,
+  ReportGroup,
+  ResultColumn,
+} from "./report-types";
+import { resultColumns } from "./report-types";
 import { toCsv } from "@/lib/ui/csv";
+
+/** Names one account's row in one group: which row is open, and whose voucher rows are held. */
+export const rowKey = (group: ReportGroup, account: ReportAccount) =>
+  `${group.costCenterCode ?? ""}|${account.account}`;
 
 // The figure a line is read by: period movement on a result report, closing balance on a balance one.
 export const rowValue = (a: ReportAccount, isBalance: boolean) =>
@@ -15,17 +25,11 @@ export const resultTone = (value: number) =>
   value > 0 ? "text-success" : value < 0 ? "text-danger" : "";
 
 // toFixed's "-" is the ASCII hyphen but Intl uses a true minus (U+2212); two minus signs in one row look like a fault.
-export function formatPercent(fraction: number | null, digits = 1): string {
-  if (fraction == null || !Number.isFinite(fraction)) return "";
-  return `${(fraction * 100).toFixed(digits).replace(".", ",").replace("-", "−")} %`;
+export function formatPercent(fraction: number): string {
+  return `${(fraction * 100).toFixed(0).replace("-", "−")} %`;
 }
 
 type Labels = (key: string) => string;
-
-type Figures = Pick<
-  ReportAccount,
-  "opening" | "closing" | "comparison" | "accumulated" | "prior" | "priorAccumulated"
->;
 
 export function reportToCsv(
   report: LedgerReport,
@@ -42,11 +46,10 @@ export function reportToCsv(
   const { t } = opts;
   const isBalance = report.kind === "BALANCE";
   const showDiff = opts.showComparison && opts.diff;
-  const picked = RESULT_COLUMNS.filter((c) => opts.columns.includes(c));
-  const resultCols: readonly ResultColumn[] = isBalance ? [] : picked.length ? picked : ["period"];
+  const resultCols = isBalance ? [] : resultColumns(opts.columns);
 
   // One result column's figure for a line; the period is passed in since an account calls it `amount` and a total `total`.
-  const resultCell = (c: ResultColumn, x: Figures, period: number) => {
+  const resultCell = (c: ResultColumn, x: ReportFigures, period: number) => {
     switch (c) {
       case "period":
         return period;
@@ -58,7 +61,7 @@ export function reportToCsv(
   };
 
   // Every figure column of one line in header order, the same for accounts, sections and the report.
-  const figures = (x: Figures, period: number) => {
+  const figures = (x: ReportFigures, period: number) => {
     const value = isBalance ? (x.closing ?? 0) : period;
     return [
       ...(isBalance ? [x.opening ?? 0, period, x.closing ?? 0] : []),

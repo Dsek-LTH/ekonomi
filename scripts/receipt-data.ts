@@ -6,29 +6,15 @@
 // The labels come from the vouchers, not by hand: the amount is the voucher's total, the date the voucher's date
 // (the purchase date the member gave). Either is a label only where it is printed on the receipt, which the training
 // checks. A voucher with several files has one total for them all, so its files have no amount.
-import Module from "node:module";
+import { arg, flag } from "./outside-next";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { loadEnvFile } from "./load-env";
 import type { DocumentText } from "../src/lib/server/invoice-prefill";
 import type { DocWord } from "../src/lib/server/pdf-text";
 
-loadEnvFile();
-
-// lib/server imports `server-only`, which Next provides and a tsx script does not have.
-const load = (Module as unknown as { _load: (req: string, ...rest: unknown[]) => unknown })._load;
-(Module as unknown as { _load: typeof load })._load = (req, ...rest) =>
-  req === "server-only" ? {} : load(req, ...rest);
-
-export function arg(name: string): string | undefined {
-  const i = process.argv.indexOf(`--${name}`);
-  return i >= 0 ? process.argv[i + 1] : undefined;
-}
-export const flag = (name: string) => process.argv.includes(`--${name}`);
-
-export const DATA = resolve((arg("data") ?? "~/ekonomi-receipt-data").replace(/^~/, homedir()));
+const DATA = resolve((arg("data") ?? "~/ekonomi-receipt-data").replace(/^~/, homedir()));
 
 interface ManifestEntry {
   fileId: string;
@@ -198,7 +184,7 @@ export async function readReceipt(r: Receipt): Promise<DocumentText> {
  * Whether the receipt is read into the cache already, for a first look with --cached while `receipts:read` still
  * runs. A PDF behind a cover may need its OCR reading too, which this does not check: it is read then.
  */
-export async function isCached(r: Receipt): Promise<boolean> {
+async function isCached(r: Receipt): Promise<boolean> {
   const hit = await readFile(
     join(DATA, "cache", `${r.path.replace(/[/\\]/g, "_")}.json`),
     "utf8",

@@ -2,6 +2,7 @@
 // so what is stored is always a 256px WebP without metadata.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
+import { readFormFile } from "@/lib/api/form-file";
 import { fail, gate } from "@/lib/api/guard";
 import { SNIFF_BYTES, sniffReceiptType } from "@/lib/domain/file-type";
 import { avatarImage, isNormalisableImage } from "@/lib/server/images";
@@ -16,21 +17,13 @@ export async function PUT(req: Request) {
   const g = await gate();
   if (!g.ok) return g.res;
 
-  const declared = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BYTES + 64 * 1024) {
-    return fail(413, "avatar.tooLarge", { values: { max: MAX_MB } });
-  }
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    return fail(400, "request.expectedMultipart");
-  }
-  const file = form.get("file");
-  if (!(file instanceof File)) return fail(400, "request.noFile");
-  if (file.size === 0 || file.size > MAX_BYTES) {
-    return fail(413, "avatar.tooLarge", { values: { max: MAX_MB } });
-  }
+  const read = await readFormFile(req, {
+    maxBytes: MAX_BYTES,
+    envelopeBytes: 64 * 1024,
+    tooLarge: () => fail(413, "avatar.tooLarge", { values: { max: MAX_MB } }),
+  });
+  if (!read.ok) return read.res;
+  const { file } = read;
   // What the bytes are, not what the browser said they were. A PDF passes the
   // receipt sniffer, so the image test is asked as well.
   const type = sniffReceiptType(new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer()));

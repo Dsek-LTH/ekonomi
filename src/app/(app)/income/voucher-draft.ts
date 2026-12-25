@@ -98,6 +98,8 @@ export function dayVoucher({
   projects?: ProjectRecord[];
 }): DayVoucher {
   const clearing = clearingAccountFor(report, settings);
+  if (report.manual) return manualVoucher(report, clearing, accounts, costCenters, projects);
+
   // The code stands in for the id: one code is one cost centre, so rows group as the server's do.
   const input = {
     lines: report.lines.map((l) => ({
@@ -109,8 +111,6 @@ export function dayVoucher({
     clearingAccount: clearing,
     accountName: (n: string) => nameOf(accounts, n),
   };
-
-  if (report.manual) return manualVoucher(report, clearing, accounts, costCenters, projects);
 
   const built = buildDayVoucherLines(input);
   const rows = built.map((r) => ({
@@ -225,7 +225,6 @@ function blockerFor(
   if (blocker === "noAccount") {
     return lines.some((l) => l.kind === "FEE" && !l.account) ? "noFeeAccount" : "noAccount";
   }
-  if (blocker === "noClearingAccount") return "noClearingAccount";
   if (blocker) return blocker;
 
   if (lines.some((l) => !accounts.some((a) => a.number === l.account))) return "unknownAccount";

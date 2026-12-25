@@ -176,8 +176,6 @@ const INVOICE_KINDS: Record<
 export interface InvoiceFacts {
   id: string;
   reference: string | null;
-  supplierName: string | null;
-  invoiceNumber: string | null;
   description: string | null;
   amount: number | null; // öre
   dueDate: Date | null;
@@ -332,7 +330,7 @@ export function reminderEmail(
 }
 
 /** Bank rows as a table, oldest first, refunds marked. Past `max` rows the rest is one line saying how many more. */
-export function transactionsBlock(
+function transactionsBlock(
   txns: readonly { transactionDate: Date; description: string; amount: number }[],
   max: number,
 ): Block {
@@ -358,6 +356,8 @@ export function transactionsBlock(
 }
 
 const MAX_LINES = 15;
+// The lines a card import's mail holds.
+const MAX_IMPORT_LINES = 30;
 
 export type Txn = { transactionDate: Date; description: string; amount: number };
 export type ListRow = Extract<Block, { kind: "list" }>["rows"][number];
@@ -369,6 +369,24 @@ function capped(rows: ListRow[]): Extract<Block, { kind: "list" }> {
     kind: "list",
     rows: rows.slice(0, MAX_LINES),
     more: rows.length > MAX_LINES ? emailT("more", { count: rows.length - MAX_LINES }) : undefined,
+  };
+}
+
+/** The mail to a card holder about an import's rows on their cards. */
+export function cardTransactionsEmail(txns: readonly Txn[], last4s: readonly string[]): Email {
+  const count = txns.length;
+  const cards = last4s.map((l) => emailT("cardMask", { last4: l })).join(", ");
+  const url = appUrl("/bank?scope=mine");
+  return {
+    subject: emailT("cardTransactions.subject", { count }),
+    tone: "card",
+    eyebrow: emailT("cardTransactions.eyebrow", { cards }),
+    heading: emailT("cardTransactions.heading", { count }),
+    intro: emailT("cardTransactions.intro"),
+    blocks: [transactionsBlock(txns, MAX_IMPORT_LINES)],
+    action: { label: emailT("cardTransactions.button"), url },
+    orOpen: emailT("orOpen", { url }),
+    ...frame(emailT("reason.cardHolder", { cards })),
   };
 }
 

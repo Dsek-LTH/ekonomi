@@ -21,7 +21,7 @@ import type { IncomeReportRow } from "@/lib/data/income";
 import type { DayVoucher, LineFindings } from "./voucher-draft";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
 import { cn } from "@/lib/ui/utils";
-import { IconBook, IconCheck, IconX, IconUndo, IconPencil } from "@/components/ui/icons";
+import { IconCheck, IconX, IconUndo, IconPencil } from "@/components/ui/icons";
 
 type Translator = (key: string, values?: Record<string, string | number>) => string;
 
@@ -69,6 +69,7 @@ export function ReviewFindings({
   return <Notice>{said}</Notice>;
 }
 
+/** A row of the kontering as it is saved. Debit and credit are in öre, unlike IncomeVoucherRow. */
 export interface ManualVoucherLine {
   account: string;
   accountName: string;
@@ -79,15 +80,13 @@ export interface ManualVoucherLine {
   credit: number;
 }
 
-/** The voucher this day will be posted as, the approve-and-post button, and hand-editing. Read-only until "Ändra kontering"; saving stores the rows server-side (PUT ../voucher); a saved kontering whose lines changed blocks booking until saved again or reset. */
+/** The voucher this day will be posted as, and hand-editing. Read-only until "Ändra kontering"; saving stores the rows server-side (PUT ../voucher); a saved kontering whose lines changed blocks booking until saved again or reset. */
 export function VoucherCard({
   report,
   voucher,
   accounts,
   costCenters,
   projects,
-  onBook,
-  booking,
   onSave,
   onReset,
   saving,
@@ -99,9 +98,6 @@ export function VoucherCard({
   accounts: AccountRecord[];
   costCenters: CostCenter[];
   projects: ProjectRecord[];
-  /** Given, the card carries the button that books the day (the day's own page has it in its header). */
-  onBook?: () => void;
-  booking?: boolean;
   onSave: (lines: ManualVoucherLine[]) => Promise<boolean>;
   onReset: () => void;
   saving: boolean;
@@ -263,12 +259,12 @@ export function VoucherCard({
             {voucher.rows.map((r, i) => (
               <tr key={`${i}|${r.account}|${r.costCenterCode ?? ""}`}>
                 <td className={TD}>
-                  <span className="tnum">{r.account || "-"}</span>
+                  <span className="tabular-nums">{r.account || "-"}</span>
                   {r.accountName && r.accountName !== r.account && (
                     <span className="text-muted"> - {r.accountName}</span>
                   )}
                 </td>
-                <td className={cn(TD, "tnum")}>
+                <td className={cn(TD, "tabular-nums")}>
                   {r.costCenterCode ?? ""}
                   {r.project && <span className="text-muted"> - {r.project}</span>}
                 </td>
@@ -297,12 +293,6 @@ export function VoucherCard({
             <span className="text-xs text-warning">
               {t(`blocker.${voucher.blocker}`, { account: voucher.clearing })}
             </span>
-          )}
-          {onBook && (
-            <Button onClick={onBook} loading={booking} disabled={!voucher.canBook || saving}>
-              <IconBook className="size-4" />
-              {t("actions.kontera")}
-            </Button>
           )}
         </div>
       </CardBody>

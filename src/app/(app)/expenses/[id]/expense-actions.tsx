@@ -35,8 +35,7 @@ import { useProgressRouter } from "@/components/shell/route-progress";
 // Everything the detail page can do to an utlägg, in the page header. The action the status waits for is a labelled button, the rest sit behind "Mer".
 // Labelled rather than icons: each is irreversible on someone else's books and has no recognisable glyph.
 
-/** The comment-carrying transitions: each lands on the person who filed the utlägg, so the dialog collects a reason.
- * `waive_deadline`'s reason is printed on the utläggsräkning. */
+/** The comment-carrying transitions: each lands on the person who filed the utlägg, so the dialog collects a reason. */
 type Explained = "request_changes" | "return_approved" | "unexport" | "waive_deadline";
 
 /** Which label opens the dialog for each of them. */

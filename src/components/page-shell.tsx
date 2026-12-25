@@ -1,7 +1,6 @@
 import type { Collections } from "@/components/ui/collection-switch";
 import { CollectionPlacement } from "@/components/ui/collection-picker";
-import type { PageTabsProps } from "@/components/ui/page-tabs";
-import { BandPageTabs, PageHeader } from "@/components/shell/section-nav";
+import { PageHeader } from "@/components/shell/section-nav";
 import { ReceiptRow } from "@/components/receipt/receipt-row";
 import { cn } from "@/lib/ui/utils";
 
@@ -20,9 +19,7 @@ export function PageShell({
   eyebrow,
   subtitle,
   collections,
-  pages,
   view,
-  collectionsHidden = false,
   back,
   aside,
   menu,
@@ -38,12 +35,8 @@ export function PageShell({
   subtitle?: React.ReactNode;
   /** Which collection this page lists ("Mina / Alla"). See components/ui/collection-switch.tsx. There is deliberately no `action` slot. */
   collections?: Collections;
-  /** The parts of a nested record (a bokslut year), as underlined links under the title. See docs/navigation.md. */
-  pages?: PageTabsProps;
   /** Which moment the page describes (the stock list's per datum). View state only, no actions. */
   view?: React.ReactNode;
-  /** Keep the collection switch's room but not the switch, so the header height does not jump. */
-  collectionsHidden?: boolean;
   /** The parent page: a back arrow above the title that goes up to it (useGoUp). Only for nested pages. */
   back?: string;
   /** Controls at the far end of the title line that apply to the whole page (budget comparison and lock). */
@@ -65,20 +58,11 @@ export function PageShell({
         aside={aside}
         menu={menu}
         right={
-          collections ? (
-            <CollectionPlacement
-              {...collections}
-              hidden={collectionsHidden}
-              className={cn("max-md:w-full", collectionsHidden && "invisible")}
-            />
-          ) : (
-            view
-          )
+          collections ? <CollectionPlacement {...collections} className="max-md:w-full" /> : view
         }
       />
 
       {/* A view toggle is not placed here: it sits in the page's own toolbar (docs/navigation.md). */}
-      {pages && <BandPageTabs back={back} pages={pages} />}
 
       {/* The page's receipt on a phone, under its title. Renders nothing without one, or from md. */}
       <ReceiptRow />

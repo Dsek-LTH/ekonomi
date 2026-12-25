@@ -1,9 +1,10 @@
 // How the review screen lays out a day's sold lines: sections per credited account (matching the
-// voucher and the document's "Fördelning"), products grouped inside. On the reserv's day, lines with
-// an unowned prefix ("s0 - Briska Hallon") are drawn together under the prefix.
+// voucher and the document's "Fördelning"), products grouped inside. In the unmatched block, lines
+// with an unowned prefix ("s0 - Briska Hallon") are drawn together under the prefix.
 
 import { byCodePoint, productRows, type GroupableLine, type ProductRow } from "./product-groups";
 import { oreToSEK, sekToOre } from "@/lib/domain/money";
+import type { IncomeLineKind } from "@/lib/domain/types";
 
 /** What a section carries for its lines: the account's name, and the amount. */
 export interface SectionLine extends GroupableLine {
@@ -33,7 +34,7 @@ export interface SoldSection<T> {
 // A short code then a dash. Display only (routing decides). A space alone is not enough, or "Coca cola" reads as prefix "Coca".
 const PREFIX = /^([A-Za-z0-9]{1,5})\s*[-\u2013\u2014]\s*(.+)$/;
 
-/** The prefix a reserv line was rung up with, and its name without it. */
+/** The prefix an unmatched line was rung up with, and its name without it. */
 export function unplacedPrefix(name: string): { prefix: string; rest: string } | null {
   const m = PREFIX.exec(name.trim());
   return m ? { prefix: m[1], rest: m[2].trim() } : null;
@@ -45,7 +46,11 @@ function stripPrefix(text: string, key: string): string {
   return split && split.prefix.toLowerCase() === key ? split.rest : text;
 }
 
-/** The day's lines as account sections. `reserv`: only then are prefixed lines pulled out under their prefix; elsewhere a dash is part of the name. */
+// Summed in öre to avoid floating point drift.
+const sumSek = (lines: readonly { total: number }[]) =>
+  oreToSEK(lines.reduce((s, l) => s + sekToOre(l.total), 0));
+
+/** The day's lines as account sections. `reserv` is set for the unmatched block: only there are prefixed lines pulled out under their prefix. Elsewhere a dash is part of the name. */
 export function soldSections<T extends SectionLine>(
   lines: readonly T[],
   reserv: boolean,
@@ -105,8 +110,7 @@ export function soldSections<T extends SectionLine>(
     return {
       account,
       accountName: group[0].accountName,
-      // Summed in öre to avoid floating point drift.
-      total: oreToSEK(group.reduce((sum, l) => sum + sekToOre(l.total), 0)),
+      total: sumSek(group),
       rows,
     };
   });
@@ -114,7 +118,7 @@ export function soldSections<T extends SectionLine>(
 
 /** A line as a day's sections read it: whose it is, and whether it was placed. */
 export interface DayLine extends SectionLine {
-  kind: "SALE" | "FEE";
+  kind: IncomeLineKind;
   resultUnitId: string | null;
   unitName: string | null;
   unmatched: boolean;
@@ -133,9 +137,6 @@ export interface DaySection<T> {
   lines: T[];
   accounts: SoldSection<T>[];
 }
-
-const sumSek = (lines: readonly { total: number }[]) =>
-  oreToSEK(lines.reduce((s, l) => s + sekToOre(l.total), 0));
 
 export function daySections<T extends DayLine>(lines: readonly T[]): DaySection<T>[] {
   const isUnmatched = (l: T) => l.kind === "SALE" && (l.unmatched || !l.resultUnitId);

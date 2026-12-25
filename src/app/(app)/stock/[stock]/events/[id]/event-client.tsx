@@ -1,7 +1,7 @@
 "use client";
 
 // One event as a sheet: three columns (ut, in, spill) and a row per product. A cell holds the night's total for that column,
-// and leaving it writes the difference to the append-only log, so a mistake is fixed where it was made.
+// and leaving it writes the difference to the log, so a mistake is fixed where it was made.
 // A cell carries the total it was decided against and the server refuses it if the log has moved (lib/stock/cells.ts),
 // so two phones in a cellar do not overwrite each other. Untouched cells are never sent.
 // On a phone the three columns become one at a time, which keeps a row on one line.
@@ -18,7 +18,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/ui/icon-button";
-import { Button } from "@/components/ui/button";
+import { Button, PlainButton } from "@/components/ui/button";
 import { FilterTabs } from "@/components/ui/filter-tabs";
 import {
   IconAlert,
@@ -49,7 +49,7 @@ import {
   totalsFromCells,
   type CellKind,
 } from "@/lib/stock/cells";
-import { LEVELS, type BottleStock, type OpenBottles } from "@/lib/stock/levels";
+import { LEVELS, type BottleStock } from "@/lib/stock/levels";
 import { isExpression, isQuantityInput, quantity } from "@/lib/stock/quantity";
 import { useGridFocus, useSeekFocus } from "@/lib/ui/use-grid-focus";
 import type { StockChangeDto, StockLevelDto, StockEventDetailDto } from "@/lib/data/stock";
@@ -91,9 +91,6 @@ export default function EventClient({
     `stock:event:${event.id}:draft`,
     {},
   );
-  /** What this page has written since the server last told it anything: `booked` is a cell's new figure, `shifted` what the cellar owes for it. Re-read on a refusal. */
-  const [booked, setBooked] = useState<Record<string, number>>({});
-  const [shifted, setShifted] = useState<Record<string, { units: number; open: OpenBottles }>>({});
   const [added, setAdded] = useState<string[]>([]);
   const [column, setColumn] = useState<CellKind>("CHECKOUT");
   /** The sheet, or how its figures got there. See the page's collections. */
@@ -116,7 +113,7 @@ export default function EventClient({
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const lineOf = useMemo(() => new Map(event.lines.map((l) => [l.productId, l])), [event.lines]);
 
-  /** What every cell is booked at: the log, plus what this page has written. */
+  /** What every cell is booked at, from the log. */
   const base = useMemo(() => {
     const map = new Map<string, number>();
     for (const line of event.lines) {
@@ -124,18 +121,8 @@ export default function EventClient({
         map.set(`${line.productId}|${suffix}`, value);
       }
     }
-    for (const [key, value] of Object.entries(booked)) map.set(key, value);
     return map;
-  }, [event.lines, booked]);
-
-  /** What the cellar holds, less whatever this page has taken off it since. */
-  function shelfFor(product: StockLevelDto): BottleStock {
-    const since = shifted[product.id];
-    if (!since) return { sealed: product.onHand.units, open: product.onHand.open };
-    const open: OpenBottles = { ...product.onHand.open };
-    for (const level of LEVELS) open[level] = (open[level] ?? 0) + (since.open[level] ?? 0);
-    return { sealed: product.onHand.units + since.units, open };
-  }
+  }, [event.lines]);
 
   // ── What is on the sheet ──
   // The products the night already touched in the event's order, then those added since. The sheet never takes one off:
@@ -187,18 +174,19 @@ export default function EventClient({
   }, [base, typed]);
 
   // ── Worked out once a render, not once a cell ──
-  // They depend on the product, not the cell, and `lockOn` asks for every cell twice, so they are looked up per product.
-  const shelves = new Map<string, BottleStock>();
+  // The night's totals depend on the product, not the cell, and `lockOn` asks for every cell twice, so they are looked up per product.
   const nights = new Map<string, TagTotals>();
   for (const productId of rows) {
     const product = byId.get(productId);
     if (!product) continue;
-    shelves.set(productId, shelfFor(product));
     nights.set(productId, totalsFromCells(product, productId, live));
   }
 
-  const shelfOf = (product: StockLevelDto): BottleStock =>
-    shelves.get(product.id) ?? shelfFor(product);
+  /** What the cellar holds of a product. */
+  const shelfOf = (product: StockLevelDto): BottleStock => ({
+    sealed: product.onHand.units,
+    open: product.onHand.open,
+  });
 
   const nightOf = (product: StockLevelDto): TagTotals =>
     nights.get(product.id) ?? totalsFromCells(product, product.id, live);
@@ -324,18 +312,9 @@ export default function EventClient({
       error: t("event.sheet.failed"),
     });
 
-    if (!done) {
-      // Refused, most often because another phone moved a cell. The draft is kept; re-reading makes the next attempt carry the right `expected`.
-      setBooked({});
-      setShifted({});
-      router.refresh();
-      return;
-    }
-
-    // Saved: the draft goes and the truth is re-read rather than reconstructed.
-    setBooked({});
-    setShifted({});
-    clearDraft();
+    // Refused, most often because another phone moved a cell: the draft is kept, and re-reading makes the next attempt
+    // carry the right `expected`. Saved: the draft goes, and the truth is re-read rather than reconstructed.
+    if (done) clearDraft();
     router.refresh();
   }
 
@@ -350,10 +329,6 @@ export default function EventClient({
     if (ok) clearDraft();
   }
 
-  /**
-   * Undo the night. The question changes with what is booked on it, as on the product page.
-   * The draft goes too (localStorage under the event's id).
-   */
   async function rename(raw: string) {
     const name = raw.trim();
     if (!name) {
@@ -362,6 +337,7 @@ export default function EventClient({
     }
     return patchEvent({ name, date: event.date });
   }
+
   async function patchEvent(body: PatchStockEvent) {
     const done = await mutate(`/api/stock/events/${event.id}`, {
       method: "PATCH",
@@ -372,6 +348,10 @@ export default function EventClient({
     return done !== null;
   }
 
+  /**
+   * Undo the night. The question changes with what is booked on it, as on the product page.
+   * The draft goes too (localStorage under the event's id).
+   */
   async function remove() {
     const ok = await confirm({
       title: t("event.removeTitle", { name: event.name }),
@@ -533,12 +513,8 @@ export default function EventClient({
     }
   }
 
-  /**
-   * Put the caret in the first box a newly added product can take: Ut for a product new to the event (In and Spill lock
-   * until something has gone out), else the column the phone shows. An effect, since the row appears a render after `add`.
-   */
-  // The row may appear after the add and again when the server sends a just-created product. See lib/ui/use-grid-focus.ts.
-  // The first cell that will take the caret, walking the product's rungs then the three kinds.
+  // The first cell that will take the caret: Ut for a product new to the event, since In and Spill lock until something
+  // has gone out.
   useSeekFocus(
     seeking,
     () => setSeeking(null),
@@ -627,7 +603,6 @@ export default function EventClient({
               : working
                 ? "bg-accent-soft/40"
                 : "bg-transparent",
-          pending === key && "text-muted",
         )}
         value={display(key)}
         title={fault ? t(`fault.${fault}`) : working ? raw : undefined}
@@ -729,7 +704,7 @@ export default function EventClient({
     >
       {view === "changes" ? (
         <Card className="overflow-hidden">
-          <ChangeFeed changes={changes} scope="event" />
+          <ChangeFeed changes={changes} />
           <div className="border-t border-border px-inset py-3">
             <Link href={href(`/history?event=${event.id}`)} className="text-sm font-medium link">
               {t("event.movements", { count: event.entries })}
@@ -739,7 +714,7 @@ export default function EventClient({
       ) : (
         <>
           <Card ref={cardRef}>
-            {/* Search, scan and add, pinned with the column head below so they are at hand down a
+            {/* Add and scan, pinned with the column head below so they are at hand down a
                 long sheet. Under whatever the shell pins (--sticky-top, app-shell.tsx). */}
             <div
               ref={toolsRef}
@@ -1028,16 +1003,15 @@ export default function EventClient({
                                 <td className="py-0.5 pl-4 pr-2">
                                   <span className="flex flex-wrap items-center gap-x-3 text-xs">
                                     {left.map((level) => (
-                                      <button
+                                      <PlainButton
                                         key={level}
-                                        type="button"
                                         onClick={() => showLevel(productId, level)}
                                         title={t("event.sheet.showLevel", { level })}
                                         aria-label={t("event.sheet.showLevel", { level })}
-                                        className="rounded text-muted hover:text-foreground"
+                                        className="rounded-control text-muted hover:text-foreground"
                                       >
                                         + {rungName(level)}
-                                      </button>
+                                      </PlainButton>
                                     ))}
                                   </span>
                                 </td>

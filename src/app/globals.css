@@ -16,12 +16,6 @@
   }
 }
 
-/* The phone's app bar (app-shell.tsx): the desktop header's 48px row and its
- * 1px border, so the bar keeps one height across the md breakpoint, plus the
- * status bar's strip above that when the app is installed to a home screen and
- * the page starts under the clock. In a browser tab the inset is nought. One
- * value for the bar and for everything that sticks under it, so the two cannot
- * drift apart the way a `top-14` beside a taller bar would. */
 /* A link: ink text on a pink underline, the one way a link looks. The brand
    pink is too light for text (2.5:1 on white), so the line carries it. On
    hover the line turns to the text's own colour. Use this, never a colour of
@@ -58,23 +52,6 @@
   }
 }
 
-/* ── Nested corners ─────────────────────────────────────────────
-   A rounded thing set inside another, a gap in from its edge, takes the outer
-   radius less the gap. Then the two curves are concentric: the gap between
-   them is the same all the way round the corner, as it is along the sides.
-   Give an inner thing its own radius instead and the gap swells at the
-   corners (inner too small) or pinches (inner too large), which is what reads
-   as "not quite right" in a menu or a toolbar.
-
-   The container names its radius and the gap, border included:
-   `nest-panel-1` is a panel with 4px between its edge and what is in it,
-   `nest-panel-[5px]` the same with a 1px border. The things in it take
-   `rounded-nested`. A gap as large as the radius would leave a square corner,
-   so the inner radius never drops below 2px. Outside a nest it is a control's.
-
-   A pill in a pill needs none of this: an inner pill with the same gap on
-   every side is concentric on its own, so both stay `rounded-full`. Only the
-   gap has to be the same on every side (the counts in filter-tabs.tsx). */
 /* A field at rest: a soft tint and no edge, a step darker under the pointer. The tint is see-through, so it reads as one
    step on whatever it lies on. Typing in it adds the line (.field-ring, under Focus). The edge is there but transparent,
    so nothing moves when it shows. A locked field is the other way round, an edge and no tint, so it is never taken for
@@ -106,13 +83,25 @@
     border-color: var(--color-border-control);
   }
 }
+/* ── Nested corners ─────────────────────────────────────────────
+   A rounded thing set inside another, a gap in from its edge, takes the outer
+   radius less the gap. Then the two curves are concentric: the gap between
+   them is the same all the way round the corner, as it is along the sides.
+   Give an inner thing its own radius instead and the gap swells at the
+   corners (inner too small) or pinches (inner too large), which is what reads
+   as "not quite right" in a menu or a toolbar.
+
+   The container names its radius and the gap, border included:
+   `nest-panel-1` is a panel with 4px between its edge and what is in it,
+   `nest-panel-[5px]` the same with a 1px border. The things in it take
+   `rounded-nested`. A gap as large as the radius would leave a square corner,
+   so the inner radius never drops below 2px. Outside a nest it is a control's.
+
+   A pill in a pill needs none of this: an inner pill with the same gap on
+   every side is concentric on its own, so both stay `rounded-full`. Only the
+   gap has to be the same on every side (the counts in filter-tabs.tsx). */
 @utility nest-panel-* {
   --nest-radius: var(--radius-panel);
-  --nest-gap: --spacing(--value(number));
-  --nest-gap: --value([length]);
-}
-@utility nest-control-* {
-  --nest-radius: var(--radius-control);
   --nest-gap: --spacing(--value(number));
   --nest-gap: --value([length]);
 }
@@ -120,6 +109,12 @@
   border-radius: max(2px, calc(var(--nest-radius, var(--radius-control)) - var(--nest-gap, 0px)));
 }
 
+/* The phone's app bar (app-shell.tsx): the desktop header's 48px row and its
+ * 1px border, so the bar keeps one height across the md breakpoint, plus the
+ * status bar's strip above that when the app is installed to a home screen and
+ * the page starts under the clock. In a browser tab the inset is nought. One
+ * value for the bar and for everything that sticks under it, so the two cannot
+ * drift apart the way a `top-14` beside a taller bar would. */
 @utility h-app-bar {
   height: calc(3rem + 1px + env(safe-area-inset-top));
 }
@@ -150,11 +145,10 @@
        so it still reads where it sits straight on it (a switch's track). */
   --color-surface: #efeff1;
   --color-border: #dcdce0;
-  /* The edge of anything typed into or pressed: fields, comboboxes, the
-       secondary button. A step firmer than a divider (1.52:1 on a card,
-       against the divider's 1.37) so a field can be found on a form without
-       every rule in a card turning into a box. 3:1 was tried for this once and
-       is the reason for the step: see the 3:1 tier below. */
+  /* The firmer edge, a step past a divider (1.52:1 on a card, against the
+       divider's 1.37). Fields and buttons draw it only when more contrast is
+       asked for. Otherwise it is on a few outlined marks (kbd) and on edges
+       that show under the pointer. */
   --color-border-control: #d1d1d6;
   /* A card's own edge. None on a light page, where the shadow does it. The
        dark theme draws a hairline, because a shadow does not read on near-black.
@@ -162,9 +156,9 @@
        between themes. On paper it is a printed card's border (SURFACE). */
   --color-edge: transparent;
   /* The lighter of the two rules: between rows of a list and between parts
-       of one card. --color-border is the structural one (a table's head), and
-       a field's edge is --color-border-control. Two weights, so the inside of
-       a card is not drawn in the same line as everything else. */
+       of one card. --color-border is the structural one (a table's head). Two
+       weights, so the inside of a card is not drawn in the same line as
+       everything else. */
   --color-divider: #e8e8eb;
 
   --color-foreground: #18181b;
@@ -179,12 +173,9 @@
        which asks 3:1 of anything that carries meaning, and this clears it on all
        three grounds in both themes.
 
-       Marks only. It was briefly the boundary of every control as well, on the
-       reasoning that a control's edge owes the same 3:1, and that is true but it
-       drew an app of heavy grey boxes: a hairline this dark is a different
-       design, not the same design corrected. Controls keep --color-border, which
-       is 1.37:1 in light and is a real gap, and the answer to it is a lighter
-       touch than this token was.
+       Marks only, never the edge of a control. That was tried, since a control's
+       edge owes the same 3:1, and it drew an app of heavy grey boxes. Whoever
+       asks for more contrast gets --color-border-control instead.
 
        Not a text colour either. `--color-muted` is the floor for anything with
        words in it, placeholders included. This one is 3.44:1 on a card, under
@@ -206,8 +197,8 @@
   --color-grid-line: #d4d4d8;
 
   /* ── Brand ───────────────────────────────────────────────────
-       Buttons are pink, white or the pink hue (see the action fill below and
-       components/ui/button.tsx). On-brand is the label on a filled state that
+       The primary button is a grey pill with a pink icon (.action-pill below
+       and components/ui/button.tsx). On-brand is the label on a filled state that
        is not pink, such as a done checklist step.
 
        Accent is ink: the active tab and the required star. A
@@ -218,15 +209,13 @@
        as well, so the state is not left to a fill alone. */
   --color-on-brand: #ffffff;
 
-  /* The primary button's fill, which is the section's pink again rather than
-       ink. A button is full pink, white or the pink hue (SOFT_FILL in
-       components/ui/button.tsx), never ink. Ink stays on the stepper and the
-       accent, so the pink is the one thing on a screen that asks to be pressed.
-       A gentle diagonal blend ending on the chart pink.
+  /* The section's pink. It is for fills with ink on them (a step number, what
+       is chosen: SOFT_FILL in components/ui/button.tsx) and for marks, such as
+       the primary button's icon. The action pair is a gentle diagonal blend
+       that starts on it.
 
-       The pink is the section's brand colour and is not darkened for contrast.
-       Its label is ink instead: white on #f280a1 is only 2.5:1, ink is 7.1:1.
-       A disabled button is grey, not a paler pink (components/ui/button.tsx). */
+       It is the brand colour and is not darkened for contrast. A label on it is
+       ink instead: white on #f280a1 is only 2.5:1, ink is 7.1:1. */
   --color-brand: #f280a1;
   --color-action-from: #f280a1;
   --color-action-to: #fa7b9f;
@@ -303,7 +292,7 @@
        so every hue left over sits near one of them for somebody. The closest
        is the teal against the accent pink for a protanope, ΔE 4.2. It is not
        load-bearing, and none of it is: a payment tag is an outlined chip with
-       an icon and a word, a status pill is a filled pill with a dot, they sit
+       an icon and a word, a status pill is a filled pill, they sit
        in different columns, and the word is the answer. Colour is the second
        way to tell these apart and never the only one. */
   --color-pay-card: #1d4ed8;
@@ -427,21 +416,13 @@
   /* A bar docked to the bottom of the window: the shadow is cast upward, over the content it covers. */
   --shadow-dock: 0 -4px 12px rgb(29 29 31 / 0.08), 0 -12px 32px rgb(29 29 31 / 0.1);
 
-  /* For something raised inside a track rather than above the page: the
-        selected pill of a switcher, sitting in a 4px gutter. The other two lean
-        downwards, which is right for a card on a page, since light comes from
-        above, but in a gutter that thin the lean lands *in* the gap below the pill
-        and darkens it, and the pill then reads as sitting low in a track it is
-        in fact dead centre of. So this one has no vertical offset at all: it
-        seats the pill without telling you which way is up. */
-  --shadow-pill: 0 0 2px rgb(29 29 31 / 0.06), 0 0 6px rgb(29 29 31 / 0.05);
-
   /* One easing for everything that moves, so the app has a single hand.
         Exponential-ish ease-out: leaves fast, settles soft. */
   --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
-  /* How long the receipt panel takes to fold away or come back. Read by
-       both halves of the motion and by the timer that unmounts the panel
-       after it (RECEIPT_FOLD_MS), so the two cannot drift apart. */
+  /* How long the receipt panel takes to fold away or come back, for both
+       halves of the motion. The timer that unmounts the panel after it
+       (RECEIPT_FOLD_MS in receipt-panel.tsx) holds the same number. Change
+       both together. */
   --receipt-fold-ms: 320ms;
   /* The fold's own curve. The quint above covers most of the distance in
        the first few frames, which is fine for a slide but not for a move that
@@ -572,11 +553,6 @@
   --shadow-card:
     0 0 0 1px var(--color-edge), 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.25);
 
-  /* The one that most needed fixing: on a dark ground the card shadow is 45%
-     black 4px down, which filled the gutter under a selected pill almost
-     solid. */
-  --shadow-pill: 0 0 3px rgb(0 0 0 / 0.4), 0 0 10px rgb(0 0 0 / 0.25);
-
   --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.45), 0 20px 48px rgb(0 0 0 / 0.35);
   --shadow-dock: 0 -6px 16px rgb(0 0 0 / 0.35), 0 -16px 40px rgb(0 0 0 / 0.25);
 }
@@ -689,11 +665,6 @@
     --shadow-card:
       0 0 0 1px var(--color-edge), 0 1px 2px rgb(0 0 0 / 0.45), 0 4px 12px rgb(0 0 0 / 0.25);
 
-    /* The one that most needed fixing: on a dark ground the card shadow is 45%
-       black 4px down, which filled the gutter under a selected pill almost
-       solid. */
-    --shadow-pill: 0 0 3px rgb(0 0 0 / 0.4), 0 0 10px rgb(0 0 0 / 0.25);
-
     --shadow-pop: 0 8px 24px rgb(0 0 0 / 0.45), 0 20px 48px rgb(0 0 0 / 0.35);
     --shadow-dock: 0 -6px 16px rgb(0 0 0 / 0.35), 0 -16px 40px rgb(0 0 0 / 0.25);
   }
@@ -714,11 +685,12 @@
    between two steps. The half-steps are not banned, they are for
    optical corrections, not for structure. */
 
-/* The primary button. A gentle diagonal blend with no highlight and no shade,
-   so it reads as a flat colour that shifts rather than a raised surface. The
-   hover darkens through an inset tint, because a gradient cannot be eased
-   between and the button would snap. In the components layer so a utility on
-   the element (a shadow added where it is used) still wins. */
+/* The pink fill of a step number (StepNumber in components/pwa/install-steps.tsx).
+   A gentle diagonal blend with no highlight and no shade, so it reads as a flat
+   colour that shifts rather than a raised surface. The hover darkens through an
+   inset tint, because a gradient cannot be eased between and the fill would
+   snap. In the components layer so a utility on the element (a shadow added
+   where it is used) still wins. */
 @layer components {
   .action-fill {
     /* `border-box`: sized to the whole box, border included. By default it is sized to the area inside the transparent
@@ -879,8 +851,7 @@ h2 {
 /* Money is the thing this app is about, so digits line up in a column by
    default: same-width figures everywhere a number can sit next to another
    number. `tabular-nums` only touches digits, so a text cell is unaffected. */
-table,
-.tnum {
+table {
   font-variant-numeric: tabular-nums;
 }
 
@@ -978,9 +949,7 @@ summary {
 
 /* Pull that ring inside the element, for inputs that fill their whole cell
    edge to edge, where there is no room outside to draw it in. Same colour and
-   thickness, just inward. The offset is the negative of the width, so the ring
-   covers exactly the outermost 1.5px of the box on all four sides (the same
-   reasoning as the sheet cell outline further down). */
+   thickness: the 1px ring is drawn just inside the edge. */
 .focus-inset:focus-visible {
   outline-offset: -1.5px;
 }
@@ -1094,7 +1063,7 @@ summary {
   box-shadow: 0 0 0 3px var(--focus-tint);
 }
 
-/* A tab over a line (the section band's, page-tabs.tsx): the tint is a pill round its icon and word, clear of the line.
+/* A tab over a line (the section band's): the tint is a pill round its icon and word, clear of the line.
    Over the whole tab it was a square block standing on it. With no top or bottom given, the pill is centred on the
    tab's content by the flex row it is in, whatever the padding under it. */
 .tab-line {
@@ -1137,7 +1106,7 @@ input:focus-visible + [data-check] {
 /* A tab row that runs past its edge fades out on that side, so
  * the tab cut in half reads as "there is more this way" rather than as a
  * broken label, and it draws no scrollbar, the fade being the cue instead.
- * Used by the tab rows (filter-tabs.tsx, page-tabs.tsx, the section tabs).
+ * Used by the tab rows (filter-tabs.tsx, the section tabs).
  * The ends are set by useScrollStrip (lib/ui/scroll-strip.ts), which marks
  * the sides that have more to show. The mask is on the scrolling box, not on
  * what scrolls in it, so the fade stays at the edge while the tabs move under
@@ -1357,8 +1326,7 @@ input:focus-visible + [data-check] {
    the whole cell (drag grip included). The input's own ring is removed so this is
    the only border. Graphite, not brand: moving around a sheet is the quiet
    state, and the section's pink is saved for the cell actually being edited
-   (see below). On the filled account-number cell the same box is drawn in
-   translucent white.
+   (see below).
 
    An inward outline, not an inset shadow: cells carry a border on the right and
    top only, and an inset shadow is clipped to the PADDING box, so it stacks on
@@ -1367,9 +1335,7 @@ input:focus-visible + [data-check] {
    the border box, so `outline-offset: -Npx` with an Npx width covers the outermost
    Npx of the cell evenly on all four sides, border included.
 
-   The same box on every cell, the account-number cell included: it used to draw
-   its own in translucent ink to sit better on the pink, which made the one cell
-   people tab through most the one that looked unlike the rest. */
+   The same box on every cell, the account-number cell included. */
 .budget-grid :is(td, th):focus-within {
   position: relative;
   z-index: 10;
@@ -1380,7 +1346,7 @@ input:focus-visible + [data-check] {
 /* The cell box is the only selection indicator anywhere in the sheet, so nothing
    inside a cell draws one of its own: not the inputs, not the account picker,
    not a row's ✕, not a tick box, not a read-only cell, because two lines around one thing reads as two
-   things. Outside a cell (the comment box below, the buttons above the sheet)
+   things. Outside a cell (the buttons above the sheet)
    the app's ordinary ring is untouched. */
 .budget-grid :is(td, th) :is(input, button, [data-cell]):focus,
 .budget-grid :is(td, th) :is(input, button, [data-cell]):focus-visible {
@@ -1390,16 +1356,6 @@ input:focus-visible + [data-check] {
   background-image: none;
   box-shadow: none;
   outline: none;
-}
-/* …except a field that merely happens to sit in the sheet. The comment box on
-   an expanded row is a form field, not a cell. It takes the app's ordinary
-   focus ring back, and its row draws no cell box around it. */
-.budget-grid td.sheet-field:focus-within {
-  outline: none;
-}
-.budget-grid td.sheet-field :is(input, textarea):not(.field-ring):focus-visible {
-  outline: 1.5px solid var(--color-ring);
-  outline-offset: 1px;
 }
 /* Spreadsheet select vs edit: a selected (focused) cell hides its text caret so
    it reads as "selected, not editing"; the caret returns once the sheet is in

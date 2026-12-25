@@ -13,9 +13,7 @@ import { createHash } from "node:crypto";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import {
-  arg,
   DATA,
-  flag,
   loadLabels,
   loadManifest,
   loadSplit,
@@ -27,6 +25,7 @@ import {
   wanted,
   type Doc,
 } from "./invoice-data";
+import { arg, flag } from "./outside-next";
 import { FIELD_KEYS, type FieldKey } from "../src/lib/domain/invoice-extract/lexicon";
 import type { DocumentMark } from "../src/lib/document-marks";
 

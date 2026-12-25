@@ -2,9 +2,10 @@
 // Both handlers ask about the utlägg, not the receipt: whoever may open it may see its
 // receipts, and removing one is an edit (lib/api/expense-access.ts, isEditable).
 import { prisma } from "@/lib/server/db";
-import { deleteObject, getObjectStream } from "@/lib/server/storage";
+import { deleteObject } from "@/lib/server/storage";
 import { fail, gate } from "@/lib/api/guard";
 import { canEditExpense, denyExpenseView } from "@/lib/api/expense-access";
+import { serveStored } from "@/lib/api/serve-stored";
 import { isEditable, isQuietDraftEdit, isRecallable } from "@/lib/domain/status";
 
 const withExpense = {
@@ -24,31 +25,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const hidden = await denyExpenseView(g.actor, receipt.expense);
   if (hidden) return fail(404, "receipt.notFound");
 
-  const key = receipt.objectKey;
-
-  // Told apart on purpose: storage down is an outage, a missing object is a lost verifikat
-  // someone must know about.
-  let obj;
-  try {
-    obj = await getObjectStream(key);
-  } catch (e) {
-    const name = (e as { name?: string }).name;
-    if (name === "NoSuchKey" || name === "NotFound") {
-      console.error(`[receipts] ${receipt.id}: object ${key} is gone`, e);
-      return fail(404, "receipt.fileMissing");
-    }
-    console.error(`[receipts] ${receipt.id}: storage unreachable`, e);
-    return fail(503, "receipt.storageUnavailable");
-  }
-  const headers = new Headers({
-    "Content-Type": obj.contentType,
-    "Cache-Control": "private, max-age=0, no-store",
-    "Content-Disposition": `inline; filename="${encodeURIComponent(receipt.filename)}"`,
+  return serveStored(receipt.objectKey, receipt.filename, {
+    log: `[receipts] ${receipt.id}`,
+    missing: "receipt.fileMissing",
+    unavailable: "receipt.storageUnavailable",
   });
-  if (obj.contentLength != null) {
-    headers.set("Content-Length", String(obj.contentLength));
-  }
-  return new Response(obj.body, { headers });
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {

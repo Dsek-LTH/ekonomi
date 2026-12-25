@@ -71,7 +71,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   let groupId = body.groupId;
   if (traits.filesRestaurangrapport) {
     groupId = after.category ? await categoryGroup(g.stock, after.category) : undefined;
-  } else if (groupId && !(await resolveGroup(g.stock, groupId, null))) {
+  } else if (groupId && !(await resolveGroup(g.stock, groupId))) {
     return fail(422, "stock.groupRequired");
   }
 
@@ -155,7 +155,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
  * should be corrected rather than deleted. The order is the foreign key order (all `Restrict` in
  * the schema, so this stays the only route that can delete):
  *   1. `correctsId` cleared first (Postgres checks RESTRICT immediately, not at statement end).
- *   2. The entries. 3. The change trail. 4. The product (lots and edits cascade).
+ *   2. The entries. 3. The change trail. 4. The product (its edits cascade).
  */
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;

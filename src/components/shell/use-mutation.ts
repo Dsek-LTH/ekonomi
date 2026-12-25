@@ -18,8 +18,7 @@ type MutateOptions = {
   onError?: (message: string) => void;
 };
 
-const isRawBody = (b: unknown): b is BodyInit =>
-  typeof Blob !== "undefined" && (b instanceof Blob || b instanceof FormData);
+const isRawBody = (b: unknown): b is BodyInit => b instanceof Blob || b instanceof FormData;
 
 export function useMutation() {
   const router = useProgressRouter();

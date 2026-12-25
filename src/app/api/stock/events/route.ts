@@ -6,15 +6,8 @@ import { fail } from "@/lib/api/guard";
 import { gateStock } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { CreateStockEvent } from "@/lib/api/schemas/stock";
-import { getStockEvents } from "@/lib/data/stock";
 import { isoDay } from "@/lib/domain/date";
 import { STOCKS } from "@/lib/stock/stocks";
-
-export async function GET(req: Request) {
-  const g = await gateStock(new URL(req.url).searchParams.get("stock"), "view");
-  if (!g.ok) return g.res;
-  return NextResponse.json(await getStockEvents(g.stock));
-}
 
 export async function POST(req: Request) {
   const parsed = await parseBody(req, CreateStockEvent);

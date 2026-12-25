@@ -1,5 +1,5 @@
 // One levfaktura: the treasurer's kontering, once every row is attested and until it is in Fortnox (canBook).
-// The head fields and the lines are saved together on Spara kontering. Marking it done is ./transition's `book`.
+// The head fields and the lines are saved together on Spara. Marking it done is ./transition's `book`.
 // DELETE takes it away for good, documents and files with it (canDelete).
 import { prisma } from "@/lib/server/db";
 import { deleteObjectBestEffort } from "@/lib/server/storage";
@@ -136,8 +136,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
           data: lines!.map((l, position) => ({ ...l, invoiceId: invoice.id, position })),
         });
       }
-      // The page saves a field at a time, as each is left. One sitting's
-      // edits are one line in the history, not one per field.
+      // Several saves in one sitting are one line in the history.
       const last = await tx.supplierInvoiceEvent.findFirst({
         where: { invoiceId: invoice.id },
         orderBy: { createdAt: "desc" },

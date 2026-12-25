@@ -263,7 +263,6 @@ export interface GmailPart {
 export interface GmailMessage {
   id: string;
   internalDate?: string;
-  labelIds?: string[];
   payload: GmailPart;
 }
 
@@ -317,7 +316,6 @@ export async function verifyPushToken(
     email?: string;
     email_verified?: boolean;
     exp?: number;
-    iat?: number;
   };
   try {
     header = JSON.parse(Buffer.from(h, "base64url").toString("utf8"));

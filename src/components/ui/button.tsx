@@ -2,9 +2,8 @@ import Link from "next/link";
 import { cn } from "@/lib/ui/utils";
 import { Spinner } from "./spinner";
 
-type Variant =
-  "primary" | "secondary" | "soft" | "ghost" | "quiet" | "danger" | "dangerOutline" | "link";
-type Size = "xs" | "sm" | "md" | "lg";
+type Variant = "primary" | "secondary" | "ghost" | "quiet" | "danger" | "dangerOutline" | "link";
+type Size = "xs" | "sm" | "md";
 
 /**
  * The pink hue: the third of the three looks a button may have (the grey pill with a pink icon, the plain grey, this). The sidebar's current
@@ -17,13 +16,12 @@ export const SOFT_HOVER = "hover:bg-action-from/25";
 export const TEXT_HOVER = "hover:bg-action-from/10";
 
 // A primary button is a grey pill with a pink icon (.action-pill in globals.css), as a list's Nytt utlägg
-// first was: every primary button carries an icon for it. Secondary is the same without the pink, soft the pink hue. Ghost
+// first was: every primary button carries an icon for it. Secondary is the same without the pink. Ghost
 // and quiet are text, with the faint hue on hover. Danger is red, which is a warning and not a fourth colour.
 const VARIANTS: Record<Variant, string> = {
   primary: "action-pill border active:scale-[0.98]",
   // A soft grey tint and no edge, as a field and the primary have.
   secondary: "control-fill text-foreground active:scale-[0.98]",
-  soft: `${SOFT_FILL} ${SOFT_HOVER} active:scale-[0.98]`,
   ghost: `text-foreground ${TEXT_HOVER}`,
   quiet: `text-foreground ${TEXT_HOVER}`,
   danger: "bg-danger text-on-danger hover:bg-danger-hover active:scale-[0.98]",
@@ -39,7 +37,6 @@ const SIZES: Record<Size, string> = {
   xs: "h-8 gap-1.5 px-2.5 text-xs sm:h-6",
   sm: "h-9 px-3.5 text-sm sm:h-8",
   md: "h-9 px-3.5 text-sm sm:h-8",
-  lg: "h-9 px-4 text-sm",
 };
 
 /**
@@ -58,17 +55,14 @@ export function PlainButton({
 // Dimming is applied per render: a busy button is disabled but must not fade. cn() only concatenates, so never both.
 const BASE =
   "inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 ease-[var(--ease-out-quint)] disabled:pointer-events-none whitespace-nowrap";
+// Not for the primary, which has its own disabled look in .action-pill (globals.css).
 const DIMMED = "disabled:opacity-40";
-// A disabled pink button is grey, not a paler pink: faded, the brand colour reads as broken rather than unavailable,
-// and the label on it was hard to read. Grey with its label in muted ink says "not yet" and stays legible.
-const PRIMARY_DISABLED = "disabled:text-muted";
 
 // The icon alone: a circle as tall as the button would be with its word.
 const ROUND: Record<Size, string> = {
   xs: "size-8 sm:size-6",
   sm: "size-9 sm:size-8",
   md: "size-9 sm:size-8",
-  lg: "size-9",
 };
 
 // The circle on a phone, the pill with its word from sm.
@@ -76,7 +70,6 @@ const ROUND_ON_PHONE: Record<Size, string> = {
   xs: "size-8 gap-1.5 text-xs sm:h-6 sm:w-auto sm:px-2.5",
   sm: "size-9 text-sm sm:h-8 sm:w-auto sm:px-3.5",
   md: "size-9 text-sm sm:h-8 sm:w-auto sm:px-3.5",
-  lg: "size-9 text-sm sm:w-auto sm:px-4",
 };
 
 // Every button is round: a pill round a word, a circle round an icon alone.
@@ -114,9 +107,6 @@ type CommonProps = {
   children: React.ReactNode;
 };
 
-// The spinner shares the label's grid cell so a busy button keeps its width. The label stays in layout (invisible) and aria-busy says why.
-const BUSY_SPINNER: Record<Size, "sm" | "md"> = { xs: "sm", sm: "sm", md: "sm", lg: "md" };
-
 export function Button({
   variant = "primary",
   size = "md",
@@ -139,11 +129,7 @@ export function Button({
     <PlainButton
       className={cn(
         variant !== "link" &&
-          cn(
-            BASE,
-            shape(size, iconOnly, phoneIcon),
-            !loading && (variant === "primary" ? PRIMARY_DISABLED : DIMMED),
-          ),
+          cn(BASE, shape(size, iconOnly, phoneIcon), !loading && variant !== "primary" && DIMMED),
         VARIANTS[variant],
         className,
       )}
@@ -151,17 +137,17 @@ export function Button({
       aria-busy={loading || undefined}
       aria-label={iconOnly ?? phoneIcon}
       title={iconOnly}
-      data-size={size}
       data-compact={compact || undefined}
       data-icon-only={iconOnly ? "" : phoneIcon ? "phone" : undefined}
       {...props}
     >
+      {/* The spinner shares the label's grid cell so a busy button keeps its width. The label stays in layout (invisible) and aria-busy says why. */}
       {loading ? (
         <span className="grid place-items-center">
           <span className="invisible col-start-1 row-start-1 flex items-center gap-2">
             {withWord(children, phoneIcon)}
           </span>
-          <Spinner size={BUSY_SPINNER[size]} className="col-start-1 row-start-1" />
+          <Spinner size="sm" className="col-start-1 row-start-1" />
         </span>
       ) : (
         withWord(children, phoneIcon)
@@ -178,7 +164,6 @@ export function ButtonLink({
   className,
   children,
   href,
-  replace,
   onClick,
   compact,
   "aria-label": ariaLabel,
@@ -187,21 +172,18 @@ export function ButtonLink({
   /** For a list's own + : below sm a large bare mark, with no outline (globals.css). */
   compact?: boolean;
   "aria-label"?: string;
-  replace?: boolean;
   onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }) {
   return (
     <Link
       href={href}
-      replace={replace}
       onClick={onClick}
       aria-label={ariaLabel ?? iconOnly ?? phoneIcon}
       title={iconOnly}
-      data-size={size}
       data-compact={compact || undefined}
       data-icon-only={iconOnly ? "" : phoneIcon ? "phone" : undefined}
       className={cn(
-        variant !== "link" && cn(BASE, shape(size, iconOnly, phoneIcon), DIMMED),
+        variant !== "link" && cn(BASE, shape(size, iconOnly, phoneIcon)),
         VARIANTS[variant],
         className,
       )}

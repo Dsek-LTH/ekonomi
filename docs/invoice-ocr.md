@@ -70,13 +70,11 @@ printed name only counts for a supplier not in Fortnox yet.
   read fills every field nobody has typed in and is kept on the document (`scanDocumentNow` in
   `lib/server/invoice-documents.ts`), so it is read once. One that gives nothing is not kept and is read again next
   time. A document added to an existing invoice is read when the invoice's facts are asked for (`readInvoiceScan`).
-- **Inkorg.** Laid out as a mail client (the user's choice, 2026-12-22): a queue of the documents waiting, oldest
-  first, each with its supplier (the register's name when one matches, else the printed one), amount, sender, arrival,
-  due date and suggested unit, and the document itself in the panel at three fifths of the width (`wide` on
-  ReceiptPanelSource, a width kept apart from other pages). The oldest opens by itself on a wide screen, the arrows
-  move through the queue, and Skicka opens the next. The open document shows its marks. The bar starts on the unit a cost centre code or unit name in the
-  printed "Er referens", the forwarder's note or the subject points at, and on the due date read. These are
-  suggestions only: nothing goes to a unit until somebody presses Skicka (the user's choice, 2026-12-22).
+- **Inkorg.** A table of the documents waiting, oldest first: file name, sender, arrival and file type. A click opens
+  one in the panel, and Skapa opens /invoices/new with it. The unit a cost centre code or unit name in the printed
+  "Er referens", the forwarder's note or the subject points at is a suggestion there, for who is to fördela it.
+  A document in the Inkorg goes to nobody until somebody makes the invoice there (the user's choice, 2026-12-22).
+  Only a mail whose note settles the unit skips the Inkorg (docs/gmail-inbound.md).
 - **Fördela (the unit).** The unit confirms or corrects what it can vouch for: amount, öresutjämning, due date,
   invoice date, invoice number and both references, each marked on the document. What it sends is its own and leaves
   `prefilled`. A field it leaves empty stays empty.

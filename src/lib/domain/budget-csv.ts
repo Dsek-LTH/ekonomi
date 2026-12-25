@@ -6,6 +6,7 @@
 // (the rule BudgetLineItem states in the schema). `account_name` is accepted but ignored: the
 // name comes from the chart of accounts.
 import { amountToOre, sniffDelimiter, splitCsvLine } from "@/lib/domain/csv";
+import { oreToSEK } from "@/lib/domain/money";
 
 interface ParsedBudgetLine {
   description: string;
@@ -51,7 +52,7 @@ export function normalizeAccountCode(raw: string): string | null {
 /** An amount in kronor as an expression string. Goes through öre so "1 234,50" and "1234.50" agree; the budget is compared against the ledger in öre (lib/ledger/comparison.ts). */
 function amountExpression(raw: string): string | null {
   const ore = amountToOre(raw);
-  return ore === null ? null : String(ore / 100);
+  return ore === null ? null : String(oreToSEK(ore));
 }
 
 /** A plain factor as an expression string. NOT rounded to öre: antal and á-pris need not be money (a markup ratio 0.442143666 x 109538.80 moved one sheet by 345 kr when rounded). Only the decimal separator is normalised. */

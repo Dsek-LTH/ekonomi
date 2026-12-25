@@ -17,12 +17,9 @@ export type CreateBudget = z.infer<typeof CreateBudget>;
 
 /**
  * POST /api/budgets/import: the query half of a budget CSV upload (the file is the raw body, so its encoding can be
- * sniffed). Same defaults as CreateBudget.
+ * sniffed).
  */
-export const ImportBudgetQuery = z.object({
-  year: Year.default(() => new Date().getFullYear()),
-  name: NonEmpty.default("Ursprunglig"),
-});
+export const ImportBudgetQuery = CreateBudget.pick({ year: true, name: true });
 export type ImportBudgetQuery = z.infer<typeof ImportBudgetQuery>;
 
 /** PATCH /api/budgets/[id]. `locked` is the treasurer's alone; `name`/`year` are any admin's on an unlocked budget. */
@@ -46,7 +43,6 @@ export type CreateSheet = z.infer<typeof CreateSheet>;
 export const PatchSheet = z.object({
   costCenterId: Clearable(Id).optional(),
   label: Clearable(Trimmed).optional(),
-  sortOrder: z.int().optional(),
 });
 export type PatchSheet = z.infer<typeof PatchSheet>;
 
@@ -131,7 +127,7 @@ export const RestoreLines = z.object({
 });
 export type RestoreLines = z.infer<typeof RestoreLines>;
 
-/** PUT /api/budget-accounts/[id]/line-items/reorder. */
+/** POST /api/budget-accounts/[id]/line-items/reorder. */
 export const ReorderLineItems = z.object({
   orderedIds: z.array(Id).default([]),
 });
@@ -165,11 +161,10 @@ export type CreateVariable = z.infer<typeof CreateVariable>;
 export const PatchVariable = z.object({
   name: UpperCode.pipe(NonEmpty).optional(),
   expression: Trimmed.optional(),
-  sortOrder: z.int().optional(),
 });
 export type PatchVariable = z.infer<typeof PatchVariable>;
 
-/** POST /api/budget-accounts/[id]/comments, PATCH /api/budget-comments/[id]. */
+/** POST /api/budget-accounts/[id]/comments. */
 export const BudgetCommentBody = z.object({
   body: NonEmpty,
 });

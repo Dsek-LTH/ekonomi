@@ -5,15 +5,12 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient, type Role } from "../src/lib/generated/prisma/client";
 
-// Standalone run (pnpm db:seed). Load .env ourselves.
 import { loadEnvFile } from "../scripts/load-env";
 import {
   DEFAULT_GROUP_RESULT_UNITS,
   DEFAULT_GROUP_ROLES,
   DEFAULT_ROLE_CAPABILITIES,
 } from "../src/lib/server/authority-defaults";
-
-loadEnvFile();
 import { bucket, deleteKeys, ensureBucket, listObjects } from "../scripts/storage-admin";
 import {
   CARDS,
@@ -30,7 +27,6 @@ import {
 } from "./seed-data";
 import { seedExpenses, dayBefore } from "./seed-expenses";
 import { seedSupplierInvoices } from "./seed-invoices";
-import { DEFAULT_ROLE_CAPABILITIES as ROLE_CAPS } from "../src/lib/server/authority-defaults";
 import { rateOn } from "../src/lib/mileage/rate";
 import { today as stockholmToday } from "../src/lib/domain/date";
 import type { Capability } from "../src/lib/domain/types";
@@ -39,6 +35,9 @@ import { buildBudget, loadBudgetJson, type BudgetJson } from "../scripts/import/
 import { evaluatorInputs } from "../src/lib/budget/inputs";
 import { evaluate } from "../src/lib/budget/eval";
 import { effectiveKind } from "../src/lib/budget";
+
+// Standalone run (pnpm db:seed). Load .env ourselves.
+loadEnvFile();
 
 const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
@@ -49,12 +48,14 @@ const ascii = (name: string) => name.toLowerCase().replace(/å|ä/g, "a").replac
 // "Elsa Lindqvist" → "elsa.lindqvist@user.dsek.se"
 const emailFor = (name: string) => ascii(name).replace(/\s+/g, ".") + "@user.dsek.se";
 
+/** The letters a cost centre's code starts with: AKTU for AKTU01. */
+const prefixOf = (code: string) => code.replace(/\d+$/, "").toUpperCase();
+
 // "Elsa Lindqvist" → "el1234li-s". The app keys users on the student id that
 // Authentik sends as `preferred_username`, so the fixtures need ones shaped
 // like LTH's: two letters of the given name, four digits, two of the family
 // name. The digits are derived from the name rather than random, so a reseed
-// gives the same person the same id and the ones hard-coded in the dev
-// sign-in (app/login/page.tsx) keep working.
+// gives the same person the same id.
 const studentIdFor = (name: string) => {
   const [first = "", last = ""] = ascii(name).split(/\s+/);
   const digits = String([...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 10000, 7)).padStart(
@@ -373,8 +374,7 @@ async function main() {
   await prisma.boardEvent.deleteMany();
   await prisma.customerInvoice.deleteMany(); // cascades → lines
   await prisma.stockVoucher.deleteMany(); // cascades → posting lines, its verifications
-  await prisma.incomeReport.deleteMany(); // cascades → lines, its verifications
-  await prisma.incomeLine.deleteMany();
+  await prisma.incomeBatch.deleteMany(); // cascades: reports, lines, verifications
   await prisma.stockSettingsChange.deleteMany();
   await prisma.stockChange.deleteMany();
   await prisma.stockEntry.deleteMany();
@@ -382,9 +382,7 @@ async function main() {
   await prisma.stockPlace.deleteMany(); // cascades → its groups
   await prisma.stockProductChange.deleteMany();
   await prisma.stockProduct.deleteMany();
-  await prisma.expenseEvent.deleteMany();
-  await prisma.receipt.deleteMany();
-  await prisma.expense.deleteMany();
+  await prisma.expense.deleteMany(); // cascades: events, receipts
   await prisma.bankTransaction.deleteMany();
   await prisma.card.deleteMany();
   await prisma.resultUnit.deleteMany(); // cascades → prefixes
@@ -436,17 +434,18 @@ async function main() {
       if (name && !rolesByName.has(name)) rolesByName.set(name, ["ORDINARIE"]);
   }
 
-  // The dev sign-in's four have fixed student ids; the rest are derived.
+  // The fixed accounts keep their student ids, the rest are derived.
   const studentIdByName = new Map<string, string>(
     Object.values(CURRENT_USERS).map((u) => [u.name, u.studentId]),
   );
+  const studentIdOf = (name: string) => studentIdByName.get(name) ?? studentIdFor(name);
 
   const usersByName = new Map<string, string>(); // name → user id
   for (const [name, roles] of rolesByName) {
     const user = await prisma.user.create({
       data: {
         name,
-        studentId: studentIdByName.get(name) ?? studentIdFor(name),
+        studentId: studentIdOf(name),
         email: emailFor(name),
         roles,
         ...payoutFor(name),
@@ -475,7 +474,7 @@ async function main() {
     costCenterByCode.set(c.code, cc.id);
     if (!c.resultUnit) continue;
     const unit = appUnitName(c.resultUnit);
-    const prefix = c.code.replace(/\d+$/, "").toUpperCase();
+    const prefix = prefixOf(c.code);
     prefixesByUnit.set(unit, (prefixesByUnit.get(unit) ?? new Set()).add(prefix));
   }
   for (const [name, prefixes] of prefixesByUnit) {
@@ -499,10 +498,8 @@ async function main() {
   await prisma.groupRole.createMany({ data: [...DEFAULT_GROUP_ROLES] });
   await prisma.roleCapability.createMany({ data: [...DEFAULT_ROLE_CAPABILITIES] });
 
-  // Only the units this seed actually created. The defaults name the section's
-  // real committees and the fixtures are a smaller, invented set, so most of
-  // them have nothing to point at, and a mapping row cannot name a unit that
-  // does not exist.
+  // Only the units the budget has get a mapping row: a row cannot name a unit
+  // that does not exist.
   const groupUnits = DEFAULT_GROUP_RESULT_UNITS.flatMap(({ group, unit }) => {
     const resultUnitId = resultUnitByName.get(unit);
     return resultUnitId ? [{ group, resultUnitId }] : [];
@@ -610,13 +607,15 @@ async function main() {
   const rolesOf = (name: string) => rolesByName.get(name) ?? ["ORDINARIE"];
   const capsOf = (name: string): Capability[] => [
     ...new Set(
-      ROLE_CAPS.filter((rc) => rolesOf(name).includes(rc.role)).map((rc) => rc.capability),
+      DEFAULT_ROLE_CAPABILITIES.filter((rc) => rolesOf(name).includes(rc.role)).map(
+        (rc) => rc.capability,
+      ),
     ),
   ];
   const unitOfCode = new Map<string, string>();
   for (const [unit, prefixes] of prefixesByUnit)
     for (const c of budgetData.costCenters)
-      if (prefixes.has(c.code.replace(/\d+$/, "").toUpperCase())) unitOfCode.set(c.code, unit);
+      if (prefixes.has(prefixOf(c.code))) unitOfCode.set(c.code, unit);
   const costCenterNames = new Map(budgetData.costCenters.map((c) => [c.code, c.name]));
   const years = new Map<string, number>([[String(budgetData.year), 1]]);
   let voucherNumber = ledger.lastNumber;
@@ -628,10 +627,8 @@ async function main() {
     userId,
     rolesOf,
     capabilitiesOf: capsOf,
-    studentIdOf: (name) => studentIdByName.get(name) ?? studentIdFor(name),
+    studentIdOf,
     ownedUnitsOf: (name) => UNIT_OWNERS[name] ?? [],
-    // Everyone seeded has their payout account filled in (payoutFor).
-    hasPayout: (name) => rolesByName.has(name),
     costCenter: (code) => {
       const id = costCenterByCode.get(code);
       return id

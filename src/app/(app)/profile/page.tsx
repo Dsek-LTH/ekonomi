@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/server/db";
+import { inForce } from "@/lib/server/access";
 import { requireUser } from "@/lib/server/current-user";
 import { canBookkeep, canLogInToFortnox, hasAttestRole, isAdmin } from "@/lib/domain/permissions";
 import { AUDIENCE, SWITCHABLE_KINDS, wants } from "@/lib/domain/notifications";
@@ -13,7 +14,6 @@ export const generateMetadata = titled("profile");
 // Min profil: who you are, what you answer for, your betyg, where utlägg are paid out to and which emails come.
 export default async function ProfilePage() {
   const user = await requireUser();
-  const now = new Date();
 
   // The only place the treasury's own Fortnox login is read for display.
   const showsFortnox = canLogInToFortnox(user.capabilities);
@@ -41,13 +41,9 @@ export default async function ProfilePage() {
       where: { card: { holderId: user.id, active: true }, matchedExpense: { is: null } },
       _count: { _all: true },
     }),
-    // Personal grants in force now (lib/server/access.ts reads the same window).
+    // Personal grants in force now.
     prisma.accessGrant.findMany({
-      where: {
-        userId: user.id,
-        validFrom: { lte: now },
-        OR: [{ validUntil: null }, { validUntil: { gt: now } }],
-      },
+      where: { userId: user.id, ...inForce() },
       orderBy: { validUntil: { sort: "asc", nulls: "last" } },
       select: {
         id: true,

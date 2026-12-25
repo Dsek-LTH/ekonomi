@@ -39,7 +39,6 @@ export interface SheetValue {
   // ── What the sheet is ────────────────────────────────────────────
   cc: BudgetCC;
   ccCode: string;
-  budgetId: string;
   columns: ColumnDef[];
   grid: BudgetGrid;
   ev: Evaluated;
@@ -71,8 +70,6 @@ export interface SheetValue {
     },
   ) => React.ReactNode;
   del: (onClick: () => void, label: string) => React.ReactNode;
-  actualPad: React.ReactNode;
-  totalCols: number;
   gutWidth: number;
   actionsWidth: number;
   staticWidth: (c: ColumnDef) => number | undefined;
@@ -84,7 +81,6 @@ export interface SheetValue {
   tChanges: Translator;
   tAlloc: Translator;
   tBook: Translator;
-  tLedger: Translator;
 
   // ── Worked out once for the whole sheet ──────────────────────────
   income: Account[];
@@ -92,7 +88,6 @@ export interface SheetValue {
   totals: Totals;
   compareTotals: Totals;
   compareAccounts: Map<string, JoinedAccount>;
-  changeImpact: number;
   badAccount: Set<string>;
   badLine: Set<string>;
   liUrl: (id: string) => string;
@@ -123,7 +118,6 @@ export interface SheetValue {
 
   // ── Comments (./sheet-comments) ──────────────────────────────────
   comments: CommentThreads;
-  thread: CommentThreads["thread"];
   /** Half-written comments by target (targetKey). */
   commentDraft: { get: (key: string) => string; set: (key: string, v: string) => void };
   postComment: (target: CommentTarget, body: string) => Promise<boolean>;

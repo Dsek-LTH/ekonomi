@@ -21,7 +21,7 @@ export default async function ClosingVouchersPage({
 
   // The review filter asks about the viewer's own pass; someone in neither (the chair) sees what the revisorer have done.
   const ownPass = reviewPassFor(user.capabilities);
-  // A link from the checklist names the pass it counted.
+  // A link from a bokslut card names the pass it counted.
   const params = await searchParams;
   const filterPass = REVIEW_PASSES.find((p) => p === params.pass) ?? ownPass ?? "AUDITOR";
 

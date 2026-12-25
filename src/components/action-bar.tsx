@@ -65,14 +65,12 @@ export function ActionBar({
   saveLabel?: string;
   saveDisabled?: boolean;
   saving?: boolean;
-  /** Left out where the utlägg can no longer be sent from here. */
-  /** The form's next step. Its icon is the primary button's pink one: a check unless the step says otherwise. */
+  /** The form's next step, left out where the utlägg can no longer be sent from here. */
   submit?: {
     label: string;
     onClick: () => void;
     disabled: boolean;
     loading: boolean;
-    icon?: React.ReactNode;
   };
 }) {
   return (
@@ -131,7 +129,7 @@ export function ActionBar({
             disabled={submit.disabled}
             className="flex-1 md:flex-none"
           >
-            {submit.icon ?? <IconCheck className="size-4" />}
+            <IconCheck className="size-4" />
             {submit.label}
           </Button>
         )}

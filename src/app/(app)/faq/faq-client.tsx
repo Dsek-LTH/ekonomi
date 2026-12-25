@@ -142,7 +142,7 @@ function Question({
   onToggle: () => void;
 }) {
   const panelId = `faq-${item.id}-answer`;
-  // 200ms and the app's one easing (DESIGN.md, Motion). The prefers-reduced-motion guard in globals.css handles reduced motion.
+  // 200ms and the app's one easing (--ease-out-quint in globals.css). The prefers-reduced-motion guard in globals.css handles reduced motion.
   const MOTION = "duration-200 ease-[var(--ease-out-quint)]";
   return (
     // The id is on the row so an anchor lands on the whole question-and-answer.

@@ -4,7 +4,8 @@
 // cannot be read (a date booked otherwise, a total over several receipts).
 //
 //   pnpm receipts:bench [--split validation] [--misses]
-import { flag, partArg, readReceipt, receiptsOf, todayOf } from "./receipt-data";
+import { flag } from "./outside-next";
+import { partArg, readReceipt, receiptsOf, todayOf } from "./receipt-data";
 
 type Tally = { right: number; wrong: number; empty: number };
 const tally = (): Tally => ({ right: 0, wrong: 0, empty: 0 });

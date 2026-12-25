@@ -66,7 +66,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
       })
     : 0;
 
-  // One code per refusal shape. Resultatansvar is held by name, so deleting would strand users: fix the mapping in lib/server/authentik-roles.ts first.
+  // One code per refusal shape. Resultatansvar is held by name, so deleting would strand users. Clear the unit's groups first (./groups).
   const owners = await prisma.user.count({
     where: { resultUnits: { has: resultUnit.name } },
   });

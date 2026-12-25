@@ -4,12 +4,7 @@
 // cover/typst.ts as one JSON string, so a render reads no file but this one,
 // the mark it draws and the faces in fonts/, and writes nothing at all.
 //
-// It used to be styled after intakt's intäktsräkning, down to the Palatino.
-// That resemblance is dropped: the two are rendered by different programs, in
-// different languages, for different documents, and holding them alike only
-// meant this one inherited a serif and a five-column table that no longer fit
-// what it has to say. This is a modern form: one sans, one scale, one row per
-// attest and every field in a column of its own.
+// One sans, one scale, one row per attest and every field in a column of its own.
 
 #let data = json(bytes(sys.inputs.at("data")))
 

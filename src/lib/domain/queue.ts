@@ -1,8 +1,5 @@
 import { canBookkeep, hasAttestRole } from "./permissions";
-import type { Capability, Expense, Role } from "./types";
-
-// Exactly what deciding a queue needs: who is asking, and what they may do. `User` and `CurrentUser` both satisfy it.
-type Viewer = { id: string; roles: Role[]; capabilities: Capability[] };
+import type { Expense, Viewer } from "./types";
 
 // "What needs you now", answered per utlägg for the viewer (not a section per role, which doubled up
 // for people with several roles). Language-neutral: the action is an enum and the UI renders the Swedish.

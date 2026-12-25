@@ -35,8 +35,8 @@ import { CategoryMark } from "@/components/stock/category-mark";
 import { ProductDialog } from "../product-dialog";
 import { TagChips } from "@/components/stock/tag-chips";
 import type { CellarRowDto, ProductEventDto, StockLevelDto } from "@/lib/data/stock";
+import type { StockKind } from "@/lib/domain/types";
 import { isDue, type Check } from "@/lib/stock/expiry";
-import { EmptyNote } from "@/components/ui/empty-state";
 import { ChangeFeed } from "@/components/stock/change-feed";
 import { BottleLevels } from "@/components/stock/bottle-levels";
 import { ClientDataTable } from "@/components/ui/client-data-table";
@@ -510,7 +510,7 @@ function Detail({
 }
 
 /** What the product did at each event it went out to, a row per night. The chevron appears only on a night somebody has since changed. */
-function EventTable({ rows, kind }: { rows: ProductEventDto[]; kind: string }) {
+function EventTable({ rows, kind }: { rows: ProductEventDto[]; kind: StockKind }) {
   const t = useTranslations("stock");
   const { href } = useStock();
   const controls = useTableControls();
@@ -570,9 +570,7 @@ function EventTable({ rows, kind }: { rows: ProductEventDto[]; kind: string }) {
       rowKey={(r) => r.eventId}
       searchPlaceholder={t("product.searchEvents")}
       quietWhenShort
-      expansion={(r) =>
-        r.changes.length ? <ChangeFeed changes={r.changes} scope="event" /> : null
-      }
+      expansion={(r) => (r.changes.length ? <ChangeFeed changes={r.changes} /> : null)}
       empty={t("product.noEvents")}
     />
   );
@@ -730,14 +728,6 @@ function CheckTable({
   onWriteOff: () => void;
 }) {
   const t = useTranslations("stock");
-
-  if (checks.length === 0) {
-    return (
-      <div className="px-inset py-6">
-        <EmptyNote>{t("expiry.none")}</EmptyNote>
-      </div>
-    );
-  }
 
   return (
     <ul className="divide-y divide-divider">

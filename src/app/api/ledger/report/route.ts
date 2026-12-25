@@ -4,7 +4,8 @@
 import { NextResponse } from "next/server";
 import { gate } from "@/lib/api/guard";
 import { periodOf, resolveLedgerPeriod } from "@/lib/ledger/period";
-import { getLedgerReport, type GroupMode } from "@/lib/ledger/report";
+import { getLedgerReport } from "@/lib/ledger/report";
+import type { GroupMode } from "@/lib/ledger/report-shape";
 import {
   budgetComparison,
   budgetOptions,
@@ -14,7 +15,6 @@ import {
 } from "@/lib/ledger/comparison";
 import type { ReportKind } from "@/lib/ledger/bas";
 import { prisma } from "@/lib/server/db";
-import { isoDay } from "@/lib/domain/date";
 
 /** What the printed report's header says: company, org number and the last voucher per series ("A495 B123"). */
 async function reportMeta(financialYear: number) {
@@ -110,11 +110,6 @@ export async function GET(req: Request) {
     years,
     year: selected,
     period: periodOf(period),
-    // The period as days, for the printed header.
-    periodDates: {
-      from: isoDay(period.from),
-      to: isoDay(period.to),
-    },
     meta,
     report,
     // What was applied: a comparison with no data reports back as NONE.

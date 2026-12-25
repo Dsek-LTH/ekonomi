@@ -1,5 +1,4 @@
 {
-  "title": "Översikt",
   "greeting": "Hej, {name}",
   "firstRun": {
     "title": "Så funkar ett utlägg",
@@ -32,7 +31,6 @@
   "waiting": {
     "title": "Väntar på andra",
     "all": "Alla utlägg",
-    "empty": "Inget av dina utlägg ligger hos någon annan just nu.",
     "untitled": "Utan namn",
     "PENDING_APPROVAL": "Väntar på attest",
     "APPROVED": "Skattmästeriet konterar",
@@ -83,10 +81,10 @@
       "in": "{count, plural, one {om # dag} other {om # dagar}}"
     },
     "group": {
-      "sortInbox": "{count, plural, one {dokument att sortera i inkorgen} other {dokument att sortera i inkorgen}}",
-      "bookExpenses": "{count, plural, one {utlägg att kontera} other {utlägg att kontera}}",
-      "exportExpenses": "{count, plural, one {utlägg att bokföra i Fortnox} other {utlägg att bokföra i Fortnox}}",
-      "cardless": "{count, plural, one {kortköp utan kort att placera} other {kortköp utan kort att placera}}",
+      "sortInbox": "dokument att sortera i inkorgen",
+      "bookExpenses": "utlägg att kontera",
+      "exportExpenses": "utlägg att bokföra i Fortnox",
+      "cardless": "kortköp utan kort att placera",
       "overdueElsewhere": "{count, plural, one {förfallen faktura hos en enhet} other {förfallna fakturor hos enheterna}}",
       "membersBehind": "{count, plural, one {medlem med köp över en månad} other {medlemmar med köp över en månad}}"
     },

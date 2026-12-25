@@ -190,7 +190,6 @@
     "noCostCentersForPrefix": "Inga kostnadsställen matchar resultatenhetens prefix.",
     "inactive": "Inaktiva",
     "income": {
-      "section": "Försäljning",
       "enable": "Slå på",
       "remove": "Stäng av",
       "removeTitle": "Ta bort intäktsinställningarna för {name}?",
@@ -205,7 +204,6 @@
       "prefixAccount": "Konto",
       "unknownAccount": "Saknas i kontoplanen",
       "fallback": "Reserv",
-      "noPrefixHint": "Inga produktprefix än. Varor som börjar på ett prefix bokförs mot dess konto.",
       "defaultCostCenterHint": "Försäljningen bokförs på det här kostnadsstället.",
       "productHint": "En vara vars namn börjar på prefixet hör till enheten och bokförs på kontot bredvid. Med prefixet c hamnar till exempel c-Cola här.",
       "fallbackHint": "Varor som inte matchar någon enhet hamnar här.",
@@ -252,7 +250,6 @@
     "disconnectMessage": "Export och synk slutar fungera tills någon ansluter igen, och alla som är inloggade i Fortnox personligen loggas ut. Kontoplan, kostnadsställen och redan hämtad huvudbok ligger kvar.",
     "disconnected": "Fortnox frånkopplat.",
     "disconnectFailed": "Kunde inte koppla från",
-    "saveFailed": "Kunde inte spara",
     "chart": "Kontoplan",
     "chartSubtitle": "{count} konton - senast synkad {time}",
     "chartSubtitleNever": "{count} konton - aldrig synkad från Fortnox",
@@ -309,9 +306,7 @@
   },
   "income": {
     "title": "Försäljning",
-    "saved": "Sparat",
     "saveFailed": "Kunde inte spara",
-    "cancel": "Avbryt",
     "booking": {
       "title": "3. Bokföring"
     },

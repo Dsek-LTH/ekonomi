@@ -132,8 +132,6 @@ export async function POST(req: Request) {
           select: {
             id: true,
             reference: true,
-            supplierName: true,
-            invoiceNumber: true,
             amount: true,
             dueDate: true,
             description: true,

@@ -6,7 +6,7 @@ import "server-only";
 
 import { Prisma } from "@/lib/generated/prisma/client";
 import { isoDay, today } from "@/lib/domain/date";
-import type { StockEntryKind } from "@/lib/domain/types";
+import type { ExportClaimState, StockEntryKind, StockVoucherKind } from "@/lib/domain/types";
 import {
   createVoucher,
   financialYearsFor,
@@ -46,7 +46,7 @@ const STOCK_NAME: Record<StockSlug, string> = { alcohol: "Alkohol", cafe: "Café
 /** The voucher text. Also what the duplicate check looks for in Fortnox, so it is made in one place. */
 export function stockVoucherText(
   stock: StockSlug,
-  kind: "DAILY" | "CORRECTION" | "RECONCILIATION",
+  kind: StockVoucherKind,
   date: string,
   sequence = 0,
 ): string {
@@ -84,19 +84,16 @@ export type ThroughRefusal = "alreadySent" | "closedPeriod" | "nothingToSend";
 /** A voucher that is neither safely unsent nor known to be in Fortnox. It blocks the stock until settled. */
 export interface PostingInFlight {
   id: string;
-  kind: "DAILY" | "CORRECTION" | "RECONCILIATION";
+  kind: StockVoucherKind;
   date: string;
-  state: "CLAIMED" | "SENT" | "UNCERTAIN";
+  state: ExportClaimState;
   by: string | null;
 }
 
 export interface PostingView {
-  stock: StockSlug;
-  settings: StockSettingsView;
   gaps: StockSetupGap[];
-  /** The first and last day in play, or null while posting is off. */
+  /** The first day in play, or null while posting is off. */
   startsOn: string | null;
-  through: string;
   /** The date the last voucher was exported through. Everything on or before it has been sent. */
   sentThrough: string | null;
   /** Days with something unsent, oldest first. */
@@ -278,7 +275,7 @@ export async function loadPosting(
     }));
 
   const empty = { days: [], corrections: null, voucher: null, sentThrough: null };
-  const base = { stock, settings, gaps: settings.gaps, startsOn, through, inFlight };
+  const base = { gaps: settings.gaps, startsOn, inFlight };
   if (!startsOn || startsOn > through) {
     return { ...base, ...empty, voucherRefusal: voucherThrough ? "nothingToSend" : null };
   }
@@ -680,7 +677,7 @@ export async function unexportStockVoucher(voucherId: string): Promise<boolean> 
 
 export interface SentVoucherDto {
   id: string;
-  kind: "DAILY" | "CORRECTION" | "RECONCILIATION";
+  kind: StockVoucherKind;
   date: string;
   description: string;
   /** "A-142", once it is in Fortnox. */
@@ -692,23 +689,23 @@ export interface SentVoucherDto {
 }
 
 /** The vouchers made for a stock, newest first. */
-export async function getSentVouchers(
-  stock: StockSlug,
-  range: { from?: string; to?: string } = {},
-): Promise<SentVoucherDto[]> {
+export async function getSentVouchers(stock: StockSlug): Promise<SentVoucherDto[]> {
   const rows = await prisma.stockVoucher.findMany({
     where: {
       stockId: stock,
       verification: { exportedAt: { not: null } },
-      date: {
-        gte: range.from ? new Date(range.from) : undefined,
-        lte: range.to ? new Date(range.to) : undefined,
-      },
     },
     orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     take: 500,
     include: {
-      verification: { include: { lines: true } },
+      verification: {
+        select: {
+          description: true,
+          fortnoxSeries: true,
+          fortnoxNumber: true,
+          exportedAt: true,
+        },
+      },
       lines: { select: { amountOre: true } },
       createdBy: { select: { name: true } },
     },
@@ -740,11 +737,12 @@ export interface ReconciliationRow {
   appValueOre: number;
   /** What is still to send that will move this account. */
   dueOre: number;
-  /** What Fortnox should show: the log's value less what has not been sent yet. */
-  expectedOre: number;
   /** The balance in the ledger mirror, or null when the account is not in it. */
   fortnoxOre: number | null;
-  /** Fortnox less expected. Zero is agreement. */
+  /**
+   * Fortnox less expected (the log's value less what has not been sent yet, summed over the types sharing the
+   * account). Zero is agreement.
+   */
   diffOre: number | null;
 }
 
@@ -821,7 +819,6 @@ export async function getReconciliation(stock: StockSlug): Promise<Reconciliatio
       stockAccount: g.stockAccount,
       appValueOre,
       dueOre,
-      expectedOre: appValueOre - dueOre,
       fortnoxOre,
       diffOre: fortnoxOre == null ? null : fortnoxOre - (shared.get(g.stockAccount!) ?? 0),
     };

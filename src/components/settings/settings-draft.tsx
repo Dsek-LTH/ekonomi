@@ -26,6 +26,7 @@ import { useNotify } from "@/components/shell/notifications";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { Button } from "@/components/ui/button";
 import { IconCheck, IconUndo } from "@/components/ui/icons";
+import { isPlainClick } from "@/lib/ui/plain-click";
 
 // ── Drafts ────────────────────────────────────────────────────────
 
@@ -166,7 +167,7 @@ export function useSettingsLinkClick(href: string): React.MouseEventHandler<HTML
   const router = useProgressRouter();
   return (e) => {
     // A modified click opens a new tab and leaves nothing behind.
-    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (!isPlainClick(e)) return;
     e.preventDefault();
     leave(() => router.push(href));
   };

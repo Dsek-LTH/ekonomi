@@ -10,7 +10,6 @@ import type { BudgetClip } from "./budget-types";
 
 export function useSheetClipboard({
   clip,
-  onCopy,
   canPaste,
   onPaste,
   sheetRef,
@@ -22,7 +21,6 @@ export function useSheetClipboard({
   t,
 }: {
   clip: BudgetClip | null;
-  onCopy: (clip: BudgetClip | null) => void;
   canPaste: boolean;
   /** Send the paste, given the clipboard and the account the caret is in (null if none: rows must land in an account). */
   onPaste: (
@@ -36,12 +34,12 @@ export function useSheetClipboard({
   /** Whether a cell is being edited now. Read when a key arrives, since the listener outlives a render. */
   isEditing: () => boolean;
   /** Copy the block of cells selected (use-range-select.ts). False when there is none. */
-  copyRange?: () => boolean;
+  copyRange: () => boolean;
   /** ⌘X: cut the rows or cells selected. False when there are none. */
-  cutRows?: () => boolean;
-  /** Copy the one selected cell (its input) as the sheet copies a block. False to copy its text. */
-  copyCell?: (input: HTMLInputElement) => boolean;
-  notify: { success: (m: string) => void; info: (m: string) => void };
+  cutRows: () => boolean;
+  /** Copy the one selected cell (its input) as the sheet copies a block. False when it is not a cell of a line. */
+  copyCell: (input: HTMLInputElement) => boolean;
+  notify: { info: (m: string) => void };
   t: (key: string, values?: Record<string, number>) => string;
 }) {
   function focusedRow(): { accountId: string; lineId?: string } | null {
@@ -55,21 +53,16 @@ export function useSheetClipboard({
   }
 
   /**
-   * ⌘C: the rows or block selected, else the selected cell's value (what it shows: a Belopp
-   * cell being stood in shows its formula). A selected cell has no visible text selection, so
-   * the browser's own copy would take nothing. Copying a cell lets go of copied rows, so the
-   * next ⌘V pastes the text (use-cell-edit.ts) and not the rows.
+   * ⌘C: the rows or block selected, else the selected cell. A selected cell has no visible
+   * text selection, so the browser's own copy would take nothing.
    */
   function copyHere(): boolean {
     // The selection says itself what it leaves on the page's clipboard (rows, or nothing).
-    if (copyRange?.()) return true;
+    if (copyRange()) return true;
     const el = document.activeElement;
     if (!(el instanceof HTMLInputElement) || el.dataset.cell === undefined) return false;
     if (!sheetRef.current?.contains(el)) return false;
-    if (copyCell?.(el)) return true;
-    void navigator.clipboard.writeText(el.value).catch(() => {});
-    if (clip) onCopy(null);
-    return true;
+    return copyCell(el);
   }
 
   /** True while a paste is in flight. A ref so it is true for the next keydown: a double ⌘V queued behind the paste route's row lock and pasted twice. */
@@ -117,7 +110,7 @@ export function useSheetClipboard({
       // The formula bar is in the sheet but is text, like a cell being edited.
       if (target?.dataset.formulaBar) return;
 
-      const took = key === "c" ? copyHere() : key === "x" ? (cutRows?.() ?? false) : pasteHere();
+      const took = key === "c" ? copyHere() : key === "x" ? cutRows() : pasteHere();
       // Nothing copied means nothing taken: the browser's own copy still works.
       if (!took) return;
       e.preventDefault();

@@ -28,7 +28,6 @@ function sent(
   return {
     id: `e${daysAgo}-${after}`,
     title: "Kvitto",
-    paymentType: "REIMBURSEMENT",
     startedOn: day(daysAgo),
     submittedOn: after === null ? null : day(daysAgo - after),
     returned: false,
@@ -40,7 +39,6 @@ function sent(
 const purchase = (daysAgo: number): ScoreCardPurchase => ({
   id: `t${daysAgo}`,
   description: "ICA",
-  amount: -10000,
   startedOn: day(daysAgo),
 });
 

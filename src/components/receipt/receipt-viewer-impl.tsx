@@ -3,7 +3,7 @@
 // Loaded client-only (via the dynamic wrapper in receipt-viewer.tsx) because pdf.js
 // touches browser globals such as DOMMatrix at import time and can't be evaluated
 // during SSR.
-import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Document, Page, pdfjs } from "react-pdf";
 import "react-pdf/dist/Page/TextLayer.css";
@@ -33,6 +33,7 @@ import { ViewerBar } from "./viewer-bar";
 import { PdfStack, type StackControl } from "./pdf-stack";
 import {
   Caption,
+  JUMP_MS,
   LoadFailed,
   Marks,
   PdfLoading,
@@ -41,6 +42,8 @@ import {
   TEXT_SELECTOR,
   FLOAT,
   layoutFor,
+  quietUntil,
+  useSettledWidth,
   type SheetPosition,
   type ViewerDocument,
 } from "./viewer-parts";
@@ -51,19 +54,12 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
-const RESIZE_SETTLE_MS = 180;
-
 const ZOOM_SETTLE_MS = 300;
 
 /** Mobile Safari refuses a canvas over 16.7M pixels outright, which is the number this has to stay under. */
 const MAX_CANVAS_WIDTH = 3200;
 
-const JUMP_MS = 300;
-
 const JUMP_TOP = 52;
-
-/** Until when a scroll that a jump starts is not taken as the reader moving to another document. */
-const quietUntil = () => Date.now() + JUMP_MS + 100;
 
 export type { ViewerDocument, ViewerMark } from "./viewer-parts";
 
@@ -160,7 +156,7 @@ export default function ReceiptViewerImpl({
   const release = () => {
     rotateHold.current = false;
   };
-  const [width, setWidth] = useState(0);
+  const width = useSettledWidth(containerRef, fullscreen);
   const [zoom, setZoom] = useState(1);
   const zoomSettle = useRef<ReturnType<typeof setTimeout>>(undefined);
   const settledZoom = useRef(1);
@@ -197,30 +193,8 @@ export default function ReceiptViewerImpl({
     return () => el.removeEventListener("wheel", release, { capture: true });
   }, [fullscreen]);
 
-  // Settled width, not live width: a PDF page is re-rasterised at every value this
-  // takes, so dragging the panel's edge, or resizing the window, meant a full pdf.js
-  // render per frame, and the drag crawled.
-  useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let measured = false;
-    const ro = new ResizeObserver(() => {
-      if (!measured) {
-        measured = true;
-        setWidth(el.clientWidth);
-        return;
-      }
-      clearTimeout(timer);
-      timer = setTimeout(() => setWidth(el.clientWidth), RESIZE_SETTLE_MS);
-    });
-    ro.observe(el);
-    return () => {
-      clearTimeout(timer);
-      ro.disconnect();
-    };
-  }, [fullscreen]);
-
+  // The render this forces makes TransformWrapper measure its bounds again when the documents grow. It watches no sizes
+  // itself.
   const [, setStackHeight] = useState(0);
   useEffect(() => {
     const el = stackRef.current;
@@ -318,8 +292,6 @@ export default function ReceiptViewerImpl({
    * waiting in the browser (a blob), whatever the route's `inline` says. The file's own name where it has one.
    */
   const download = (d: ViewerDocument) => {
-    // An empty href would download this page itself.
-    if (!d.src) return;
     const a = document.createElement("a");
     a.href = d.src;
     a.download = d.filename ?? "";
@@ -379,13 +351,14 @@ export default function ReceiptViewerImpl({
 
   const { inset, pageWidth: pdfWidth } = layoutFor(width, phone);
 
-  const pixelRatio = useMemo(() => {
+  const pixelRatioOf = () => {
     if (!anyPdf || !pdfWidth) return undefined;
-    const dpr = typeof window === "undefined" ? 1 : window.devicePixelRatio || 1;
+    const dpr = window.devicePixelRatio || 1;
     const base = coarse ? Math.min(dpr, 2) : Math.max(2, dpr);
     const share = Math.max(base, MAX_CANVAS_WIDTH / pdfWidth / Math.sqrt(Math.max(1, totalPages)));
     return Math.max(1, Math.min(base * zoom, share));
-  }, [anyPdf, pdfWidth, zoom, totalPages, coarse]);
+  };
+  const pixelRatio = pixelRatioOf();
 
   if (documents.length === 0) return null;
 
@@ -406,7 +379,6 @@ export default function ReceiptViewerImpl({
         name={docName(d, i)}
         onRotate={() => rotate(d)}
         onDownload={() => download(d)}
-        compact
       />
     );
 
@@ -615,23 +587,30 @@ export default function ReceiptViewerImpl({
     </TransformWrapper>
   );
 
+  const frame = (
+    <div
+      ref={containerRef}
+      onPointerEnter={fullscreen ? undefined : () => (hovered.current = true)}
+      onPointerLeave={fullscreen ? undefined : () => (hovered.current = false)}
+      onPointerDown={startDrag}
+      onScrollCapture={measureEdges}
+      className={cn(
+        "relative min-h-0 flex-1 overflow-hidden",
+        !fullscreen && "bg-surface",
+        !pdfOnly && "touch-none",
+        cursor,
+      )}
+    >
+      {content}
+      <Edges top={edges.top} bottom={edges.bottom} />
+    </div>
+  );
+
   if (fullscreen) {
     return createPortal(
       <div className="fixed inset-0 z-100 flex flex-col bg-black/90">
         {toolbar}
-        <div
-          ref={containerRef}
-          onPointerDown={startDrag}
-          onScrollCapture={measureEdges}
-          className={cn(
-            "relative min-h-0 flex-1 overflow-hidden",
-            !pdfOnly && "touch-none",
-            cursor,
-          )}
-        >
-          {content}
-          <Edges top={edges.top} bottom={edges.bottom} />
-        </div>
+        {frame}
       </div>,
       document.body,
     );
@@ -640,21 +619,7 @@ export default function ReceiptViewerImpl({
   return (
     <div className={cn("flex flex-col", className)}>
       {toolbar}
-      <div
-        ref={containerRef}
-        onPointerEnter={() => (hovered.current = true)}
-        onPointerLeave={() => (hovered.current = false)}
-        onPointerDown={startDrag}
-        onScrollCapture={measureEdges}
-        className={cn(
-          "relative min-h-0 flex-1 overflow-hidden bg-surface",
-          !pdfOnly && "touch-none",
-          cursor,
-        )}
-      >
-        {content}
-        <Edges top={edges.top} bottom={edges.bottom} />
-      </div>
+      {frame}
     </div>
   );
 }
@@ -945,7 +910,6 @@ function JumpBar({
   );
 }
 
-/** Rotate and download for one document, its name in the labels so a screen reader and a tooltip both say which. */
 // The phone's tools: per document rotate and download, the zoom back to fit once zoomed, and what the host adds. In the
 // host's bar when it gives one (ViewerBar), otherwise floating at the top right.
 function PhoneMenu({
@@ -1018,24 +982,23 @@ function PhoneMenu({
   );
 }
 
+/** Rotate and download for one document, its name in the labels so a screen reader and a tooltip both say which. */
 function DocumentActions({
   name,
   onRotate,
   onDownload,
-  compact,
 }: {
   name: string;
   onRotate: () => void;
   onDownload: () => void;
-  compact?: boolean;
 }) {
   const t = useTranslations("receipt");
   return (
     <>
-      <ToolBtn label={t("rotateDoc", { name })} onClick={onRotate} compact={compact}>
+      <ToolBtn label={t("rotateDoc", { name })} onClick={onRotate} compact>
         <RotateIcon />
       </ToolBtn>
-      <ToolBtn label={t("downloadDoc", { name })} onClick={onDownload} compact={compact}>
+      <ToolBtn label={t("downloadDoc", { name })} onClick={onDownload} compact>
         <IconDownload className="size-4" />
       </ToolBtn>
     </>
@@ -1045,14 +1008,12 @@ function DocumentActions({
 function ToolBtn({
   children,
   label,
-  title,
   onClick,
   disabled,
   compact,
 }: {
   children: React.ReactNode;
   label: string;
-  title?: string;
   onClick: () => void;
   disabled?: boolean;
   /** Smaller, on a document's caption. */
@@ -1063,7 +1024,7 @@ function ToolBtn({
       onClick={onClick}
       disabled={disabled}
       aria-label={label}
-      title={title ?? label}
+      title={label}
       className={cn(
         "flex items-center justify-center rounded-full text-foreground/60 transition-[color,background-color,scale] hover:bg-hover hover:text-foreground active:scale-90 disabled:pointer-events-none disabled:opacity-30",
         compact ? "size-6" : "size-8",

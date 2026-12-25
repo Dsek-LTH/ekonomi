@@ -62,8 +62,5 @@ export async function POST(req: Request) {
     existing,
   );
 
-  return NextResponse.json(
-    { ...result, fortnoxChecked: existing.checked, fortnoxCheckSkipped: existing.skipped },
-    { status: 201 },
-  );
+  return NextResponse.json({ ...result, fortnoxCheckSkipped: existing.skipped }, { status: 201 });
 }

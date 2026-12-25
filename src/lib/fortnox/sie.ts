@@ -1,6 +1,6 @@
 // Parser for Fortnox SIE type-4 exports (one financial year's ledger): line-based, CP437,
 // quoted strings and {dimension object} lists. Reads #KONTO, #OBJEKT dim 1 (cost centres),
-// #VER and #TRANS.
+// #VER, #TRANS and the balances #IB, #UB, #OIB and #OUB.
 
 // CP437 high half (0x80-0xFF) → Unicode. The low half is ASCII. This is what
 // turns "Kostnadsstlle" back into "Kostnadsställe".

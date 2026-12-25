@@ -66,13 +66,16 @@ export function axisTicks(min: number, max: number): number[] {
   return out;
 }
 
+/** The room one short label wants, in drawing units. */
+const LABEL_ROOM = 26;
+
 /**
  * Label positions for short, evenly spaced labels (months): every one that fits, then every second, third.
- * `spacing` is the distance between neighbours in drawing units, `need` the room one label wants.
+ * `spacing` is the distance between neighbours in drawing units.
  */
-export function fittedLabels(count: number, spacing: number, need = 26): number[] {
+export function fittedLabels(count: number, spacing: number): number[] {
   if (count <= 0) return [];
-  const step = Math.max(1, Math.ceil(need / Math.max(1, spacing)));
+  const step = Math.max(1, Math.ceil(LABEL_ROOM / Math.max(1, spacing)));
   const out: number[] = [];
   for (let i = 0; i < count; i += step) out.push(i);
   return out;

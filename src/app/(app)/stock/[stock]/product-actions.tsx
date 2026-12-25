@@ -4,8 +4,9 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { DateInput, Field, Input } from "@/components/ui/field";
-import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import { useMutation } from "@/components/shell/use-mutation";
 import type { StockLevelDto } from "@/lib/data/stock";
@@ -14,7 +15,7 @@ import { SegmentedControl } from "@/components/ui/segmented-control";
 import { LEVELS, bottlesAt, type Level, type OpenBottles } from "@/lib/stock/levels";
 import { formatOreKr } from "@/lib/ui/format";
 import { today } from "@/lib/domain/date";
-import { IconCheck, IconX } from "@/components/ui/icons";
+import { IconCheck } from "@/components/ui/icons";
 
 const int = (s: string): number => {
   const n = Number(s.replace(",", ".").trim());
@@ -61,7 +62,7 @@ export function PurchaseDialog({
   return (
     <Modal label={t("purchase.title")} onClose={onClose} className="max-w-md">
       <ModalHeader title={t("purchase.title")} subtitle={product.name} />
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+      <ModalBody>
         <Field
           label={product.kind === "VOLUME" ? t("purchase.bottles") : t("purchase.units")}
           hint={t("purchase.sealedHint")}
@@ -95,12 +96,10 @@ export function PurchaseDialog({
         <Field label={t("field.note")} requirement="optional">
           <Input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-      </div>
+      </ModalBody>
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />
             {t("save")}
@@ -158,7 +157,7 @@ export function SupplierReturnDialog({
   return (
     <Modal label={t("supplierReturn.title")} onClose={onClose} className="max-w-md">
       <ModalHeader title={t("supplierReturn.title")} subtitle={product.name} />
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+      <ModalBody>
         <p className="text-sm text-muted">{t("supplierReturn.lead")}</p>
 
         <Field
@@ -197,12 +196,10 @@ export function SupplierReturnDialog({
         <Field label={t("field.note")} requirement="optional">
           <Input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-      </div>
+      </ModalBody>
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />
             {t("save")}
@@ -264,7 +261,7 @@ export function StocktakeDialog({
   return (
     <Modal label={t("stocktake.title")} onClose={onClose} className="max-w-md">
       <ModalHeader title={t("stocktake.title")} subtitle={product.name} />
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+      <ModalBody>
         <p className="text-sm text-muted">{t("stocktake.lead")}</p>
 
         <Field
@@ -328,13 +325,11 @@ export function StocktakeDialog({
         <Field label={t("field.note")} hint={t("stocktake.noteHint")} requirement="optional">
           <Input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-      </div>
+      </ModalBody>
       {/* No `blocker`: the notice above already says why there is nothing to save. */}
       <ModalFooter>
         <div className="ml-auto flex items-center gap-2">
-          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button onClick={save} disabled={!anyDifference} loading={pending !== null}>
             <IconCheck className="size-4" />
             {t("save")}
@@ -405,7 +400,7 @@ export function SpoilageDialog({
   return (
     <Modal label={t("spoilage.title")} onClose={onClose} className="max-w-md">
       <ModalHeader title={t("spoilage.title")} subtitle={product.name} />
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+      <ModalBody>
         <p className="text-sm text-muted">{t("spoilage.lead")}</p>
 
         {isVolume && (
@@ -459,12 +454,10 @@ export function SpoilageDialog({
         <Field label={t("field.note")} hint={t("spoilage.noteHint")} requirement="optional">
           <Input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
-      </div>
+      </ModalBody>
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />
             {t("save")}

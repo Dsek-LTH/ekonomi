@@ -1,17 +1,10 @@
 // Fortnox-style reports over the local ledger mirror: resultatrapport (3000-8999) and balansrapport
 // (1000-2999) for a month range. SUMMED groups BAS section, account; SPECIFIED groups cost centre, section,
-// account. Amounts leave in SEK oriented for display (income and equity positive, costs negative).
+// account. Amounts leave in SEK oriented for display: result accounts with income positive and costs negative,
+// balance accounts with raw signs.
 import { prisma } from "@/lib/server/db";
 import { NO_CC, costCenterMatcher } from "./cost-center-filter";
 import { oreToSEK } from "@/lib/domain/money";
-// Wire shapes live in ./report-shape.
-export type {
-  GroupMode,
-  LedgerReport,
-  ReportAccount,
-  ReportGroup,
-  ReportSection,
-} from "./report-shape";
 import type {
   GroupMode,
   LedgerReport,

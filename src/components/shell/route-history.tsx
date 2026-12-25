@@ -11,24 +11,16 @@ interface NavigationEntryLike {
   index: number;
 }
 interface NavigationLike {
-  canGoBack: boolean;
   currentEntry: NavigationEntryLike | null;
   entries(): NavigationEntryLike[];
 }
 
 function navigationApi(): NavigationLike | null {
-  if (typeof window === "undefined") return null;
   return (window as unknown as { navigation?: NavigationLike }).navigation ?? null;
 }
 
 let movedSinceLoad = false;
 let firstUrl: string | null = null;
-
-function canGoBackInApp(): boolean {
-  const nav = navigationApi();
-  if (nav) return nav.canGoBack;
-  return movedSinceLoad;
-}
 
 /** Whether the history entry right behind this one is `path`. False without the Navigation API. */
 function parentIsBehind(path: string): boolean {
@@ -117,7 +109,7 @@ export function useCloseOverlay(
     const steps = stepsOutOf(root);
     if (steps !== null) go(steps);
     else if (navigationApi()) router.replace(fallback);
-    else if (canGoBackInApp()) router.back();
+    else if (movedSinceLoad) router.back();
     else router.push(fallback);
   }, [router, go, root, fallback]);
   return { href: fallback, close };

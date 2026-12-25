@@ -3,11 +3,10 @@
 // The drink type as a small coloured mark by the product name. Tints come from globals.css, not the status colours,
 // and each type has its own glyph so colour is not the only cue.
 import { useTranslations } from "next-intl";
+import type { DrinkCategory } from "@/lib/domain/types";
 import { cn } from "@/lib/ui/utils";
 
-type Category = "OL" | "OVRIG_JASTDRYCK" | "VIN" | "SPRITDRYCK" | "ALKOHOLDRYCKSLIKNANDE";
-
-const TONE: Record<Category, string> = {
+const TONE: Record<DrinkCategory, string> = {
   OL: "bg-warning-soft text-warning",
   OVRIG_JASTDRYCK: "bg-success-soft text-success",
   VIN: "bg-purple-soft text-purple",
@@ -15,7 +14,7 @@ const TONE: Record<Category, string> = {
   ALKOHOLDRYCKSLIKNANDE: "bg-surface text-muted",
 };
 
-const GLYPH: Record<Category, React.ReactNode> = {
+const GLYPH: Record<DrinkCategory, React.ReactNode> = {
   OL: (
     <path d="M4 4h6v9a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1zM10 6h1.5a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H10M4 7h6" />
   ),
@@ -32,7 +31,7 @@ export function CategoryMark({
   size = "sm",
 }: {
   /** Absent on a product with no drink type (the café's): then there is no mark. */
-  category?: Category | null;
+  category?: DrinkCategory | null;
   size?: "sm" | "lg";
 }) {
   const t = useTranslations("stock");

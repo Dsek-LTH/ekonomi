@@ -3,7 +3,7 @@
 
 import { sekToOre } from "./money";
 
-/** Split one CSV line into fields. Quotes are special only at a field boundary; a doubled quote inside is a literal quote. */
+/** Split one CSV line into fields. A quote anywhere opens a quoted stretch, and a doubled quote inside one is a literal quote. */
 export function splitCsvLine(line: string, delimiter: string = ","): string[] {
   const out: string[] = [];
   let field = "";

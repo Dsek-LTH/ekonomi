@@ -12,7 +12,6 @@ import type { IncomeReportStatus } from "@/lib/domain/types";
 export type LineFailure =
   | { reason: "reportNotFound" }
   | { reason: "editOnlyBeforeBooking"; status: IncomeReportStatus }
-  | { reason: "noLines" }
   /** A line id that is not on this report: a stale screen, or a bad request. */
   | { reason: "unknownLine" }
   | { reason: "unknownAccount"; account: string }
@@ -50,8 +49,6 @@ export async function updateIncomeLines(
   reportId: string,
   changes: readonly LineChange[],
 ): Promise<LineResult> {
-  if (changes.length === 0) return { ok: false, reason: "noLines" };
-
   const report = await prisma.incomeReport.findUnique({
     where: { id: reportId },
     select: {

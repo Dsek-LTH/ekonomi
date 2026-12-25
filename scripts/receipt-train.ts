@@ -7,7 +7,8 @@
 //
 // Then `pnpm receipts:bench` measures it on the validation part.
 import { writeFile } from "node:fs/promises";
-import { arg, readReceipt, receiptsOf, todayOf } from "./receipt-data";
+import { arg } from "./outside-next";
+import { readReceipt, receiptsOf, todayOf } from "./receipt-data";
 import { fit, type Choice } from "./softmax-fit";
 
 async function main() {

@@ -25,7 +25,7 @@ interface Cell {
   col: number;
 }
 
-export interface RangeRect {
+interface RangeRect {
   top: number;
   bottom: number;
   left: number;
@@ -255,12 +255,7 @@ export function useRangeSelect({
   const blockRows = rect && rect.left === 0 && rect.right === RANGE_COLS.length - 1 ? lines : [];
   const rows = order.filter((id) => blockRows.includes(id) || extra.includes(id));
   // The same rows in runs of neighbours, each drawn as one box.
-  const runs: string[][] = [];
-  for (const id of rows) {
-    const prev = runs.at(-1);
-    if (prev && rowOf.get(prev.at(-1)!) === rowOf.get(id)! - 1) prev.push(id);
-    else runs.push([id]);
-  }
+  const runs = runsOf(order, (id) => rows.includes(id));
 
   return {
     rect,
@@ -279,18 +274,6 @@ export function useRangeSelect({
     selectRows,
     /** Whether a line's whole row is selected (its number is drawn chosen). */
     rowSelected: (line: string) => rows.includes(line),
-    /** Whether a cell is in the block, and which of its sides are the block's edges. */
-    at(line: string, col: number) {
-      const row = rowOf.get(line);
-      if (!multi || !rect || row === undefined) return null;
-      if (row < rect.top || row > rect.bottom || col < rect.left || col > rect.right) return null;
-      return {
-        top: row === rect.top,
-        bottom: row === rect.bottom,
-        left: col === rect.left,
-        right: col === rect.right,
-      };
-    },
     clear: () => {
       setRange(null);
       setExtra([]);
@@ -317,6 +300,21 @@ export function clampToAccount(
   const first = own[0];
   const last = own[own.length - 1];
   return order[at > last ? last : at < first ? first : order.indexOf(anchor)];
+}
+
+/** The ids of `order` that `has` takes, split into runs of neighbours. */
+export function runsOf(order: readonly string[], has: (id: string) => boolean): string[][] {
+  const runs: string[][] = [];
+  let run: string[] = [];
+  for (const id of order) {
+    if (has(id)) run.push(id);
+    else if (run.length) {
+      runs.push(run);
+      run = [];
+    }
+  }
+  if (run.length) runs.push(run);
+  return runs;
 }
 
 /** A Belopp as a spreadsheet reads it on paste: kronor, decimal comma, no thousands spaces. */

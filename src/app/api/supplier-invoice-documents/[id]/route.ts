@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/server/db";
-import { deleteObject, getObjectStream } from "@/lib/server/storage";
+import { deleteObject } from "@/lib/server/storage";
 import { canTriageInvoices } from "@/lib/domain/permissions";
 import { fail, gate, type Actor } from "@/lib/api/guard";
+import { serveStored } from "@/lib/api/serve-stored";
 import { loadInboxDocumentFor, loadInvoiceFor } from "@/lib/api/supplier-invoice-access";
 
 async function findDocument(id: string) {
@@ -27,25 +28,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const doc = await findDocument(id);
   if (!doc || !(await maySee(g.actor, doc))) return fail(404, "supplierInvoice.documentNotFound");
 
-  let obj;
-  try {
-    obj = await getObjectStream(doc.objectKey);
-  } catch (e) {
-    const name = (e as { name?: string }).name;
-    if (name === "NoSuchKey" || name === "NotFound") {
-      console.error(`[supplier-invoices] document ${doc.id}: object ${doc.objectKey} is gone`, e);
-      return fail(404, "receipt.fileMissing");
-    }
-    console.error(`[supplier-invoices] document ${doc.id}: storage unreachable`, e);
-    return fail(503, "receipt.storageUnavailable");
-  }
-  const headers = new Headers({
-    "Content-Type": obj.contentType,
-    "Cache-Control": "private, max-age=0, no-store",
-    "Content-Disposition": `inline; filename="${encodeURIComponent(doc.filename)}"`,
+  return serveStored(doc.objectKey, doc.filename, {
+    log: `[supplier-invoices] document ${doc.id}`,
+    missing: "receipt.fileMissing",
+    unavailable: "receipt.storageUnavailable",
   });
-  if (obj.contentLength != null) headers.set("Content-Length", String(obj.contentLength));
-  return new Response(obj.body, { headers });
 }
 
 export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string }> }) {

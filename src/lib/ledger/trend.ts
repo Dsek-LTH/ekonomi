@@ -108,7 +108,6 @@ export async function getLedgerTrend(opts: TrendOptions): Promise<LedgerTrend> {
   const stack: TrendStack[] = months.map((month) => ({ month, values: {} }));
 
   interface CcTotals {
-    code: string | null;
     name: string | null;
     income: number;
     costs: number;
@@ -133,7 +132,6 @@ export async function getLedgerTrend(opts: TrendOptions): Promise<LedgerTrend> {
     else costs[i] += amount;
 
     const totals = byCc.get(cc) ?? {
-      code: g.costCenterCode,
       name: g.costCenterName,
       income: 0,
       costs: 0,
@@ -181,7 +179,7 @@ export async function getLedgerTrend(opts: TrendOptions): Promise<LedgerTrend> {
       const t = byCc.get(cc);
       return {
         code: cc === NO_CC ? null : cc,
-        name: t?.name ?? (cc === NO_CC ? null : (names.get(cc) ?? null)),
+        name: t?.name ?? names.get(cc) ?? null,
         income: t?.income ?? 0,
         costs: t?.costs ?? 0,
         result: (t?.income ?? 0) + (t?.costs ?? 0),

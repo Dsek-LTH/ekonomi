@@ -6,7 +6,7 @@ import { prisma } from "@/lib/server/db";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { canTriageInvoices } from "@/lib/domain/permissions";
 import { documentCapabilities, type DocumentCapabilities } from "@/lib/domain/supplier-invoice";
-import type { Viewer } from "./expense-scope";
+import type { Viewer } from "@/lib/domain/types";
 import { autoAssign } from "@/lib/domain/inbound-mail";
 import type { InvoiceTextFields } from "@/lib/domain/invoice-extract";
 import type { DocumentMark } from "@/lib/document-marks";
@@ -21,10 +21,6 @@ export interface InboxDocument {
   receivedAt: string; // ISO
   fromName: string | null;
   fromAddress: string | null;
-  subject: string | null;
-  note: string | null;
-  /** Whether it came by mail, so there is a mail to read beside it. */
-  mailed: boolean;
   /** For one sent back with its invoice: which unit, and why. */
   returned: { from: string | null; reason: string } | null;
   /** What the document says, read when triage made an invoice of it: suggestions, and where each is printed. Null until read. */
@@ -118,9 +114,6 @@ function view(
     receivedAt: (d.inboundMail?.receivedAt ?? d.createdAt).toISOString(),
     fromName: d.inboundMail?.fromName ?? d.uploadedBy?.name ?? null,
     fromAddress: d.inboundMail?.fromAddress ?? null,
-    subject: d.inboundMail?.subject ?? null,
-    note: d.inboundMail?.note ?? null,
-    mailed: d.inboundMail !== null,
     returned: d.returnNote ? { from: d.returnedFrom, reason: d.returnNote } : null,
     scan: scan ? { fields: scan.fields, where: scan.where } : null,
     suggestedUnitId: suggested?.resultUnitId ?? null,

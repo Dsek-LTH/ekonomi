@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { UserAvatar } from "@/components/ui/avatar";
 import { IconCheck, IconExternal, IconHelp, IconMenu } from "@/components/ui/icons";
-import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
+import { Menu, MenuItem, MenuLabel, MenuSeparator } from "@/components/ui/menu";
 import type { CurrentUser, FortnoxStatus } from "@/lib/domain/types";
 import {
   fiscalYearApplies,
@@ -25,6 +25,12 @@ import { PlainButton } from "@/components/ui/button";
 
 const DSEK_URL = "https://dsek.se";
 
+/** The user's own Fortnox login, and the company the app is connected to. */
+export interface FortnoxLogin {
+  session: FortnoxStatus["session"] | null;
+  company: string | null;
+}
+
 export interface FiscalYears {
   years: FiscalYear[];
   selected: FiscalYear;
@@ -40,7 +46,7 @@ export function AppHeader({
   waiting,
 }: {
   user: CurrentUser;
-  fortnox?: { session: FortnoxStatus["session"] | null; company: string | null };
+  fortnox?: FortnoxLogin;
   fiscal: FiscalYears | null;
   navOpen: boolean;
   navToggleRef: React.RefObject<HTMLButtonElement | null>;
@@ -214,7 +220,7 @@ function AccountMenu({ user }: { user: CurrentUser }) {
       </div>
       <MenuItem onClick={() => router.push("/profile")}>{tNav("profile")}</MenuItem>
       <MenuSeparator />
-      <p className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-muted">{tGuides("menuHeading")}</p>
+      <MenuLabel>{tGuides("menuHeading")}</MenuLabel>
       {pageGuide && pageGuide.id !== "start" && (
         <MenuItem onClick={() => start(pageGuide.id)}>{tGuides("thisPage")}</MenuItem>
       )}
@@ -222,11 +228,11 @@ function AccountMenu({ user }: { user: CurrentUser }) {
       <MenuSeparator />
       <div className="flex items-center justify-between gap-4 px-2.5 py-1.5" data-tour="theme">
         <span className="text-sm">{t("theme")}</span>
-        <ThemeToggle round />
+        <ThemeToggle />
       </div>
       <div className="flex items-center justify-between gap-4 px-2.5 py-1.5" data-tour="language">
         <span className="text-sm">{t("language")}</span>
-        <LanguageSwitcher round />
+        <LanguageSwitcher />
       </div>
       <MenuSeparator />
       {/* A new tab, because leaving takes somebody out of a form they may be halfway through, and `noopener` because a tab we opened must not be handed a way to steer this one. */}

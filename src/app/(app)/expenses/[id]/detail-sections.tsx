@@ -8,6 +8,7 @@ import { Button, ButtonLink } from "@/components/ui/button";
 import { PaymentTag } from "@/components/ui/payment-tag";
 import { StatusPill } from "@/components/ui/status-pill";
 import { Amount } from "@/components/ui/amount";
+import { oreToSEK } from "@/lib/domain/money";
 import type { Expense } from "@/lib/domain/types";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
@@ -135,7 +136,7 @@ function JourneyFacts({ journey }: { journey: NonNullable<Expense["mileage"]> })
           {journey.orePerKm != null && (
             <span className="ml-3 text-xs text-muted">
               {t("rates.perKm", {
-                amount: formatNumber(journey.orePerKm / 100, 2, 2),
+                amount: formatNumber(oreToSEK(journey.orePerKm), 2, 2),
               })}
             </span>
           )}
@@ -220,7 +221,6 @@ export function AllocationSection({
   );
 }
 
-/** The kontering: the voucher the utlägg was booked as, a column per thing. A line's description is shown only where it differs from the voucher's. */
 /** Who konterade the utlägg and who amended the voucher since (bookingTrail's rule). */
 function bookingPeople(revisions: Expense["revisions"]) {
   const trail = bookingTrail(revisions.map((r) => ({ ...r, type: r.action })));
@@ -230,6 +230,7 @@ function bookingPeople(revisions: Expense["revisions"]) {
   return { booker, at: trail.booked.date, amenders };
 }
 
+/** The kontering: the voucher the utlägg was booked as, a column per thing. A line's description is shown only where it differs from the voucher's. */
 export function VerificationSection({
   verification,
   expenseId,
@@ -309,7 +310,6 @@ export function VerificationSection({
   );
 }
 
-/** The history as small print: one line per event, a typed comment under its line. */
 const EVENT_TONE: Record<string, string> = {
   COST_CENTER_APPROVED: "text-blue",
   APPROVED: "text-blue",
@@ -317,6 +317,7 @@ const EVENT_TONE: Record<string, string> = {
   CORRECTED: "text-warning",
 };
 
+/** The history as small print: one line per event, a typed comment under its line. */
 export function TimelineSection({ revisions }: { revisions: Expense["revisions"] }) {
   const t = useTranslations("expenses.detail");
   const tEvent = useTranslations("expenses.event");

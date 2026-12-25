@@ -45,9 +45,6 @@ import { useLocalDraft } from "@/components/shell/use-local-draft";
 
 type Row = VoucherEditorRow;
 
-// The amount columns hold text, not type="number": that drops a lone leading "-" and rejects "1 234,50".
-// Same accepted shape as the wizard (isAmountInput in lib/domain/money.ts).
-
 // Which account the money moves from follows from the payment type (a card purchase left the section's bank, a private outlay is a debt
 // to the member), so it is not the bookkeeper's to choose. Null when the setting is not chosen: then nothing can be konterat.
 function paymentAccountFor(expense: Expense, settings: BookkeepingSettings): string | null {
@@ -334,7 +331,6 @@ export default function BookExpenseClient({
   ];
   // A payment account missing from the chart is a settings problem (see the banner below).
   const paymentAccountKnown = accountExists(paymentAccount);
-  // Not on a version somebody else has replaced (the server refuses too), so the button says so first.
   // A new voucher is in the year picked in the header, as the route holds.
   const dateOutsideYear =
     date !== expense?.verification?.date.slice(0, 10) && outsideFiscalYear(fiscalYear, date);
@@ -351,6 +347,7 @@ export default function BookExpenseClient({
     revenueAccounts.length === 0 &&
     paymentAccountKnown &&
     !submitting &&
+    // Not on a version somebody else has replaced (the server refuses too), so the button says so first.
     !presence.stale;
 
   async function save() {

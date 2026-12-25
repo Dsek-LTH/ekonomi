@@ -333,7 +333,6 @@ export default function IncomeClient({
                     phoneIcon={t(source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle")}
                     size="sm"
                     onClick={() => setFetchOpen(true)}
-                    data-guide="list-action"
                   >
                     <FetchIcon className="size-4" />
                   </Button>

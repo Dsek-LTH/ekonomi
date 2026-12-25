@@ -1,11 +1,10 @@
-// The income pipeline's shapes. The wire types are hand-written counterparts to Go structs in the
-// intakt repository (report.SaleLine, report.Fee, report.SwishPayment) and the service rejects
-// unknown fields. Every amount is öre.
+// The income pipeline's shapes, from what Zettle and Swish say to a routed day. Every amount is öre.
+import type { IncomeLineKind } from "@/lib/domain/types";
 
 /** One sold line of a day, as routing leaves it. Amounts in öre. */
 export interface IncomeDayLine {
   /** A sale, or one of Zettle's fees for the day. */
-  kind: "SALE" | "FEE";
+  kind: IncomeLineKind;
   /** The verksamhet's income key. Null on a fee, which is nobody's. */
   unitKey: string | null;
   /** The product as rung up, prefix stripped. */
@@ -33,14 +32,7 @@ export interface IncomeDayDto {
   total: number;
 }
 
-/** A revenue or fee account and what the lines on it come to. */
-export interface IncomeAccountDistribution {
-  account: string;
-  description: string;
-  total: number;
-}
-
-/** One product line of one Zettle purchase, as rung up. See report.SaleLine. */
+/** One product line of one Zettle purchase, as rung up. */
 export interface ZettleSaleLine {
   purchaseId: string;
   /** YYYY-MM-DD, Swedish local day. */

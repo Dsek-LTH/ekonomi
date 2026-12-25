@@ -12,14 +12,12 @@ import {
 
 const vodka: StockSubject = {
   kind: "VOLUME",
-  category: "SPRITDRYCK",
   volumeMl: 700,
   abv: 40,
 };
 
 const cans: StockSubject = {
   kind: "UNIT",
-  category: "OL",
   volumeMl: 330,
   abv: 5.2,
 };
@@ -96,7 +94,7 @@ describe("onHand", () => {
   });
 
   it("has no total for a product nobody has sized", () => {
-    const unsized: StockSubject = { kind: "UNIT", category: "OL" };
+    const unsized: StockSubject = { kind: "UNIT" };
     const state = onHand(unsized, [move({ units: 12 })]);
     expect(state.units).toBe(12);
     expect(state.totalMl).toBeNull();
@@ -147,7 +145,7 @@ describe("purchasedMl", () => {
   });
 
   it("refuses to guess for a product nobody has sized", () => {
-    const unsized: StockSubject = { kind: "UNIT", category: "OL" };
+    const unsized: StockSubject = { kind: "UNIT" };
     expect(purchasedMl(unsized, year)).toBeNull();
   });
 });
@@ -159,7 +157,7 @@ describe("pureAlcoholMl", () => {
   });
 
   it("has no answer for a product with no strength recorded", () => {
-    expect(pureAlcoholMl({ kind: "UNIT", category: "OL" }, 500)).toBeNull();
+    expect(pureAlcoholMl({ kind: "UNIT" }, 500)).toBeNull();
   });
 });
 
@@ -169,7 +167,7 @@ describe("alcoholPerKrona", () => {
   });
 
   it("has no answer without a strength, a size or a price", () => {
-    expect(alcoholPerKrona({ kind: "UNIT", category: "OL", costPriceOre: 1000 })).toBeNull();
+    expect(alcoholPerKrona({ kind: "UNIT", costPriceOre: 1000 })).toBeNull();
     expect(alcoholPerKrona({ ...cans, costPriceOre: null })).toBeNull();
   });
 
@@ -185,7 +183,7 @@ describe("unitVolume", () => {
   });
 
   it("treats a zero or missing size as unknown", () => {
-    expect(unitVolume({ kind: "UNIT", category: "OL", volumeMl: 0 })).toBeNull();
-    expect(unitVolume({ kind: "VOLUME", category: "SPRITDRYCK" })).toBeNull();
+    expect(unitVolume({ kind: "UNIT", volumeMl: 0 })).toBeNull();
+    expect(unitVolume({ kind: "VOLUME" })).toBeNull();
   });
 });

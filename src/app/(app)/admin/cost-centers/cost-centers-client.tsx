@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button, ButtonLink } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { SettingsCard } from "@/components/settings/settings-card";
 import {
   SettingsForm,
@@ -13,7 +14,7 @@ import {
 import { type Column } from "@/components/ui/data-table";
 import { ClientDataTable, type ClientTabFilter } from "@/components/ui/client-data-table";
 import { FieldGroup, Input } from "@/components/ui/field";
-import { IconDots, IconLock, IconPlus, IconTrash, IconX, IconTag } from "@/components/ui/icons";
+import { IconDots, IconLock, IconPlus, IconTrash, IconTag } from "@/components/ui/icons";
 import { EditableText } from "@/components/ui/editable-text";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { IconFortnox } from "@/components/shell/fortnox-mark";
@@ -36,7 +37,6 @@ export function CostCentersClient({ costCenters }: { costCenters: CostCenter[] }
 
 function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
   const t = useTranslations("admin.costCenters");
-  const tCommon = useTranslations("common");
   const notify = useNotify();
   const confirm = useConfirm();
   const { pending, mutate } = useMutation();
@@ -341,14 +341,7 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
                   <IconPlus className="size-4" />
                   {t("add")}
                 </Button>
-                <Button
-                  iconOnly={tCommon("cancel")}
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => setAdding(false)}
-                >
-                  <IconX className="size-4" />
-                </Button>
+                <CancelButton onClick={() => setAdding(false)} />
               </div>
             </FieldGroup>
           )

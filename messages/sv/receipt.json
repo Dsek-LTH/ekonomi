@@ -99,7 +99,6 @@
     "products": "Matchar raderna mot lagrets produkter",
     "productsMatched": "{matched} av {lines, plural, one {# rad} other {# rader}} matchade mot en produkt",
     "productsNone": "Hittade inga varurader från Systembolaget på kvittot",
-    "kept": "Läst tidigare, uppgifterna är sparade",
     "secondReading": "Textlagret räckte inte, läser dokumentet med textläsaren också",
     "fieldsFound": "Hittade {fields, plural, one {# uppgift} other {# uppgifter}} ({source, select, ocr {från textläsaren} text {från textlagret} other {inget att läsa}})",
     "supplierKnown": "Leverantören är {name}, finns i Fortnox",

@@ -10,7 +10,7 @@ import { InspectorSection, StripCell, VoucherTable } from "@/components/record-c
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
 import { IconBook, IconCheck, IconDots } from "@/components/ui/icons";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { Tag } from "@/components/ui/status-pill";
@@ -278,7 +278,7 @@ export default function DayClient({
 
       <div className="@container min-w-0 space-y-4">
         <Card>
-          <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 px-inset py-4">
+          <CardBody className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <Tag tone={TONE[report.status]}>{t(`status.${report.status}`)}</Tag>
               {report.legacy && <span className="text-xs text-muted">{t("day.legacy")}</span>}
@@ -339,7 +339,7 @@ export default function DayClient({
                 </Menu>
               )}
             </div>
-          </div>
+          </CardBody>
 
           <div className="grid grid-cols-2 border-t border-divider sm:grid-cols-4">
             <StripCell label={t("day.total")} className="col-span-2 sm:col-span-1" truncate>

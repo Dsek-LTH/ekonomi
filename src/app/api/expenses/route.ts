@@ -5,7 +5,6 @@ import { fail, gate } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateExpense } from "@/lib/api/schemas/expense";
 import { isMatchable } from "@/lib/domain/matching";
-import { isQuietDraftEdit } from "@/lib/domain/status";
 
 // POST /api/expenses: body: { paymentType?, title?, matchedTransactionId? }
 export async function POST(req: Request) {
@@ -52,12 +51,7 @@ export async function POST(req: Request) {
     await tx.expenseEvent.create({
       data: { expenseId: created.id, type: "CREATED", actorId: submitterId },
     });
-    // A pre-match from the deep-link is part of creating the row (isQuietDraftEdit).
-    if (matchedTransactionId && !isQuietDraftEdit(created, submitterId)) {
-      await tx.expenseEvent.create({
-        data: { expenseId: created.id, type: "MATCHED", actorId: submitterId },
-      });
-    }
+    // A pre-match from the deep-link is part of creating the row, so it gets no event of its own.
     return created;
   });
 

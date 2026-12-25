@@ -13,6 +13,8 @@ import { PlainButton } from "@/components/ui/button";
 import { EmptyNote, EmptyState } from "@/components/ui/empty-state";
 import { SkeletonSheet } from "@/components/ui/skeleton";
 
+import { budgetLabel } from "@/lib/budget/compare";
+import { ANY_CC, NO_CC } from "@/lib/ledger/cost-center-filter";
 import type { FortnoxStatus } from "@/lib/domain/types";
 import { ChartParameters, ReportParameters } from "./report-controls";
 import {
@@ -26,7 +28,7 @@ import {
 } from "./report-table";
 import { ReportCharts, type TrendResponse } from "./report-charts";
 import { ReportPrint } from "./report-print";
-import { reportToCsv } from "./report-view";
+import { reportToCsv, rowKey } from "./report-view";
 import { downloadCsv } from "@/lib/ui/csv";
 import { PanelTools } from "@/components/report-panel";
 import { useFormat } from "@/lib/ui/use-format";
@@ -111,9 +113,8 @@ export default function LedgerClient({
   const latest = useRef(0);
 
   // Whether the dates were last set by hand, so a hand-typed whole month does not snap back to naming that month.
-  // Cleared by picking a preset or another year.
+  // Cleared by picking a preset.
   const [customPeriod, setCustomPeriod] = useState(false);
-  // Their own state: "Rensa" clears the search and zero filter, not the column choice.
   const [columns, setColumns] = useState<ResultColumn[]>(["period"]);
 
   // The panel and report are sized to the window from lg so only the accounts scroll (useFillViewport).
@@ -203,13 +204,6 @@ export default function LedgerClient({
     const next = { ...query, ...patch };
     // Summed or per cost centre follows from the cost centres asked for: all is one summed report, any means one card each.
     next.group = next.costCenters.length > 0 ? "SPECIFIED" : "SUMMED";
-    // A new year has its own months, so the period resets. The budget does not: a hand-picked one is kept, null lets the
-    // server offer this year's.
-    if (patch.year !== undefined && patch.year !== query.year) {
-      next.from = null;
-      next.to = null;
-      setCustomPeriod(false);
-    }
     // A balansrapport has nothing the charts draw: put a viewer in the charts back in the table.
     if (next.kind !== "RESULT") setMode("TABLE");
     // The result report takes last year as columns, not as its comparison: "Föregående år" becomes the column.
@@ -231,7 +225,7 @@ export default function LedgerClient({
   }
 
   async function toggleRow(g: ReportGroup, acct: ReportAccount) {
-    const key = `${g.costCenterCode ?? ""}|${acct.account}`;
+    const key = rowKey(g, acct);
     if (openKey === key) {
       setOpenKey(null);
       return;
@@ -266,7 +260,7 @@ export default function LedgerClient({
     }
   }
 
-  const selectedYear = data?.years.find((y) => y.id === query.year) ?? null;
+  const selectedYear = data?.year ?? null;
 
   // The Period picker names the dates below it. Built every render: a preset goes through `update`, which merges into
   // the `query` of the render it was made in, so a memoised copy would undo later changes.
@@ -304,7 +298,7 @@ export default function LedgerClient({
   // The column header stays short ("Budget"); the report as a whole names the budget with its year, since it need not
   // be this year's.
   const compared = data?.budgets.find((b) => b.id === data.budget);
-  const budgetName = compared && `${compared.year} - ${compared.name}`;
+  const budgetName = compared && budgetLabel(compared);
   const comparisonFull =
     data?.comparison === "BUDGET" && budgetName
       ? `${t("budget")} - ${budgetName}`
@@ -340,7 +334,7 @@ export default function LedgerClient({
 
   // One cost centre in full; several by code (fits the bar and printout header). The two buckets read as words.
   const ccBucket = (code: string) =>
-    code === "" ? t("noCostCenter") : code === "*" ? t("withCostCenter") : null;
+    code === NO_CC ? t("noCostCenter") : code === ANY_CC ? t("withCostCenter") : null;
   const ccName = (code: string) =>
     ccBucket(code) ?? `${code} - ${costCenters.find((c) => c.code === code)?.name ?? ""}`;
   const costCenterLabel =
@@ -373,16 +367,6 @@ export default function LedgerClient({
       csv,
     );
   }
-
-  /** What is on screen, named for the print heading: the charts are not a resultatrapport. The word matches the switch. */
-  const documentTitle = charting
-    ? t("charts.diagram")
-    : isBalance
-      ? t("balanceReport")
-      : t("resultReport");
-
-  // The comparison clause is dropped on the charts unless it is a budget (a prior-year column is not drawn there).
-  const summaryComparison = charting ? data?.comparison === "BUDGET" : showComparison;
 
   return (
     <PageShell title={t("title")}>
@@ -489,32 +473,34 @@ export default function LedgerClient({
               style={reportSurfaceVars(reportColumns(shape))}
             >
               {/* On paper the panel is gone, so this says what was printed (the charts' heading; the table prints its own). */}
-              <div className={cn("hidden", charting && "print:block")}>
-                <h2 className="text-lg font-semibold">
-                  {documentTitle}
-                  {fortnox.companyName ? ` - ${fortnox.companyName}` : ""}
-                </h2>
-                <p className="mt-0.5 text-sm text-muted">
-                  {[
-                    selectedYear ? t("financialYear", { year: selectedYear.year }) : null,
-                    periodLabel,
-                    costCenterLabel,
-                    summaryComparison ? t("comparedWith", { comparison: comparisonPhrase }) : null,
-                  ]
-                    .filter(Boolean)
-                    .join(" - ")}
-                </p>
-                <p className="mt-0.5 text-xs text-muted">
-                  {t("printedAt", { time: dateTime(new Date().toISOString()) })}
-                </p>
-              </div>
+              {charting && (
+                <div className="hidden print:block">
+                  <h2 className="text-lg font-semibold">
+                    {t("charts.diagram")}
+                    {fortnox.companyName ? ` - ${fortnox.companyName}` : ""}
+                  </h2>
+                  <p className="mt-0.5 text-sm text-muted">
+                    {[
+                      selectedYear ? t("financialYear", { year: selectedYear.year }) : null,
+                      periodLabel,
+                      costCenterLabel,
+                      showComparison ? t("comparedWith", { comparison: comparisonPhrase }) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" - ")}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted">
+                    {t("printedAt", { time: dateTime(new Date().toISOString()) })}
+                  </p>
+                </div>
+              )}
 
               {/* Above the branch: a missing comparison is as true of the charts as of the table. */}
               {comparisonMissing && (
                 <p className="text-sm text-warning">
                   {data.comparisonRequested === "BUDGET"
                     ? t("noBudgetForYear", {
-                        year: selectedYear?.year ?? t("theYear"),
+                        year: selectedYear?.year ?? "",
                       })
                     : t("priorYearNotSynced")}
                 </p>
@@ -557,7 +543,7 @@ export default function LedgerClient({
                             }
                           : null
                       }
-                      period={data.periodDates ?? null}
+                      period={data.period}
                       costCenter={query.costCenters.length === 0 ? null : costCenterLabel}
                       comparedWith={showComparison ? comparisonFull : null}
                     />

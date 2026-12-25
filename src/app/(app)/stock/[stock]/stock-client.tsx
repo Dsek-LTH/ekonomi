@@ -32,7 +32,6 @@ import { TagChips } from "@/components/stock/tag-chips";
 import { CategoryMark } from "@/components/stock/category-mark";
 import { CATEGORIES } from "@/lib/domain/categories";
 import { BottleLevels } from "@/components/stock/bottle-levels";
-import { LEVELS, bottlesAt } from "@/lib/stock/levels";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/menu";
 import { ProductDialog } from "./product-dialog";
 import { formatClPerKrona, formatLitres, formatOreKr } from "@/lib/ui/format";
@@ -96,7 +95,6 @@ export default function StockClient({
   const setDate = (value: string) =>
     router.push(!value || value === today ? href() : `${href()}?date=${value}`);
 
-  // Moving average cost across the whole shelf, summed from the rows the list is drawn from.
   // A product needs a look when its log does not add up, something may be past its best, or its barcode has a wrong check digit.
   const needsLook = (p: StockLevelDto) =>
     p.impossible || checks[p.id] !== undefined || badBarcode(p);
@@ -105,13 +103,13 @@ export default function StockClient({
   // Every tag on the shelf, for the product dialog's picker and the filter.
   const tags = tagsInUse(levels);
 
+  /** What kind of product it is: its drink type where that is filed, else its product type. */
+  const typeName = (p: StockLevelDto) => (p.category ? t(`category.${p.category}`) : p.groupName);
+
   /**
    * Two dimensions narrowed at once: product type and cellar label. Within one is an "or", across them an "and".
    * Values are prefixed since both share one list of picks and a tag could collide with a type.
    */
-  /** What kind of product it is: its drink type where that is filed, else its product type. */
-  const typeName = (p: StockLevelDto) => (p.category ? t(`category.${p.category}`) : p.groupName);
-
   const filters: ClientSelectFilter<StockLevelDto>[] = [
     {
       label: t("filterCategory"),
@@ -262,7 +260,7 @@ export default function StockClient({
           ? t("holding.unit", { units: p.onHand.units })
           : t("holding.volume", {
               sealed: p.onHand.units,
-              open: LEVELS.reduce((n, l) => n + bottlesAt(p.onHand.open, l), 0),
+              open: p.onHand.openBottles,
             }),
       cell: (p) => <BottleLevels kind={p.kind} sealed={p.onHand.units} open={p.onHand.open} />,
     },
@@ -335,6 +333,30 @@ export default function StockClient({
       },
     },
   ];
+
+  // The sheets that write to every product at once: under Registrera, and in a phone's ⋯.
+  const sheets = (
+    <>
+      <MenuItem onClick={() => router.push(href("/delivery"))}>
+        <IconBox className="size-4" />
+        {t("delivery.open")}
+      </MenuItem>
+      <MenuItem onClick={() => router.push(href("/return"))}>
+        <IconUndo className="size-4" />
+        {t("supplierReturnSheet.open")}
+      </MenuItem>
+      <MenuItem onClick={() => router.push(href("/stocktake"))}>
+        <IconList className="size-4" />
+        {t("stocktakeSheet.open")}
+      </MenuItem>
+      <MenuSeparator />
+      {/* Repairs the stock's value (Statistik). It cannot re-price the shelf: each row carries the cost it was booked at. See the route. */}
+      <MenuItem onClick={revalue} disabled={pending === "revalue"}>
+        <IconSync className="size-4" />
+        {t("revalue.action")}
+      </MenuItem>
+    </>
+  );
 
   return (
     <PageShell
@@ -414,24 +436,7 @@ export default function StockClient({
                     icon={<IconList className="size-4" />}
                     variant="secondary"
                   >
-                    <MenuItem onClick={() => router.push(href("/delivery"))}>
-                      <IconBox className="size-4" />
-                      {t("delivery.open")}
-                    </MenuItem>
-                    <MenuItem onClick={() => router.push(href("/return"))}>
-                      <IconUndo className="size-4" />
-                      {t("supplierReturnSheet.open")}
-                    </MenuItem>
-                    <MenuItem onClick={() => router.push(href("/stocktake"))}>
-                      <IconList className="size-4" />
-                      {t("stocktakeSheet.open")}
-                    </MenuItem>
-                    <MenuSeparator />
-                    {/* Repairs the stock's value (Statistik). It cannot re-price the shelf: each row carries the cost it was booked at. See the route. */}
-                    <MenuItem onClick={revalue} disabled={pending === "revalue"}>
-                      <IconSync className="size-4" />
-                      {t("revalue.action")}
-                    </MenuItem>
+                    {sheets}
                   </Menu>
                 </span>
                 <Button phoneIcon={t("products.new")} onClick={() => setAdding(true)} compact>
@@ -442,30 +447,7 @@ export default function StockClient({
           }
           // On a phone Ny produkt is the + at the end of the search's row, the sheets in its ⋯.
           compactAction
-          phoneMenu={
-            canManage ? (
-              <>
-                <MenuItem onClick={() => router.push(href("/delivery"))}>
-                  <IconBox className="size-4" />
-                  {t("delivery.open")}
-                </MenuItem>
-                <MenuItem onClick={() => router.push(href("/return"))}>
-                  <IconUndo className="size-4" />
-                  {t("supplierReturnSheet.open")}
-                </MenuItem>
-                <MenuItem onClick={() => router.push(href("/stocktake"))}>
-                  <IconList className="size-4" />
-                  {t("stocktakeSheet.open")}
-                </MenuItem>
-                <MenuSeparator />
-                {/* Repairs the stock's value (Statistik). It cannot re-price the shelf: each row carries the cost it was booked at. See the route. */}
-                <MenuItem onClick={revalue} disabled={pending === "revalue"}>
-                  <IconSync className="size-4" />
-                  {t("revalue.action")}
-                </MenuItem>
-              </>
-            ) : undefined
-          }
+          phoneMenu={canManage ? sheets : undefined}
           empty={t("empty.description")}
         />
       </Card>

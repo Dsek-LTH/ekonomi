@@ -2,7 +2,7 @@
 // already imported (importHash @unique). Bookkeeper/admin only.
 import { NextResponse } from "next/server";
 import { deliverSoon, notify } from "@/lib/server/notify";
-import { appUrl, emailT, frame, transactionsBlock } from "@/lib/email/content";
+import { cardTransactionsEmail } from "@/lib/email/content";
 import type { TxClient } from "@/lib/server/tx";
 import { prisma } from "@/lib/server/db";
 import { canBookkeep } from "@/lib/domain/permissions";
@@ -10,9 +10,6 @@ import { parseBankCsv } from "@/lib/domain/bank-csv";
 import { fail, gate } from "@/lib/api/guard";
 
 const MAX_BYTES = 5 * 1024 * 1024;
-
-// Past this many lines the mail says how many more, with a link.
-const MAX_LINES = 30;
 
 /**
  * One mail per card holder per import, refunds included. A card nobody holds has nobody to tell (the Sunday digest
@@ -42,21 +39,8 @@ async function notifyCardHolders(
     byHolder.set(card.holderId!, entry);
   }
 
-  const url = appUrl("/bank?scope=mine");
   for (const [holderId, { last4, txns }] of byHolder) {
-    const count = txns.length;
-    const cards = last4.map((l) => emailT("cardMask", { last4: l })).join(", ");
-    await notify(tx, "CARD_TRANSACTIONS_IMPORTED", [holderId], {
-      subject: emailT("cardTransactions.subject", { count }),
-      tone: "card",
-      eyebrow: emailT("cardTransactions.eyebrow", { cards }),
-      heading: emailT("cardTransactions.heading", { count }),
-      intro: emailT("cardTransactions.intro"),
-      blocks: [transactionsBlock(txns, MAX_LINES)],
-      action: { label: emailT("cardTransactions.button"), url },
-      orOpen: emailT("orOpen", { url }),
-      ...frame(emailT("reason.cardHolder", { cards })),
-    });
+    await notify(tx, "CARD_TRANSACTIONS_IMPORTED", [holderId], cardTransactionsEmail(txns, last4));
   }
 }
 

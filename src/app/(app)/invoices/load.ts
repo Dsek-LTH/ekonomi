@@ -1,16 +1,12 @@
 import "server-only";
 
-import {
-  attestReachOf,
-  getAssignableResultUnits,
-  getInvoice,
-  invoiceViewerOf,
-} from "@/lib/data/supplier-invoices";
+import { attestReachOf, getInvoice, invoiceViewerOf } from "@/lib/data/supplier-invoices";
+import { getResultUnitOptions } from "@/lib/data/result-units";
 import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { getActiveAccounts } from "@/lib/data/accounts";
 import { getActiveProjects } from "@/lib/data/projects";
 import { canBookkeep, canTriageInvoices } from "@/lib/domain/permissions";
-import type { Viewer } from "@/lib/data/expense-scope";
+import type { Viewer } from "@/lib/domain/types";
 import type { DocumentReading } from "@/lib/server/invoice-documents";
 import type { WorkspaceProps } from "./invoice-shared";
 
@@ -40,7 +36,7 @@ export async function loadWorkspace(
     can.canBook
       ? getActiveProjects(invoice.lines.flatMap((l) => (l.project ? [l.project] : [])))
       : [],
-    can.canMove ? getAssignableResultUnits() : [],
+    can.canMove ? getResultUnitOptions() : [],
   ]);
 
   return {

@@ -1,6 +1,4 @@
 {
-  "title": "Intäkter",
-  "description": "Hämta försäljning från Zettle och Swish. Granska och bokför.",
   "source": {
     "SWISH": "Swish",
     "ZETTLE": "Zettle",
@@ -12,8 +10,6 @@
     "EXPORTED": "Bokförd"
   },
   "fetch": {
-    "source": "Källa",
-    "title": "Hämta period",
     "description": "Datumen är inklusive, och läses som svenska dygn.",
     "from": "Från",
     "to": "Till",
@@ -25,7 +21,6 @@
   },
   "fetchDone": "Hämtning klar",
   "fetchFailed": "Hämtningen misslyckades",
-  "updateFailed": "Kunde inte spara ändringen",
   "bookDone": "Bokförd",
   "bookFailed": "Bokföringen misslyckades",
   "exportDone": "Exporterad till Fortnox",
@@ -39,26 +34,14 @@
     "fortnoxCheckSeriesUnset": "Kunde inte kontrolleras mot Fortnox eftersom ingen verifikationsserie är vald"
   },
   "empty": {
-    "description": "Hämta en period från Zettle, eller ladda upp en Swish-rapport.",
-    "noMatch": "Inga hämtningar matchar filtret.",
-    "title": "Inga dagar att bokföra"
-  },
-  "batch": {
-    "description": "{count} rapporter, en per verksamhet och dag.",
-    "empty": "Inga rapporter i den här hämtningen."
+    "noMatch": "Inga hämtningar matchar filtret."
   },
   "table": {
-    "source": "Källa",
-    "period": "Period",
-    "imported": "Hämtad",
     "date": "Datum",
     "costCenter": "Kostnadsställe",
     "total": "Summa",
-    "status": "Status",
     "fees": "Zettleavgifter",
-    "chooseCostCenter": "Välj kostnadsställe",
     "voucher": "Verifikation",
-    "reviewedBy": "Granskad av",
     "needs": "Behöver dig",
     "units": "Verksamheter"
   },
@@ -67,7 +50,6 @@
     "account": "Konto",
     "quantity": "Antal",
     "total": "Belopp",
-    "accountFor": "Konto för {product}",
     "unitPriceKr": "Styckpris (kr)",
     "discountKr": "Rabatt (kr)",
     "totalKr": "Belopp (kr)",
@@ -94,7 +76,6 @@
     "subtitle": "{count, plural, one {# vara} other {# varor}} från {from}",
     "action": "Ge till verksamhet…",
     "picked": "{count, plural, one {# vald} other {# valda}}",
-    "clear": "Avmarkera",
     "selectAll": "Markera alla varor",
     "selectLine": "Markera {product}",
     "destination": "Verksamhet",
@@ -110,10 +91,7 @@
     "unknownAccountName": "okänt konto",
     "stillOnOldAccount": "{count, plural, one {# rad ligger} other {# rader ligger}} kvar på samma konto som förut. Stämmer det?",
     "movingTotal": "Summa:",
-    "cancel": "Avbryt",
-    "confirm": "Ge {count, plural, one {# vara} other {# varor}}",
-    "done": "{count, plural, one {# vara flyttad} other {# varor flyttade}}",
-    "failed": "Kunde inte flytta varorna."
+    "confirm": "Ge {count, plural, one {# vara} other {# varor}}"
   },
   "undo": {
     "unexport": "Avmarkera export",
@@ -134,13 +112,10 @@
     "reopenDone": "Konteringen är ångrad. Dagen väntar på att konteras igen."
   },
   "actions": {
-    "book": "Bokför",
     "more": "Mer",
-    "export": "Exportera",
     "kontera": "Kontera",
     "review": "Granska och bokför"
   },
-  "searchPlaceholder": "Sök källa, fil eller period…",
   "tab": {
     "book": "Att kontera",
     "export": "Att bokföra",
@@ -148,27 +123,18 @@
     "all": "Alla"
   },
   "list": {
-    "empty": "Inga intäkter än.",
     "bookedBy": "Konterad av {name}",
     "ownBooking": "av dig",
     "ownBookingHint": "Du har konterat dagen själv, så någon annan behöver granska och bokföra den.",
     "manualStale": "Konteringen behöver sparas om",
     "ready": "Klar"
   },
-  "batches": {
-    "title": "Hämtningar",
-    "count": "{count} hämtningar"
-  },
   "review": {
-    "viewLabel": "Visning",
     "lines": "Sålda varor",
-    "open": "Granska",
-    "alreadyBooked": "{count} dagar i perioden är redan bokförda och kan inte bokföras igen.",
     "inFortnox": "Finns i Fortnox ({voucher})",
     "inFortnoxWarning": "Fortnox har redan en verifikation för en del av den här dagens pengar ({voucher}). Att bokföra hela dagen igen skulle räkna dem två gånger.",
     "alreadyBookedShort": "Redan bokförd",
     "alreadyBookedWarning": "En del av den här dagen är redan bokförd här och dagen kan inte bokföras igen. Verifikation:",
-    "progress": "{reviewed} av {total} granskade",
     "findings": {
       "none": "Inget avvikande. Jämför de sålda varorna med intäktsräkningen och godkänn.",
       "unplaced": "{count, plural, one {# vara} other {# varor}} matchade inget prefix och ligger i reserven. Ge dem rätt verksamhet, eller låt dem ligga kvar om de hör dit.",
@@ -181,17 +147,12 @@
     "konteradAs": "Konteras av {name}"
   },
   "book": {
-    "unknownClearingAccount": "Likvidkontot {account} finns inte i kontoplanen. Rätta det under Inställningar → Intäkter innan du bokför.",
     "voucherTitle": "Verifikation",
     "debit": "Debet",
     "credit": "Kredit",
     "sum": "Summa",
     "clearingHint": "Likvidkontot följer av hur dagen betalades och kan inte ändras här.",
     "clearingLocked": "Låst rad"
-  },
-  "exportAll": {
-    "action": "Exportera alla ({count})",
-    "done": "{count} av {total} exporterade"
   },
   "booked": {
     "searchPlaceholder": "Sök verksamhet, kostnadsställe eller verifikation…"

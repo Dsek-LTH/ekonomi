@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { Card } from "@/components/ui/card";
 import { Button, ButtonLink, PlainButton } from "@/components/ui/button";
+import { scopeCollections } from "@/components/ui/collection-switch";
 import { IconButton } from "@/components/ui/icon-button";
 import { InfoButton } from "@/components/ui/info-hint";
 import { IconChevronDown, IconUpload, IconTrash } from "@/components/ui/icons";
@@ -26,6 +27,7 @@ import {
   bankDescriptionColumn,
   bankHolderColumn,
   bankMatchedColumn,
+  cardMask,
 } from "@/components/columns/bank-columns";
 import { Combobox } from "@/components/ui/combobox";
 import type { PatchBankTransaction } from "@/lib/api/schemas/bank";
@@ -68,7 +70,6 @@ export default function BankClient({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const controls = useUrlTableControls(page.total, bankDefaultTab(scope));
-  // The no-card list holds every row it will have, so it narrows in the browser.
   const canImport = canBookkeep(user.capabilities);
   // The register is only sent to somebody who may write it, so having one is the permission.
   const canAssign = allCards.length > 0;
@@ -197,17 +198,15 @@ export default function BankClient({
       hidden: !canImport,
       cell: (tx) => (
         <span className="flex items-center justify-end gap-1">
-          {canImport && (
-            <IconButton
-              size="sm"
-              tone="danger"
-              onClick={() => deleteTxn(tx.id)}
-              loading={pending === tx.id}
-              label={tx.matchedExpenseId ? t("deleteBlocked") : t("delete")}
-            >
-              <IconTrash className="size-4" />
-            </IconButton>
-          )}
+          <IconButton
+            size="sm"
+            tone="danger"
+            onClick={() => deleteTxn(tx.id)}
+            loading={pending === tx.id}
+            label={tx.matchedExpenseId ? t("deleteBlocked") : t("delete")}
+          >
+            <IconTrash className="size-4" />
+          </IconButton>
         </span>
       ),
     },
@@ -219,72 +218,54 @@ export default function BankClient({
   );
 
   return (
-    <PageShell
-      title={t("title")}
-      collections={
-        scopes.length > 1
-          ? {
-              label: t("scopeLabel"),
-              value: scope,
-              onChange: setScope,
-              options: scopes.map((s) => ({ value: s, label: t(`scope.${s}`) })),
-            }
-          : undefined
-      }
-    >
+    <PageShell title={t("title")} collections={scopeCollections(t, scope, scopes, setScope)}>
       <Card>
         <DataTable
           columns={[picks.column, ...(controls.tab === "nocard" ? cardlessColumns : columns)]}
           rows={page.rows}
           controls={controls}
           tabs={tabs}
-
           action={
             canImport && (
               <>
-                {canImport && (
-                  <>
-                    <input
-                      ref={fileRef}
-                      type="file"
-                      accept=".csv,text/csv"
-                      className="hidden"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) upload(f);
-                      }}
-                    />
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".csv,text/csv"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) upload(f);
+                  }}
+                />
 
-                    {/* The format help is the "?" at the button's end, from sm. */}
-                    <InfoButton
-                      pill
-                      hintLabel={t("csvHelp.label")}
-                      hint={
-                        <>
-                          <span className="block font-medium text-foreground">
-                            {t("csvHelp.title")}
-                          </span>
-                          <span className="mt-1 block">{t("csvHelp.source")}</span>
-                          <span className="mt-1.5 block">{t("csvHelp.format")}</span>
-                          <span className="mt-1.5 block">{t("csvHelp.cards")}</span>
-                          <span className="mt-1.5 block">{t("csvHelp.duplicates")}</span>
-                          <span className="mt-1.5 block">{t("csvHelp.limits")}</span>
-                        </>
-                      }
-                    >
-                      <Button
-                        size="sm"
-                        loading={importing}
-                        onClick={() => fileRef.current?.click()}
-                        phoneIcon={t("pickCsv")}
-                        aria-label={t("uploadCsv")}
-                        className="sm:pr-9"
-                      >
-                        <IconUpload className="size-4" />
-                      </Button>
-                    </InfoButton>
-                  </>
-                )}
+                {/* The format help is the "?" at the button's end, from sm. */}
+                <InfoButton
+                  hintLabel={t("csvHelp.label")}
+                  hint={
+                    <>
+                      <span className="block font-medium text-foreground">
+                        {t("csvHelp.title")}
+                      </span>
+                      <span className="mt-1 block">{t("csvHelp.source")}</span>
+                      <span className="mt-1.5 block">{t("csvHelp.format")}</span>
+                      <span className="mt-1.5 block">{t("csvHelp.cards")}</span>
+                      <span className="mt-1.5 block">{t("csvHelp.duplicates")}</span>
+                      <span className="mt-1.5 block">{t("csvHelp.limits")}</span>
+                    </>
+                  }
+                >
+                  <Button
+                    size="sm"
+                    loading={importing}
+                    onClick={() => fileRef.current?.click()}
+                    phoneIcon={t("pickCsv")}
+                    aria-label={t("uploadCsv")}
+                    className="sm:pr-9"
+                  >
+                    <IconUpload className="size-4" />
+                  </Button>
+                </InfoButton>
               </>
             )
           }
@@ -302,16 +283,15 @@ export default function BankClient({
   );
 }
 
+/** The box a card holder sits in: from md as wide as the name and number need (up to 240px), 24px high like the row's other controls, so the chevron sits right after the number. */
+const CARD_BOX =
+  "flex w-full min-w-0 items-center gap-1.5 rounded-control border md:h-6 md:w-auto md:max-w-60 md:px-2";
+
 /**
  * Which card a purchase sat on, as something bookkeeping can set. The import places a row
  * only when the Referens ended in a K#### token; the rest have no card and never reach the
  * purchaser's feed.
  */
-
-/** The box a card holder sits in: from md as wide as the name and number need (up to 240px), 24px high like the row's other controls, so the chevron sits right after the number. */
-const CARD_BOX =
-  "flex w-full min-w-0 items-center gap-1.5 rounded-control border md:h-6 md:w-auto md:max-w-60 md:px-2";
-
 function CardCell({
   tx,
   cards,
@@ -415,8 +395,8 @@ function CardCell({
       // alone on a trigger too narrow for the name.
       options={cards.map((c) => ({
         value: c.id,
-        label: c.holderName ? `····${c.last4} - ${c.holderName}` : `····${c.last4}`,
-        short: `····${c.last4}`,
+        label: c.holderName ? `${cardMask(c.last4)} - ${c.holderName}` : cardMask(c.last4),
+        short: cardMask(c.last4),
       }))}
     />
   );

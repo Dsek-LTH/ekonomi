@@ -1,14 +1,15 @@
 // Reading one uploaded document off a multipart request: size limits, file type check and image
-// normalisation. Same checks as the receipt upload (api/expenses/[id]/receipts), shared with the levfaktura routes.
+// normalisation. Shared by the receipt upload (api/expenses/[id]/receipts) and the levfaktura routes.
 import "server-only";
 
 import type { NextResponse } from "next/server";
+import { readFormFile } from "@/lib/api/form-file";
 import { fail } from "@/lib/api/guard";
 import { SNIFF_BYTES, sniffReceiptType } from "@/lib/domain/file-type";
 import { isNormalisableImage, normaliseImage, normalisedName } from "@/lib/server/images";
 
+// Generous limit on the original upload. Images get downscaled on the server.
 const MAX_BYTES = 25 * 1024 * 1024; // 25 MB
-const MAX_BODY_BYTES = MAX_BYTES + 1024 * 1024;
 
 export interface ReadDocument {
   body: Buffer;
@@ -17,28 +18,21 @@ export interface ReadDocument {
   byteSize: number;
 }
 
-/** The file in the form's "file" field, ready to store, or the response saying why not. Images are normalised; a PDF is as sent. */
+/**
+ * The file in the form's "file" field, ready to store, or the response saying why not. Images are normalised (HEIC to
+ * JPEG, EXIF-rotated, downscaled, PNG when see-through). A PDF is as sent.
+ */
 export async function readDocumentUpload(
   req: Request,
 ): Promise<{ ok: true; doc: ReadDocument } | { ok: false; res: NextResponse }> {
-  const declared = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BODY_BYTES) {
-    return { ok: false, res: fail(413, "receipt.sizeRange", { values: { max: MAX_BYTES } }) };
-  }
+  const read = await readFormFile(req, {
+    maxBytes: MAX_BYTES,
+    tooLarge: () => fail(413, "receipt.sizeRange", { values: { max: MAX_BYTES } }),
+  });
+  if (!read.ok) return read;
+  const { file } = read;
 
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    return { ok: false, res: fail(400, "request.expectedMultipart") };
-  }
-
-  const file = form.get("file");
-  if (!(file instanceof File)) return { ok: false, res: fail(400, "request.noFile") };
-  if (file.size === 0 || file.size > MAX_BYTES) {
-    return { ok: false, res: fail(413, "receipt.sizeRange", { values: { max: MAX_BYTES } }) };
-  }
-
+  // What the file is, from its first bytes. `file.type` is the client's claim, used only for the error message.
   const head = new Uint8Array(await file.slice(0, SNIFF_BYTES).arrayBuffer());
   const fileType = sniffReceiptType(head);
   if (!fileType) {

@@ -4,6 +4,7 @@
 //    over the positive lines by largest remainder, so shares add up to the öre.
 //  - Fees are the PAYMENT_FEE transactions only, stored as positive costs.
 
+import { stockholmDay } from "@/lib/domain/date";
 import type { ZettleFee, ZettleSaleLine } from "./types";
 
 // ── The API's shapes, as far as this reads them ─────────────────────
@@ -45,13 +46,6 @@ export const TX_PAYMENT_FEE = "PAYMENT_FEE";
 export const TX_PAYOUT = "PAYOUT";
 
 // ── Days ────────────────────────────────────────────────────────────
-
-const stockholmDay = new Intl.DateTimeFormat("sv-SE", {
-  timeZone: "Europe/Stockholm",
-  year: "numeric",
-  month: "2-digit",
-  day: "2-digit",
-});
 
 const stockholmOffset = new Intl.DateTimeFormat("en-US", {
   timeZone: "Europe/Stockholm",

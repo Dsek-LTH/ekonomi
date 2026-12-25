@@ -176,10 +176,7 @@ export default function MoveClient({
   // A scanned can goes up by one, like a tap on the stepper.
   const { scan, overlay } = useProductScan({
     unknownError: t("scanUnknown"),
-    onScanned: (id) => {
-      const product = byId.get(id);
-      if (product) set(id, (draft.qty[id] ?? 0) + 1);
-    },
+    onScanned: (id) => set(id, (draft.qty[id] ?? 0) + 1),
   });
 
   async function save() {

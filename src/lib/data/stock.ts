@@ -155,7 +155,6 @@ export interface StockLogRowDto {
   eventId?: string;
   tagName?: string;
   /** The place a move went to or came back from (docs/stock.md, section 11). */
-  placeId?: string;
   placeName?: string;
   /** Who on the board took it, on a withdrawal. */
   memberId?: string;
@@ -174,11 +173,6 @@ export interface StockLogRowDto {
   expenseId?: string;
   expenseReference?: string;
   parts?: StockLogPartDto[];
-  /**
-   * Whether this row is a stocktake, corrected by counting again. Everything else is its author's to change:
-   * a count's difference is recomputed on every change, so nothing before it moves anything after it.
-   */
-  locked?: boolean;
 }
 
 interface StockLogFilter {
@@ -232,7 +226,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
       event: { select: { name: true } },
       actor: { select: { name: true } },
       expense: { select: { reference: true } },
-      placeId: true,
       place: { select: { name: true } },
       boardWithdrawal: { select: { memberId: true, member: { select: { name: true } } } },
     },
@@ -263,7 +256,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
           ...base,
           id: r.id,
           kind: "COUNT",
-          locked: true,
           units: 0,
           open: { 80: 0, 60: 0, 40: 0, 20: 0 },
           spilledQty: 0,
@@ -291,7 +283,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
         ...base,
         id: r.id,
         kind: r.kind,
-        locked: false,
         units: r.units,
         open: { 80: r.open80, 60: r.open60, 40: r.open40, 20: r.open20 },
         spilledQty: r.spilledQty,
@@ -299,7 +290,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
         note: opt(r.note),
         expenseId: opt(r.expenseId),
         expenseReference: opt(r.expense?.reference ?? null),
-        placeId: opt(r.placeId),
         placeName: opt(r.place?.name ?? null),
         memberId: opt(r.boardWithdrawal?.memberId ?? null),
         memberName: opt(r.boardWithdrawal?.member.name ?? null),
@@ -432,20 +422,11 @@ export interface StockEventDto {
 
 interface TagLineDto {
   productId: string;
-  productName: string;
-  productKind: StockKind;
-  /** Millilitres for a spirit, whole units for anything else. */
-  out: number;
-  back: number;
-  spilled: number;
-  sold: number;
-  /** What the sold quantity cost, in öre, at the average the log carries. */
-  soldValueOre: number;
   /** Cell readings keyed `${kind}|${level}` (lib/stock/cells.ts). Only cells with bookings appear; a missing one reads as nought. */
   cells: Record<string, number>;
 }
 
-export interface StockEventDetailDto extends StockEventDto {
+export interface StockEventDetailDto extends Omit<StockEventDto, "soldValueOre"> {
   stock: StockSlug;
   /** The cost centre this night is charged on, where it names its own. */
   costCenterId?: string;
@@ -569,9 +550,7 @@ export async function getStockEvent(id: string): Promise<StockEventDetailDto | n
     where: { eventId: id },
     select: {
       ...TAG_ENTRY,
-      product: {
-        select: { id: true, name: true, kind: true, volumeMl: true },
-      },
+      product: { select: { id: true, name: true } },
     },
   });
 
@@ -597,25 +576,17 @@ export async function getStockEvent(id: string): Promise<StockEventDetailDto | n
     })),
   );
 
-  const lines: TagLineDto[] = [...byProduct.entries()].map(([productId, rows]) => {
-    const product = rows[0].product;
-    const totals = tagTotals(product, rows.map(asMovement));
-    const mine: Record<string, number> = {};
-    for (const [key, value] of cells) {
-      if (value !== 0 && key.startsWith(`${productId}|`)) {
-        mine[key.slice(productId.length + 1)] = value;
+  const lines: TagLineDto[] = [...byProduct.entries()]
+    .sort(([, a], [, b]) => a[0].product.name.localeCompare(b[0].product.name, "sv"))
+    .map(([productId]) => {
+      const mine: Record<string, number> = {};
+      for (const [key, value] of cells) {
+        if (value !== 0 && key.startsWith(`${productId}|`)) {
+          mine[key.slice(productId.length + 1)] = value;
+        }
       }
-    }
-    return {
-      productId,
-      productName: product.name,
-      productKind: product.kind,
-      ...totals,
-      soldValueOre: soldValue(product, totals.sold, costs.get(productId) ?? 0),
-      cells: mine,
-    };
-  });
-  lines.sort((a, b) => a.productName.localeCompare(b.productName, "sv"));
+      return { productId, cells: mine };
+    });
 
   return {
     id: event.id,
@@ -623,7 +594,6 @@ export async function getStockEvent(id: string): Promise<StockEventDetailDto | n
     date: isoDay(event.date),
     entries: entries.length,
     products: byProduct.size,
-    soldValueOre: lines.reduce((sum, l) => sum + l.soldValueOre, 0),
     stock: event.stockId as StockSlug,
     costCenterId: event.costCenterId ?? undefined,
     lines,
@@ -829,7 +799,6 @@ export async function getStockGroups(stock: StockSlug) {
     select: { id: true, name: true, category: true },
   });
 }
-export type StockGroupOption = Awaited<ReturnType<typeof getStockGroups>>[number];
 
 /**
  * Products wanting somebody to read a crate, and the delivery that is the reason: one entry per product, its oldest
@@ -1022,8 +991,6 @@ export interface MoveProductDto {
   onHand: number;
   /** Units each place has taken this räkenskapsår and not brought back, by place id. Absent is none. */
   taken: Record<string, number>;
-  /** Units moved over the last ninety days: what sorts the sheet, so the usual ones are on top. */
-  recent: number;
 }
 
 /** One submit, as it reads back to whoever made it. `from` and `to` are place names, null for storage. */
@@ -1142,16 +1109,16 @@ export async function getMoveSheet(
 
   return {
     products: products
+      // The usual ones first (units moved over the last ninety days), then by name (the query's order, which a stable
+      // sort keeps).
+      .sort((a, b) => (used.get(b.id) ?? 0) - (used.get(a.id) ?? 0))
       .map((p) => ({
         id: p.id,
         name: p.name,
         ean: opt(p.ean),
         onHand: held.get(p.id) ?? 0,
         taken: takenBy.get(p.id) ?? {},
-        recent: used.get(p.id) ?? 0,
-      }))
-      // The usual ones first, then by name (the query's order, which a stable sort keeps).
-      .sort((a, b) => b.recent - a.recent),
+      })),
     places: places.map((p) => ({
       id: p.id,
       name: p.name,
@@ -1160,5 +1127,3 @@ export async function getMoveSheet(
     batches: [...batches.values()],
   };
 }
-
-/** One place's bill for a räkenskapsår: what it took less what it brought back. */

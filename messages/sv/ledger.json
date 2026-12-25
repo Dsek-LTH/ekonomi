@@ -1,5 +1,4 @@
 {
-  "accumulated": "Ackumulerat",
   "title": "Utfall",
   "lastSynced": "Senast synkad {time}",
   "loadFailed": "Kunde inte hämta rapporten",
@@ -9,8 +8,6 @@
   "report": "Rapport",
   "resultReport": "Resultatrapport",
   "balanceReport": "Balansrapport",
-  "year": "Räkenskapsår",
-  "noYears": "Inga år",
   "allCostCenters": "Alla kostnadsställen",
   "noCostCenter": "Utan kostnadsställe",
   "withCostCenter": "Med kostnadsställe",
@@ -26,7 +23,6 @@
   "difference": "Differens",
   "comparedWith": "jämfört med {comparison}",
   "financialYear": "Räkenskapsår {year}",
-  "theYear": "året",
   "printedAt": "Utskriven {time}",
   "noBudgetForYear": "Det finns ingen budget för {year}. Jämförelsekolumnen är utelämnad.",
   "priorYearNotSynced": "Föregående räkenskapsår är inte synkat, så jämförelsekolumnen är utelämnad.",

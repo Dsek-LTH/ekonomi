@@ -1,15 +1,20 @@
+import type { LedgerYear } from "@/lib/ledger";
 import type { ReportKind } from "@/lib/ledger/bas";
+import type { BudgetOption, ComparisonMode } from "@/lib/ledger/comparison";
 
-// Re-exported so this file stays the one import the ledger screen needs.
+// Re-exported so this file stays the one import the ledger screen needs. Types only: lib/ledger and its comparison
+// module query the database, so a value import would pull Prisma into the browser.
+export type { LedgerRowView as RowView, LedgerYear } from "@/lib/ledger";
+export type { BudgetOption, ComparisonMode } from "@/lib/ledger/comparison";
 export type {
   GroupMode,
   LedgerReport,
   ReportAccount,
+  ReportFigures,
   ReportGroup,
   ReportSection,
 } from "@/lib/ledger/report-shape";
 import type { GroupMode, LedgerReport } from "@/lib/ledger/report-shape";
-export type ComparisonMode = "NONE" | "PRIOR" | "BUDGET";
 
 /**
  * The figure columns a result report can show, always drawn in this order. `prior` is the same days a year
@@ -23,30 +28,19 @@ export const RESULT_COLUMNS: readonly ResultColumn[] = [
   "priorAccumulated",
   "priorDiff",
 ];
+/** The columns a result report shows: the reader's pick in fixed order, or the period when nothing is picked. */
+export const resultColumns = (picked: readonly ResultColumn[]): readonly ResultColumn[] => {
+  const cols = RESULT_COLUMNS.filter((c) => picked.includes(c));
+  return cols.length ? cols : ["period"];
+};
 export const needsPriorYear = (cols: readonly ResultColumn[]) =>
   cols.some((c) => c === "prior" || c === "priorAccumulated" || c === "priorDiff");
-
-export interface LedgerYear {
-  id: number;
-  year: number;
-  lastSyncAt: string | null;
-  fromDate: string;
-  toDate: string;
-}
-
-export interface BudgetOption {
-  id: string;
-  year: number; // its own, not necessarily the year being reported on
-  name: string;
-  locked: boolean; // sealed, so almost always the adopted one
-}
 
 export interface ReportResponse {
   years: LedgerYear[];
   year: LedgerYear | null;
+  /** The period as YYYY-MM-DD days. Null when there is no year to report on. */
   period: { from: string; to: string } | null;
-  /** The period as YYYY-MM-DD days. Absent when there is no year to report on. */
-  periodDates?: { from: string; to: string };
   /** For the printed header. See reportMeta in /api/ledger/report. */
   meta?: { companyName: string | null; orgNumber: string | null; latestVouchers: string[] };
   report: LedgerReport | null;
@@ -58,17 +52,6 @@ export interface ReportResponse {
   // against (null unless a budget comparison was applied).
   budgets: BudgetOption[];
   budget: string | null;
-}
-
-export interface RowView {
-  id: string;
-  date: string;
-  voucher: string;
-  description: string;
-  text: string | null;
-  costCenter: string | null;
-  debit: number;
-  credit: number;
 }
 
 // What the report is asked of the server: every field is a query param, so changing one refetches.

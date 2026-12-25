@@ -1,12 +1,8 @@
 "use client";
 
 import { cn } from "@/lib/ui/utils";
-import { useSlidingPill } from "@/lib/ui/use-sliding-pill";
+import { PILL, useSlidingPill } from "@/lib/ui/use-sliding-pill";
 import { PlainButton } from "./button";
-
-// A pill in a pill, sliding between the options, in the pink hue every chosen view wears (collection-switch.tsx). A pill
-// in the card's own colour is darker than its track in dark mode, and looked pressed in rather than chosen.
-const PILL = "rounded-full bg-action-from/25";
 
 // Icons and no words, deliberately: a view switch does not change what you are looking at. See segmented-control.tsx.
 interface ViewOption<T extends string> {
@@ -19,14 +15,12 @@ export function ViewToggle<T extends string>({
   options,
   value,
   onChange,
-  className,
   labels = false,
   "aria-label": ariaLabel,
 }: {
   options: ViewOption<T>[];
   value: T;
   onChange: (value: T) => void;
-  className?: string;
   labels?: boolean;
   "aria-label"?: string;
 }) {
@@ -37,11 +31,8 @@ export function ViewToggle<T extends string>({
     <div
       role="tablist"
       aria-label={ariaLabel}
-      className={cn(
-        // `relative`: the pill is laid over the track.
-        "relative inline-flex items-center gap-0.5 rounded-full border border-transparent bg-surface p-0.5",
-        className,
-      )}
+      // `relative`: the pill is laid over the track.
+      className="relative inline-flex items-center gap-0.5 rounded-full border border-transparent bg-surface p-0.5"
     >
       <span aria-hidden style={pillStyle} className={cn(pillClass, PILL)} />
       {options.map((opt, i) => {

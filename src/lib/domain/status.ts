@@ -8,7 +8,7 @@ import type { ExpenseStatus, PaymentType } from "@/lib/domain/types";
 export const REIMBURSEMENT_DEADLINE_DAYS = 60;
 
 /** Payment types the section pays back to a member. The deadline and the payout account both hang on this. */
-const OUT_OF_POCKET: readonly PaymentType[] = ["REIMBURSEMENT", "MILEAGE"];
+export const OUT_OF_POCKET: readonly PaymentType[] = ["REIMBURSEMENT", "MILEAGE"];
 
 export const isOutOfPocket = (paymentType: PaymentType): boolean =>
   OUT_OF_POCKET.includes(paymentType);

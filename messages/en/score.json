@@ -32,7 +32,6 @@
     "upToDate": "Nothing waiting",
     "attestSummary": "{count, plural, one {# attest waiting} other {# attests waiting}}"
   },
-  "ownTitle": "Your filing score",
   "scoreLabel": "{value} of 100",
   "parts": {
     "promptness": "Submits on time",

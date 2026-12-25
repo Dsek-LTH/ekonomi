@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { useReminderPicks } from "@/components/reminder-picks";
 import { useRole } from "@/components/shell/role-context";
 import { canRemindAboutExpense } from "@/lib/domain/reminders";
+import { scopeCollections } from "@/components/ui/collection-switch";
 import { IconCheck, IconDownload } from "@/components/ui/icons";
 import { Button } from "@/components/ui/button";
 import { DataTable, type Column, type TabFilter } from "@/components/ui/data-table";
@@ -49,7 +50,7 @@ export function ExpensesClient({
   /** The scopes this reader has, in the order the track draws them. */
   scopes: ExpenseScope[];
   /** Konterade utlägg this viewer konterade, so may not bokföra. See
-   *  getReviewQueue. */
+   *  getOwnBookedIds. */
   ownBooked: string[];
   /** Holds SEND_REMINDERS, so the rows can be ticked and reminded about. */
   canRemind: boolean;
@@ -229,16 +230,7 @@ export function ExpensesClient({
       title={t("title")}
       // No description: it pushed the Mina/Alla track onto a line of its own.
 
-      collections={
-        scopes.length > 1
-          ? {
-              label: t("scopeLabel"),
-              value: scope,
-              options: scopes.map((s) => ({ value: s, label: t(`scope.${s}`) })),
-              onChange: setScope,
-            }
-          : undefined
-      }
+      collections={scopeCollections(t, scope, scopes, setScope)}
     >
       <Card>
         <DataTable

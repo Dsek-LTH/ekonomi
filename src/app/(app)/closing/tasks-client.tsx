@@ -16,9 +16,9 @@ import { IconCheck, IconChevronRight, IconDots, IconPlus } from "@/components/ui
 import { Menu, MenuItem } from "@/components/ui/menu";
 import type { MoveTaskBody, NewTaskBody, TaskPatch } from "@/lib/api/schemas/closing";
 import { CLOSING_STAGES, type AreaPart } from "@/lib/closing/tasks";
-import type { ClosingYear } from "@/lib/data/closing";
 import type { ClosingTaskView } from "@/lib/data/closing-tasks";
 import type { ClosingStage } from "@/lib/domain/types";
+import type { LedgerYear } from "@/lib/ledger";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
 import { TaskDialog } from "./task-dialog";
@@ -28,7 +28,7 @@ export default function TasksClient({
   tasks,
   canWork,
 }: {
-  year: ClosingYear;
+  year: LedgerYear;
   tasks: ClosingTaskView[] | null;
   canWork: boolean;
 }) {

@@ -2,9 +2,9 @@ import "server-only";
 
 import { CLOSING_AREAS, type AreaPart } from "@/lib/closing/tasks";
 import { STARTER_GUIDES, STARTER_TODOS } from "@/lib/closing/starter";
-import type { ClosingYear } from "@/lib/data/closing";
 import { getAreaParts } from "@/lib/data/closing-areas";
 import type { ClosingArea, ClosingStage } from "@/lib/domain/types";
+import type { LedgerYear } from "@/lib/ledger";
 import { prisma } from "@/lib/server/db";
 import type { TxClient } from "@/lib/server/tx";
 
@@ -26,7 +26,7 @@ export interface ClosingTaskView {
 const ORDER = [{ sortOrder: "asc" }, { id: "asc" }] as const;
 
 /** The year's tasks, the areas first. Null until the year is started. */
-export async function getClosingTasks(year: ClosingYear): Promise<ClosingTaskView[] | null> {
+export async function getClosingTasks(year: LedgerYear): Promise<ClosingTaskView[] | null> {
   const rows = await prisma.closingTask.findMany({
     where: { financialYear: year.id },
     orderBy: [...ORDER],
@@ -59,7 +59,7 @@ export const lockClosingTasks = (tx: TxClient, year: number) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('closing-tasks'), ${year}::int)`;
 
 /** Start a year as a copy of the latest one before it, or from the starter list. False when it is already started. */
-export async function startClosingTasks(year: ClosingYear): Promise<boolean> {
+export async function startClosingTasks(year: LedgerYear): Promise<boolean> {
   return prisma.$transaction(async (tx) => {
     await lockClosingTasks(tx, year.id);
     if ((await tx.closingTask.count({ where: { financialYear: year.id } })) > 0) return false;

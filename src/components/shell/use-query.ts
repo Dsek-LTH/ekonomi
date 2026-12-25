@@ -1,11 +1,10 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { resolveApiError } from "@/lib/ui/api-error";
 
 interface QueryOptions {
-  skip?: boolean;
   debounceMs?: number;
   error?: string;
   keepPrevious?: boolean;
@@ -19,7 +18,7 @@ interface Query<T> {
 }
 
 export function useQuery<T>(url: string | null, opts: QueryOptions = {}): Query<T> {
-  const { skip = false, debounceMs = 0, error: errorKey, keepPrevious = true } = opts;
+  const { debounceMs = 0, error: errorKey, keepPrevious = true } = opts;
   const t = useTranslations();
 
   const [data, setData] = useState<T | null>(null);
@@ -29,14 +28,10 @@ export function useQuery<T>(url: string | null, opts: QueryOptions = {}): Query<
   const [nonce, setNonce] = useState(0);
   const reload = useCallback(() => setNonce((n) => n + 1), []);
 
-  const inFlight = useRef<AbortController | null>(null);
-
   useEffect(() => {
-    if (skip || url === null) return;
+    if (url === null) return;
 
     const controller = new AbortController();
-    inFlight.current?.abort();
-    inFlight.current = controller;
 
     const run = async () => {
       setLoading(true);
@@ -72,7 +67,7 @@ export function useQuery<T>(url: string | null, opts: QueryOptions = {}): Query<
     };
     // `t` is stable per locale; including it would refetch on every render.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [url, skip, debounceMs, nonce]);
+  }, [url, debounceMs, nonce]);
 
   return { data, loading, error, reload };
 }

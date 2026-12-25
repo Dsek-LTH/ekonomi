@@ -12,7 +12,7 @@ import {
   resultUnitNameForCode,
 } from "@/lib/server/result-units";
 import { fallsToAdmins, isAdmin } from "@/lib/domain/permissions";
-import type { Viewer } from "./expense-scope";
+import type { Viewer } from "@/lib/domain/types";
 
 /**
  * The utlägg waiting for attest that fall to the firmatecknare: some allocation still unsigned that nobody but

@@ -39,7 +39,7 @@ export function fitCentred(
 }
 
 /**
- * Cover first, then every underlag in upload order. Either half may be absent; both absent is nothing.
+ * Cover first, then every underlag in the order given. Either half may be absent; both absent is nothing.
  * Unlabelled on purpose: Fortnox gets what a human would read on paper. One receipt refusing to merge does
  * not cost the others, and `failed` counts the ones left out.
  */
@@ -84,24 +84,19 @@ async function appendReceiptPages(
   if (!isMergeableReceipt(receipt.mimeType)) {
     throw new PdfMergeError(`cannot append a receipt of type ${receipt.mimeType}`);
   }
-  try {
-    if (receipt.mimeType === "application/pdf") {
-      // `ignoreEncryption` passes PDFs marked read-only with an empty owner password. A password-protected one still throws.
-      const src = await PDFDocument.load(receipt.bytes, { ignoreEncryption: true });
-      const pages = await out.copyPages(src, src.getPageIndices());
-      for (const page of pages) out.addPage(page);
-    } else {
-      const image =
-        receipt.mimeType === "image/jpeg"
-          ? await out.embedJpg(receipt.bytes)
-          : await out.embedPng(receipt.bytes);
+  if (receipt.mimeType === "application/pdf") {
+    // `ignoreEncryption` passes PDFs marked read-only with an empty owner password. A password-protected one still throws.
+    const src = await PDFDocument.load(receipt.bytes, { ignoreEncryption: true });
+    const pages = await out.copyPages(src, src.getPageIndices());
+    for (const page of pages) out.addPage(page);
+  } else {
+    const image =
+      receipt.mimeType === "image/jpeg"
+        ? await out.embedJpg(receipt.bytes)
+        : await out.embedPng(receipt.bytes);
 
-      const page = out.addPage([A4.width, A4.height]);
-      page.drawImage(image, fitCentred(image, A4, IMAGE_MARGIN));
-    }
-  } catch (e) {
-    if (e instanceof PdfMergeError) throw e;
-    throw new PdfMergeError(`the underlag could not be appended: ${message(e)}`);
+    const page = out.addPage([A4.width, A4.height]);
+    page.drawImage(image, fitCentred(image, A4, IMAGE_MARGIN));
   }
 }
 

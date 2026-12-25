@@ -8,7 +8,6 @@ export interface StockBookingSettings {
   purchaseMode: "CAPITALISED" | "EXPENSED";
   purchaseOffsetAccount: string | null;
   boardCostAccount: string | null;
-  boardSalesAccount: string | null;
   postingStartsOn: string | null;
   voucherSeries: string | null;
   groups: readonly {
@@ -34,7 +33,7 @@ export interface StockSetupGap {
 
 /**
  * What is missing before a day can be posted. Cost centres are not here: a row may go without one. The board's
- * sales account is not here either, since it is only needed for the year-end invoices (`boardInvoiceGaps`).
+ * sales account is not here either, since only the board's invoices need it (lib/server/board-invoices.ts).
  */
 export function postingGaps(s: StockBookingSettings): StockSetupGap[] {
   const gaps: StockSetupGap[] = [];
@@ -55,7 +54,3 @@ export function postingGaps(s: StockBookingSettings): StockSetupGap[] {
   if (!s.voucherSeries?.trim()) gaps.push({ key: "voucherSeries" });
   return gaps;
 }
-
-/** Whether the board's year-end invoices can be made: they need an account to credit. */
-export const boardInvoicesReady = (s: StockBookingSettings): boolean =>
-  !STOCKS[s.stock].allowsBoardWithdrawals || Boolean(s.boardSalesAccount);

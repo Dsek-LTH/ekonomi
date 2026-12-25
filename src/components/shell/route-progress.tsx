@@ -8,8 +8,10 @@ import {
   useState,
   useSyncExternalStore,
   useTransition,
+  type TransitionStartFunction,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { isPlainClick } from "@/lib/ui/plain-click";
 
 type Router = ReturnType<typeof useRouter>;
 
@@ -83,14 +85,21 @@ function RouteProgress() {
   );
 }
 
-export function useProgressRouter(): Router {
-  const router = useRouter();
+/** A transition that holds the progress bar while it is pending. */
+export function useProgressTransition(): [boolean, TransitionStartFunction] {
   const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     if (!pending) return;
     return startRouteProgress();
   }, [pending]);
+
+  return [pending, startTransition];
+}
+
+export function useProgressRouter(): Router {
+  const router = useRouter();
+  const [, startTransition] = useProgressTransition();
 
   return useMemo(
     () => ({
@@ -101,18 +110,13 @@ export function useProgressRouter(): Router {
       back: () => startTransition(() => router.back()),
       forward: () => startTransition(() => router.forward()),
     }),
-    [router],
+    [router, startTransition],
   );
 }
 
 export function useHistoryGo(): (delta: number) => void {
   const router = useRouter();
-  const [pending, startTransition] = useTransition();
-
-  useEffect(() => {
-    if (!pending) return;
-    return startRouteProgress();
-  }, [pending]);
+  const [, startTransition] = useProgressTransition();
 
   return useCallback(
     (delta: number) => {
@@ -121,7 +125,7 @@ export function useHistoryGo(): (delta: number) => void {
         else window.history.go(-delta);
       });
     },
-    [router],
+    [router, startTransition],
   );
 }
 
@@ -137,16 +141,7 @@ function useLinkNavigations() {
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
-      if (
-        e.defaultPrevented ||
-        e.button !== 0 ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.shiftKey ||
-        e.altKey
-      ) {
-        return;
-      }
+      if (e.defaultPrevented || !isPlainClick(e)) return;
       const anchor = (e.target as Element | null)?.closest?.("a");
       if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
 

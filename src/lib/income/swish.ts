@@ -7,6 +7,7 @@
 //    or amount, or zero amount are skipped.
 //  - Amount (column 12) is "25.00" or "-50.25" (refund).
 
+import { isCompleteDate } from "@/lib/domain/date";
 import type { SwishPayment } from "./types";
 
 const COL_TRANS_DATE = 4;
@@ -94,14 +95,6 @@ function* records(text: string): Generator<{ line: number; fields: string[] }> {
   }
 }
 
-/** A real calendar day written YYYY-MM-DD: 2026-02-30 is not one. */
-function isDay(s: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
-  // An impossible day rolls over into the next month and so does not come back as itself.
-  const d = new Date(`${s}T00:00:00Z`);
-  return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(s);
-}
-
 /** "25.00" -> 2500, "-50.25" -> -5025, or null when not exactly that shape. */
 export function parseSwishAmount(s: string): number | null {
   // Sign off first, or "-0.50" would come back as +50 öre.
@@ -130,7 +123,7 @@ export function parseSwishPayments(bytes: Uint8Array, from: string, to: string):
 
     const date = fields[COL_TRANS_DATE].trim();
     // ISO days compare as strings, which keeps the last day in range whatever the time zone.
-    if (!isDay(date) || date < from || date > to) continue;
+    if (!isCompleteDate(date) || date < from || date > to) continue;
 
     const amount = parseSwishAmount(fields[COL_AMOUNT].trim());
     if (amount === null || amount === 0) continue;

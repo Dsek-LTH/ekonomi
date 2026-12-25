@@ -8,7 +8,7 @@ import { useTranslations } from "next-intl";
 import { Button, PlainButton } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { IconCameraFlip, IconSearch, IconX } from "@/components/ui/icons";
-import { Modal, ModalHeader } from "@/components/ui/modal";
+import { Modal, ModalBody, ModalHeader } from "@/components/ui/modal";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
 import { validGtin } from "@/lib/stock/barcode";
@@ -255,7 +255,7 @@ export function BarcodeScanner({
   return (
     <Modal label={t("scan.title")} onClose={onCancel} className="max-w-md">
       <ModalHeader title={t("scan.title")} subtitle={t("scan.subtitle")} />
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+      <ModalBody>
         <div
           className={cn(
             "relative overflow-hidden rounded-panel border border-border bg-black",
@@ -317,7 +317,7 @@ export function BarcodeScanner({
             placeholder="7312040017072"
           />
         </Field>
-      </div>
+      </ModalBody>
       <div className="flex shrink-0 justify-end gap-2 border-t border-border px-inset py-3">
         <Button iconOnly={t("cancel")} variant="ghost" onClick={onCancel}>
           <IconX className="size-4" />

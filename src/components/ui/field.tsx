@@ -43,10 +43,10 @@ type Requirement = "required" | "optional";
 const CONTROL =
   "field-fill w-full text-sm text-foreground placeholder:text-muted transition-[color,background-color] duration-150 disabled:text-muted disabled:cursor-not-allowed";
 
-// "md" is the form control; "sm" the compact one. Exported so the combobox shares the same strings.
+// "sm" and "md" are the same now. Exported so the combobox shares the same strings.
 export type ControlSize = "sm" | "md";
 type Size = ControlSize;
-// Each is two heights: 36 below sm (a thumb's target, 40 and 44 read as oversized on a phone), 32 from sm up. Both registers share a height from sm up; padding tells them apart.
+// Each is two heights: 36 below sm (a thumb's target, 40 and 44 read as oversized on a phone), 32 from sm up.
 export const CONTROL_SIZES: Record<ControlSize, string> = {
   // `field-ring` puts the focus ring on the field's own border (see globals.css).
   sm: "field-ring h-9 rounded-control px-2.5 sm:h-8",
@@ -87,7 +87,6 @@ function FieldContent({
   children,
   hint,
   error,
-  action,
   requirement,
   describedBy,
 }: {
@@ -96,14 +95,13 @@ function FieldContent({
   children: React.ReactNode;
   hint?: string;
   error?: string;
-  action?: React.ReactNode;
   requirement?: Requirement;
 }) {
   const t = useTranslations("common.field");
   return (
     <>
-      {/* 20px line so fields side by side align even when one carries something at the far end. */}
-      <span className="mb-1 flex min-h-5 items-center justify-between gap-2 text-xs font-medium text-foreground">
+      {/* 20px line so fields side by side align. */}
+      <span className="mb-1 flex min-h-5 items-center text-xs font-medium text-foreground">
         <span className="flex min-w-0 items-center gap-1">
           {label}
           {requirement === "required" && (
@@ -116,7 +114,6 @@ function FieldContent({
             </>
           )}
         </span>
-        {action && <span className="flex shrink-0 items-center gap-2">{action}</span>}
       </span>
       {children}
       {/* Replaces the standing hint, and carries the id aria-describedby points at. */}
@@ -179,14 +176,12 @@ export function Field({
 export function FieldGroup({
   label,
   hint,
-  action,
   requirement,
   className,
   children,
 }: {
   label: string;
   hint?: string;
-  action?: React.ReactNode;
   requirement?: Requirement;
   /** Placement in a grid (a column span), not looks. */
   className?: string;
@@ -194,7 +189,7 @@ export function FieldGroup({
 }) {
   return (
     <div role="group" aria-label={label} className={cn("block min-w-0", className)}>
-      <FieldContent label={label} hint={hint} action={action} requirement={requirement}>
+      <FieldContent label={label} hint={hint} requirement={requirement}>
         {children}
       </FieldContent>
     </div>
@@ -247,7 +242,7 @@ export function SuffixedInput({
 /**
  * A button fastened inside a field, at its end: the date field's calendar, a barcode field's scanner, a search's
  * scanner. One size for all of them, a step inside the field's own height (24px in a 32px field, 32px in a phone's
- * 40px), so its hover never reaches the field's border. A loose IconButton here was as tall as the field's inside,
+ * 36px), so its hover never reaches the field's border. A loose IconButton here was as tall as the field's inside,
  * and a larger icon made it taller, so its hover ran over the border.
  */
 export function FieldAction({

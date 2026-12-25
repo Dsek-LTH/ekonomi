@@ -9,8 +9,4 @@ export type InvoiceTab = (typeof INVOICE_TABS)[number];
 export const invoiceDefaultTab = (scope: InvoiceScope): InvoiceTab =>
   scope === "unit" ? "attest" : "book";
 
-export function invoicesHref(scope: InvoiceScope, tab?: InvoiceTab): string {
-  const q = new URLSearchParams({ scope });
-  if (tab && tab !== invoiceDefaultTab(scope)) q.set("tab", tab);
-  return `/invoices?${q}`;
-}
+export const invoicesHref = (scope: InvoiceScope): string => `/invoices?scope=${scope}`;

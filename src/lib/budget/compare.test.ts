@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   budgetLabel,
+  codeOfKey,
   compareKey,
   joinSnapshots,
   lineKeys,
@@ -41,6 +42,17 @@ describe("compareKey", () => {
 
   it("prefers the code over the label when a sheet has both", () => {
     expect(compareKey({ id: "x", label: "Något", costCenter: { code: "SEX02" } })).toBe("SEX02");
+  });
+});
+
+describe("codeOfKey", () => {
+  it("gives a linked sheet's cost-centre code back", () => {
+    expect(codeOfKey(compareKey({ id: "x", costCenter: { code: "SEX02" } }))).toBe("SEX02");
+  });
+
+  it("gives null for a detached sheet, named or not", () => {
+    expect(codeOfKey(compareKey({ id: "x", label: "Gemensamma kostnader" }))).toBeNull();
+    expect(codeOfKey(compareKey({ id: "x" }))).toBeNull();
   });
 });
 

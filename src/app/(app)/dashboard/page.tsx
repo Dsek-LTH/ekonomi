@@ -62,7 +62,7 @@ export default async function DashboardPage() {
       : overview.units.filter((u) => u.name !== null && owned.names.includes(u.name));
     const rank = { OVER: 0, AHEAD: 1, ON_TRACK: 2 } as const;
     budget = {
-      budgetId: overview.budget?.id ?? null,
+      budgetId: overview.budgetId,
       scope: watchesAll ? "all" : "own",
       ownCount: owned.names.length,
       elapsed: Math.round(elapsed * 100),

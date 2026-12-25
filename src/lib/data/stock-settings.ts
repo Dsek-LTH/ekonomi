@@ -28,6 +28,7 @@ export interface StockSettingsView extends StockBookingSettings {
   lossCostCenterId: string | null;
   countDiffCostCenterId: string | null;
   boardCostCenterId: string | null;
+  boardSalesAccount: string | null;
   boardSalesCostCenterId: string | null;
   voucherSeries: string | null;
   groups: StockGroupSettings[];

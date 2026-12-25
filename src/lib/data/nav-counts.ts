@@ -11,7 +11,7 @@ import { attestScopeWhere } from "./attest-scope";
 import { countCardlessTransactions, countUnaccountedPurchases } from "./bank";
 import { canSeeInvoiceInbox, countInboxDocuments } from "./invoice-inbox";
 import { getInvoiceWaiting } from "./supplier-invoices";
-import type { Viewer } from "./expense-scope";
+import type { Viewer } from "@/lib/domain/types";
 
 export interface NavCounts {
   /** Utlägg waiting on the viewer at any stage: own sent back, to attest, and for the treasury attested and konterade. */

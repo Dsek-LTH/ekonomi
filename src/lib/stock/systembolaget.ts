@@ -1,6 +1,7 @@
 // Systembolaget's article number, parsed from what is pasted (usually a product page URL such as
 // .../produkt/ol/norrlands-guld-141215/).
 // Also reads their product page, so a new product can start from what Systembolaget says about it.
+import { sekToOre } from "@/lib/domain/money";
 import type { DrinkCategory, StockKind } from "@/lib/domain/types";
 
 /** Systembolaget's are 4-7 digits today; loose because the format is theirs to change. */
@@ -115,8 +116,8 @@ export function readSystembolagetPage(html: string, id: string): SystembolagetPr
     name,
     abv: finite(p.alcoholPercentage),
     volumeMl: volume && volume > 0 ? Math.round(volume) : null,
-    costPriceOre: price != null && price >= 0 ? Math.round(price * 100) : null,
-    depositOre: deposit != null && deposit >= 0 ? Math.round(deposit * 100) : null,
+    costPriceOre: price != null && price >= 0 ? sekToOre(price) : null,
+    depositOre: deposit != null && deposit >= 0 ? sekToOre(deposit) : null,
     category,
     categoryText: text(p.customCategoryTitle),
     packaging: text(p.bottleText),

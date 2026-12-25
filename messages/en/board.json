@@ -64,8 +64,7 @@
     "accountPlaceholder": "Choose account",
     "costCenter": "Cost centre",
     "noCostCenter": "No cost centre",
-    "invoiceDate": "Invoice date",
-    "cancel": "Cancel"
+    "invoiceDate": "Invoice date"
   },
   "loggedBy": "Logged by {name}",
   "remove": "Remove",

@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { Card } from "@/components/ui/card";
 import { ButtonLink } from "@/components/ui/button";
+import { scopeCollections } from "@/components/ui/collection-switch";
 import { IconPlus } from "@/components/ui/icons";
 import { DataTable, type Column, type TabFilter } from "@/components/ui/data-table";
 import { useScopeSwitch, useUrlTableControls } from "@/lib/data/use-list-query";
@@ -132,7 +133,7 @@ export function InvoicesClient({
       value: (r) => r.dueDate,
       sortable: true,
       className: "whitespace-nowrap",
-      cell: (r) => <DueLabel dueDate={r.dueDate || null} done={r.status === "EXPORTED"} />,
+      cell: (r) => <DueLabel dueDate={r.dueDate} done={r.status === "EXPORTED"} />,
     },
     {
       key: "status",
@@ -159,19 +160,7 @@ export function InvoicesClient({
   ];
 
   return (
-    <PageShell
-      title={t("title")}
-      collections={
-        scopes.length > 1
-          ? {
-              label: t("scopeLabel"),
-              value: scope,
-              options: scopes.map((s) => ({ value: s, label: t(`scope.${s}`) })),
-              onChange: setScope,
-            }
-          : undefined
-      }
-    >
+    <PageShell title={t("title")} collections={scopeCollections(t, scope, scopes, setScope)}>
       <Card>
         <DataTable
           columns={columns}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { amountForCopy, clampToAccount } from "./use-range-select";
+import { amountForCopy, clampToAccount, runsOf } from "./use-range-select";
 
 describe("amountForCopy", () => {
   it("writes öre as kronor with a decimal comma, as a spreadsheet reads it", () => {
@@ -10,6 +10,24 @@ describe("amountForCopy", () => {
   it("leaves a cell with no value empty", () => {
     expect(amountForCopy(undefined)).toBe("");
     expect(amountForCopy(NaN)).toBe("");
+  });
+});
+
+describe("runsOf", () => {
+  const order = ["a", "b", "c", "d", "e"];
+  const runs = (...ids: string[]) => runsOf(order, (id) => ids.includes(id));
+
+  it("splits what is taken where a row is left out, in drawn order", () => {
+    expect(runs("e", "b", "a", "d")).toEqual([
+      ["a", "b"],
+      ["d", "e"],
+    ]);
+    expect(runs("c")).toEqual([["c"]]);
+  });
+
+  it("gives one run for every row, and none for no row", () => {
+    expect(runs(...order)).toEqual([order]);
+    expect(runs()).toEqual([]);
   });
 });
 

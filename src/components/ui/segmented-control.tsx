@@ -8,7 +8,6 @@ import { SOFT_FILL, TEXT_HOVER, PlainButton } from "./button";
 interface SegOption<T extends string> {
   value: T;
   label: string;
-  badge?: number;
 }
 
 export function SegmentedControl<T extends string>({
@@ -43,16 +42,6 @@ export function SegmentedControl<T extends string>({
             )}
           >
             {opt.label}
-            {opt.badge != null && opt.badge > 0 && (
-              <span
-                className={cn(
-                  "rounded-mark px-1.5 py-0.5 text-xs tabular-nums",
-                  active ? "bg-background/70 text-foreground" : "bg-surface text-muted",
-                )}
-              >
-                {opt.badge}
-              </span>
-            )}
           </PlainButton>
         );
       })}

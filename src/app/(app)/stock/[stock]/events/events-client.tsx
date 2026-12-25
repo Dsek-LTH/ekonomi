@@ -16,9 +16,10 @@ import { IconButton } from "@/components/ui/icon-button";
 import { IconChevronLeft, IconChevronRight, IconPlus } from "@/components/ui/icons";
 import { SearchInput } from "@/components/ui/search-input";
 import type { StockEventDto } from "@/lib/data/stock";
-import { today } from "@/lib/domain/date";
+import { addMonths, today } from "@/lib/domain/date";
 import { formatOreKr } from "@/lib/ui/format";
 import { usePhone } from "@/lib/ui/media";
+import { capitalize } from "@/lib/ui/period";
 import { cn } from "@/lib/ui/utils";
 import { EventDialog } from "./event-dialog";
 import { foldForSearch } from "@/lib/domain/search";
@@ -29,13 +30,6 @@ const dayOf = (iso: string) => new Date(`${iso}T12:00:00`);
 /** A day as the ISO string events are stored by, from local parts (never toISOString, which is UTC). */
 const isoOf = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-
-/** The month `n` months from "YYYY-MM", as "YYYY-MM". */
-const shiftMonth = (month: string, n: number) => {
-  const [y, m] = month.split("-").map(Number);
-  const d = new Date(y, m - 1 + n, 1, 12);
-  return isoOf(d).slice(0, 7);
-};
 
 /** The weeks shown for a month: Monday to Sunday, from the week its first day falls in to the week of its last. */
 function weeksOf(month: string): Date[][] {
@@ -77,10 +71,7 @@ export default function EventsClient({
     }),
     [locale],
   );
-  const monthName = (d: Date) => {
-    const label = fmt.month.format(d);
-    return label.charAt(0).toUpperCase() + label.slice(1);
-  };
+  const monthName = (d: Date) => capitalize(fmt.month.format(d));
 
   // Newest first, as they arrive (lib/data/stock.ts orders them so).
   const latest = events[0];
@@ -183,11 +174,14 @@ export default function EventsClient({
         </Button>
         <IconButton
           label={t("event.calendar.previous")}
-          onClick={() => setMonth(shiftMonth(month, -1))}
+          onClick={() => setMonth(addMonths(`${month}-01`, -1).slice(0, 7))}
         >
           <IconChevronLeft className="size-4" />
         </IconButton>
-        <IconButton label={t("event.calendar.next")} onClick={() => setMonth(shiftMonth(month, 1))}>
+        <IconButton
+          label={t("event.calendar.next")}
+          onClick={() => setMonth(addMonths(`${month}-01`, 1).slice(0, 7))}
+        >
           <IconChevronRight className="size-4" />
         </IconButton>
       </div>

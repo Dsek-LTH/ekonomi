@@ -13,7 +13,7 @@ import { Textarea } from "@/components/ui/field";
 import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
 import { useTableControls } from "@/lib/data/use-list-query";
-import type { ClosingVoucherDetail, ClosingVoucherRow, ClosingYear } from "@/lib/data/closing";
+import type { ClosingVoucherDetail, ClosingVoucherRow } from "@/lib/data/closing";
 import type { ReviewVoucherBody, VoucherCommentBody } from "@/lib/api/schemas/closing";
 import {
   REVIEW_PASSES,
@@ -22,6 +22,7 @@ import {
   type ReviewStatus,
 } from "@/lib/closing/review";
 import type { VoucherFlag } from "@/lib/closing/flags";
+import type { LedgerYear } from "@/lib/ledger";
 import { useFormat } from "@/lib/ui/use-format";
 import { EvidenceTag } from "../../evidence-cell";
 import { ReviewTag } from "../../review-tag";
@@ -40,7 +41,7 @@ export default function ClosingVoucherClient({
   voucher,
   ownPass,
 }: {
-  year: ClosingYear;
+  year: LedgerYear;
   voucher: ClosingVoucherDetail;
   ownPass: ReviewPass | null;
 }) {

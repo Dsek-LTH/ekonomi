@@ -17,7 +17,7 @@ import {
   useChartGeometry,
   usePointerIndex,
 } from "@/lib/ui/chart-geometry";
-import { YGrid } from "@/components/ui/chart-axis";
+import { ChartLegend, YGrid } from "@/components/ui/chart-axis";
 import { formatNumber, formatSEK } from "@/lib/ui/format";
 import { cn } from "@/lib/ui/utils";
 import type { LedgerTrend, TrendCostCenter, TrendMonth } from "@/lib/ledger/trend";
@@ -81,22 +81,6 @@ function Readout({
     </div>
   );
 }
-
-/** A legend under a chart with more than one series (colour alone is not a label). */
-function Legend({ items }: { items: { key: string; label: string; color: string }[] }) {
-  return (
-    <figcaption className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
-      {items.map((i) => (
-        <span key={i.key} className="flex items-center gap-1.5 text-xs text-muted">
-          <span aria-hidden className="size-2.5 rounded-mark" style={{ background: i.color }} />
-          {i.label}
-        </span>
-      ))}
-    </figcaption>
-  );
-}
-
-/** The pointer's month in a chart's own coordinates, shared by all three time charts. */
 
 /** Income above the line, costs below it, the result as a line across the top. Diverging, so the axis carries the meaning. */
 function MonthlyResult({
@@ -248,7 +232,7 @@ function MonthlyResult({
         )}
       </div>
 
-      <Legend
+      <ChartLegend
         items={[
           { key: "income", label: t("monthly.income"), color: INCOME },
           { key: "costs", label: t("monthly.costs"), color: COST },
@@ -394,7 +378,7 @@ function Cumulative({
         )}
       </div>
 
-      <Legend
+      <ChartLegend
         items={[
           { key: "actual", label: t("cumulative.actual"), color: ACTUAL },
           ...(budgetTotal == null
@@ -660,7 +644,7 @@ function CostCenterStack({
         )}
       </div>
 
-      <Legend items={bands.map((b) => ({ key: b.key, label: b.label, color: b.color }))} />
+      <ChartLegend items={bands.map((b) => ({ key: b.key, label: b.label, color: b.color }))} />
     </figure>
   );
 }
@@ -723,11 +707,9 @@ function CostComposition({ sections }: { sections: LedgerTrend["sections"] }) {
 }
 
 export interface TrendResponse {
-  year: { id: number; year: number } | null;
   period: { from: string; to: string } | null;
   yearPeriod: { from: string; to: string } | null;
   trend: LedgerTrend | null;
-  budget: string | null;
 }
 
 function monthSpan(from: string, to: string): number {

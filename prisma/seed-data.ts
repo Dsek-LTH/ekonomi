@@ -1,13 +1,12 @@
 // Seed fixtures for a fresh database. These were the frontend mock dataset
 // (the UI now reads from the DB instead). The seed maps these into real rows;
 // amounts are in plain SEK here and converted to öre on insert.
-import type { User } from "../src/lib/domain/types";
+import type { ExpenseStatus, PaymentType, Role } from "../src/lib/domain/types";
 
 /** A seeded person: the User columns that are actually inserted. */
-export type SeedUser = Omit<User, "capabilities"> & { studentId: string };
+export type SeedUser = { studentId: string; name: string; roles: Role[] };
 
-export type SeedStatus =
-  "DRAFT" | "PENDING_APPROVAL" | "CHANGES_REQUESTED" | "APPROVED" | "BOOKED" | "EXPORTED";
+export type SeedStatus = ExpenseStatus;
 
 /**
  * One cost-centre row of an utlägg, and what happened to it: who attested it,
@@ -36,7 +35,7 @@ export interface SeedAllocation {
 export interface SeedExpense {
   title: string;
   submitterName: string;
-  paymentType: "CARD" | "REIMBURSEMENT" | "MILEAGE";
+  paymentType: PaymentType;
   status: SeedStatus;
   /** How many days before the seed runs the purchase was made. Relative, so
    *  nothing drifts past the filing deadline as the calendar moves on. */
@@ -78,50 +77,31 @@ export interface SeedExpense {
 // and a reseed must not move them. The dev sign-in lists whoever is in the
 // table (app/login/dev-users.ts). Everyone else referenced in the fixtures gets
 // a derived one; see `studentIdFor` in seed.ts.
-// `capabilities` is not among them: it is resolved from the RoleCapability
-// table per request (lib/server/capabilities.ts), never stored on a row, so a
-// fixture that carried one would be stating something the database has no
-// column for.
 export const CURRENT_USERS: Record<string, SeedUser> = {
   ORDINARIE: {
-    id: "u1",
     studentId: "el1234li-s",
     name: "Elsa Lindqvist",
-    email: "elsa.lindqvist@user.dsek.se",
     roles: ["ORDINARIE"],
-    initials: "EL",
   },
   RESULTATANSVARIG: {
-    id: "u2",
     studentId: "os5678be-s",
     name: "Oskar Berg",
-    email: "oskar.berg@user.dsek.se",
     roles: ["RESULTATANSVARIG"],
-    initials: "OB",
   },
   SKATTFORMAN: {
-    id: "u3",
     studentId: "lu9012ge-s",
     name: "Ludwig Gehlsdorf",
-    email: "ludwig.gehlsdorf@user.dsek.se",
     roles: ["SKATTFORMAN"],
-    initials: "LG",
   },
   SKATTMASTARE: {
-    id: "u4",
     studentId: "ma3456ho-s",
     name: "Maja Holm",
-    email: "maja.holm@user.dsek.se",
     roles: ["SKATTMASTARE"],
-    initials: "MH",
   },
   REVISOR: {
-    id: "u5",
     studentId: "re7890vi-s",
     name: "Rebecka Vik",
-    email: "rebecka.vik@user.dsek.se",
     roles: ["REVISOR"],
-    initials: "RV",
   },
 };
 

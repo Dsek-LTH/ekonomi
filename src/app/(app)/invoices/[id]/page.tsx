@@ -19,7 +19,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     <InvoiceRecordClient
       data={data}
       fortnox={fortnox}
-      backHref={isTreasury(user) ? invoicesHref("all") : invoicesHref("unit")}
+      backHref={invoicesHref(isTreasury(user) ? "all" : "unit")}
     />
   );
 }

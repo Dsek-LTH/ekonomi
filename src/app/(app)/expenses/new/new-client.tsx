@@ -27,7 +27,7 @@ import { Amount } from "@/components/ui/amount";
 // Still needed for the amounts that sit inside a translated sentence, where a
 // React node cannot go.
 import { formatSEK } from "@/lib/ui/format";
-import { parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
+import { oreToSEK, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
 import type { CreateExpense, PatchExpense } from "@/lib/api/schemas/expense";
 import { cancelsOut, isMatchable, matchCandidates } from "@/lib/domain/matching";
 import type {
@@ -129,8 +129,8 @@ export default function NewExpenseClient({
         form: {
           title: existing.title,
           purchaseDate: existing.purchaseDate,
-          // Signed in the database, a magnitude in the form. The sign is what
-          // the toggle below holds instead.
+          // Signed in the database, a magnitude in the form. The sign is in
+          // the claim picked (`direction` below).
           gross: String(Math.abs(existing.grossAmount)),
         },
         direction: existing.grossAmount < 0 ? "return" : "out",
@@ -169,7 +169,7 @@ export default function NewExpenseClient({
   const { form, direction, allocations, paymentType, matchId } = draft;
 
   /** What is being claimed, asked once: direction and payment type are one question with three answers (a return is a refund on the card it was paid from).
-   * It comes first because the payment type decides the 60-day deadline, the payout account and the Matcha step.
+   * It comes first because the payment type decides the 60-day deadline, the payout account and the card purchase card.
    * The draft still stores the pair, so older drafts load. */
   type Claim = "card" | "cardReturn" | "own";
   const CLAIMS: Record<Claim, { direction: Direction; paymentType: PaymentType }> = {
@@ -211,7 +211,7 @@ export default function NewExpenseClient({
 
   // The utlägg's own id once there is a row, null until saved (see `persist`). The id, not the reference: there is none until submit.
   const [draftId, setDraftId] = useState<string | null>(existing?.id ?? null);
-  // The documents already in the archive, oldest first (edit only). Removing one calls the server at once (`removeUploadedReceipt`).
+  // The documents already in the archive, in the reader's order (RECEIPT_ORDER, edit only). Removing one calls the server at once (`removeUploadedReceipt`).
   const [uploadedReceipts, setUploadedReceipts] = useState<ReceiptSummary[]>(
     existing?.receipts ?? [],
   );
@@ -356,7 +356,7 @@ export default function NewExpenseClient({
     return true;
   }
 
-  /** The figures as a signed number (the form holds magnitudes, the toggle the direction). The one multiplication lives here;
+  /** The figures as a signed number (the form holds magnitudes, the claim picked the direction). The one multiplication lives here;
    * the matching below needs it signed (`parseSEK(form.gross)` broke returns). */
   const sign = direction === "return" ? -1 : 1;
   const magnitude = parseSEK(form.gross);
@@ -598,11 +598,12 @@ export default function NewExpenseClient({
     allocations,
     setAllocations,
     date: dateComplete ? form.purchaseDate : "",
-    amount: Math.round(magnitude * 100),
+    amount: sekToOre(magnitude),
     onRead: (read) =>
       setDraft((d) => {
         const date = d.form.purchaseDate || read.date || "";
-        const gross = d.form.gross || (read.amount ? sekToInput(Math.abs(read.amount) / 100) : "");
+        const gross =
+          d.form.gross || (read.amount ? sekToInput(oreToSEK(Math.abs(read.amount))) : "");
         if (date === d.form.purchaseDate && gross === d.form.gross) return d;
         return {
           ...d,
@@ -697,7 +698,7 @@ export default function NewExpenseClient({
       />
 
       <div className="space-y-6">
-        {/* What the receipt reading found, in one line over the form (read-progress.tsx). */}
+        {/* What the receipt reading found, in one line over the form (components/receipt/reading-status.tsx). */}
         <ReadingStatus
           kind="receipt"
           docs={receiptFiles.map((f, i) => ({
@@ -796,7 +797,6 @@ export default function NewExpenseClient({
                       />
                     </div>
                   </Field>
-                  {/* FieldGroup, not Field: a <label> forwards clicks to the first labelable element, which would be a direction button. */}
                   <Field label={t("amount")} requirement="required" data-goto="amount">
                     <div {...onReceipt("amount")}>
                       <AmountInput

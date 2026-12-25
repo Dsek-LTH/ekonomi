@@ -24,6 +24,7 @@ import {
   SettingsFooterSlot,
   useConfirmLeave,
 } from "@/components/settings/settings-draft";
+import { isPlainClick } from "@/lib/ui/plain-click";
 import { cn } from "@/lib/ui/utils";
 
 export default function SettingsOverlayLayout({ children }: { children: React.ReactNode }) {
@@ -73,9 +74,7 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
 
   // Replace rather than push so Back leaves settings in one press. Modified or non-left clicks must reach the real href.
   const switchSection = (href: string) => (e: React.MouseEvent) => {
-    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) {
-      return;
-    }
+    if (e.defaultPrevented || !isPlainClick(e)) return;
     e.preventDefault();
     if (href !== pathname) leave(() => router.replace(href));
   };
@@ -138,7 +137,7 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
             <Link
               href={backToApp.href}
               onClick={(e) => {
-                if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                if (!isPlainClick(e)) return;
                 e.preventDefault();
                 close();
               }}

@@ -7,6 +7,7 @@
 // a line that labels its figure ("Delsumma: 2 392,79"): that is a summary. A web shop's page can hold several orders,
 // so a total does not end the rows. A name printed on the line above its quantity and price ("Kaffe 500g" over
 // "2 st x 49,90   99,80") is the row's too.
+import { addDays } from "@/lib/domain/date";
 import { fold, linesOf, type DocWord } from "@/lib/domain/invoice-extract/text";
 import { readAmount, readDate } from "@/lib/domain/invoice-extract/values";
 
@@ -200,7 +201,7 @@ export function receiptDate(
   extracted: string | null | undefined,
   today: string,
 ): string | null {
-  const oldest = new Date(Date.parse(today) - OLDEST_DAYS * 86_400_000).toISOString().slice(0, 10);
+  const oldest = addDays(today, -OLDEST_DAYS);
   const score = new Map<string, number>();
   for (const d of dates) {
     const value = d.value as string;

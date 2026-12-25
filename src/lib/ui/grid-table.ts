@@ -23,4 +23,4 @@ export const ROW_RULES = "*:border-border not-first:*:border-t";
  * `transition-none` stops a colour transition from animating the outline in from currentColor.
  */
 export const LIFTED_ROW =
-  "pointer-events-none relative z-10 bg-background outline outline-1 outline-border transition-none";
+  "pointer-events-none relative z-10 bg-background outline-1 outline-border transition-none";

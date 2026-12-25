@@ -1,6 +1,7 @@
 // Which emails a member gets. Defaults: an email is on if it asks the reader to act or is about their own
 // money stuck somewhere; everything else is news and opt-in (a mail per attested cost centre gets the mailbox
-// ignored). The weekly digest is outside the rule: it cannot be switched off, and is not sent with no sections.
+// ignored). The weekly digest and a reminder are outside the rule: neither can be switched off. The digest is not
+// sent with no sections.
 // Pure: lib/server/notify.ts applies it.
 import type { NotificationKind } from "./types";
 
@@ -26,10 +27,10 @@ const OPT_IN: readonly NotificationKind[] = [
   "EXPENSE_EXPORT_REVERTED",
 ];
 
-/** Every kind a member can switch, in profile order: defaults first, then opt-ins. WEEKLY_DIGEST is absent so it cannot be switched off. */
+/** Every kind a member can switch, in profile order: defaults first, then opt-ins. WEEKLY_DIGEST and EXPENSE_REMINDER are absent so they cannot be switched off. */
 export const SWITCHABLE_KINDS: readonly NotificationKind[] = [...DEFAULT_ON, ...OPT_IN];
 
-/** Every kind there is, the digest last. What a test mail can be sent as. */
+/** What a test mail can be sent as: the switchable kinds and the digest, not a reminder. */
 export const ALL_KINDS: readonly NotificationKind[] = [...SWITCHABLE_KINDS, "WEEKLY_DIGEST"];
 
 const isSwitchable = (kind: NotificationKind): boolean => SWITCHABLE_KINDS.includes(kind);

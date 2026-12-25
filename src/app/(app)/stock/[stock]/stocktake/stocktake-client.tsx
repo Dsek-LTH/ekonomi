@@ -4,7 +4,7 @@
 // What is typed is what is on the shelf, never a difference, and the box is never pre-filled with the log's figure.
 // Every counted product is booked, agreeing or not: a matching count moves nothing but is the evidence that somebody looked (recordStocktake in api/stock/entries).
 // Kept in the browser as it is typed (lib/ui/use-local-draft.ts), since a count is half an hour on a phone that locks itself.
-import { deliveryDraftKey } from "../delivery/delivery-client";
+import { addToDeliveryDraft } from "../delivery/delivery-client";
 import { useStock } from "@/components/stock/stock-context";
 import { useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -12,7 +12,7 @@ import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { ActionBar } from "@/components/action-bar";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
 import { DateInput, Field, Input } from "@/components/ui/field";
 import { IconScan } from "@/components/ui/icons";
 import { SearchInput } from "@/components/ui/search-input";
@@ -96,31 +96,50 @@ export default function StocktakeClient({
     .map((p) => ({ p, n: differences(p).sealed }))
     .filter((x) => x.n > 0);
 
-  /** Hand the increases to the delivery sheet as a delivery of that many each (added to its draft, `deliveryDraftKey`), and go there to book it. */
+  /** Hand the increases to the delivery sheet as a delivery of that many each (`addToDeliveryDraft`), and go there to book it. */
   function increasesToDelivery() {
     try {
-      const key = deliveryDraftKey(stock);
-      const raw = window.localStorage.getItem(key);
-      const d = raw
-        ? (JSON.parse(raw) as {
-            rows: string[];
-            typed: Record<string, string>;
-            occurredAt?: string;
-            note?: string;
-          })
-        : { rows: [], typed: {}, occurredAt: draft.occurredAt, note: "" };
-      for (const { p, n } of increases) {
-        if (!d.rows.includes(p.id)) d.rows.push(p.id);
-        d.typed[p.id] = String(n);
-      }
-      d.occurredAt ??= draft.occurredAt;
-      window.localStorage.setItem(key, JSON.stringify(d));
+      addToDeliveryDraft(
+        stock,
+        increases.map(({ p, n }) => ({ id: p.id, n })),
+        draft.occurredAt,
+      );
     } catch {
       notify.error(t("stocktakeSheet.toDeliveryFailed"));
       return;
     }
     router.push(href("/delivery"));
   }
+
+  /** The open bottles the log has, or "" for none. */
+  const openInLog = (p: StockLevelDto) =>
+    LEVELS.filter((l) => bottlesAt(p.onHand.open, l) > 0)
+      .map((l) => t("stocktakeSheet.openAt", { count: bottlesAt(p.onHand.open, l), level: l }))
+      .join(", ");
+  const sealedInLog = (p: StockLevelDto) =>
+    t("stocktakeSheet.logSealed", {
+      count: p.onHand.units,
+      unit: p.kind === "VOLUME" ? t("stocktakeSheet.sealedShort") : t("stocktakeSheet.unitsShort"),
+    });
+  /** Whether the count agrees with the log, or by how much it differs. `title` is for the differing tag alone. */
+  const verdict = (
+    p: StockLevelDto,
+    { className, title }: { className?: string; title?: string } = {},
+  ) => {
+    if (!counted(p.id)) return null;
+    const diff = differences(p);
+    return diff.any ? (
+      <Tag tone="warning" size="sm" className={cn(className, "tabular-nums")} title={title}>
+        {diff.sealed !== 0
+          ? `${diff.sealed > 0 ? "+" : "−"}${Math.abs(diff.sealed)}`
+          : t("stocktakeSheet.openDiffers")}
+      </Tag>
+    ) : (
+      <Tag tone="success" size="sm" className={className}>
+        {t("stocktakeSheet.agrees")}
+      </Tag>
+    );
+  };
 
   const groups = useMemo(() => {
     const q = foldForSearch(query.trim());
@@ -226,7 +245,7 @@ export default function StocktakeClient({
   return (
     <PageShell title={t("stocktakeSheet.title")} back={href()} width="content">
       <Card>
-        <div className="grid gap-3 px-inset py-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
+        <CardBody className="grid gap-3 sm:grid-cols-[10rem_minmax(0,1fr)]">
           <Field label={t("field.date")} requirement="required">
             <DateInput
               value={draft.occurredAt}
@@ -240,7 +259,7 @@ export default function StocktakeClient({
               placeholder={t("stocktakeSheet.notePlaceholder")}
             />
           </Field>
-        </div>
+        </CardBody>
         <div className="flex flex-wrap items-center gap-2 border-t border-border px-inset py-3">
           {/* A row of its own on a phone, or the field is left about 60px. */}
           <div className="min-w-0 flex-1 max-md:basis-full">
@@ -282,12 +301,7 @@ export default function StocktakeClient({
               {rows.map((p) => {
                 const volume = p.kind === "VOLUME";
                 const isCounted = counted(p.id);
-                const diff = differences(p);
-                const expectedOpen = LEVELS.filter((l) => bottlesAt(p.onHand.open, l) > 0)
-                  .map((l) =>
-                    t("stocktakeSheet.openAt", { count: bottlesAt(p.onHand.open, l), level: l }),
-                  )
-                  .join(", ");
+                const expectedOpen = openInLog(p);
                 const box =
                   "field-ring h-11 w-full rounded-control field-fill px-2 text-center text-base tabular-nums placeholder:text-muted";
                 return (
@@ -296,28 +310,11 @@ export default function StocktakeClient({
                       <div className="min-w-0">
                         <p className="truncate text-sm font-medium">{p.name}</p>
                         <p className="text-xs tabular-nums text-muted">
-                          {t("stocktakeSheet.col.log")}:{" "}
-                          {t("stocktakeSheet.logSealed", {
-                            count: p.onHand.units,
-                            unit: volume
-                              ? t("stocktakeSheet.sealedShort")
-                              : t("stocktakeSheet.unitsShort"),
-                          })}
+                          {t("stocktakeSheet.col.log")}: {sealedInLog(p)}
                           {expectedOpen && `, ${expectedOpen}`}
                         </p>
                       </div>
-                      {isCounted &&
-                        (diff.any ? (
-                          <Tag tone="warning" size="sm" className="shrink-0 tabular-nums">
-                            {diff.sealed !== 0
-                              ? `${diff.sealed > 0 ? "+" : "−"}${Math.abs(diff.sealed)}`
-                              : t("stocktakeSheet.openDiffers")}
-                          </Tag>
-                        ) : (
-                          <Tag tone="success" size="sm" className="shrink-0">
-                            {t("stocktakeSheet.agrees")}
-                          </Tag>
-                        ))}
+                      {verdict(p, { className: "shrink-0" })}
                     </div>
                     <div
                       className={cn(
@@ -408,15 +405,7 @@ export default function StocktakeClient({
                 {rows.map((p) => {
                   const volume = p.kind === "VOLUME";
                   const isCounted = counted(p.id);
-                  const diff = differences(p);
-                  const expectedOpen = LEVELS.filter((l) => bottlesAt(p.onHand.open, l) > 0)
-                    .map((l) =>
-                      t("stocktakeSheet.openAt", {
-                        count: bottlesAt(p.onHand.open, l),
-                        level: l,
-                      }),
-                    )
-                    .join(", ");
+                  const expectedOpen = openInLog(p);
                   return (
                     <tr
                       key={p.id}
@@ -429,14 +418,7 @@ export default function StocktakeClient({
                         {p.name}
                       </td>
                       <td className="px-2 py-2 text-right tabular-nums text-muted">
-                        <span className="block">
-                          {t("stocktakeSheet.logSealed", {
-                            count: p.onHand.units,
-                            unit: volume
-                              ? t("stocktakeSheet.sealedShort")
-                              : t("stocktakeSheet.unitsShort"),
-                          })}
-                        </span>
+                        <span className="block">{sealedInLog(p)}</span>
                         {expectedOpen && <span className="block text-xs">{expectedOpen}</span>}
                       </td>
                       <td className="p-0 align-middle">
@@ -476,23 +458,12 @@ export default function StocktakeClient({
                         ),
                       )}
                       <td className="px-2 py-2 text-right">
-                        {isCounted &&
-                          (diff.any ? (
-                            <Tag
-                              tone="warning"
-                              size="sm"
-                              className="tabular-nums"
-                              title={diff.sealed > 0 ? t("stocktakeSheet.increaseHint") : undefined}
-                            >
-                              {diff.sealed !== 0
-                                ? `${diff.sealed > 0 ? "+" : "−"}${Math.abs(diff.sealed)}`
-                                : t("stocktakeSheet.openDiffers")}
-                            </Tag>
-                          ) : (
-                            <Tag tone="success" size="sm">
-                              {t("stocktakeSheet.agrees")}
-                            </Tag>
-                          ))}
+                        {verdict(p, {
+                          title:
+                            differences(p).sealed > 0
+                              ? t("stocktakeSheet.increaseHint")
+                              : undefined,
+                        })}
                       </td>
                     </tr>
                   );

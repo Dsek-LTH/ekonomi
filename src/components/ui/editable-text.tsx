@@ -23,8 +23,6 @@ export function EditableText({
   maxLength,
   disabled,
   className,
-  inputClassName,
-  pencil: showPencil = true,
   bare = false,
 }: {
   value: string;
@@ -32,13 +30,11 @@ export function EditableText({
   onSave: (value: string) => boolean | void | Promise<boolean | void>;
   label: string;
   /** "date" is the app's own DateInput, mask and calendar, and commits a YYYY-MM-DD. */
-  type?: "text" | "number" | "date";
+  type?: "text" | "date";
   placeholder?: string;
   maxLength?: number;
   disabled?: boolean;
   className?: string;
-  inputClassName?: string;
-  pencil?: boolean;
   /**
    * No box, for a value set in a title: a border and the focus ring around text that size read as a form field
    * dropped into the heading. A faint line under the text on hover says it can be changed, a pink one that it is
@@ -71,6 +67,21 @@ export function EditableText({
     if (ok === false) field()?.focus();
   }
 
+  const onFocus = () => {
+    abandoned.current = false;
+  };
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      field()?.blur();
+    }
+    if (e.key === "Escape") {
+      abandoned.current = true;
+      setDraft(value);
+      field()?.blur();
+    }
+  };
+
   // No input at all when not editable, so tabbing does not stop on a dead field.
   if (disabled) {
     return (
@@ -100,21 +111,9 @@ export function EditableText({
             void commit(next);
           }
         }}
-        onFocus={() => {
-          abandoned.current = false;
-        }}
+        onFocus={onFocus}
         onBlur={() => (draft === "" ? void commit() : !isCompleteDate(draft) && setDraft(value))}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
-            e.preventDefault();
-            field()?.blur();
-          }
-          if (e.key === "Escape") {
-            abandoned.current = true;
-            setDraft(value);
-            field()?.blur();
-          }
-        }}
+        onKeyDown={onKeyDown}
         // Important because cn joins rather than merges: the box's own border and background would win or lose by CSS order.
         className={cn(
           "inline-flex! w-auto! border-transparent! bg-transparent! text-inherit! text-[length:inherit]!",
@@ -134,25 +133,13 @@ export function EditableText({
       // Named so the browser does not report a field it cannot autofill.
       id={autoId}
       value={draft}
-      type={type}
+      type="text"
       // An input asks for ~20 characters by default and would size the grid column: one character keeps the sizer widest.
       size={1}
       onChange={(e) => setDraft(e.target.value)}
-      onFocus={() => {
-        abandoned.current = false;
-      }}
+      onFocus={onFocus}
       onBlur={() => void commit()}
-      onKeyDown={(e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          inputRef.current?.blur();
-        }
-        if (e.key === "Escape") {
-          abandoned.current = true;
-          setDraft(value);
-          inputRef.current?.blur();
-        }
-      }}
+      onKeyDown={onKeyDown}
       placeholder={placeholder}
       maxLength={maxLength}
       aria-label={label}
@@ -167,17 +154,13 @@ export function EditableText({
               "focus:text-foreground focus:shadow-[inset_0_-2px_0_var(--color-action-from)]",
             )
           : "field-ring hover:border-border hover:bg-hover",
-        // No spinners: they would appear on hover and reflow the line.
-        "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
-        type !== "text" && "tabular-nums",
         saving && "opacity-60",
         "col-start-1 row-start-1 w-full min-w-0",
-        inputClassName,
       )}
     />
   );
 
-  const pencil = showPencil && !bare && (
+  const pencil = !bare && (
     <PlainButton
       tabIndex={-1}
       aria-hidden
@@ -198,7 +181,6 @@ export function EditableText({
         className={cn(
           METRICS,
           "invisible col-start-1 row-start-1 whitespace-pre border border-transparent",
-          type !== "text" && "tabular-nums",
         )}
       >
         {draft || placeholder || " "}

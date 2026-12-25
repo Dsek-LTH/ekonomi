@@ -190,7 +190,6 @@
     "noCostCentersForPrefix": "No cost centers match the result unit's prefixes.",
     "inactive": "Inactive",
     "income": {
-      "section": "Sales",
       "enable": "Turn on",
       "remove": "Turn off",
       "removeTitle": "Remove the income settings for {name}?",
@@ -205,7 +204,6 @@
       "prefixAccount": "Account",
       "unknownAccount": "Not in the chart",
       "fallback": "Fallback",
-      "noPrefixHint": "No product prefixes yet. Products starting with one are booked to its account.",
       "defaultCostCenterHint": "Sales are booked on this cost center.",
       "productHint": "Goods whose name starts with the prefix belong to the unit and are booked on the account beside it. With the prefix c, c-Cola lands here, for example.",
       "fallbackHint": "Goods that match no unit land here.",
@@ -252,7 +250,6 @@
     "disconnectMessage": "Export and sync stop working until someone connects again, and everybody logged in to Fortnox personally is logged out. The chart of accounts, cost centers and already-fetched ledger stay.",
     "disconnected": "Fortnox disconnected.",
     "disconnectFailed": "Could not disconnect",
-    "saveFailed": "Could not save",
     "chart": "Chart of accounts",
     "chartSubtitle": "{count} accounts - last synced {time}",
     "chartSubtitleNever": "{count} accounts - never synced from Fortnox",
@@ -309,9 +306,7 @@
   },
   "income": {
     "title": "Sales",
-    "saved": "Saved",
     "saveFailed": "Could not save",
-    "cancel": "Cancel",
     "booking": {
       "title": "3. Booking"
     },

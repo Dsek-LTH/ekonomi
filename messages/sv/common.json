@@ -18,16 +18,13 @@
   },
   "payment": {
     "CARD": {
-      "label": "Sektionskort",
-      "description": "Köp gjort med sektionens kort."
+      "label": "Sektionskort"
     },
     "REIMBURSEMENT": {
-      "label": "Eget utlägg",
-      "description": "Du betalade själv och får tillbaka pengarna."
+      "label": "Eget utlägg"
     },
     "MILEAGE": {
-      "label": "Milersättning",
-      "description": "Du körde egen bil på sektionens ärende."
+      "label": "Milersättning"
     }
   },
   "role": {
@@ -179,10 +176,6 @@
     "reset": "Ångra ändringar",
     "unsaved": "Osparade ändringar",
     "saved": "Sparat."
-  },
-  "clamped": {
-    "more": "Visa mer",
-    "less": "Visa mindre"
   },
   "period": {
     "label": "Period",

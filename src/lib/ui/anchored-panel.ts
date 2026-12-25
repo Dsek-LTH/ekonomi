@@ -40,7 +40,7 @@ export function useAnchorRect(
       window.visualViewport?.removeEventListener("resize", follow);
       window.visualViewport?.removeEventListener("scroll", follow);
     };
-    // `onGone` and the refs are stable enough in both callers.
+    // The `onGone` of the render that opened the panel is the one used. Fine for callers that only set state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 

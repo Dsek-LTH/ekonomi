@@ -260,8 +260,6 @@ export interface EvalResult {
   vars: VarValues;
   accounts: AccountTotals; // "CC:ACCT" → sum of its rows, in öre
   lineItems: Map<string, number>; // lineItem.id → the row's amount, in öre
-  /** Reference values in kronor, the working unit, not an output. See Units. */
-  cells: CellValues;
   badLineItems: string[]; // ids whose cell didn't resolve (formula error)
   badVariables: string[]; // variable names that didn't resolve
   /** Account keys ("CC:ACCT") whose total is missing a row. The total is still the sum of the rows that resolved. */
@@ -413,7 +411,6 @@ export function evaluate(
     vars,
     accounts,
     lineItems: liValues,
-    cells,
     badLineItems,
     badVariables,
     badAccounts,

@@ -2,8 +2,9 @@
 // and the status it was decided under (when), and every write restates that status, so simultaneous actors get a 409.
 // The unit's fördelning is sent with its attest, and the rows the sender may sign are signed in the same write.
 // Only a split onto another unit's cost centre waits in PENDING_APPROVAL.
-// The invoice is made when triage gives its document to a unit (lib/server/invoice-assign.ts), and waits ASSIGNED for this.
-// The treasury's kontering is saved whole at Bokför (../route.ts PATCH) and marked done here (`book`). Export to Fortnox has its own route.
+// The invoice is made by triage (../../route.ts) or by the mail intake (lib/server/invoice-assign.ts). It waits ASSIGNED for this,
+// unless triage fördelade it there and then.
+// The treasury's kontering is saved whole at Spara (../route.ts PATCH) and marked done here (`book`). Export to Fortnox has its own route.
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import type { TxClient } from "@/lib/server/tx";

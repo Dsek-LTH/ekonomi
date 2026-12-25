@@ -15,7 +15,7 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const period = await resolveLedgerPeriod(url);
   if (!period) {
-    return NextResponse.json({ year: null, period: null, trend: null, budget: null });
+    return NextResponse.json({ period: null, trend: null });
   }
   const { selected, from, to, costCenterCodes } = period;
 
@@ -35,7 +35,6 @@ export async function GET(req: Request) {
   });
 
   return NextResponse.json({
-    year: selected,
     period: periodOf(period),
     // The financial year's span, for pacing the period against the budget.
     yearPeriod: {
@@ -43,7 +42,5 @@ export async function GET(req: Request) {
       to: selected.toDate.slice(0, 7),
     },
     trend,
-    // Which budget the figures were paced against, null when none.
-    budget: budget ? budgetId : null,
   });
 }

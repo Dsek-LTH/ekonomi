@@ -1,4 +1,5 @@
 // Dates follow the reader's language; money does not: SEK stays in Swedish notation ("1 247,50 kr") to match Fortnox.
+import { oreToSEK } from "@/lib/domain/money";
 
 export function initials(name: string): string {
   const parts = name.trim().split(/\s+/);
@@ -77,7 +78,7 @@ export function formatOreKr(
   { decimals = 0, sign = false }: { decimals?: 0 | 2; sign?: boolean } = {},
 ): string {
   const f = decimals === 2 ? KR_2 : sign ? KR_0_SIGNED : KR_0;
-  return `${f.format(ore / 100)} kr`;
+  return `${f.format(oreToSEK(ore))} kr`;
 }
 
 const LITRES = new Intl.NumberFormat("sv-SE", {
@@ -98,9 +99,9 @@ const SIGNED = new Intl.NumberFormat("sv-SE", { signDisplay: "exceptZero" });
 /** A count with its direction: "+3", "−2", "0". For a column of movements. */
 export const formatSigned = (n: number): string => SIGNED.format(n);
 
-/** A plain figure with between `min` and `max` decimals ("4 213,5" km), for numbers that are neither kronor nor volume. */
 const numberCache = new Map<string, Intl.NumberFormat>();
 
+/** A plain figure with between `min` and `max` decimals ("4 213,5" km), for numbers that are neither kronor nor volume. */
 export function formatNumber(n: number, min: number, max: number): string {
   const key = `${min}-${max}`;
   let f = numberCache.get(key);

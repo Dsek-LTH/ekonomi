@@ -12,7 +12,7 @@ import type { QueueItem } from "@/lib/domain/queue";
 import { dueOf, todoItem, type TodoGroup, type TodoItem } from "@/lib/domain/todo";
 import { invoiceFactsOf, invoiceScopeWhere, invoiceViewerOf } from "./supplier-invoices";
 import { countCardlessTransactions } from "./bank";
-import type { Viewer } from "./expense-scope";
+import type { Viewer } from "@/lib/domain/types";
 
 const momentDay = (d: Date) => stockholmDay.format(d);
 const later = (a: string, b: string) => (a > b ? a : b);

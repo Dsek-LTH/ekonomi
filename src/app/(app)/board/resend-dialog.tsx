@@ -5,14 +5,15 @@ import { useTranslations } from "next-intl";
 
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { DateInput, Field } from "@/components/ui/field";
-import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
 import type { ClosedTabDto } from "@/lib/data/board";
 
 import { CustomerPicker, guessCustomer, useFortnoxCustomers } from "./customer-picker";
-import { IconMail, IconX } from "@/components/ui/icons";
+import { IconMail } from "@/components/ui/icons";
 
 export interface ResendOptions {
   accountOptions: ComboOption[];
@@ -60,7 +61,7 @@ export function ResendDialog({
   return (
     <Modal label={t("title")} onClose={onClose} className="max-w-md">
       <ModalHeader title={t("title")} />
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+      <ModalBody>
         {error && <Notice tone="danger">{error}</Notice>}
         <Field label={t("customer")}>
           <CustomerPicker
@@ -93,12 +94,10 @@ export function ResendDialog({
         <Field label={t("invoiceDate")}>
           <DateInput value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
         </Field>
-      </div>
+      </ModalBody>
       <ModalFooter>
         <div className="ml-auto flex items-center gap-2">
-          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button
             onClick={send}
             disabled={!customerNumber || !account || !invoiceDate}

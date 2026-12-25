@@ -25,8 +25,8 @@ export function incomeVoucherSeries(
 
 /**
  * The key a unit's reports are grouped under, derived from its name once and never changed.
- * Diacritics are folded and the rest dropped, since another service uses it as a map key and
- * in filenames: "Sexmästeriet" -> "sexmasteriet".
+ * Diacritics are folded and the rest dropped, so the key is plain a-z and 0-9:
+ * "Sexmästeriet" -> "sexmasteriet".
  */
 export function incomeKeyFromName(name: string): string {
   return name

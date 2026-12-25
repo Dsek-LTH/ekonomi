@@ -7,7 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { lockForAppend, nextSortOrder } from "@/lib/server/sort-order";
 import { sheetName } from "@/lib/budget";
-import { changeLabel, isActive } from "@/lib/budget/changes";
+import { changeLabel, isActive, type ChangeKind } from "@/lib/budget/changes";
 
 type SourceAccount = {
   accountCode: string;
@@ -25,7 +25,7 @@ type SourceAccount = {
     amount: number;
     change: {
       seq: number;
-      kind: "AVSTEG" | "FORFLYTTNING";
+      kind: ChangeKind;
       reason: string;
       revokedAt: Date | null;
     };
@@ -80,7 +80,6 @@ function planAccounts(
       id: accountId,
       budgetCostCenterId: targetCostCenterId,
       accountCode: acct.accountCode,
-      // Carried over: a hand-reclassified income/cost account would otherwise revert to code-based inference.
     });
 
     for (const li of acct.lineItems) {

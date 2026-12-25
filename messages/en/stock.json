@@ -17,9 +17,7 @@
     "impossible": "Impossible balance"
   },
   "empty": {
-    "title": "No products yet",
-    "description": "Add what you keep a stock of and the log starts counting.",
-    "action": "Add products"
+    "description": "Add what you keep a stock of and the log starts counting."
   },
   "category": {
     "OL": "Beer",
@@ -49,8 +47,6 @@
   },
   "field": {
     "date": "Date",
-    "units": "Quantity",
-    "sealed": "Sealed bottle",
     "note": "Note",
     "levelOf": "{level} % left"
   },
@@ -103,12 +99,10 @@
       "product": "Product",
       "kind": "What happened",
       "units": "Quantity",
-      "volume": "Volume",
       "actor": "Recorded by",
       "note": "Note",
       "open": "Open bottles",
       "value": "Value",
-      "out": "Out",
       "event": "Occasion",
       "place": "Place"
     },
@@ -137,7 +131,6 @@
     "removedWithLog": "The product was removed, and {count, plural, =1 {1 movement} other {# movements}} in the log with it.",
     "removeDescription": "Nothing has been booked on this product, so nothing else changes when it goes.",
     "removeUsed": "{count, plural, =1 {1 movement} other {# movements}} in the log go with the product: deliveries, stocktakes and whatever was booked on an occasion. The stock value is recomputed without them, and the purchased volumes behind a restaurangrapport already filed can no longer be reproduced. This cannot be undone.",
-    "empty": "No products added yet.",
     "saved": "The product was saved.",
     "saveFailed": "Could not save the product",
     "field": {
@@ -169,9 +162,7 @@
     "col": {
       "name": "Product",
       "category": "Drink type",
-      "kind": "Counted as",
       "size": "Volume",
-      "abv": "ABV",
       "alcoholPerKrona": "Alcohol per krona",
       "onHand": "In stock",
       "litres": "Litres",
@@ -190,7 +181,6 @@
     "subtitle": "Point the camera at the barcode on the tin or the bottle.",
     "hint": "Hold the code inside the frame.",
     "flip": "Switch camera",
-    "found": "Picked {name}.",
     "unknown": "No product has that barcode. Add the product first.",
     "noCamera": "The camera could not be started. Type the code below instead.",
     "needsHttps": "The camera needs a secure connection (https). Open the page over https, or type the code below.",
@@ -361,7 +351,6 @@
     "removeFailed": "Could not remove the occasion",
     "removed": "The occasion was removed.",
     "removedWithLog": "The occasion was removed, and {count, plural, =1 {1 movement} other {# movements}} in the log with it.",
-    "sold": "What was used",
     "nothing": "Nothing has been booked on this occasion yet. Add a product below.",
     "movements": "{count, plural, =1 {1 movement in the log} other {# movements in the log}}",
     "field": {
@@ -379,12 +368,10 @@
       "product": "Product",
       "name": "Occasion",
       "date": "Date",
-      "products": "Products",
       "out": "Out",
       "back": "Back",
       "spilled": "Spilled",
-      "sold": "Used",
-      "value": "Value"
+      "sold": "Used"
     },
     "sheet": {
       "column": "Which column",
@@ -434,12 +421,10 @@
   },
   "changes": {
     "none": "Nothing has been changed yet.",
-    "inTheCellar": "In the cellar",
     "col": {
       "at": "When",
       "actor": "Who",
       "product": "Product",
-      "event": "Occasion",
       "what": "What",
       "change": "Change"
     },
@@ -476,13 +461,6 @@
     "valueOfWhole": "of the whole shelf's {whole}",
     "chartAlt": "The stock value over time, stacked by drink type.",
     "total": "Total",
-    "category": {
-      "OL": "Beer",
-      "OVRIG_JASTDRYCK": "Other fermented drinks",
-      "VIN": "Wine",
-      "SPRITDRYCK": "Spirits",
-      "ALKOHOLDRYCKSLIKNANDE": "Alcohol-like preparations"
-    },
     "placesTitle": "By place",
     "report": {
       "title": "In the period",
@@ -530,7 +508,6 @@
     "checkedDone": "Noted that you looked. We will ask again in a while.",
     "checkFailed": "Could not record the check",
     "title": "Best before",
-    "none": "No deliveries to keep an eye on.",
     "deliveredOn": "Delivered {date}",
     "stateOver": "{days} d past",
     "stateSoon": "In {days} d",
@@ -653,7 +630,6 @@
     "noName": "No name",
     "inconsistent": "Quantity times price is not the line's sum. Check the line.",
     "qtyAt": "{qty} at {price}",
-    "deposit": "deposit {deposit}",
     "skip": "Skip",
     "pick": "Choose product",
     "search": "Search products...",
@@ -674,7 +650,6 @@
     "emptyLead": "Read the receipt and the rows fill in",
     "emptyLeadReturn": "Read the return receipt and the rows fill in",
     "emptyHint": "Drop the receipt here or choose a file. You can also type the products below.",
-    "create": "New product",
     "createFor": "Add {name} as a new product",
     "from": "Receipt: {name}",
     "missed": "{count, plural, one {One line on the receipt} other {# lines on the receipt}} could not be read as a product. {count, plural, one {It is} other {They are}} marked in grey. Add what is missing by hand.",

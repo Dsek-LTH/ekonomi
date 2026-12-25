@@ -10,9 +10,9 @@ import { usePathname } from "next/navigation";
 
 const STALE = "nav-counts:stale";
 
-/** Say that something changed that the counts may depend on. Safe to call from anywhere on the client. */
+/** Say that something changed that the counts may depend on. Only in the browser. */
 export function markNavCountsStale(): void {
-  if (typeof window !== "undefined") window.dispatchEvent(new Event(STALE));
+  window.dispatchEvent(new Event(STALE));
 }
 
 const sameCounts = (a: Record<string, number>, b: Record<string, number>) => {

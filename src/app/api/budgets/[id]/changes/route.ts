@@ -3,7 +3,7 @@ import { prisma } from "@/lib/server/db";
 import { gateEditorialChange } from "@/lib/budget/access";
 import { resolveBudgetAccount } from "@/lib/budget/account-validation";
 import { resultUnitNameForCode, getPrefixes } from "@/lib/server/result-units";
-import { effectiveKind, sheetName } from "@/lib/budget";
+import { effectiveKind, sheetName, type AccountKind } from "@/lib/budget";
 import { fail } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
 import { CreateChange } from "@/lib/api/schemas/budget";
@@ -70,7 +70,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const withResultUnit = { ...sheet, costCenter: sheet.costCenter ? { resultUnit } : null };
 
     let accountId: string;
-    let kindOfAccount: "INCOME" | "COST";
+    let kindOfAccount: AccountKind;
     if (existing) {
       accountId = existing.id;
       kindOfAccount = effectiveKind(existing.accountCode);

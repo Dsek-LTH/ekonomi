@@ -62,15 +62,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   // A night's figures are the sheet's business, and a board member's withdrawal the tab's.
   if (entry.eventId) return fail(422, "stock.onTheSheet");
   if (entry.kind === "WITHDRAWAL") return fail(422, "stock.onTheBoardTab");
+  if (entry.kind === "COUNT") return fail(422, "stock.recountInstead");
 
   const product = await prisma.stockProduct.findUnique({
     where: { id: entry.productId },
     select: {
       id: true,
       kind: true,
-      category: true,
       volumeMl: true,
-      costPriceOre: true,
     },
   });
   if (!product) return fail(404, "stock.productNotFound");
@@ -91,9 +90,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   let units = 0;
   let spilledQty = 0;
   if (entry.kind === "WASTE") spilledQty = qty;
-  else if (entry.level === 0) units = entry.kind === "COUNT" ? entry.units : sign * qty;
-  else open[entry.level as 80] = entry.kind === "COUNT" ? entry.open80 : sign * qty;
-  if (entry.kind === "COUNT") return fail(422, "stock.recountInstead");
+  else if (entry.level === 0) units = sign * qty;
+  else open[entry.level as 80] = sign * qty;
 
   const fault = entryFault({ kind: entry.kind, units, open, spilledQty }, product);
   if (fault) return fail(422, `stock.${fault}`);
@@ -148,9 +146,7 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
     select: {
       id: true,
       kind: true,
-      category: true,
       volumeMl: true,
-      costPriceOre: true,
     },
   });
   if (!product) return fail(404, "stock.productNotFound");

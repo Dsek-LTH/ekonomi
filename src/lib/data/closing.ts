@@ -23,21 +23,12 @@ import {
   type ReviewState,
 } from "@/lib/closing/review";
 import { oreToSEK } from "@/lib/domain/money";
-import { pageBounds, type ListQuery, type RowPage } from "@/lib/data/list-query";
+import { pageBounds, picksWith, type ListQuery, type RowPage } from "@/lib/data/list-query";
+import type { LedgerYear } from "@/lib/ledger";
 import { prisma } from "@/lib/server/db";
 import { bookedByOf } from "@/lib/server/review";
 import { isoDay } from "@/lib/domain/date";
 import { foldForSearch } from "@/lib/domain/search";
-
-export interface ClosingYear {
-  /** Fortnox's financial-year id, which is what the URL carries. */
-  id: number;
-  year: number;
-  fromDate: string;
-  toDate: string;
-  lastSyncAt: string | null;
-  vouchers: number;
-}
 
 // Money here is SEK, not öre, as everywhere a figure crosses into the browser.
 export interface ClosingVoucher {
@@ -74,7 +65,7 @@ export interface ClosingComment {
 
 export interface ClosingVoucherDetail extends ClosingVoucher {
   rows: ClosingVoucherRow[];
-  history: (ReviewRecord & { current: boolean })[];
+  history: ReviewRecord[];
   thread: ClosingComment[];
 }
 
@@ -90,26 +81,16 @@ export interface ClosingProgress {
 const CLOSING_TABS = ["all", "expense", "income", "none", "disagrees"] as const;
 export type ClosingTab = (typeof CLOSING_TABS)[number];
 
-function toYear(
-  y: { id: number; fromDate: Date; toDate: Date; lastSyncAt: Date | null },
-  vouchers: number,
-): ClosingYear {
+export async function getClosingYear(id: number): Promise<LedgerYear | null> {
+  const y = await prisma.fortnoxFinancialYear.findUnique({ where: { id } });
+  if (!y) return null;
   return {
     id: y.id,
     year: y.fromDate.getUTCFullYear(),
     fromDate: isoDay(y.fromDate),
     toDate: isoDay(y.toDate),
     lastSyncAt: y.lastSyncAt?.toISOString() ?? null,
-    vouchers,
   };
-}
-
-export async function getClosingYear(id: number): Promise<ClosingYear | null> {
-  const [y, vouchers] = await Promise.all([
-    prisma.fortnoxFinancialYear.findUnique({ where: { id } }),
-    prisma.ledgerVoucher.count({ where: { financialYear: id } }),
-  ]);
-  return y ? toYear(y, vouchers) : null;
 }
 
 /** Fill in the fingerprint on vouchers synced before it existed, computed in the same shape as the sync. */
@@ -150,7 +131,7 @@ async function backfillFingerprints(ids: readonly string[]): Promise<Map<string,
  * The app's exported vouchers that can belong to this year, by the Fortnox year the export recorded.
  * A hand-resolved export records no year, so those are taken by date.
  */
-async function appVouchersFor(year: ClosingYear): Promise<AppVoucher[]> {
+async function appVouchersFor(year: LedgerYear): Promise<AppVoucher[]> {
   const rows = await prisma.verification.findMany({
     where: {
       fortnoxSeries: { not: null },
@@ -257,7 +238,7 @@ async function commentCountsFor(yearId: number): Promise<Map<string, number>> {
 }
 
 async function yearVouchers(
-  year: ClosingYear,
+  year: LedgerYear,
 ): Promise<{ vouchers: ClosingVoucher[]; orphaned: number }> {
   const [ledger, totals, app, reviews, comments] = await Promise.all([
     prisma.ledgerVoucher.findMany({
@@ -384,7 +365,7 @@ function progressOf(all: readonly ClosingVoucher[], orphaned: number): ClosingPr
   return progress;
 }
 
-export async function getClosingProgress(year: ClosingYear): Promise<ClosingProgress> {
+export async function getClosingProgress(year: LedgerYear): Promise<ClosingProgress> {
   const { vouchers, orphaned } = await yearVouchers(year);
   return progressOf(vouchers, orphaned);
 }
@@ -398,7 +379,7 @@ function parseClosingTab(tab: string): ClosingTab {
  * filter asks about: the viewer's own, or the revisorer's.
  */
 export async function getClosingVoucherPage(
-  year: ClosingYear,
+  year: LedgerYear,
   q: ListQuery,
   pass: ReviewPass,
 ): Promise<{
@@ -410,8 +391,8 @@ export async function getClosingVoucherPage(
   const progress = progressOf(all, orphaned);
 
   // Both filters share `picks`, told apart by prefix (SelectFilters in data-table.tsx). OR within one, AND across.
-  const reviewPicks = q.picks.flatMap((p) => (p.startsWith("review:") ? [p.slice(7)] : []));
-  const flagPicks = q.picks.flatMap((p) => (p.startsWith("flag:") ? [p.slice(5)] : []));
+  const reviewPicks = picksWith(q, "review:");
+  const flagPicks = picksWith(q, "flag:");
 
   const narrowed = all.filter(
     (v) =>
@@ -438,7 +419,7 @@ export async function getClosingVoucherPage(
 }
 
 export async function getClosingVoucher(
-  year: ClosingYear,
+  year: LedgerYear,
   ref: { series: string; number: number },
 ): Promise<ClosingVoucherDetail | null> {
   const { vouchers } = await yearVouchers(year);
@@ -461,10 +442,6 @@ export async function getClosingVoucher(
   ]);
   if (!ledger) return null;
 
-  const isCurrent = (r: ReviewRecord) => {
-    const s = voucher.review[r.pass];
-    return s.state === "reviewed" && s.review.reviewedAt === r.reviewedAt;
-  };
   return {
     ...voucher,
     rows: ledger.rows.map((r) => ({
@@ -479,7 +456,7 @@ export async function getClosingVoucher(
       debit: oreToSEK(r.debit),
       credit: oreToSEK(r.credit),
     })),
-    history: reviews.map((r) => ({ ...r, current: isCurrent(r) })),
+    history: reviews,
     thread: comments.map((c) => ({
       id: c.id,
       author: c.author?.name ?? null,

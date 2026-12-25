@@ -1,5 +1,4 @@
 {
-  "accumulated": "Year to date",
   "title": "Outcome",
   "lastSynced": "Last synced {time}",
   "loadFailed": "Could not load the report",
@@ -9,8 +8,6 @@
   "report": "Report",
   "resultReport": "Profit and loss",
   "balanceReport": "Balance sheet",
-  "year": "Financial year",
-  "noYears": "No years",
   "allCostCenters": "All cost centers",
   "noCostCenter": "No cost center",
   "withCostCenter": "With a cost center",
@@ -26,7 +23,6 @@
   "difference": "Difference",
   "comparedWith": "compared with {comparison}",
   "financialYear": "Financial year {year}",
-  "theYear": "the year",
   "printedAt": "Printed {time}",
   "noBudgetForYear": "There is no budget for {year}. The comparison column was left out.",
   "priorYearNotSynced": "The prior financial year is not synced, so the comparison column was left out.",

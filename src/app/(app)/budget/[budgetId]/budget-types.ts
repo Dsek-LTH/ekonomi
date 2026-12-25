@@ -21,12 +21,12 @@ export interface Draft {
   expression: string;
 }
 
-/** What has been copied, by id (the server has the rows). Held on the page because a sheet unmounts when you leave it. `label` is shown in the paste hint ("3 rader"). */
+/** What has been copied, by id (the server has the rows). Held on the page because a sheet unmounts when you leave it. */
 export type BudgetClip =
   /** `cut`: pasting moves the rows rather than copying them, and the clip is then spent. */
-  | { kind: "rows"; ids: string[]; label: string; cut?: boolean }
+  | { kind: "rows"; ids: string[]; cut?: boolean }
   /** `lineIds`: only these of the accounts' lines go with them (picked in a block). Else all. */
-  | { kind: "accounts"; ids: string[]; label: string; lineIds?: string[] };
+  | { kind: "accounts"; ids: string[]; lineIds?: string[] };
 
 /**
  * A write and what it does to the budget on screen. `apply` patches the budget in place
@@ -56,7 +56,6 @@ export interface CellArgs {
   mono?: boolean;
   url: string;
   payload: (v: string) => Record<string, unknown>;
-  gated?: boolean;
 }
 export type CellFn = (a: CellArgs) => ReactNode;
 
@@ -70,10 +69,8 @@ export interface FormulaArgs {
   placeholder?: string;
   url: string;
   payload: (v: string) => Record<string, unknown>;
-  className?: string;
 
   display?: "value" | "formula";
-  gated?: boolean;
   /** What `computed` is: money in öre (the default) or a plain number such as a headcount. */
   unit?: "ore" | "scalar";
   /**

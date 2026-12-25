@@ -13,8 +13,10 @@ import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/ui/utils";
 import { useFormat } from "@/lib/ui/use-format";
+import type { AccountKind } from "@/lib/budget";
 import {
   budgetLabel,
+  codeOfKey,
   sheetTotals,
   ZERO_TOTALS,
   type JoinedAccount,
@@ -52,9 +54,6 @@ const add = (a: Totals, b: Totals): Totals => ({
   cost: a.cost + b.cost,
   result: a.result + b.result,
 });
-
-// A detached sheet's key is "@"/"#" (compareKey), a linked one's is its code.
-const codeOf = (sheet: JoinedSheet) => (/^[@#]/.test(sheet.key) ? null : sheet.key);
 
 interface Ctx {
   showCompare: boolean;
@@ -146,7 +145,10 @@ export function BudgetPrint({ budget, comparison }: { budget: Budget; comparison
   const label = budgetLabel(budget);
 
   const sheets = [...comparison.joined.sheets].sort((a, b) =>
-    compareSheets({ code: codeOf(a), name: a.name }, { code: codeOf(b), name: b.name }),
+    compareSheets(
+      { code: codeOfKey(a.key), name: a.name },
+      { code: codeOfKey(b.key), name: b.name },
+    ),
   );
   const rows = sheets.map((sheet) => ({
     sheet,
@@ -241,7 +243,7 @@ export function BudgetPrint({ budget, comparison }: { budget: Budget; comparison
                 </td>
               </tr>
               {g.items.map((r) => {
-                const code = codeOf(r.sheet);
+                const code = codeOfKey(r.sheet.key);
                 return (
                   <tr
                     key={r.sheet.key}
@@ -413,7 +415,7 @@ function SheetPage({
   const own = sheetTotals(sheet, 0);
   const other = ctx.showCompare ? sheetTotals(sheet, 1) : ZERO_TOTALS;
   const width = 3 + (ctx.showCompare ? 2 : 0);
-  const code = codeOf(sheet);
+  const code = codeOfKey(sheet.key);
 
   const account = (a: JoinedAccount, first: boolean) => {
     const missing = a.totals[0] === undefined;
@@ -460,7 +462,7 @@ function SheetPage({
   };
 
   const section = (
-    kind: "INCOME" | "COST",
+    kind: AccountKind,
     heading: string,
     totalLabel: string,
     empty: string,

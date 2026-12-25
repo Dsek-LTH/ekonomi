@@ -15,7 +15,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const data: Record<string, unknown> = {};
   if (body.name !== undefined) data.name = body.name;
   if (body.expression !== undefined) data.expression = body.expression;
-  if (body.sortOrder !== undefined) data.sortOrder = body.sortOrder;
 
   const variable = await prisma.budgetVariable.update({ where: { id }, data });
   return NextResponse.json(variable);

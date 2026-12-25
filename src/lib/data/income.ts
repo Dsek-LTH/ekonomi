@@ -5,7 +5,7 @@ import { oreToSEK } from "@/lib/domain/money";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/server/db";
 import { idsMatching } from "@/lib/server/search";
-import type { IncomeReportStatus, IncomeSource } from "@/lib/domain/types";
+import type { IncomeLineKind, IncomeReportStatus, IncomeSource } from "@/lib/domain/types";
 import { isoDay } from "@/lib/domain/date";
 import { isLegacyReport } from "@/lib/income/legacy";
 import { sourcesOf, type IncomeSourceSlug } from "@/lib/income/source-slug";
@@ -23,7 +23,7 @@ import {
 // Money here is SEK, not öre (rendered by <Amount>; lib/domain/money.ts).
 export interface IncomeLineRow {
   id: string;
-  kind: "SALE" | "FEE";
+  kind: IncomeLineKind;
   /** Whose sale. Null on a fee, and on a sale routing could not place. */
   resultUnitId: string | null;
   unitName: string | null;
@@ -53,15 +53,12 @@ export interface IncomeReportRow {
   /** Every verksamhet with sales on the day, by name. On an old report, the one it was for. */
   unitNames: string[];
   costCenterCodes: string[];
-  documentFilename: string | null;
   /** The Fortnox voucher, once exported, e.g. "IR-142". */
   voucherLabel: string | null;
   /** A voucher Fortnox already held for some of this source's money on this day at import, e.g. "IR-142". Shown as a warning. */
   existingVoucher: string | null;
   /** A report booked here that already holds some of this day's money. Unlike `existingVoucher`, it blocks booking. */
   duplicateOf: { id: string; voucherLabel: string | null } | null;
-  batchId: string;
-  importedAt: string;
   /** When the row last changed. Hung on the document URL so a corrected report is a new address (the draft document is browser-cached for five minutes). */
   updatedAt: string;
   /** Who wrote the kontering (konterade or wrote by hand). Neither may granska and bokföra it (lib/domain/review.ts). */
@@ -71,15 +68,7 @@ export interface IncomeReportRow {
   lines: IncomeLineRow[];
   /** A hand-written kontering, or null when the day books the rows its lines give (lib/income/manual-voucher.ts). */
   manual: {
-    rows: {
-      account: string;
-      accountName: string;
-      costCenterCode: string | null;
-      project: string | null;
-      description: string | null;
-      debit: number;
-      credit: number;
-    }[];
+    rows: IncomeVoucherRow[];
     stale: boolean;
     byName: string | null;
     at: string | null;
@@ -133,15 +122,12 @@ function reportRow(r: LoadedReport): IncomeReportRow {
     costCenterCodes: legacy
       ? distinct([r.costCenter?.code ?? null])
       : distinct(r.lines.map((l) => l.costCenter?.code ?? null)),
-    documentFilename: r.documentFilename,
     voucherLabel: label(r.verification),
     existingVoucher: r.existingVoucher,
     duplicateOf: r.duplicateOf && {
       id: r.duplicateOf.id,
       voucherLabel: label(r.duplicateOf.verification),
     },
-    batchId: r.batchId,
-    importedAt: r.createdAt.toISOString(),
     bookedBy: [
       ...new Set(
         [r.reviewedById, r.verification?.createdById, r.manualVoucherById].filter(
@@ -277,7 +263,7 @@ async function incomeListWhere(q: ListQuery): Promise<Prisma.IncomeReportWhereIn
   const and: Prisma.IncomeReportWhereInput[] = [];
   const status = INCOME_TAB_STATUS[q.tab];
   if (status) and.push({ status });
-  const date = dateRangeFilter(q, { dateOnly: true });
+  const date = dateRangeFilter(q);
   if (date) and.push({ date });
   // The verksamhet and cost centre columns. A day made since the per-day voucher has them on its
   // lines, an old one on the report itself.

@@ -65,8 +65,6 @@ export async function allowBudgetWrite(target: BudgetTarget): Promise<Gate> {
   return g;
 }
 
-// The editorial-change door: opens only when the budget is locked. Needs the actor, since the change is signed.
-
 /** Refuses to delete an account or sheet the editorial history names (revoked changes count), since its adjustment rows would cascade. */
 export async function denyDeletingAdjusted(
   target: { account: string } | { costCenter: string },
@@ -85,6 +83,7 @@ export async function denyDeletingAdjusted(
 type EditorialGate =
   { ok: false; res: NextResponse } | { ok: true; actorId: string; budgetId: string };
 
+// The editorial-change door: opens only when the budget is locked. Needs the actor, since the change is signed.
 export async function gateEditorialChange(
   target: { budget: string } | { change: string },
 ): Promise<EditorialGate> {

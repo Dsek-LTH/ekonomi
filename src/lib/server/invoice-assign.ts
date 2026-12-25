@@ -73,8 +73,6 @@ export async function assignDocument(
     select: {
       id: true,
       reference: true,
-      supplierName: true,
-      invoiceNumber: true,
       amount: true,
       dueDate: true,
     },

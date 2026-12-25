@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { requirePage } from "@/lib/server/current-user";
+import { oreToSEK } from "@/lib/domain/money";
 import { canSeeInvoices } from "@/lib/domain/permissions";
 import { getInvoice } from "@/lib/data/supplier-invoices";
 import { readInvoiceScan } from "@/lib/server/invoice-documents";
@@ -25,8 +26,8 @@ export default async function InvoiceAllocatePage({ params }: { params: Promise<
 
   // What the invoice has, else what the scan read, for the unit to confirm or correct.
   const defaults = {
-    amount: invoice.amount ?? (scanned.amount == null ? null : scanned.amount / 100),
-    rounding: invoice.rounding ?? (scanned.rounding == null ? null : scanned.rounding / 100),
+    amount: invoice.amount ?? (scanned.amount == null ? null : oreToSEK(scanned.amount)),
+    rounding: invoice.rounding ?? (scanned.rounding == null ? null : oreToSEK(scanned.rounding)),
     dueDate: invoice.dueDate || scanned.dueDate || "",
     description: invoice.description ?? "",
     invoiceDate: invoice.invoiceDate || scanned.invoiceDate || "",

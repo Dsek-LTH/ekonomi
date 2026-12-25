@@ -37,7 +37,7 @@ async function main() {
   // 1. Upsert a cost center per result unit sheet.
   const ccByCode = new Map<string, string>(); // code → CostCenter.id
   for (const cc of data.costCenters) {
-    // ResultUnit membership is derived from code prefixes (see lib/result units),
+    // ResultUnit membership is derived from code prefixes (see lib/server/result-units),
     // so nothing about it is written here. The sheet's result unit column is
     // informational only.
     // Created local. The sheet has cost centres Fortnox does not (the alko

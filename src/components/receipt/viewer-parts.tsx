@@ -4,7 +4,7 @@
 // the states of a PDF that is loading or failed. The PDF stack (pdf-stack.tsx) and the stack of anything else
 // (receipt-viewer-impl.tsx) each lay these out in their own way.
 import { IconSync } from "@/components/ui/icons";
-import { createContext, useContext, useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -140,7 +140,7 @@ function inside(p: Pt, q: Pt[]): boolean {
  * Where a pointer is on a page, as shares of it from its top left as printed: the page's box on screen holds the zoom
  * (a transform on an ancestor) and the turn, and both are taken back out. `turn` is the page's own CSS rotation.
  */
-export function onPage(el: HTMLElement, turn: number, clientX: number, clientY: number): Pt {
+function onPage(el: HTMLElement, turn: number, clientX: number, clientY: number): Pt {
   const rect = el.getBoundingClientRect();
   const w = el.offsetWidth;
   const h = el.offsetHeight;
@@ -365,13 +365,49 @@ export function Caption({
   );
 }
 
+const RESIZE_SETTLE_MS = 180;
+
+/** How long a jump to a document scrolls. */
+export const JUMP_MS = 300;
+
+/** Until when a scroll that a jump starts is not taken as the reader moving to another document. */
+export const quietUntil = () => Date.now() + JUMP_MS + 100;
+
 /**
- * How wide a page opens in a viewer `width` wide. On a wide screen it sits inside a margin either side wide enough
- * for the toolbar down the right edge (32px at 8px from it), so the toolbar lies beside the document and not on it. A
- * phone gives it all the width there is.
+ * The settled width of the box `ref` is on, not its live width: a PDF page is re-rasterised at every value this takes,
+ * so dragging the panel's edge, or resizing the window, meant a full pdf.js render per frame, and the drag crawled.
+ * `dep` changes when the ref moves to another element.
+ */
+export function useSettledWidth(ref: React.RefObject<HTMLElement | null>, dep?: unknown): number {
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let measured = false;
+    const ro = new ResizeObserver(() => {
+      if (!measured) {
+        measured = true;
+        setWidth(el.clientWidth);
+        return;
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => setWidth(el.clientWidth), RESIZE_SETTLE_MS);
+    });
+    ro.observe(el);
+    return () => {
+      clearTimeout(timer);
+      ro.disconnect();
+    };
+  }, [ref, dep]);
+  return width;
+}
+
+/**
+ * How wide a page opens in a viewer `width` wide. On a wide screen a margin either side frames the page. A phone gives
+ * it nearly all the width there is.
  */
 export function layoutFor(width: number, phone: boolean): { inset: number; pageWidth: number } {
-  // The tools are in a bar above the documents (receipt-viewer-impl.tsx), not in this margin: it only frames the page.
   const inset = phone ? 24 : Math.max(48, Math.round(width * 0.06));
   return { inset, pageWidth: width ? Math.min(width - inset, 1100) : 600 };
 }

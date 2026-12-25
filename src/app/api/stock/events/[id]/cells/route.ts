@@ -33,9 +33,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!parsed.ok) return parsed.res;
   const body = parsed.data;
 
-  const event = await prisma.stockEvent.findUnique({ where: { id }, select: { id: true } });
-  if (!event) return fail(404, "stock.eventNotFound");
-
   const productIds = [...new Set(body.cells.map((c) => c.productId))];
   const products = await prisma.stockProduct.findMany({
     // Only this stock's products: a night cannot draw on the other shelf.
@@ -43,7 +40,6 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     select: {
       id: true,
       kind: true,
-      category: true,
       volumeMl: true,
       costPriceOre: true,
     },

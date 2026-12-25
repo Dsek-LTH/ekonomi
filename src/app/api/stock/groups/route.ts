@@ -4,19 +4,11 @@ import { STOCKS } from "@/lib/stock/stocks";
 import { NextResponse } from "next/server";
 import { gate, fail } from "@/lib/api/guard";
 import { parseBody } from "@/lib/api/parse";
-import { gateStock } from "@/lib/api/stock-gate";
 import { CreateStockGroup } from "@/lib/api/schemas/stock";
-import { getStockGroups } from "@/lib/data/stock";
 import { canAccessSettings } from "@/lib/domain/permissions";
 import { prisma } from "@/lib/server/db";
 import { isCollision } from "@/lib/server/stock-product-guard";
 import { recordSettingsChanges, unknownAccount } from "@/lib/server/stock-settings-change";
-
-export async function GET(req: Request) {
-  const g = await gateStock(new URL(req.url).searchParams.get("stock"), "enter");
-  if (!g.ok) return g.res;
-  return NextResponse.json(await getStockGroups(g.stock));
-}
 
 export async function POST(req: Request) {
   const g = await gate(canAccessSettings, "auth.adminOnly");

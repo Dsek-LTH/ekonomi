@@ -1,17 +1,14 @@
 import "server-only";
 
 import { prisma } from "@/lib/server/db";
-import { today } from "@/lib/domain/date";
+import { addDays, daysBetween, today } from "@/lib/domain/date";
 import { canSeeInvoices, canViewStock } from "@/lib/domain/permissions";
-import type { Viewer } from "./expense-scope";
+import type { Viewer } from "@/lib/domain/types";
 import { invoiceScopeWhere, invoiceViewerOf } from "./supplier-invoices";
 import { isoDate } from "./shared";
 
 const DAY_MS = 86_400_000;
 const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
-const plusDays = (iso: string, n: number) => isoDate(new Date(day(iso).getTime() + n * DAY_MS));
-const daysUntil = (from: string, to: string) =>
-  Math.round((day(to).getTime() - day(from).getTime()) / DAY_MS);
 
 /** An utlägg sent in and not attested for this long is stuck. */
 const STUCK_DAYS = 14;
@@ -83,7 +80,7 @@ export interface UpcomingItem {
 export async function getUpcoming(viewer: Viewer): Promise<UpcomingItem[]> {
   const now = today();
   const from = day(now);
-  const ahead = day(plusDays(now, AHEAD_DAYS));
+  const ahead = day(addDays(now, AHEAD_DAYS));
   const caps = viewer.capabilities;
 
   const [invoices, events] = await Promise.all([
@@ -129,5 +126,5 @@ export async function getUpcoming(viewer: Viewer): Promise<UpcomingItem[]> {
   return items
     .sort((a, b) => a.date.localeCompare(b.date))
     .slice(0, UPCOMING_TAKE)
-    .map((i) => ({ ...i, inDays: daysUntil(now, i.date) }));
+    .map((i) => ({ ...i, inDays: daysBetween(now, i.date) }));
 }

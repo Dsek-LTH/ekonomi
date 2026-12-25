@@ -4,7 +4,13 @@
 // to open.
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
-import { sheetTotals, ZERO_TOTALS, type JoinedSheet, type Totals } from "@/lib/budget/compare";
+import {
+  codeOfKey,
+  sheetTotals,
+  ZERO_TOTALS,
+  type JoinedSheet,
+  type Totals,
+} from "@/lib/budget/compare";
 import {
   resultUnitLabel,
   resultUnitOfSheet,
@@ -58,14 +64,12 @@ export function Rambudget({
   const tAlloc = useTranslations("allocation");
   const showCompare = comparison.otherLabel !== null;
 
-  // In sheet order (compareSheets), as in the sidebar. A detached sheet's key is "@"/"#"
-  // (compareKey), a linked one's its code.
-  const sheetCode = (key: string) => (/^[@#]/.test(key) ? null : key);
+  // In sheet order (compareSheets), as in the sidebar.
   const rows: Row[] = [...comparison.joined.sheets]
     .sort((a, b) =>
       compareSheets(
-        { code: sheetCode(a.key), name: a.name },
-        { code: sheetCode(b.key), name: b.name },
+        { code: codeOfKey(a.key), name: a.name },
+        { code: codeOfKey(b.key), name: b.name },
       ),
     )
     .map((sheet) => ({
@@ -138,7 +142,7 @@ export function Rambudget({
                       className="px-3 py-1.5"
                       title={row.sheet.shortName ? row.sheet.name : undefined}
                     >
-                      {/^[@#]/.test(row.sheet.key) ? (
+                      {codeOfKey(row.sheet.key) === null ? (
                         row.sheet.name
                       ) : (
                         <>

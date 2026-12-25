@@ -1,7 +1,7 @@
 import "server-only";
 
-// Writing and undoing a batch of stock that left storage and is not expected back, several products in one submit.
-// The board's tab uses it for WITHDRAWAL. A move to or from a place is lib/server/stock-move.ts.
+// Writing and undoing a batch of withdrawals on the board's tab, several products in one submit: stock that left
+// storage and is not expected back. A move to or from a place is lib/server/stock-move.ts.
 import { heldOnHandMany } from "./stock-state";
 import { replayProduct } from "./stock-replay";
 import type { TxClient } from "./tx";
@@ -25,12 +25,10 @@ export async function issueBatch(
   tx: TxClient,
   args: {
     stock: StockSlug;
-    kind: "ISSUE" | "WITHDRAWAL";
     batchId: string;
     occurredAt: Date;
     lines: readonly IssueLine[];
     actorId: string;
-    note?: string | null;
   },
 ): Promise<IssueResult> {
   const already = await tx.stockEntry.findMany({
@@ -57,7 +55,6 @@ export async function issueBatch(
       id: true,
       name: true,
       kind: true,
-      category: true,
       volumeMl: true,
       costPriceOre: true,
     },
@@ -83,14 +80,13 @@ export async function issueBatch(
     const entry = await tx.stockEntry.create({
       data: {
         productId: p.id,
-        kind: args.kind,
+        kind: "WITHDRAWAL",
         units: -units,
         // What it cost when this was written. The value it takes off the shelf is settled by the replay below.
         unitCostOre: p.costPriceOre,
         batchId: args.batchId,
         occurredAt: args.occurredAt,
         actorId: args.actorId,
-        note: args.note ?? null,
       },
       select: { id: true },
     });
@@ -99,7 +95,7 @@ export async function issueBatch(
         entryId: entry.id,
         productId: p.id,
         action: "CREATE",
-        kind: args.kind,
+        kind: "WITHDRAWAL",
         level: 0,
         toQty: units,
         actorId: args.actorId,
@@ -115,7 +111,7 @@ export async function issueBatch(
 /** Remove one entry of a batch, with its trail, and settle the product again. */
 export async function removeIssueEntry(
   tx: TxClient,
-  entry: { id: string; productId: string; kind: "ISSUE" | "WITHDRAWAL"; units: number },
+  entry: { id: string; productId: string; units: number },
   actorId: string,
 ): Promise<void> {
   await tx.stockEntry.delete({ where: { id: entry.id } });
@@ -124,7 +120,7 @@ export async function removeIssueEntry(
       entryId: entry.id,
       productId: entry.productId,
       action: "DELETE",
-      kind: entry.kind,
+      kind: "WITHDRAWAL",
       level: 0,
       fromQty: Math.abs(entry.units),
       actorId,

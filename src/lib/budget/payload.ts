@@ -91,7 +91,6 @@ export interface Evaluated {
   vars: Record<string, number>;
   accounts: Record<string, number>;
   lineItems: Record<string, number>;
-  cells: Record<string, number>;
   badLineItems: string[];
   badVariables: string[];
   /** Account keys ("CC:KONTO") whose total is missing a row that didn't resolve. */
@@ -105,10 +104,8 @@ export interface BudgetPayload {
   year: number;
   /** The day the möte adopted it, YYYY-MM-DD, or null while it is a draft. */
   adoptedAt: string | null;
-  createdBy: { name: string };
-  // Set together when locked; every edit is then refused (comments excepted), see lib/budget/access.ts.
+  // Set when locked; every edit is then refused (comments excepted), see lib/budget/access.ts.
   lockedAt: string | null;
-  lockedBy: { name: string } | null;
   variables: Variable[];
   costCenters: BudgetCC[];
   /** Optional: the budget screen re-fetches without them and recomputes in the browser (recompute.ts). */
@@ -129,7 +126,6 @@ export const toEvaluated = (r: EvalResult): Evaluated => ({
   vars: Object.fromEntries(r.vars),
   accounts: Object.fromEntries(r.accounts),
   lineItems: Object.fromEntries(r.lineItems),
-  cells: Object.fromEntries(r.cells),
   badLineItems: r.badLineItems,
   badVariables: r.badVariables,
   badAccounts: r.badAccounts,

@@ -15,9 +15,10 @@ import { Notice } from "@/components/ui/notice";
 import { Tag } from "@/components/ui/status-pill";
 import { useUrlTableControls } from "@/lib/data/use-list-query";
 import type { RowPage } from "@/lib/data/list-query";
-import type { ClosingProgress, ClosingTab, ClosingVoucher, ClosingYear } from "@/lib/data/closing";
+import type { ClosingProgress, ClosingTab, ClosingVoucher } from "@/lib/data/closing";
 import { VOUCHER_FLAGS } from "@/lib/closing/flags";
 import { REVIEW_PASSES, REVIEW_PICKS, type ReviewPass } from "@/lib/closing/review";
+import type { LedgerYear } from "@/lib/ledger";
 import { useFormat } from "@/lib/ui/use-format";
 import { EvidenceTag } from "../evidence-cell";
 import { ReviewTag } from "../review-tag";
@@ -29,7 +30,7 @@ export default function ClosingVouchersClient({
   progress,
   filterPass,
 }: {
-  year: ClosingYear;
+  year: LedgerYear;
   page: RowPage<ClosingVoucher>;
   counts: Record<ClosingTab, number>;
   progress: ClosingProgress;

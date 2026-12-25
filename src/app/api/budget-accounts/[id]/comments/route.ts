@@ -13,8 +13,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const parsed = await parseBody(req, BudgetCommentBody);
   if (!parsed.ok) return parsed.res;
-  const body_ = parsed.data.body;
-  if (!body_) return fail(422, "budget.commentEmpty");
+  const { body } = parsed.data;
 
   // Comments stay open on a locked budget, so they skip `allowBudgetWrite`; this check keeps a missing account a 404, not a foreign-key 500.
   const account = await prisma.budgetAccount.findUnique({
@@ -26,7 +25,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   announceBudgetChange(account.budgetCostCenter.budgetId);
 
   const comment = await prisma.budgetComment.create({
-    data: { accountId, authorId: g.actor.id, body: body_ },
+    data: { accountId, authorId: g.actor.id, body },
     include: { author: { select: { id: true, name: true } } },
   });
   return NextResponse.json(comment, { status: 201 });

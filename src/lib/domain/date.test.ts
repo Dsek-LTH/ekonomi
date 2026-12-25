@@ -1,5 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { daysAgo, isCompleteDate, isFutureDate, isoWeek, today } from "./date";
+import {
+  addDays,
+  daysAgo,
+  daysBetween,
+  isCompleteDate,
+  isFutureDate,
+  isoWeek,
+  today,
+} from "./date";
 
 describe("isCompleteDate", () => {
   it("accepts a whole ISO date", () => {
@@ -75,6 +83,33 @@ describe("daysAgo", () => {
   it("is unmoved by the clocks changing between the two days", () => {
     // Sweden went back an hour on 25 October 2026: local time would make the span 60 days and one hour.
     expect(daysAgo("2026-10-01", "2026-11-30")).toBe(60);
+  });
+});
+
+describe("addDays", () => {
+  it("crosses months, years and a leap day, either way", () => {
+    expect(addDays("2026-01-31", 1)).toBe("2026-02-01");
+    expect(addDays("2026-12-31", 1)).toBe("2027-01-01");
+    expect(addDays("2028-02-28", 1)).toBe("2028-02-29");
+    expect(addDays("2026-03-01", -1)).toBe("2026-02-28");
+    expect(addDays("2026-08-03", 0)).toBe("2026-08-03");
+  });
+
+  it("is unmoved by the clocks changing", () => {
+    expect(addDays("2026-03-28", 2)).toBe("2026-03-30");
+    expect(addDays("2026-10-24", 2)).toBe("2026-10-26");
+  });
+});
+
+describe("daysBetween", () => {
+  it("counts from the first day to the second, negative when the second is earlier", () => {
+    expect(daysBetween("2026-08-03", "2026-08-03")).toBe(0);
+    expect(daysBetween("2026-12-31", "2027-01-02")).toBe(2);
+    expect(daysBetween("2027-01-02", "2026-12-31")).toBe(-2);
+  });
+
+  it("undoes addDays", () => {
+    expect(daysBetween("2026-10-01", addDays("2026-10-01", 60))).toBe(60);
   });
 });
 

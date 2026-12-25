@@ -2,30 +2,24 @@
 // References are stored bound to row identity and field key (`@L<lineItemId>:<fieldKey>`, `account(<CC>, <ACCT>)`), so they survive
 // reordering. This grid converts them to and from row references (`#5`, `SEX01#5`).
 
-import { effectiveKind } from "@/lib/budget";
+import { effectiveKind, type AccountKind } from "@/lib/budget";
 
 type ColKind = "konto" | "text" | "number";
 
 export const EXTRA_COLUMN_KEYS = ["x1", "x2", "x3", "x4", "x5", "x6"] as const;
 
 export interface ColumnDef {
-  key: string; // field key: konto | beskrivning | expression | <columnId>
+  key: string; // field key: konto | beskrivning | expression
   name: string;
   kind: ColKind; // konto = account-only; text = free string; number = formula cell (referenceable)
-  custom: boolean;
-  sortOrder: number;
 }
 
-// The fixed layout: Konto, Beskrivning, Belopp (the equation). A built-in's `name` is a key under `budget.col`.
-const BUILTINS: ColumnDef[] = [
-  { key: "konto", name: "konto", kind: "konto", custom: false, sortOrder: 0 },
-  { key: "beskrivning", name: "beskrivning", kind: "text", custom: false, sortOrder: 100 },
-  { key: "expression", name: "expression", kind: "number", custom: false, sortOrder: 1_000_000 },
+// The fixed layout: Konto, Beskrivning, Belopp (the equation). A column's `name` is a key under `budget.col`.
+export const COLUMNS: ColumnDef[] = [
+  { key: "konto", name: "konto", kind: "konto" },
+  { key: "beskrivning", name: "beskrivning", kind: "text" },
+  { key: "expression", name: "expression", kind: "number" },
 ];
-
-export function orderedColumns(): ColumnDef[] {
-  return [...BUILTINS].sort((a, b) => a.sortOrder - b.sortOrder);
-}
 
 // The legacy single-letter suffix (.C/.D/.E from before custom columns) maps here.
 function legacyField(s: string): string {
@@ -47,10 +41,8 @@ export interface GridSheet {
 
 type RowKind = "section" | "account" | "line";
 interface RowEntity {
-  row: number;
   kind: RowKind;
-  section?: "INCOME" | "COST";
-  accountId?: string;
+  section?: AccountKind;
   accountCode?: string;
   lineId?: string;
 }
@@ -63,10 +55,9 @@ export interface BudgetGrid {
   acctCodeRow: Map<string, number>; // `${sheet}|${accountCode}` → row (token → reference)
   sectionRow: Map<string, number>; // `${sheet}|INCOME` / `${sheet}|COST` → the section's heading row
   sheets: Set<string>; // every sheet code, for `#resultat` and the like
-  columns: ColumnDef[];
 }
 
-export function buildGrid(sheets: GridSheet[], columns: ColumnDef[]): BudgetGrid {
+export function buildGrid(sheets: GridSheet[]): BudgetGrid {
   const accountRow = new Map<string, number>();
   const lineRow = new Map<string, number>();
   const rowAt = new Map<string, RowEntity>();
@@ -79,18 +70,16 @@ export function buildGrid(sheets: GridSheet[], columns: ColumnDef[]): BudgetGrid
     let r = 0;
     const income = sheet.accounts.filter((a) => effectiveKind(a.accountCode) === "INCOME");
     const cost = sheet.accounts.filter((a) => effectiveKind(a.accountCode) === "COST");
-    const emit = (accts: GridAccount[], section: "INCOME" | "COST") => {
+    const emit = (accts: GridAccount[], section: AccountKind) => {
       r++;
-      rowAt.set(`${code}|${r}`, { row: r, kind: "section", section });
+      rowAt.set(`${code}|${r}`, { kind: "section", section });
       sectionRow.set(`${code}|${section}`, r);
       for (const a of accts) {
         r++;
         accountRow.set(`${code}|${a.id}`, r);
         acctCodeRow.set(`${code}|${a.accountCode}`, r);
         rowAt.set(`${code}|${r}`, {
-          row: r,
           kind: "account",
-          accountId: a.id,
           accountCode: a.accountCode,
         });
         for (const li of a.lineItems) {
@@ -98,10 +87,8 @@ export function buildGrid(sheets: GridSheet[], columns: ColumnDef[]): BudgetGrid
           lineRow.set(`${code}|${li.id}`, r);
           lineLoc.set(li.id, { sheet: code, row: r });
           rowAt.set(`${code}|${r}`, {
-            row: r,
             kind: "line",
             lineId: li.id,
-            accountId: a.id,
             accountCode: a.accountCode,
           });
         }
@@ -119,7 +106,6 @@ export function buildGrid(sheets: GridSheet[], columns: ColumnDef[]): BudgetGrid
     acctCodeRow,
     sectionRow,
     sheets: new Set(sheets.map((s) => s.code)),
-    columns,
   };
 }
 

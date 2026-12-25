@@ -7,7 +7,7 @@ import {
   getBoardWithdrawals,
   getClosedTabs,
 } from "@/lib/data/board";
-import { getCostCenters } from "@/lib/data/cost-centers";
+import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { canBookkeep, canViewBookkeeping, hasBoardTab } from "@/lib/domain/permissions";
 import { requireUser } from "@/lib/server/current-user";
 import { previewBoardInvoices } from "@/lib/server/board-invoices";
@@ -41,7 +41,7 @@ export default async function BoardMemberPage({
     getBoardEvents(memberId),
     treasury && year ? previewBoardInvoices(year) : [],
     manage ? getActiveAccounts() : [],
-    manage ? getCostCenters() : [],
+    manage ? getActiveCostCenters() : [],
   ]);
   const member = members.find((m) => m.id === memberId);
   if (!member) notFound();
@@ -68,9 +68,11 @@ export default async function BoardMemberPage({
           label: `${a.number} - ${a.name}`,
           short: a.number,
         })),
-        costCenterOptions: costCenters
-          .filter((c) => c.active)
-          .map((c) => ({ value: c.id, label: `${c.code} - ${c.name}`, short: c.code })),
+        costCenterOptions: costCenters.map((c) => ({
+          value: c.id,
+          label: `${c.code} - ${c.name}`,
+          short: c.code,
+        })),
       }}
     />
   );

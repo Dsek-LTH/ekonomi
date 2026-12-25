@@ -1,6 +1,5 @@
-// Shared by /api/gmail/connect and /callback: the nonce cookie, where Google sends the person back, and who
-// may connect. The mailbox is read for the whole section, so connecting it is a settings matter, the same
-// as the Fortnox service connection.
+// Shared by /api/gmail/connect and /callback: the nonce cookie, the settings page the callback ends on, and the
+// address Google sends the person back to.
 import { serverEnv } from "@/lib/server/env";
 
 export const STATE_COOKIE = "gmail_oauth_state";

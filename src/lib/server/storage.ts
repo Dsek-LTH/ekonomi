@@ -119,14 +119,19 @@ export async function getObjectBuffer(
   };
 }
 
+/** Whether storage answered that the object is not there, as opposed to not answering. */
+export function isMissingObject(e: unknown): boolean {
+  const name = (e as { name?: string }).name;
+  return name === "NoSuchKey" || name === "NotFound";
+}
+
 // Remove an object, and throw if it is still there afterwards: the row is only dropped once the bytes are
 // gone. An already absent object counts as success.
 export async function deleteObject(key: string): Promise<void> {
   try {
     await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
   } catch (e) {
-    const name = (e as { name?: string }).name;
-    if (name === "NoSuchKey" || name === "NotFound") return;
+    if (isMissingObject(e)) return;
     throw e;
   }
 }

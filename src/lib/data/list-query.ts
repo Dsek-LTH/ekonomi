@@ -2,7 +2,7 @@
 // linkable and Back works. Each list translates it into its own query.
 import { sekToOre } from "@/lib/domain/money";
 
-/** Rows per page. The set the size picker offers. */
+/** Rows per page: the sizes `?size=` may ask for. */
 export const PAGE_SIZES = [10, 25, 50] as const;
 export type PageSize = (typeof PAGE_SIZES)[number];
 export const DEFAULT_PAGE_SIZE: PageSize = 25;
@@ -16,8 +16,6 @@ export interface ListQuery {
   tab: string;
   /** Dropdown picks, OR-ed. Empty narrows nothing, unlike `tab`. */
   picks: string[];
-  /** The page's own segmented toggle ("MINE" / "ALL"), if any. Its meaning is the page's business. */
-  view: string;
   q: string;
   /** Date range, inclusive, as YYYY-MM-DD. "" for open-ended. */
   from: string;
@@ -63,7 +61,6 @@ export function parseListQuery(
       : DEFAULT_PAGE_SIZE,
     tab: one(sp.tab) || (opts.defaultTab ?? ""),
     picks: one(sp.picks).split(",").filter(Boolean),
-    view: one(sp.view),
     q: one(sp.q),
     // A partial date is not a filter: drop it rather than hand it to `new Date`.
     from: ISO_DATE.test(from) ? from : "",
@@ -82,7 +79,6 @@ export function listQueryToSearch(q: ListQuery): string {
   if (q.pageSize !== DEFAULT_PAGE_SIZE) p.set("size", String(q.pageSize));
   if (q.tab) p.set("tab", q.tab);
   if (q.picks.length) p.set("picks", q.picks.join(","));
-  if (q.view) p.set("view", q.view);
   if (q.q) p.set("q", q.q);
   if (q.from) p.set("from", q.from);
   if (q.to) p.set("to", q.to);
@@ -105,17 +101,12 @@ export function pageBounds(q: ListQuery): { skip: number; take: number } {
   return { skip: q.page * q.pageSize, take: q.pageSize };
 }
 
-/** An inclusive date range as a Prisma filter. `to` is pushed to end of day; pass `dateOnly` for a `@db.Date` column. */
-export function dateRangeFilter(
-  q: ListQuery,
-  { dateOnly = false }: { dateOnly?: boolean } = {},
-): { gte?: Date; lte?: Date } | undefined {
+/** An inclusive date range as a Prisma filter, for a `@db.Date` column. */
+export function dateRangeFilter(q: ListQuery): { gte?: Date; lte?: Date } | undefined {
   if (!q.from && !q.to) return undefined;
   const range: { gte?: Date; lte?: Date } = {};
   if (q.from) range.gte = new Date(`${q.from}T00:00:00.000Z`);
-  if (q.to) {
-    range.lte = new Date(dateOnly ? `${q.to}T00:00:00.000Z` : `${q.to}T23:59:59.999Z`);
-  }
+  if (q.to) range.lte = new Date(`${q.to}T00:00:00.000Z`);
   return range;
 }
 

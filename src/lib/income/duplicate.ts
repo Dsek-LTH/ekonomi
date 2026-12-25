@@ -17,7 +17,7 @@ import { incomeVoucherCoversDay, incomeVoucherKey, incomeVoucherSeries } from ".
 import type { IncomeSource } from "@/lib/domain/types";
 
 /** Why the check did not run: not connected is a decision, a failed call is an outage. */
-type IncomeCheckSkip = "notConnected" | "seriesUnset" | "failed";
+export type IncomeCheckSkip = "notConnected" | "seriesUnset" | "failed";
 
 export interface FortnoxIncomeVouchers {
   /** False means nothing was compared. Treat every day as unknown, not free. */
@@ -27,16 +27,13 @@ export interface FortnoxIncomeVouchers {
   forDay: (date: string, source: IncomeSource) => string | null;
   /** The voucher with exactly this date and description (`incomeVoucherKey`), or null. For reports booked before the per-day voucher. */
   exact: (date: string, description: string) => string | null;
-  /** The series that was searched, for the message that names it. */
-  series: string | null;
 }
 
-const empty = (skipped: IncomeCheckSkip, series: string | null): FortnoxIncomeVouchers => ({
+const empty = (skipped: IncomeCheckSkip): FortnoxIncomeVouchers => ({
   checked: false,
   skipped,
   forDay: () => null,
   exact: () => null,
-  series,
 });
 
 /** What Fortnox already has in the income series between two dates. Never throws: `checked: false` means it could not run. */
@@ -45,12 +42,12 @@ export async function fortnoxIncomeVouchers(
   to: string,
 ): Promise<FortnoxIncomeVouchers> {
   const conn = await getConnection();
-  if (!conn) return empty("notConnected", null);
+  if (!conn) return empty("notConnected");
   // Read the income series here: the wrong series would answer "nothing booked".
   const settings = await loadBookkeepingSettings();
   const series = incomeVoucherSeries(settings);
   // No series chosen, so there is nowhere to look. Said, not taken as "clear".
-  if (!series) return empty("seriesUnset", null);
+  if (!series) return empty("seriesUnset");
 
   try {
     const token = await getServiceToken();
@@ -79,9 +76,9 @@ export async function fortnoxIncomeVouchers(
         .get(date)
         ?.find((v) => incomeVoucherKey(date, v.description) === incomeVoucherKey(date, description))
         ?.label ?? null;
-    return { checked: true, skipped: null, forDay, exact, series };
+    return { checked: true, skipped: null, forDay, exact };
   } catch (e) {
     console.error(`[fortnox] could not read vouchers ${from}..${to} for the duplicate check`, e);
-    return empty("failed", series);
+    return empty("failed");
   }
 }

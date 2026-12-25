@@ -11,6 +11,7 @@ import { IconButton } from "@/components/ui/icon-button";
 import { IconX } from "@/components/ui/icons";
 import { TableScroll } from "@/components/ui/table-scroll";
 import {
+  codeOfKey,
   joinSnapshots,
   sheetTotals,
   type JoinedAccount,
@@ -163,7 +164,7 @@ function SheetRows({
   const t = useTranslations("budget.compare");
   // The result (income - cost) per side, the one sheet-level figure comparable across sides.
   const results = Array.from({ length: n }, (_, i) => sheetTotals(sheet, i).result);
-  const label = /^[@#]/.test(sheet.key) ? sheet.name : `${sheet.key} - ${sheet.name}`;
+  const label = codeOfKey(sheet.key) === null ? sheet.name : `${sheet.key} - ${sheet.name}`;
 
   return (
     <>

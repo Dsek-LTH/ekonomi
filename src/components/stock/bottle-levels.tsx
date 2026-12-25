@@ -4,17 +4,17 @@
 // with how many stand there beneath it. A UNIT product is its count, nothing to draw.
 import { useId } from "react";
 import { useTranslations } from "next-intl";
+import type { StockKind } from "@/lib/domain/types";
 import { LEVELS, bottlesAt, type OpenBottles } from "@/lib/stock/levels";
 import { cn } from "@/lib/ui/utils";
 
-type Size = "sm" | "md" | "lg";
-/** The count's type at each size: a list row, a figure among figures (the product page), a headline. */
+type Size = "sm" | "md";
+/** The count's type at each size: a list row, a figure among figures (the product page). */
 const COUNT: Record<Size, string> = {
   sm: "text-sm",
   md: "text-xl font-semibold",
-  lg: "text-2xl font-semibold leading-none",
 };
-const BOTTLE: Record<Size, string> = { sm: "size-[18px]", md: "size-6", lg: "size-8" };
+const BOTTLE: Record<Size, string> = { sm: "size-[18px]", md: "size-6" };
 
 export function BottleLevels({
   kind,
@@ -22,7 +22,7 @@ export function BottleLevels({
   open,
   size = "sm",
 }: {
-  kind: "UNIT" | "VOLUME";
+  kind: StockKind;
   sealed: number;
   open: OpenBottles;
   size?: Size;
@@ -83,10 +83,10 @@ export function BottleLevels({
   );
 }
 
-/** One bottle filled to `level` per cent, in the app's icon style (24-unit box, 1.6 stroke, muted ink). Also marks a spirit's ladder rungs on the event sheet. */
 const BODY =
   "M10.5 5.9l-2.6 2.6A2 2 0 0 0 7.3 9.9V20a1.5 1.5 0 0 0 1.5 1.5h6.4a1.5 1.5 0 0 0 1.5-1.5V9.9a2 2 0 0 0-.6-1.4l-2.6-2.6z";
 
+/** One bottle filled to `level` per cent, in the app's icon style (24-unit box, 1.6 stroke, muted ink). Also marks a spirit's ladder rungs on the event sheet. */
 export function Bottle({ level, size = "sm" }: { level: number; size?: Size }) {
   // The body's inside runs from y 5.9 to 20.7 and the level is measured over that, shoulder included.
   // The liquid continues under the stroke to 21.5, and the neck is never filled.

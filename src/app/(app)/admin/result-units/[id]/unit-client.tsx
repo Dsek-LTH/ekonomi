@@ -23,12 +23,13 @@ import {
 } from "@/components/settings/settings-draft";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button, SOFT_FILL, SOFT_HOVER } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { cn } from "@/lib/ui/utils";
 import { MultiCombobox } from "@/components/ui/combobox";
 import { EditableText } from "@/components/ui/editable-text";
 import { Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconDots, IconPlus, IconTrash, IconX } from "@/components/ui/icons";
+import { IconDots, IconPlus, IconTrash } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import type { ResultUnit } from "@/lib/domain/types";
 import { CostCenterList } from "../cost-center-list";
@@ -46,7 +47,6 @@ export function UnitClient(props: { unit: ResultUnit; knownGroups: string[] }) {
 // The name and the groups wait for the page's Spara. Prefixes are rows, added and removed at once.
 function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }) {
   const t = useTranslations("admin.resultUnits");
-  const tCommon = useTranslations("common");
   const tCostCenters = useTranslations("admin.costCenters");
   const tRole = useTranslations("common.role");
   const confirm = useConfirm();
@@ -226,14 +226,7 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
                       <IconPlus className="size-4" />
                       {tCostCenters("add")}
                     </Button>
-                    <Button
-                      iconOnly={tCommon("cancel")}
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setPrefixDraft(null)}
-                    >
-                      <IconX className="size-4" />
-                    </Button>
+                    <CancelButton onClick={() => setPrefixDraft(null)} />
                   </span>
                 )}
               </div>

@@ -34,13 +34,19 @@ export function isFutureDate(value: string, now: string = today()): boolean {
   return isCompleteDate(value) && value > now;
 }
 
-// Whole days between a date and today: 0 today, negative for a future day. Both read at UTC midnight,
+const DAY_MS = 86_400_000;
+
+/** The ISO day `n` days after `day`, or before it for a negative `n`. */
+export const addDays = (day: string, n: number): string =>
+  isoDay(new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY_MS));
+
+// Whole days from one ISO day to another, negative when `to` is the earlier. Both read at UTC midnight,
 // so a clock-change weekend cannot turn day 61 into day 60.
-export function daysAgo(value: string, now: string = today()): number {
-  const then = Date.parse(`${value}T00:00:00Z`);
-  const day = Date.parse(`${now}T00:00:00Z`);
-  return Math.round((day - then) / 86_400_000);
-}
+export const daysBetween = (from: string, to: string): number =>
+  Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / DAY_MS);
+
+/** Whole days between a date and today: 0 today, negative for a future day. */
+export const daysAgo = (value: string, now: string = today()): number => daysBetween(value, now);
 
 // A date so many whole months later, clamped to a day that exists (31 May + 9 months is not 31
 // February; JavaScript's Date would roll into March). Read at UTC midnight.

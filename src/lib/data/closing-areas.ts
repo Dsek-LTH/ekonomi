@@ -5,26 +5,24 @@ import "server-only";
 import type { ReviewPass } from "@/lib/closing/review";
 import type { ReconciliationState } from "@/lib/closing/reconciliation";
 import { CLOSING_AREAS, type AreaPart } from "@/lib/closing/tasks";
-import { getClosingProgress, type ClosingYear } from "@/lib/data/closing";
+import { getClosingProgress } from "@/lib/data/closing";
 import { getBalanceAccounts } from "@/lib/data/closing-accounts";
+import { invoiceYearWhere } from "@/lib/data/supplier-invoices";
 import type { ClosingArea } from "@/lib/domain/types";
+import type { LedgerYear } from "@/lib/ledger";
 import { previewBoardInvoices } from "@/lib/server/board-invoices";
 import { prisma } from "@/lib/server/db";
+import { fiscalYearWhere } from "@/lib/server/fiscal-year";
 import { loadPosting } from "@/lib/server/stock-posting";
 import { STOCK_SLUGS, stockPath } from "@/lib/stock/stocks";
 
-const range = (year: ClosingYear) => ({
-  gte: new Date(`${year.fromDate}T00:00:00.000Z`),
-  lte: new Date(`${year.toDate}T00:00:00.000Z`),
-});
-
 /** Split by where it is, so every part links to a list of just those. The lists follow the header's räkenskapsår, which is this year. */
-const AREAS: Record<ClosingArea, (year: ClosingYear) => Promise<AreaPart[]>> = {
+const AREAS: Record<ClosingArea, (year: LedgerYear) => Promise<AreaPart[]>> = {
   async EXPENSES(year) {
     // Drafts are not a claim on the section until sent in.
     const rows = await prisma.expense.groupBy({
       by: ["status"],
-      where: { purchaseDate: range(year) },
+      where: { purchaseDate: fiscalYearWhere(year) },
       _count: { _all: true },
     });
     const of = (status: string) => rows.find((r) => r.status === status)?._count._all ?? 0;
@@ -46,7 +44,7 @@ const AREAS: Record<ClosingArea, (year: ClosingYear) => Promise<AreaPart[]>> = {
     // Refunds too: money back on a card is booked with an utlägg of its own.
     const count = await prisma.bankTransaction.count({
       where: {
-        transactionDate: range(year),
+        transactionDate: fiscalYearWhere(year),
         matchedExpense: { is: null },
       },
     });
@@ -55,17 +53,16 @@ const AREAS: Record<ClosingArea, (year: ClosingYear) => Promise<AreaPart[]>> = {
 
   async SUPPLIER_INVOICES(year) {
     // By invoice date, or by arrival while none is read, as Fakturor counts a year.
-    const during = range(year);
-    const arrived = { gte: during.gte, lt: new Date(during.lte.getTime() + 86_400_000) };
+    const during = fiscalYearWhere(year);
     const [rows, inbox] = await Promise.all([
       prisma.supplierInvoice.groupBy({
         by: ["status"],
-        where: { OR: [{ invoiceDate: during }, { invoiceDate: null, createdAt: arrived }] },
+        where: invoiceYearWhere(during),
         _count: { _all: true },
       }),
       // A document has no date until somebody makes an invoice of it, so everything that came by the year's end.
       prisma.supplierInvoiceDocument.count({
-        where: { invoiceId: null, createdAt: { lt: arrived.lt } },
+        where: { invoiceId: null, createdAt: { lte: during.lte } },
       }),
     ]);
     const of = (...statuses: string[]) =>
@@ -86,7 +83,7 @@ const AREAS: Record<ClosingArea, (year: ClosingYear) => Promise<AreaPart[]>> = {
   async INCOME(year) {
     const rows = await prisma.incomeReport.groupBy({
       by: ["source", "status"],
-      where: { date: range(year) },
+      where: { date: fiscalYearWhere(year) },
       _count: { _all: true },
     });
     const of = (swish: boolean, status: string) =>
@@ -144,7 +141,7 @@ const AREAS: Record<ClosingArea, (year: ClosingYear) => Promise<AreaPart[]>> = {
   },
 };
 
-async function stocktakes(year: ClosingYear): Promise<AreaPart[]> {
+async function stocktakes(year: LedgerYear): Promise<AreaPart[]> {
   // Within two weeks of year end either way (nobody counts the shelf on New Year's Eve). Every stock in use.
   const end = new Date(`${year.toDate}T00:00:00.000Z`);
   const days = (n: number) => new Date(end.getTime() + n * 86_400_000);
@@ -171,7 +168,7 @@ async function stocktakes(year: ClosingYear): Promise<AreaPart[]> {
   );
 }
 
-async function stockPosting(year: ClosingYear): Promise<AreaPart[]> {
+async function stockPosting(year: LedgerYear): Promise<AreaPart[]> {
   const parts = await Promise.all(
     STOCK_SLUGS.map(async (stock): Promise<AreaPart[]> => {
       const [used, posting] = await Promise.all([stockUsedBy(stock, year), loadPosting(stock)]);
@@ -200,23 +197,23 @@ async function stockPosting(year: ClosingYear): Promise<AreaPart[]> {
 }
 
 /** Synced after the last export. Changes booked by hand in Fortnox afterwards are invisible to the app. */
-async function ledgerSynced(year: ClosingYear): Promise<boolean> {
+async function ledgerSynced(year: LedgerYear): Promise<boolean> {
   const last = await prisma.verification.aggregate({ _max: { exportedAt: true } });
   const exportedAt = last._max.exportedAt;
   return year.lastSyncAt !== null && (!exportedAt || exportedAt.toISOString() <= year.lastSyncAt);
 }
 
 /** Whether anything has ever been in the stock by the end of the year. One nobody uses asks nothing of the bokslut. */
-async function stockUsedBy(stock: string, year: ClosingYear): Promise<boolean> {
+async function stockUsedBy(stock: string, year: LedgerYear): Promise<boolean> {
   const entry = await prisma.stockEntry.findFirst({
-    where: { product: { stockId: stock }, occurredAt: { lte: range(year).lte } },
+    where: { product: { stockId: stock }, occurredAt: { lte: fiscalYearWhere(year).lte } },
     select: { id: true },
   });
   return entry !== null;
 }
 
 /** What is left in every area, without the parts that have nothing. */
-export async function getAreaParts(year: ClosingYear): Promise<Record<ClosingArea, AreaPart[]>> {
+export async function getAreaParts(year: LedgerYear): Promise<Record<ClosingArea, AreaPart[]>> {
   const entries = await Promise.all(
     CLOSING_AREAS.map(async (area) => [area, (await AREAS[area](year)).filter((p) => p.count > 0)]),
   );

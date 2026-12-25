@@ -74,7 +74,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       submitter: {
         select: {
           name: true,
-          roles: true,
           bankClearingNumber: true,
           bankAccountNumber: true,
         },
@@ -420,7 +419,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   // ── Dispens från redovisningsfristen ──────────────────────────────────────
   // An eget utlägg handed in after REIMBURSEMENT_DEADLINE_DAYS is not reimbursed. This is the section deciding to take one anyway.
   // Required: the capability (the skattmästare's), a status not yet sent for attest (the deadline keeps late claims out of the queue),
-  // an actually late claim, and a reason (the utläggsräkning prints it).
+  // an actually late claim, and a reason.
   if (action === "waive_deadline" || action === "revoke_deadline_waiver") {
     if (!canWaiveFilingDeadline(actor.capabilities)) {
       return fail(403, "expense.noWaiveAccess");

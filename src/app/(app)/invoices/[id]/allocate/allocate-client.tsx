@@ -14,9 +14,8 @@ import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { allocationColor, useReceiptRows } from "@/components/receipt/use-receipt-rows";
 import { ReceiptRowsList } from "@/components/receipt/receipt-rows-list";
 import type { ViewerMark } from "@/components/receipt/receipt-viewer-impl";
-import { useMutation } from "@/components/shell/use-mutation";
 import { useGoUp } from "@/components/shell/route-history";
-import { parseOre, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
+import { oreToSEK, parseOre, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
 import type { KonteringRow } from "@/lib/api/schemas/supplier-invoice";
 import { attestBlocker, costTotal, isValidRounding } from "@/lib/domain/supplier-invoice";
 import { isCompleteDate } from "@/lib/domain/date";
@@ -30,6 +29,7 @@ import { useInvoiceTitle } from "../../invoice-bits";
 import {
   ReturnedNotice,
   invoiceDocuments,
+  useInvoiceUpload,
   useReturnToInbox,
   useTransition,
 } from "../../invoice-shared";
@@ -47,27 +47,17 @@ export function InvoiceAllocateClient({
 }) {
   const { invoice, can, reach, costCenters } = data;
   const tAction = useTranslations("invoices.action");
-  const tDetail = useTranslations("invoices.detail");
   const title = useInvoiceTitle();
   // Back out of the spent step rather than pushing the record in front of it: Back would land on a fördelning
   // that only redirects to the record again.
   const goUp = useGoUp();
-  const docs = useMutation();
+  const upload = useInvoiceUpload(invoice, can);
   const record = `/invoices/${invoice.id}`;
   const tr = useTransition(invoice.id, () => goUp(record));
   const back = useReturnToInbox(invoice.id, () => goUp("/invoices"));
 
   const backLabel = can.canMove ? tAction("return") : tAction("decline");
   const scan = useScanMarks(invoice.documents);
-
-  async function uploadDocument(file: File) {
-    const form = new FormData();
-    form.append("file", file);
-    await docs.mutate(`/api/supplier-invoices/${invoice.id}/documents`, {
-      body: form,
-      key: "upload",
-    });
-  }
 
   return (
     <AllocateForm
@@ -85,17 +75,7 @@ export function InvoiceAllocateClient({
             ...d,
             marks: [...(d.marks ?? []), ...rowMarks(d.src)],
           }))}
-          onFile={can.canEditDocuments ? (f) => void uploadDocument(f) : undefined}
-          uploading={docs.pending === "upload"}
-          multiple={can.canEditDocuments}
-          uploadCopy={{
-            lead: tDetail("upload.lead"),
-            leadShort: tDetail("upload.leadShort"),
-            action: tDetail("upload.action"),
-            addLabel: tDetail("upload.add"),
-          }}
-          emptyTitle={tDetail("noDocumentTitle")}
-          emptyDescription={tDetail("noDocument")}
+          {...upload}
         />
       )}
       notice={<ReturnedNotice invoice={invoice} />}
@@ -119,7 +99,6 @@ export function InvoiceAllocateClient({
           ? {
               supplier: invoice.supplierName,
               invoiceNumber: invoice.invoiceNumber,
-              invoiceDate: invoice.invoiceDate,
             }
           : null
       }
@@ -215,7 +194,7 @@ export function AllocateForm({
   defaults: AllocateDefaults;
   fromScan: AllocateFromScan;
   /** The facts as triage settled them, shown rather than asked. Null asks for them (an invoice the mail made). */
-  settled?: { supplier: string | null; invoiceNumber: string | null; invoiceDate: string } | null;
+  settled?: { supplier: string | null; invoiceNumber: string | null } | null;
   /** Where the fields read off the documents are printed, to point at one from the other. */
   scan?: ScanMarks;
   costCenters: CostCenter[];
@@ -245,7 +224,7 @@ export function AllocateForm({
   const fact = (key: keyof Facts) => (value: string) => setFacts((f) => ({ ...f, [key]: value }));
   const hint = (key: keyof AllocateFromScan) => (fromScan[key] ? t("fromScan") : undefined);
   const total = totalInput.trim() ? parseSEK(totalInput) : null;
-  const totalOre = total == null || !Number.isFinite(total) || total <= 0 ? null : sekToOre(total);
+  const totalOre = total == null || total <= 0 ? null : sekToOre(total);
 
   // Plain text field: a phone's number pad has no minus.
   const [roundingInput, setRoundingInput] = useState(
@@ -347,7 +326,7 @@ export function AllocateForm({
                 {(
                   [
                     [tField("supplierName"), settled.supplier],
-                    [tField("amount"), totalOre == null ? null : formatSEK(totalOre / 100)],
+                    [tField("amount"), totalOre == null ? null : formatSEK(oreToSEK(totalOre))],
                     [tField("dueDate"), dueDate ? date(dueDate) : null],
                     [tField("invoiceNumber"), settled.invoiceNumber],
                   ] as const
@@ -472,7 +451,7 @@ export function AllocateForm({
           <FieldGroup label={tAttest("distribution")} requirement="required">
             <AllocationEditor
               costCenters={options}
-              grossAmount={costOre == null ? 0 : costOre / 100}
+              grossAmount={costOre == null ? 0 : oreToSEK(costOre)}
               value={rows}
               onChange={setRows}
               colorOf={invoiceRows.split ? allocationColor : undefined}

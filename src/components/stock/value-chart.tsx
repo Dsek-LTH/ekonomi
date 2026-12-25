@@ -12,20 +12,14 @@ import {
   useChartGeometry,
   usePointerIndex,
 } from "@/lib/ui/chart-geometry";
-import { YGrid } from "@/components/ui/chart-axis";
+import { ChartLegend, YGrid } from "@/components/ui/chart-axis";
+import type { ValuePoint } from "@/lib/data/stock-stats";
 import { cn } from "@/lib/ui/utils";
 import { formatNumber } from "@/lib/ui/format";
 import { oreToSEK } from "@/lib/domain/money";
 
-export interface ValuePoint {
-  date: string;
-  /** Öre per product type, by group id. */
-  byGroup: Record<string, number>;
-  totalOre: number;
-}
-
 /** A band of the chart: a product type, named and coloured by the caller (lib/ui/chart-colors.ts). */
-export interface ValueSeries {
+interface ValueSeries {
   id: string;
   name: string;
   color: string;
@@ -34,11 +28,9 @@ export interface ValueSeries {
 export function StockValueChart({
   points,
   series,
-  className,
 }: {
   points: ValuePoint[];
   series: ValueSeries[];
-  className?: string;
 }) {
   const t = useTranslations("stock.stats");
   const clipId = useId();
@@ -85,7 +77,7 @@ export function StockValueChart({
   );
 
   return (
-    <figure className={cn("m-0", className)}>
+    <figure className="m-0">
       <div className="relative">
         <svg
           ref={svgRef}
@@ -185,14 +177,7 @@ export function StockValueChart({
       </div>
 
       {/* Always present: several bands cannot be told apart by colour alone. */}
-      <figcaption className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
-        {series.map((s) => (
-          <span key={s.id} className="flex items-center gap-1.5 text-xs text-muted">
-            <span aria-hidden className="size-2.5 rounded-mark" style={{ background: s.color }} />
-            {s.name}
-          </span>
-        ))}
-      </figcaption>
+      <ChartLegend items={series.map((s) => ({ key: s.id, label: s.name, color: s.color }))} />
     </figure>
   );
 }

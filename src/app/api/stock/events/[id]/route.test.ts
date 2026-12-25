@@ -43,7 +43,6 @@ vi.mock("@/lib/server/tx", () => ({
 }));
 vi.mock("@/lib/server/stock-replay", () => ({ replayProduct: h.replay }));
 vi.mock("@/lib/server/stock-state", () => ({ assertAllPossible: h.assertAllPossible }));
-vi.mock("@/lib/data/stock", () => ({ getStockEvent: async () => null }));
 
 const { PATCH } = await import("./route");
 

@@ -28,8 +28,7 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
         controller.enqueue(encoder.encode(`${JSON.stringify(body)}\n`));
       const step = (s: ReadStep) => send(s);
       try {
-        const { kept } = await scanDocumentNow(doc, step, { fresh: true });
-        if (kept) step({ step: "kept" });
+        await scanDocumentNow(doc, step, { fresh: true });
         const row = await getInboxDocument(g.actor, id);
         if (row?.scan)
           step({

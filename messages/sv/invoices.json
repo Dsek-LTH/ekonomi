@@ -33,7 +33,6 @@
   },
   "field": {
     "supplierName": "Leverantör",
-    "supplierOrgNo": "Organisationsnummer",
     "amount": "Belopp",
     "invoiceNumber": "Fakturanummer",
     "invoiceDate": "Fakturadatum",
@@ -47,9 +46,6 @@
     "rounding": "Öresutjämning"
   },
   "detail": {
-    "save": "Spara",
-    "saved": "Sparat",
-    "documents": "Dokument",
     "noDocumentTitle": "Faktura",
     "noDocument": "Ingen PDF är bifogad än.",
     "upload": {
@@ -154,7 +150,6 @@
     "pick": "Välj filer",
     "uploaded": "{name} ligger i inkorgen",
     "emptyTitle": "Inkorgen är tom",
-    "emptyDescription": "Fakturor som mejlas in hamnar här, och dokumenten från fakturor som skickas tillbaka. Du kan också lägga till PDF:er själv.",
     "uploadedByUnknown": "Okänd",
     "delete": "Ta bort",
     "deleteConfirm": "{name} tas bort helt. Det går inte att ångra.",
@@ -184,7 +179,6 @@
     "sendBack": "Skicka tillbaka till {unit}",
     "total": "Total",
     "more": "Ytterligare uppgifter",
-    "kontering": "Kontering",
     "payable": "Leverantörsskulder",
     "supplierRef": "Leverantörens referens",
     "payableHint": "Leverantörsskulden tas med hela fakturans belopp, så den raden ändras inte här.",
@@ -270,7 +264,6 @@
     "send": "Skicka",
     "sent": "Skickad till {name}",
     "created": "Fakturan är skapad",
-    "more": "Fler uppgifter",
     "new": "Ny faktura",
     "createFrom": "Skapa",
     "missing": "Saknas",

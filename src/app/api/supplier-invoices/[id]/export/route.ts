@@ -36,10 +36,6 @@ const ExportBody = z.object({
   confirmGiro: z.boolean().optional(),
 });
 
-/** Whether a failed create certainly made nothing. A 4xx is Fortnox refusing
- *  the request outright; anything else (a timeout, a dropped connection, a
- *  5xx, a 2xx with no number in it) may have made one. */
-
 // POST /api/supplier-invoices/:id/export
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;

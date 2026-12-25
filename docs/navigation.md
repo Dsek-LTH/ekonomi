@@ -4,15 +4,16 @@ Every way of moving around the app answers exactly one question, sits in the
 same place on every page and has its own URL parameter. A reader should be
 able to guess where a control is before they look for it.
 
-| Control       | Question                                                                                                              | Changes          | Where                        |
-| ------------- | --------------------------------------------------------------------------------------------------------------------- | ---------------- | ---------------------------- |
-| Sidebar entry | Which area? One kind of thing.                                                                                        | path             | rail                         |
-| Section tabs  | Which page in this area?                                                                                              | path             | band, top (phone: the menu)  |
-| Scope switch  | Whose? Mina / Min resultatenhet / Alla                                                                                | `?scope=`        | band, right end              |
-| Table tabs    | Which stage? Grouped by who acts next, ending in Alla.                                                                | `?tab=`          | top of the table             |
-| Filters       | Narrow by attribute: search, date, type, unit.                                                                        | `?q=`, ...       | table toolbar                |
-| View toggle   | The same data drawn differently (table or chart).                                                                     | `?view=`         | page toolbar, never the band |
-| Page tabs     | Parts of one record (a bokslut year, a tillfälle). Pages that answer different questions are section pages instead.  | path or `?view=` | under the page's title       |
+| Control       | Question                                               | Changes    | Where                        |
+| ------------- | ------------------------------------------------------ | ---------- | ---------------------------- |
+| Sidebar entry | Which area? One kind of thing.                         | path       | rail                         |
+| Section tabs  | Which page in this area?                               | path       | band, top (phone: the menu)  |
+| Scope switch  | Whose? Mina / Min resultatenhet / Alla                 | `?scope=`  | band, right end              |
+| Table tabs    | Which stage? Grouped by who acts next, ending in Alla. | `?tab=`    | top of the table             |
+| Filters       | Narrow by attribute: search, date, type, unit.         | `?q=`, ... | table toolbar                |
+| View toggle   | The same data drawn differently (table or chart).      | `?view=`   | page toolbar, never the band |
+
+Pages that answer different questions are section pages of their own, not tabs on one page.
 
 Rules:
 
@@ -129,7 +130,7 @@ Budget & utfall
 Alkohollager
   Produkter  /stock/alcohol
   Tillfällen  /stock/alcohol/events
-    /stock/alcohol/events/[id]  page tabs
+    /stock/alcohol/events/[id]  view toggle
   Bokföring  /stock/alcohol/bookkeeping   (bookkeepers)
     tabs: Att bokföra | Bokförda. Avstämning above. "Bokför t.o.m. [datum]".
   Historik  /stock/alcohol/history

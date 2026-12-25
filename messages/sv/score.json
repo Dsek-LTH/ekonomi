@@ -32,7 +32,6 @@
     "upToDate": "Inget väntar",
     "attestSummary": "{count, plural, one {# attest väntar} other {# attester väntar}}"
   },
-  "ownTitle": "Ditt redovisningsbetyg",
   "scoreLabel": "{value} av 100",
   "parts": {
     "promptness": "Skickar in i tid",

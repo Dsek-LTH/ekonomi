@@ -1,5 +1,4 @@
 {
-  "title": "Bokföring",
   "book": "Kontera",
   "connectFirst": "Anslut Fortnox först",
   "exportFailed": "{id}: bokföringen misslyckades",
@@ -27,7 +26,6 @@
     "reasonRequired": "Skriv hur du vet att verifikationen inte finns.",
     "markExported": "Markera som bokförd",
     "release": "Släpp låset",
-    "cancel": "Avbryt",
     "failed": "Det gick inte att reda ut bokföringen",
     "markedExported": "Utlägget är markerat som bokfört.",
     "released": "Låset är släppt. Utlägget kan bokföras igen."

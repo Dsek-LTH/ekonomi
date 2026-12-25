@@ -8,14 +8,14 @@ const withNextIntl = createNextIntlPlugin();
 // to its defaults.
 //
 // script-src is deliberately absent. A CSP worth having would have to allow the
-// inline theme script in app/layout.tsx and the ones Next emits for hydration,
-// and the only way to do that without 'unsafe-inline' (which would make the
-// directive decorative) is a per-request nonce, which a static header cannot
-// carry. The directives below are the ones that are worth something without it.
+// inline scripts Next emits for hydration, and the only way to do that without
+// 'unsafe-inline' (which would make the directive decorative) is a per-request
+// nonce, which a static header cannot carry. The directives below are the ones
+// that are worth something without it.
 const SECURITY_HEADERS = [
   // Never let the browser second-guess a Content-Type. This is what keeps an
   // uploaded receipt from being sniffed into something executable. See the
-  // magic-byte check in api/expenses/[id]/receipts.
+  // magic-byte check in lib/server/document-upload.ts.
   { key: "X-Content-Type-Options", value: "nosniff" },
   // Two years, subdomains included. Only ever sent over HTTPS, so it has no
   // effect on local development.

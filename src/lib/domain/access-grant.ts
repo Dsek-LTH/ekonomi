@@ -3,6 +3,7 @@
 // The form asks for days, not times. A grant from a day starts at that day's Stockholm midnight (or now, for
 // today or no day at all), and a grant until a day ends at the midnight after it, so the last day named is
 // included in full.
+import { stockholmDay } from "./date";
 
 const ZONE = "Europe/Stockholm";
 
@@ -38,7 +39,7 @@ function nextDay(day: string): string {
 
 /** The Stockholm day `at` falls on. */
 export function stockholmDayOf(at: Date): string {
-  return new Date(stockholmAsUtc(at.getTime())).toISOString().slice(0, 10);
+  return stockholmDay.format(at);
 }
 
 export type GrantPeriod =

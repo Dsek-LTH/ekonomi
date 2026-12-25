@@ -1,7 +1,7 @@
 "use client";
 
 // A delivery as a sheet: one row per product and how many came in, for a pallet of many products (the per-product form is in product-actions.tsx).
-// Same vocabulary as the event sheet (stock/events/[id]/event-client.tsx) with two columns, since everything bought arrives sealed:
+// Same vocabulary as the event sheet (stock/events/[id]/event-client.tsx) with one count column, since everything bought arrives sealed:
 // the route refuses a delivery that moved a rung (`entryFault`, "purchaseArrivesSealed").
 // Unlike the event sheet nothing is booked until Spara, since a pallet is checked against its receipt first. The draft is kept in the browser (see `Draft`).
 //
@@ -16,7 +16,7 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { Button, PlainButton } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardBody } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { DateInput, Field, FieldGroup, Input } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
@@ -104,7 +104,7 @@ type SplitKey = (typeof SPLIT_KEYS)[number];
 /** The cost centre last chosen for each group, kept per stock so the next delivery starts with them. */
 const splitMemoryKey = (stock: string) => `stock:split:${stock}`;
 
-/** A read receipt, held in memory only (a file does not fit in the draft): a reload keeps the rows and loses this. */
+/** A read receipt. Its file is kept in IndexedDB and the rest in localStorage, so it survives a reload. */
 type HeldReceipt = {
   read: ReadReceipt;
   /** The file as an object URL, for the panel. */
@@ -147,9 +147,24 @@ function onePerProduct(
   return chosen;
 }
 
-/** Its own key, so a draft cannot be read back onto a different screen. */
-/** Per stock: a draft holds product ids, and the two stocks share none. */
-export const deliveryDraftKey = (stock: string) => `stock:delivery:draft:${stock}`;
+/** Its own key per screen and per stock: a draft holds product ids, and the two stocks share none. */
+const deliveryDraftKey = (stock: string) => `stock:delivery:draft:${stock}`;
+
+/** Put products on the delivery sheet from another screen, `n` of each, into its draft. Throws where the browser refuses storage. `day` is for a draft with no date yet. */
+export function addToDeliveryDraft(stock: string, lines: { id: string; n: number }[], day: string) {
+  const key = deliveryDraftKey(stock);
+  const raw = window.localStorage.getItem(key);
+  const d: Draft = raw
+    ? (JSON.parse(raw) as Draft)
+    : { rows: [], typed: {}, occurredAt: day, note: "", paidWith: null };
+  for (const { id, n } of lines) {
+    if (!d.rows.includes(id)) d.rows.push(id);
+    d.typed[id] = String(n);
+  }
+  d.occurredAt ??= day;
+  window.localStorage.setItem(key, JSON.stringify(d));
+}
+
 /** The date's mark on the receipt, and its field's: a key no product or line can have (those are ids and `line:i`). */
 const DATE_KEY = "date";
 /** Ink, which none of the lines' colours is (lib/ui/chart-colors has a pink), so the date never reads as a product. */
@@ -199,8 +214,8 @@ export default function DeliveryClient({
     paidWith: null,
   });
   const { rows, typed, occurredAt, note } = draft;
-  // The cards shown. A return is refunded to the card it was bought on, so it has no Eget utlägg. The card is shown
-  // muted to somebody without one, who cannot make a card utlägg.
+  // The cards there are. A return is refunded to the card it was bought on, so it has no Eget utlägg. The card is
+  // left out for somebody who holds none (`payable`), who cannot make a card utlägg.
   const payChoices: PaidWith[] = !makesExpense
     ? []
     : returning
@@ -223,7 +238,6 @@ export default function DeliveryClient({
   /** A product just added, waiting for the caret. */
   const [seeking, setSeeking] = useState<string | null>(null);
 
-  /** Every cell's input, so the keyboard can move between them. */
   // The caret's own layer, shared with the stocktake sheet.
   const { focusCell, register, handleKey } = useGridFocus();
 
@@ -344,7 +358,7 @@ export default function DeliveryClient({
     try {
       let read: ReadReceipt;
       try {
-        const res = await fetch(`/api/stock/receipt?stock=${stock}&progress=1`, {
+        const res = await fetch(`/api/stock/receipt?stock=${stock}`, {
           method: "POST",
           body: form,
         });
@@ -398,7 +412,7 @@ export default function DeliveryClient({
       void dropKeptFiles(draftKey).then(() => keepFile(draftKey, "receipt", file));
       if (!way) return;
       read.lines.forEach((line, i) => {
-        if (chosen[i] && byId.has(chosen[i]!)) addCount(chosen[i]!, line.qty);
+        if (byId.has(chosen[i]!)) addCount(chosen[i]!, line.qty);
       });
       if (read.date) setOccurredAt(read.date);
     } finally {
@@ -412,7 +426,7 @@ export default function DeliveryClient({
     setReceipt((r) => r && { ...r, chosen: r.chosen.map((c, j) => (j === i ? value : c)) });
     // A product just made is not among `products` until the page refreshes, which the form's save starts. Its row
     // waits in the draft until then.
-    if (value !== SKIP && (created || byId.has(value))) addCount(value, receipt.read.lines[i]!.qty);
+    if (created || byId.has(value)) addCount(value, receipt.read.lines[i]!.qty);
   }
 
   /** A waiting line whose product is being made, with what the form starts from. */
@@ -601,7 +615,8 @@ export default function DeliveryClient({
 
   /**
    * The purchase's utlägg, as a draft of the person saving: the receipt attached, the day and the amount filled in
-   * (the receipt's total, else the sheet's). Its cost centre and the sending for attest are theirs, on the utlägg.
+   * (the receipt's total, else the sheet's), and a row per drink group with the cost centre picked on the sheet.
+   * Sending it for attest is theirs, on the utlägg.
    */
   async function openExpense(): Promise<string | null> {
     const title = expenseTitle();
@@ -704,7 +719,7 @@ export default function DeliveryClient({
     const all = written.length === pending_rows.length;
     if (all) forgetReceipt();
     if (expenseId && all) {
-      // The utlägg is the next thing to do: its cost centre, then sending it for attest.
+      // The utlägg is the next thing to do: sending it for attest.
       notify.success(t("delivery.savedWithExpense", { count: written.length }));
       router.push(`/expenses/${expenseId}`);
       return;
@@ -1027,6 +1042,10 @@ export default function DeliveryClient({
   };
   const [pointed, setPointed] = useState<string | null>(null);
   const waitKey = (i: number) => `line:${i}`;
+  const pointing = (key: string) => ({
+    onMouseEnter: () => setPointed(key),
+    onMouseLeave: () => setPointed((p) => (p === key ? null : p)),
+  });
   /**
    * Pointing at a line on the receipt picks out its row (scrolled to, if it is out of sight) and its marks. The rows
    * carry a scroll margin (`scroll-my-24`), so one scrolled to stops clear of the edge and of the bar stuck to the
@@ -1049,14 +1068,14 @@ export default function DeliveryClient({
         const box = receipt.read.boxes?.[i];
         const id = receipt.chosen[i]!;
         if (!box || id === SKIP) return [];
+        const key = id === "" || id === ALCOHOL_FREE ? waitKey(i) : id;
         return [
           {
             key: String(i),
             ...box,
             color: lineColour(i),
-            strong:
-              pointed !== null && pointed === (id === "" || id === ALCOHOL_FREE ? waitKey(i) : id),
-            onHover: hoverLine(id === "" || id === ALCOHOL_FREE ? waitKey(i) : id),
+            strong: pointed === key,
+            onHover: hoverLine(key),
           },
         ];
       })
@@ -1086,6 +1105,51 @@ export default function DeliveryClient({
       onHover: hoverLine(DATE_KEY),
     });
   }
+
+  /** Receipt lines that are not rows of the sheet, as a table over it: the line, then what `cell` says about it. */
+  const receiptLines = (
+    lines: number[],
+    heading: string,
+    secondHead: React.ReactNode,
+    cell: (i: number, line: ReadReceipt["lines"][number]) => React.ReactNode,
+  ) => (
+    <table className="w-full table-fixed border-collapse border-b border-border text-sm">
+      <thead>
+        <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+          <th className={cn(headerCell, "w-[44%] text-left")}>{heading}</th>
+          {secondHead}
+        </tr>
+      </thead>
+      <tbody className="divide-y divide-divider">
+        {lines.map((i) => {
+          const line = receipt!.read.lines[i]!;
+          return (
+            <tr
+              key={i}
+              data-mark={waitKey(i)}
+              className="scroll-my-24 divide-x divide-border transition-colors"
+              style={lit(waitKey(i), lineColour(i))}
+              {...pointing(waitKey(i))}
+            >
+              <td
+                className="px-2 py-1.5 align-middle"
+                style={{ boxShadow: `inset 3px 0 0 ${lineColour(i)}` }}
+              >
+                <div className="truncate">{line.name || t("receipt.noName")}</div>
+                <div className="text-xs tabular-nums text-muted">
+                  {t("receipt.qtyAt", {
+                    qty: line.qty,
+                    price: formatOreKr(line.priceOre, { decimals: 2 }),
+                  })}
+                </div>
+              </td>
+              <td className="px-2 py-1.5 align-middle">{cell(i, line)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
 
   const panelDocs = receipt
     ? [
@@ -1118,10 +1182,6 @@ export default function DeliveryClient({
         }}
       />
 
-      {/* A container, not the viewport: the receipt panel takes its share of the width beside the page. In the order
-          the work is done: the rows, then what they were bought for and how they were paid, then Spara. Where there is
-          room the closing card is beside the rows (sticky). Otherwise it is under them, and the total and Spara ride a
-          bar stuck to the bottom while the rows scroll. */}
       {/* How the receipt's reading went, in one line over the sheet, as on an utlägg (components/receipt/reading-status.tsx). */}
       {readLog && (
         <ReadingStatus
@@ -1130,144 +1190,76 @@ export default function DeliveryClient({
         />
       )}
 
+      {/* A container, not the viewport: the receipt panel takes its share of the width beside the page. In the order
+          the work is done: the rows, then what they were bought for and how they were paid, then Spara. Where there is
+          room the closing card is beside the rows (sticky). Otherwise it is under them, and the total and Spara ride a
+          bar stuck to the bottom while the rows scroll. */}
       <div className="@container">
         <div className="flex flex-col gap-4 @4xl:flex-row @4xl:items-start">
           <Card className="min-w-0 flex-1">
             {/* Receipt lines with no product yet, above the rows: each needs one, or to be skipped, before Spara. Laid
                 out as the sheet under it is (the same head, cells and rules), with the line's colour on its left edge
                 as a row's. */}
-            {waiting.length > 0 && (
-              <table className="w-full table-fixed border-collapse border-b border-border text-sm">
-                <thead>
-                  <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
-                    <th className={cn(headerCell, "w-[44%] text-left")}>
-                      {t("receipt.waitingCol", { count: waiting.length })}
-                    </th>
-                    <th className={cn(headerCell, "text-left")}>{t("delivery.col.product")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-divider">
-                  {waiting.map((i) => {
-                    const line = receipt!.read.lines[i]!;
-                    return (
-                      <tr
-                        key={i}
-                        data-mark={waitKey(i)}
-                        className="scroll-my-24 divide-x divide-border transition-colors"
-                        style={lit(waitKey(i), lineColour(i))}
-                        onMouseEnter={() => setPointed(waitKey(i))}
-                        onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
-                      >
-                        <td
-                          className="px-2 py-1.5 align-middle"
-                          style={{ boxShadow: `inset 3px 0 0 ${lineColour(i)}` }}
-                        >
-                          <div className="truncate">{line.name || t("receipt.noName")}</div>
-                          <div className="text-xs tabular-nums text-muted">
-                            {t("receipt.qtyAt", {
-                              qty: line.qty,
-                              price: formatOreKr(line.priceOre, { decimals: 2 }),
-                            })}
-                          </div>
-                        </td>
-                        <td className="px-2 py-1.5 align-middle">
-                          <div className="flex items-center gap-2">
-                            <div className="min-w-0 flex-1">
-                              <Combobox
-                                size="sm"
-                                value=""
-                                onChange={(v) => choose(i, v)}
-                                // Not a product another line is on already: one line per product.
-                                options={[
-                                  { value: SKIP, label: t("receipt.skip") },
-                                  { value: ALCOHOL_FREE, label: t("receipt.alcoholFree") },
-                                  ...productOptions.filter(
-                                    (o) => !receipt!.chosen.includes(o.value),
-                                  ),
-                                ]}
-                                onCreate={(text) => createFor(i, text)}
-                                createLabel={(text) => t("delivery.newProduct", { name: text })}
-                                placeholder={t("receipt.pick")}
-                                searchPlaceholder={t("receipt.search")}
-                                aria-label={t("receipt.productFor", { name: line.name })}
-                              />
-                            </div>
-                            {/* The product is not in the stock yet: made from the line, with what the receipt says
-                                filled in. */}
-                            <Button
-                              iconOnly={t("receipt.createFor", { name: line.name })}
-                              variant="secondary"
-                              size="sm"
-                              onClick={() => createFor(i)}
-                            >
-                              <IconPlus className="size-4" />
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
+            {waiting.length > 0 &&
+              receiptLines(
+                waiting,
+                t("receipt.waitingCol", { count: waiting.length }),
+                <th className={cn(headerCell, "text-left")}>{t("delivery.col.product")}</th>,
+                (i, line) => (
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <Combobox
+                        size="sm"
+                        value=""
+                        onChange={(v) => choose(i, v)}
+                        // Not a product another line is on already: one line per product.
+                        options={[
+                          { value: SKIP, label: t("receipt.skip") },
+                          { value: ALCOHOL_FREE, label: t("receipt.alcoholFree") },
+                          ...productOptions.filter((o) => !receipt!.chosen.includes(o.value)),
+                        ]}
+                        onCreate={(text) => createFor(i, text)}
+                        createLabel={(text) => t("delivery.newProduct", { name: text })}
+                        placeholder={t("receipt.pick")}
+                        searchPlaceholder={t("receipt.search")}
+                        aria-label={t("receipt.productFor", { name: line.name })}
+                      />
+                    </div>
+                    {/* The product is not in the stock yet: made from the line, with what the receipt says
+                        filled in. */}
+                    <Button
+                      iconOnly={t("receipt.createFor", { name: line.name })}
+                      variant="secondary"
+                      size="sm"
+                      onClick={() => createFor(i)}
+                    >
+                      <IconPlus className="size-4" />
+                    </Button>
+                  </div>
+                ),
+              )}
 
             {/* The receipt's alcohol-free lines: not stocked, so not rows, but on the utlägg as Alkoholfritt. Laid out as
                 the waiting lines are. Each can be taken back to waiting, for a line marked so by mistake. */}
-            {freeLines.length > 0 && (
-              <table className="w-full table-fixed border-collapse border-b border-border text-sm">
-                <thead>
-                  <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
-                    <th className={cn(headerCell, "w-[44%] text-left")}>
-                      {t("receipt.alcoholFreeCol", { count: freeLines.length })}
-                    </th>
-                    <th className={cn(headerCell, "text-right")}>{t("delivery.col.sum")}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-divider">
-                  {freeLines.map((i) => {
-                    const line = receipt!.read.lines[i]!;
-                    return (
-                      <tr
-                        key={i}
-                        data-mark={waitKey(i)}
-                        className="scroll-my-24 divide-x divide-border transition-colors"
-                        style={lit(waitKey(i), lineColour(i))}
-                        onMouseEnter={() => setPointed(waitKey(i))}
-                        onMouseLeave={() => setPointed((p) => (p === waitKey(i) ? null : p))}
-                      >
-                        <td
-                          className="px-2 py-1.5 align-middle"
-                          style={{ boxShadow: `inset 3px 0 0 ${lineColour(i)}` }}
-                        >
-                          <div className="truncate">{line.name || t("receipt.noName")}</div>
-                          <div className="text-xs tabular-nums text-muted">
-                            {t("receipt.qtyAt", {
-                              qty: line.qty,
-                              price: formatOreKr(line.priceOre, { decimals: 2 }),
-                            })}
-                          </div>
-                        </td>
-                        <td className="px-2 py-1.5 align-middle">
-                          <div className="flex items-center justify-end gap-3">
-                            <span className="tabular-nums">
-                              {formatOreKr(lineOre(i), { decimals: 2 })}
-                            </span>
-                            <Button
-                              variant="ghost"
-                              size="xs"
-                              onClick={() => choose(i, "")}
-                              aria-label={t("receipt.notAlcoholFreeFor", { name: line.name })}
-                            >
-                              {t("receipt.notAlcoholFree")}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
+            {freeLines.length > 0 &&
+              receiptLines(
+                freeLines,
+                t("receipt.alcoholFreeCol", { count: freeLines.length }),
+                <th className={cn(headerCell, "text-right")}>{t("delivery.col.sum")}</th>,
+                (i, line) => (
+                  <div className="flex items-center justify-end gap-3">
+                    <span className="tabular-nums">{formatOreKr(lineOre(i), { decimals: 2 })}</span>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      onClick={() => choose(i, "")}
+                      aria-label={t("receipt.notAlcoholFreeFor", { name: line.name })}
+                    >
+                      {t("receipt.notAlcoholFree")}
+                    </Button>
+                  </div>
+                ),
+              )}
 
             {/* On a phone an empty sheet says how it fills: a drop zone for the receipt, then the add row under it. On a
                 wide page the receipt panel shows its own drop zone until a receipt is read, so a second one here would
@@ -1340,8 +1332,7 @@ export default function DeliveryClient({
                       data-mark={id}
                       className="scroll-my-24 divide-x divide-border transition-colors"
                       style={lit(id, colourOf(id))}
-                      onMouseEnter={() => setPointed(id)}
-                      onMouseLeave={() => setPointed((p) => (p === id ? null : p))}
+                      {...pointing(id)}
                     >
                       {/* The row's colour as a bar on its left edge: the same as its boxes on the receipt. */}
                       <td
@@ -1435,7 +1426,7 @@ export default function DeliveryClient({
           </Card>
 
           <Card className="w-full shrink-0 @4xl:sticky @4xl:top-14 @4xl:w-80">
-            <div className="space-y-4 px-inset py-4">
+            <CardBody className="space-y-4">
               <div className="grid gap-3 @lg:grid-cols-[1fr_auto] @4xl:grid-cols-1">
                 <Field
                   label={returning ? t("delivery.returnForLabel") : t("delivery.forLabel")}
@@ -1450,10 +1441,7 @@ export default function DeliveryClient({
                 </Field>
                 <div
                   data-mark={DATE_KEY}
-                  onMouseEnter={dateBox ? () => setPointed(DATE_KEY) : undefined}
-                  onMouseLeave={
-                    dateBox ? () => setPointed((p) => (p === DATE_KEY ? null : p)) : undefined
-                  }
+                  {...(dateBox && pointing(DATE_KEY))}
                   className="-m-1.5 scroll-my-24 rounded-control p-1.5 transition-colors"
                   style={lit(DATE_KEY, dateBox && DATE_COLOUR)}
                 >
@@ -1474,7 +1462,7 @@ export default function DeliveryClient({
                   {t("receipt.missed", { count: missed.length })}
                 </p>
               )}
-            </div>
+            </CardBody>
             <div className="hidden border-t border-border px-inset py-4 @4xl:block">{saveBar}</div>
           </Card>
 

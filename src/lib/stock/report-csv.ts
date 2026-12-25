@@ -1,3 +1,4 @@
+import { oreToSEK } from "@/lib/domain/money";
 import { toCsv } from "@/lib/ui/csv";
 import type { ReportFigures, StockReport } from "./report";
 
@@ -7,7 +8,7 @@ export function stockReportCsv(
   { inUnits, byProduct, t }: { inUnits: boolean; byProduct: boolean; t: (key: string) => string },
 ): string {
   const figures = (f: ReportFigures) =>
-    report.columns.map((c) => (inUnits ? String(f[c].units) : f[c].valueOre / 100));
+    report.columns.map((c) => (inUnits ? String(f[c].units) : oreToSEK(f[c].valueOre)));
   // The product's column only where there are products to put in it.
   const row = (group: string, product: string, f: ReportFigures) => [
     group,

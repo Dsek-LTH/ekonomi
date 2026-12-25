@@ -15,8 +15,6 @@ export type ClosingStage = Schema.ClosingStage;
 
 export type NotificationKind = Schema.NotificationKind;
 
-// ── Avtal ─────────────────────────────────────────────────────────
-
 // ── Alkohollager ──────────────────────────────────────────────────
 
 export type StockKind = Schema.StockKind;
@@ -27,9 +25,13 @@ export type DrinkCategory = Schema.DrinkCategory;
 // because it was already off the shelf; SPOILAGE takes it off the shelf like any removal.
 export type StockEntryKind = Schema.StockEntryKind;
 
+export type StockVoucherKind = Schema.StockVoucherKind;
+
 // Where a day's takings came from. ZETTLE_FEE is Zettle's own transaction
 // fees, which are a cost rather than income and book the other way round.
 export type IncomeSource = Schema.IncomeSource;
+
+export type IncomeLineKind = Schema.IncomeLineKind;
 
 // A day not booked has no state: it stays a draft until the next fetch of its source clears
 // the working set (see createDayBatch).
@@ -40,7 +42,6 @@ export type ExpenseStatus = Schema.ExpenseStatus;
 export type ExportClaimState = Schema.ExportClaimState;
 
 export type SupplierInvoiceStatus = Schema.SupplierInvoiceStatus;
-export type SupplierInvoiceSource = Schema.SupplierInvoiceSource;
 export type SupplierInvoiceEventType = Schema.SupplierInvoiceEventType;
 
 export interface User {
@@ -53,7 +54,13 @@ export interface User {
   capabilities: Capability[];
   /** Holds a personal grant in force (AccessGrant). Only set by lib/data/users.ts. */
   hasPersonalGrants?: boolean;
-  initials: string;
+}
+
+/** Who is asking, and what they may do. `User` and `CurrentUser` both satisfy it. */
+export interface Viewer {
+  id: string;
+  roles: readonly Role[];
+  capabilities: readonly Capability[];
 }
 
 /** The signed-in user: a User, and what only their own session needs to know. */
@@ -166,7 +173,6 @@ export interface VerificationLine {
 export interface Verification {
   date: string; // ISO
   description: string;
-  createdBy?: string;
   lines: VerificationLine[];
   fortnoxLabel?: string; // e.g. "A-42" once exported to Fortnox
   exportedAt?: string; // ISO
@@ -176,7 +182,6 @@ export interface AccountRecord {
   number: string;
   name: string;
   active: boolean;
-  sru?: string;
   lastSyncAt?: string; // ISO
 }
 
@@ -238,7 +243,6 @@ export interface Expense {
   status: ExpenseStatus;
   purchaseDate: string; // ISO
   grossAmount: number; // SEK, the database stores öre, see lib/domain/money.ts
-  currency: string;
   matchedTransactionId?: string;
   /** Oldest first: the order they are stapled behind the cover for Fortnox (lib/server/pdf-merge.ts). */
   receipts: ReceiptSummary[];

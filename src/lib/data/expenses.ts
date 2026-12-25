@@ -32,8 +32,9 @@ import type {
   StockPurchaseLine,
   Verification,
   VerificationLine,
+  Viewer,
 } from "@/lib/domain/types";
-import { expenseScopeOf, expenseScopeWhere, type Viewer } from "./expense-scope";
+import { expenseScopeOf, expenseScopeWhere } from "./expense-scope";
 import { attestScopeWhere } from "./attest-scope";
 import {
   dateRangeFilter,
@@ -94,7 +95,7 @@ const summaryInclude = {
     orderBy: RECEIPT_ORDER as Prisma.ReceiptOrderByWithRelationInput[],
     select: { id: true, filename: true, mimeType: true },
   },
-  verification: { include: { createdBy: true } },
+  verification: true,
 } as const;
 
 type SummaryRow = Awaited<
@@ -118,7 +119,6 @@ function mapVerification(
   return {
     date: isoDate(v.date),
     description: v.description,
-    createdBy: v.createdBy?.name,
     fortnoxLabel: fortnoxLabel(v),
     exportedAt: v.exportedAt?.toISOString() ?? undefined,
     lines,
@@ -139,7 +139,6 @@ function mapSummary(e: SummaryRow, prefixes: PrefixRow[]): Expense {
     status: e.status,
     purchaseDate: isoDate(e.purchaseDate),
     grossAmount: ore(e.grossAmount),
-    currency: e.currency,
     matchedTransactionId: e.matchedTransactionId ?? undefined,
     receipts: e.receipts.map((r) => ({ id: r.id, filename: r.filename, mimeType: r.mimeType })),
     // Absent, not empty, for anything that is not a milersättning (the readings live on the utlägg).
@@ -172,8 +171,6 @@ function mapSummary(e: SummaryRow, prefixes: PrefixRow[]): Expense {
   };
 }
 
-export type { Viewer };
-
 /** The names a REMINDER_SENT event stored in `diff`. See ExpenseEventType. */
 function reminderRecipients(diff: unknown): string[] {
   const names = (diff as { recipients?: unknown } | null)?.recipients;
@@ -184,8 +181,8 @@ function reminderRecipients(diff: unknown): string[] {
 // placing each allocation in a result unit. Both roles and capabilities, as canAttestAllocation reads both.
 type AttestCtx = {
   viewerId: string;
-  viewerRoles: Role[];
-  viewerCapabilities: Capability[];
+  viewerRoles: readonly Role[];
+  viewerCapabilities: readonly Capability[];
   ownedResultUnits: string[];
   prefixes: PrefixRow[];
   /** The active resultatansvariga, only for an ADMIN viewer: which rows fall to them (fallsToAdmins). */
@@ -302,7 +299,7 @@ async function listQueryWhere(q: ListQuery): Promise<Prisma.ExpenseWhereInput[]>
   const statuses = STATUS_TAB[q.tab];
   if (statuses?.length) and.push({ status: { in: statuses } });
 
-  const date = dateRangeFilter(q, { dateOnly: true });
+  const date = dateRangeFilter(q);
   if (date) and.push({ purchaseDate: date });
 
   and.push(...expenseFilterWhere(q));
@@ -329,12 +326,6 @@ async function listQueryWhere(q: ListQuery): Promise<Prisma.ExpenseWhereInput[]>
 }
 
 /**
- * One page of a list screen, and how many rows are behind it, with filter, sort and cut in the database.
- * The default orderings and filter columns are indexed (Expense in schema.prisma); `title` and
- * `paymentType` are not. The search is `ILIKE '%q%'`, which no btree answers, so it reads the table
- * (pg_trgm would fix that).
- */
-/**
  * The utlägg a list query shows, every page of it. Shared by the page, the receipt count and the receipt download,
  * so the three can never disagree about which rows "the list" is.
  */
@@ -355,6 +346,12 @@ async function listWhere(
   };
 }
 
+/**
+ * One page of a list screen, and how many rows are behind it, with filter, sort and cut in the database.
+ * The default orderings and filter columns are indexed (Expense in schema.prisma); `title` and
+ * `paymentType` are not. The search is `ILIKE '%q%'`, which no btree answers, so it reads the table
+ * (pg_trgm would fix that).
+ */
 export async function getExpensePage(
   viewer: Viewer,
   scope: ExpenseListScope,
@@ -426,7 +423,7 @@ export async function getExpenseReceiptsForList(
       reference: true,
       title: true,
       receipts: {
-        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
+        orderBy: RECEIPT_ORDER,
         select: { id: true, objectKey: true, filename: true },
       },
     },
@@ -511,7 +508,6 @@ export async function getExpense(id: string, viewer?: Viewer): Promise<Expense |
       events: { orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { actor: true } },
       verification: {
         include: {
-          createdBy: true,
           lines: { orderBy: { sortOrder: "asc" }, include: { costCenter: true } },
         },
       },

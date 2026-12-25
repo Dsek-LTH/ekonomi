@@ -162,10 +162,6 @@ def parse_sheet(wb, wbv, code, amount_col, unplaced):
                 "_value": av or 0.0,
             })
 
-    # A header whose account never took a line carries no signal; nothing to do,
-    # since rows are only emitted for lines in the first place.
-    for row in rows:
-        row["account_name"] = names_by_code.get(row["account"], row["account"])
     return cc_name, rows
 
 

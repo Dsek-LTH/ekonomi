@@ -1,12 +1,12 @@
 // BAS chart-of-accounts structure for the Utfall reports. The ledger stores raw debit/credit (positive =
-// debit, as in SIE); each section declares the orientation that turns a raw net into a display amount, so a
-// result report's sections sum to the result and a balance report's to zero.
+// debit, as in SIE); each section declares the orientation that turns a raw net into a display amount, so
+// both reports' sections sum to the period's result.
 
 export type ReportKind = "RESULT" | "BALANCE";
 
 // How to turn a raw net (debit − credit, öre) into the displayed amount.
-//   "debit":  assets and costs, shown as-is
-//   "credit": income, equity and liabilities, sign-flipped
+//   "debit":  every balance section, shown as-is
+//   "credit": every result section, sign-flipped
 type Orientation = "debit" | "credit";
 
 // `key` names the section in messages: `ledger.section.<key>` for the heading
@@ -55,5 +55,3 @@ export function accountRangeFor(kind: ReportKind): { from: number; to: number } 
 export function orient(net: number, orientation: Orientation): number {
   return orientation === "credit" ? -net : net;
 }
-
-// Both reports close on the period's result and must agree, so they share one label.

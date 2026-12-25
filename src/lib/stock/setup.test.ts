@@ -6,7 +6,6 @@ const alcohol: StockBookingSettings = {
   purchaseMode: "CAPITALISED",
   purchaseOffsetAccount: null,
   boardCostAccount: null,
-  boardSalesAccount: null,
   postingStartsOn: "2027-01-01",
   voucherSeries: "L",
   groups: [

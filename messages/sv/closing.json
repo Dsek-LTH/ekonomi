@@ -1,5 +1,4 @@
 {
-  "title": "Bokslut",
   "years": {
     "empty": "Inga räkenskapsår är synkade från Fortnox ännu."
   },
@@ -95,11 +94,6 @@
     "deadlineWaivedHint": "Utlägget redovisades efter fristen och fick dispens.",
     "ownBooking": "Egen kontering",
     "ownBookingHint": "Samma person konterade och bokförde utlägget."
-  },
-  "sections": {
-    "label": "Delar av bokslutet",
-    "vouchers": "Verifikationer",
-    "accounts": "Avstämningar"
   },
   "accounts": {
     "tab": {

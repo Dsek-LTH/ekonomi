@@ -2,7 +2,7 @@
 // Which roles hold a capability is the RoleCapability table; the set is resolved per request in
 // lib/server/capabilities.ts and carried on `user.capabilities` (lib/server/current-user.ts).
 import type { Capability, Role } from "@/lib/domain/types";
-import { STOCK_SLUGS, STOCKS, type StockSlug } from "@/lib/stock/stocks";
+import { STOCKS, type StockSlug } from "@/lib/stock/stocks";
 
 const has = (caps: readonly Capability[], cap: Capability) => caps.includes(cap);
 
@@ -101,10 +101,6 @@ export const canEnterStock = (who: StockReach, stock: StockSlug) =>
   canViewStock(who.capabilities, stock) ||
   canMoveStock(who, stock) ||
   canBookStock(who.capabilities);
-
-/** The stocks this person can open, in nav order. */
-export const viewableStocks = (caps: readonly Capability[]): StockSlug[] =>
-  STOCK_SLUGS.filter((stock) => canViewStock(caps, stock));
 
 /** May log their own withdrawals from the café stock as a board member, and see their own tab. */
 export const hasBoardTab = (caps: readonly Capability[]) => has(caps, "BOARD_TAB");

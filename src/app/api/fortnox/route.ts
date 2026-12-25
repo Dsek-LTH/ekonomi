@@ -1,21 +1,7 @@
-// Fortnox connection status (GET) and disconnect (DELETE).
-import { NextResponse } from "next/server";
+// Disconnect Fortnox.
 import { canAccessSettings } from "@/lib/domain/permissions";
-import { disconnect, fortnoxConfigured, getConnection } from "@/lib/fortnox";
+import { disconnect } from "@/lib/fortnox";
 import { gate } from "@/lib/api/guard";
-
-export async function GET() {
-  const g = await gate();
-  if (!g.ok) return g.res;
-
-  const conn = await getConnection();
-  return NextResponse.json({
-    configured: fortnoxConfigured(),
-    connected: Boolean(conn),
-    companyName: conn?.companyName ?? null,
-    expiresAt: conn?.expiresAt.toISOString() ?? null,
-  });
-}
 
 export async function DELETE() {
   const g = await gate(canAccessSettings, "auth.adminDisconnectFortnox");

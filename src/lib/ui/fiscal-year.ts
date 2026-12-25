@@ -41,7 +41,7 @@ export function fiscalYearApplies(path: string): boolean {
   return owningRoute(path, APPLIES) !== null;
 }
 
-/** Whether a `YYYY-MM-DD` (or ISO timestamp) falls in the year. For browser-side lists; the server uses lib/server/fiscal-year.ts. */
+/** Whether a `YYYY-MM-DD` (or ISO timestamp) falls in the year. The server uses lib/server/fiscal-year.ts. */
 export function inFiscalYear(y: FiscalYear, date: string | null | undefined): boolean {
   if (!date) return false;
   const day = date.slice(0, 10);

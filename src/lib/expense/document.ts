@@ -18,7 +18,7 @@ import type {
 import { formatNumber, formatOreKr } from "@/lib/ui/format";
 import { oreToSEK } from "@/lib/domain/money";
 
-/** Why an utlägg has no cover page. Each maps to a message key under `errors.expense`. */
+/** Why an utlägg has no cover page. Only storing one can give `storeFailed`. */
 export type DocumentFailure =
   | { reason: "expenseNotFound" }
   | { reason: "renderFailed"; detail: string }
@@ -27,7 +27,8 @@ export type DocumentFailure =
 export type RenderedDocument = { ok: true; bytes: Uint8Array; filename: string };
 export type StoredDocument = { ok: true; key: string; filename: string };
 
-export type RenderResult = RenderedDocument | ({ ok: false } & DocumentFailure);
+export type RenderResult =
+  RenderedDocument | ({ ok: false } & Exclude<DocumentFailure, { reason: "storeFailed" }>);
 export type StoreResult = StoredDocument | ({ ok: false } & DocumentFailure);
 
 /** A reading, always with its tenth ("12 300,0 km"), so readings and their difference share a precision. */
@@ -71,7 +72,7 @@ type ExpenseForCover = {
     amount: number;
     comment: string | null;
     approvedAt: Date | null;
-    costCenter: { code: string; name: string };
+    costCenter: { code: string };
     approvedBy: { name: string } | null;
   }[];
   /** Who konterade it, from its history. Absent or null before it is. */
@@ -163,7 +164,7 @@ export function coverFilename(reference: string | null, expenseId: string): stri
   return `utlaggsrakning-${reference ?? expenseId}.pdf`;
 }
 
-/** Draw the cover page, keeping nothing. Served while the utlägg is moving; once booked the stored bytes are. */
+/** Draw the cover page, keeping nothing. Served until the utlägg is exported. From then on the stored bytes are. */
 export async function renderExpenseDocument(expenseId: string): Promise<RenderResult> {
   const expense = await prisma.expense.findUnique({
     where: { id: expenseId },
@@ -188,7 +189,7 @@ export async function renderExpenseDocument(expenseId: string): Promise<RenderRe
           amount: true,
           comment: true,
           approvedAt: true,
-          costCenter: { select: { code: true, name: true } },
+          costCenter: { select: { code: true } },
           approvedBy: { select: { name: true } },
         },
       },
@@ -217,8 +218,8 @@ export async function renderExpenseDocument(expenseId: string): Promise<RenderRe
   }
 }
 
-/** Draw the cover and keep it, at booking. Idempotent by necessity: re-rendering would differ
- * from the one already exported to Fortnox. Only a reopen clears it. */
+/** Draw the cover and keep it, at export. Idempotent by necessity: re-rendering would differ
+ * from the one already exported to Fortnox. Only an unexport clears it. */
 export async function storeExpenseDocument(expenseId: string): Promise<StoreResult> {
   const existing = await prisma.expense.findUnique({
     where: { id: expenseId },

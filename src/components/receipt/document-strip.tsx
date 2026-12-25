@@ -55,11 +55,9 @@ export function DocumentStrip({
     handlers.current = { onReorder, onSelect };
   });
 
-  function press(e: React.PointerEvent, key: string) {
+  function press(e: React.PointerEvent, key: string, index: number) {
     if (e.button !== 0) return;
     const tile = e.currentTarget as HTMLElement;
-    const index = items.findIndex((i) => i.key === key);
-    if (index === -1) return;
     const keys = items.map((i) => i.key);
     drag.current = {
       key,
@@ -144,22 +142,17 @@ export function DocumentStrip({
               className={cn("group relative shrink-0", held && moving && "z-10")}
             >
               <PlainButton
-                onPointerDown={(e) => press(e, item.key)}
+                onPointerDown={(e) => press(e, item.key, i)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.preventDefault();
                     onSelect(i);
                   }
-                  if (e.altKey && e.key === "ArrowLeft" && i > 0 && !disabled) {
+                  const to = e.key === "ArrowLeft" ? i - 1 : e.key === "ArrowRight" ? i + 1 : -1;
+                  if (e.altKey && !disabled && to >= 0 && to < items.length) {
                     e.preventDefault();
                     const keys = items.map((x) => x.key);
-                    keys.splice(i - 1, 0, ...keys.splice(i, 1));
-                    onReorder(keys);
-                  }
-                  if (e.altKey && e.key === "ArrowRight" && i < items.length - 1 && !disabled) {
-                    e.preventDefault();
-                    const keys = items.map((x) => x.key);
-                    keys.splice(i + 1, 0, ...keys.splice(i, 1));
+                    keys.splice(to, 0, ...keys.splice(i, 1));
                     onReorder(keys);
                   }
                 }}
@@ -207,7 +200,7 @@ export function DocumentStrip({
           </li>
         )}
       </ul>
-      {items.length > 1 && <p className="mt-1.5 text-xs text-muted">{t("stripHint")}</p>}
+      <p className="mt-1.5 text-xs text-muted">{t("stripHint")}</p>
     </div>
   );
 }

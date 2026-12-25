@@ -52,7 +52,8 @@ export const bankCardColumn = (header: string, hidden = false): Column<BankTrans
   hidden,
   className: "text-muted",
   mobile: "meta",
-  cell: (tx) => (tx.cardLast4 ? <span className="tabular-nums">····{tx.cardLast4}</span> : "-"),
+  cell: (tx) =>
+    tx.cardLast4 ? <span className="tabular-nums">{cardMask(tx.cardLast4)}</span> : "-",
 });
 
 /**
@@ -70,7 +71,7 @@ export function BankCardHolder({ tx }: { tx: BankTransaction }) {
       <span title={tx.cardHolderName} className="min-w-0 truncate text-sm font-medium">
         {tx.cardHolderName}
       </span>
-      <span className="shrink-0 text-xs tabular-nums text-muted">····{tx.cardLast4}</span>
+      <span className="shrink-0 text-xs tabular-nums text-muted">{cardMask(tx.cardLast4)}</span>
     </span>
   );
 }

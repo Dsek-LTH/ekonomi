@@ -10,6 +10,7 @@ import { PlainButton } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { IconAlert, IconCheck, IconChevronDown } from "@/components/ui/icons";
 import { cn } from "@/lib/ui/utils";
+import { oreToSEK } from "@/lib/domain/money";
 import { formatDate, formatSEK } from "@/lib/ui/format";
 import type { TimedStep } from "@/lib/receipt-read-steps";
 
@@ -129,19 +130,20 @@ export function ReadingStatus({
         return t("rows");
       case "rowsFound":
         return s.rows
-          ? t("rowsFound", { rows: s.rows, sum: formatSEK(Math.abs(s.sum) / 100) })
+          ? t("rowsFound", { rows: s.rows, sum: formatSEK(oreToSEK(Math.abs(s.sum))) })
           : t("rowsNone");
       case "vat":
         return t("vat");
       case "vatAdded":
-        return s.vat ? t("vatAdded", { vat: formatSEK(Math.abs(s.vat) / 100) }) : t("vatNone");
+        return s.vat ? t("vatAdded", { vat: formatSEK(oreToSEK(Math.abs(s.vat))) }) : t("vatNone");
       case "values":
         return t("values");
       case "valuesFound": {
         const found = t("valuesFound", { dates: s.dates, amounts: s.amounts });
         const read = [
           s.date && t("valuesDate", { date: formatDate(s.date, locale) }),
-          s.amount != null && t("valuesAmount", { amount: formatSEK(Math.abs(s.amount) / 100) }),
+          s.amount != null &&
+            t("valuesAmount", { amount: formatSEK(oreToSEK(Math.abs(s.amount))) }),
         ].filter(Boolean);
         return read.length ? `${found}. ${read.join(", ")}` : found;
       }
@@ -151,8 +153,6 @@ export function ReadingStatus({
         return s.lines
           ? t("productsMatched", { matched: s.matched, lines: s.lines })
           : t("productsNone");
-      case "kept":
-        return t("kept");
       case "secondReading":
         return t("secondReading");
       case "fieldsFound":

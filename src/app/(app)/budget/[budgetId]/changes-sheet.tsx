@@ -4,6 +4,7 @@
 import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Card, CardHeader } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
@@ -67,7 +68,6 @@ export function ChangesSheet({
   const tError = useTranslations("errors.budget.changeError");
   const tSheet = useTranslations("budget.sheet");
   const tAlloc = useTranslations("allocation");
-  const tCommon = useTranslations("common");
   const tBook = useTranslations("book");
   const confirm = useConfirm();
 
@@ -350,9 +350,7 @@ export function ChangesSheet({
                 )}
               </div>
               <div className="flex gap-2 max-sm:w-full max-sm:[&>*]:flex-1">
-                <Button iconOnly={tCommon("cancel")} variant="secondary" onClick={reset}>
-                  <IconX className="size-4" />
-                </Button>
+                <CancelButton onClick={reset} />
                 <Button onClick={save} loading={saving} disabled={!canSave}>
                   <IconCheck className="size-4" />
                   {t("save")}

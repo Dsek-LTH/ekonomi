@@ -29,7 +29,7 @@ export function ReceiptRow() {
 
   return (
     <PlainButton
-      // Edge to edge on a phone, like the cards under it (globals.css, "Cards on the phone").
+      // `data-card`: the full width of main's column on a phone, like the cards under it (globals.css, "Cards on the phone").
       data-card=""
       onClick={open}
       aria-label={t("expand")}

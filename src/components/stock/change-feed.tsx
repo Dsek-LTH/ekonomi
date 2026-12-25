@@ -2,7 +2,7 @@
 
 // Who did what, in order: the other half of the stock record. The log says what stock did (netted per event and product),
 // this says who made it, including changes that netted to no movement.
-// On an event it is the night in order, on a product its whole story including deliveries; the middle column is whichever the page is not about.
+// It is one night in order: the whole of it on the event's page, one product's part of it on the product's.
 import { useStock } from "@/components/stock/stock-context";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -13,17 +13,7 @@ import type { StockChangeDto } from "@/lib/data/stock";
 import { cn } from "@/lib/ui/utils";
 import { useFormat } from "@/lib/ui/use-format";
 
-export function ChangeFeed({
-  changes,
-  /** Which side the reader is on, so the row does not repeat what the page says. */
-  scope,
-  /** What an empty feed should say, which differs by what it was asked for. */
-  empty,
-}: {
-  changes: StockChangeDto[];
-  scope: "event" | "product";
-  empty?: string;
-}) {
+export function ChangeFeed({ changes }: { changes: StockChangeDto[] }) {
   const t = useTranslations("stock");
   const { href } = useStock();
   const controls = useTableControls();
@@ -56,25 +46,17 @@ export function ChangeFeed({
       cell: (c) => c.actorName,
     },
     {
-      // Names the product on an event, the event (or the cellar) on a product.
       key: "subject",
-      header: scope === "event" ? t("changes.col.product") : t("changes.col.event"),
-      value: (c) => (scope === "event" ? c.productName : (c.tagName ?? "")),
+      header: t("changes.col.product"),
+      value: (c) => c.productName,
       sortable: true,
       searchable: true,
       mobile: "title",
-      cell: (c) =>
-        scope === "event" ? (
-          <Link href={href(`/${c.productId}`)} className="font-medium hover:underline">
-            {c.productName}
-          </Link>
-        ) : c.eventId ? (
-          <Link href={href(`/events/${c.eventId}`)} className="font-medium hover:underline">
-            {c.tagName}
-          </Link>
-        ) : (
-          <span className="text-muted">{t("changes.inTheCellar")}</span>
-        ),
+      cell: (c) => (
+        <Link href={href(`/${c.productId}`)} className="font-medium hover:underline">
+          {c.productName}
+        </Link>
+      ),
     },
     {
       key: "what",
@@ -113,7 +95,7 @@ export function ChangeFeed({
       controls={controls}
       rowKey={(c) => c.id}
       searchPlaceholder={t("changes.search")}
-      empty={empty ?? t("changes.none")}
+      empty={t("changes.none")}
     />
   );
 }

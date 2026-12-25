@@ -1,10 +1,9 @@
-// Write to the log, and read it back. POST only: stock entries are never edited or deleted, a
-// mistake is a new row naming the row it corrects.
+// Write one movement to the log. A mistake is corrected in place, see entries/[id]/route.ts.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { fail } from "@/lib/api/guard";
-import { gateProduct, gateStock } from "@/lib/api/stock-gate";
+import { gateProduct } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { entryFault, type ProposedEntry } from "@/lib/stock/entry";
@@ -15,32 +14,8 @@ import { bestBeforeOf } from "@/lib/stock/expiry";
 import { costBasis, valueDelta } from "@/lib/stock/value";
 import { replayProduct } from "@/lib/server/stock-replay";
 import { bulkTransaction } from "@/lib/server/tx";
-import { getStockLog } from "@/lib/data/stock";
 import type { StockEntryKind } from "@/lib/domain/types";
 import { STOCKS } from "@/lib/stock/stocks";
-
-export async function GET(req: Request) {
-  const url = new URL(req.url);
-  const g = await gateStock(url.searchParams.get("stock"), "view");
-  if (!g.ok) return g.res;
-
-  const take = Number(url.searchParams.get("take"));
-  // Repeated or comma-separated.
-  const many = (key: string) =>
-    url.searchParams
-      .getAll(key)
-      .flatMap((v) => v.split(","))
-      .filter(Boolean);
-  const log = await getStockLog({
-    stock: g.stock,
-    productIds: many("product"),
-    kinds: many("kind") as StockEntryKind[],
-    from: url.searchParams.get("from") ?? undefined,
-    to: url.searchParams.get("to") ?? undefined,
-    take: Number.isFinite(take) && take > 0 ? Math.min(take, 1000) : undefined,
-  });
-  return NextResponse.json(log);
-}
 
 // The product as a movement needs it.
 function findProduct(id: string) {
@@ -49,7 +24,6 @@ function findProduct(id: string) {
     select: {
       id: true,
       kind: true,
-      category: true,
       volumeMl: true,
       costPriceOre: true,
       shelfLifeMonths: true,

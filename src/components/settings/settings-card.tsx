@@ -70,20 +70,11 @@ export function SettingsCard({
 }
 
 /** Rows that belong together inside a card, under a small heading on a tint. */
-export function SettingsGroup({
-  title,
-  action,
-  children,
-}: {
-  title: string;
-  action?: React.ReactNode;
-  children: React.ReactNode;
-}) {
+export function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="border-b border-divider last:border-0">
       <div className="flex items-center justify-between gap-2 bg-surface px-inset py-1.5">
         <h3 className="text-xs font-semibold text-muted">{title}</h3>
-        {action}
       </div>
       <ul>{children}</ul>
     </section>
@@ -109,7 +100,6 @@ export function SettingRow({
   required = false,
   missing,
   wide = false,
-  className,
   children,
 }: {
   label: React.ReactNode;
@@ -118,7 +108,6 @@ export function SettingRow({
   /** Shown while a required value is empty. */
   missing?: string | false | null;
   wide?: boolean;
-  className?: string;
   children?: React.ReactNode;
 }) {
   const t = useTranslations("common.field");
@@ -127,7 +116,6 @@ export function SettingRow({
       className={cn(
         "grid gap-2 border-b border-divider px-inset py-3 last:border-0",
         !wide && "sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-center sm:gap-6",
-        className,
       )}
     >
       <div className="min-w-0">

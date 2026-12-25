@@ -5,6 +5,7 @@ import { Issue } from "@/components/ui/notice";
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Combobox } from "@/components/ui/combobox";
 import { TagChips } from "@/components/stock/tag-chips";
 import { AmountInput } from "@/components/ui/amount-input";
@@ -381,9 +382,7 @@ export function ProductDialog({
         </div>
         <ModalFooter>
           <div className="ml-auto flex items-center gap-2">
-            <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
-              <IconX className="size-4" />
-            </Button>
+            <CancelButton onClick={onClose} />
             <Button variant="secondary" onClick={() => setStep("form")}>
               <IconPencil className="size-4" />
               {t("products.systembolaget.manual")}
@@ -680,9 +679,7 @@ export function ProductDialog({
       {/* The reason travels with the button. See ModalFooter. */}
       <ModalFooter blocker={blocker}>
         <div className="ml-auto flex items-center gap-2">
-          <Button iconOnly={t("cancel")} variant="secondary" onClick={onClose}>
-            <IconX className="size-4" />
-          </Button>
+          <CancelButton onClick={onClose} />
           <Button onClick={save} disabled={Boolean(blocker)} loading={pending !== null}>
             <IconCheck className="size-4" />
             {t("save")}

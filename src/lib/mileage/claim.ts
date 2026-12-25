@@ -56,14 +56,14 @@ export function valueJourney(
   };
 }
 
-/**
- * Why a milersättning cannot be sent yet, or null when it can. The mileage half of `submitBlocker`
- * (lib/domain/status.ts), usable while the form is typed. Names a message under `mileage.blocker.<it>`.
- * The date is not checked here (`submitBlocker` does). Ordered as the form is filled in. Two stops is the
- * floor: a round trip is that place twice.
- */
 type MileageBlocker = "noRoute" | "noReadings" | "notForward" | "noRate";
 
+/**
+ * Why a milersättning cannot be sent yet, or null when it can. The mileage half of `submitBlocker`
+ * (lib/domain/status.ts), usable while the form is typed. The form shows `notForward` and `noRate`,
+ * named under `mileage.blocker`. The date is not checked here (`submitBlocker` does). Ordered as the
+ * form is filled in. Two stops is the floor: a round trip is that place twice.
+ */
 export function claimBlocker(
   journey: JourneyInput,
   rates: MileageRateLike[],

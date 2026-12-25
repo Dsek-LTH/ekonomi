@@ -247,8 +247,6 @@ function ExpenseDetail({
             expense={expense}
             matched={matched}
             bankTransactions={bankTransactions}
-            // The submitter's card, since matching someone else's utlägg offers their transactions and the route refuses any other.
-            cardHolderId={expense.submitterId}
             canMatch={can.canMatch}
             matching={mutations.matching}
             onMatch={mutations.match}
@@ -298,7 +296,6 @@ function BankSection({
   expense,
   matched,
   bankTransactions,
-  cardHolderId,
   canMatch,
   matching,
   onMatch,
@@ -306,7 +303,6 @@ function BankSection({
   expense: Expense;
   matched: BankTransaction | undefined;
   bankTransactions: BankTransaction[];
-  cardHolderId: string;
   canMatch: boolean;
   matching: boolean;
   onMatch: (transactionId: string | null) => void;
@@ -393,24 +389,22 @@ function BankSection({
 
   return (
     <InspectorSection title={t("bankTransaction")} aside={<MatchHelp />}>
-      <div className="space-y-3">
-        {/* Every row on this member's card, claimed ones included: the picker names the utlägg holding them. */}
-        <TransactionPicker
-          candidates={matchCandidates(
-            bankTransactions.filter((t) => t.cardHolderId === cardHolderId),
-            expense.grossAmount,
-            null,
-            expense.purchaseDate,
-          )}
-          amount={Math.abs(expense.grossAmount)}
-          onPick={(id) => {
-            setPicked(id);
-            onMatch(id);
-          }}
-          busy={matching}
-          pendingId={picked}
-        />
-      </div>
+      {/* Every row on this member's card, claimed ones included: the picker names the utlägg holding them. */}
+      <TransactionPicker
+        candidates={matchCandidates(
+          bankTransactions,
+          expense.grossAmount,
+          null,
+          expense.purchaseDate,
+        )}
+        amount={Math.abs(expense.grossAmount)}
+        onPick={(id) => {
+          setPicked(id);
+          onMatch(id);
+        }}
+        busy={matching}
+        pendingId={picked}
+      />
     </InspectorSection>
   );
 }

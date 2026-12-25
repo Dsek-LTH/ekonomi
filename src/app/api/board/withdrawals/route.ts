@@ -43,7 +43,6 @@ export async function POST(req: Request) {
   const result = await bulkTransaction(async (tx) => {
     const issued = await issueBatch(tx, {
       stock: BOARD_STOCK,
-      kind: "WITHDRAWAL",
       batchId: body.batchId,
       occurredAt: new Date(body.occurredAt),
       lines: body.lines.map((l) => ({ productId: l.productId, units: l.qty })),

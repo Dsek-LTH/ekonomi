@@ -36,6 +36,8 @@ import {
   PdfLoading,
   TEXT_SELECTOR,
   layoutFor,
+  quietUntil,
+  useSettledWidth,
   type SheetPosition,
   type ViewerDocument,
 } from "./viewer-parts";
@@ -61,13 +63,9 @@ const TAP_ZOOM = 2.5;
 const GESTURE_SETTLE_MS = 180;
 /** Given to pdf.js while a pinch is under way: it stretches what it has drawn and draws nothing new. */
 const GESTURE_DELAY = 400;
-const RESIZE_SETTLE_MS = 180;
-const JUMP_MS = 300;
 /** Where a document's top lands when jumped to. */
 const JUMP_GAP = 12;
 
-/** Until when a scroll that a jump starts is not taken as the reader moving to another document. */
-const quietUntil = () => Date.now() + JUMP_MS + 100;
 /** Pages drawn and kept: more than this, and the ones furthest out of view are let go (drawn again when back). */
 const KEEP_DRAWN = 12;
 
@@ -336,27 +334,7 @@ export function PdfStack({
 
   // The width the pages open at, measured on the box that scrolls (inside its scrollbar, where there is one) and
   // settled: every value it takes draws every page in view again.
-  const [viewWidth, setViewWidth] = useState(0);
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let measured = false;
-    const ro = new ResizeObserver(() => {
-      if (!measured) {
-        measured = true;
-        setViewWidth(el.clientWidth);
-        return;
-      }
-      clearTimeout(timer);
-      timer = setTimeout(() => setViewWidth(el.clientWidth), RESIZE_SETTLE_MS);
-    });
-    ro.observe(el);
-    return () => {
-      clearTimeout(timer);
-      ro.disconnect();
-    };
-  }, []);
+  const viewWidth = useSettledWidth(scrollRef);
   const { inset, pageWidth } = layoutFor(viewWidth, phone);
 
   // The drawing loop and the zoom, outside React: they run in listeners and between frames, never in a render.

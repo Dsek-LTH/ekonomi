@@ -41,3 +41,17 @@ export function YGrid({
     </>
   );
 }
+
+/** A legend under a chart with more than one series (colour alone is not a label). */
+export function ChartLegend({ items }: { items: { key: string; label: string; color: string }[] }) {
+  return (
+    <figcaption className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
+      {items.map((i) => (
+        <span key={i.key} className="flex items-center gap-1.5 text-xs text-muted">
+          <span aria-hidden className="size-2.5 rounded-mark" style={{ background: i.color }} />
+          {i.label}
+        </span>
+      ))}
+    </figcaption>
+  );
+}

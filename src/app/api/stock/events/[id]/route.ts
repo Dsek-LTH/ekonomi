@@ -1,5 +1,4 @@
-// One event: what it moved per product, and undoing it. The register reads this for how much of a
-// night is still unaccounted for, the ceiling on anything coming back or written off.
+// One event: renaming it or moving it to another day, and undoing it.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
@@ -7,21 +6,10 @@ import { fail } from "@/lib/api/guard";
 import { gateEvent } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { PatchStockEvent } from "@/lib/api/schemas/stock";
-import { getStockEvent } from "@/lib/data/stock";
 import { assertAllPossible } from "@/lib/server/stock-state";
 import { replayProduct } from "@/lib/server/stock-replay";
 import { bulkTransaction } from "@/lib/server/tx";
 import { isoDay } from "@/lib/domain/date";
-
-export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const { id } = await ctx.params;
-  const g = await gateEvent(id, "view");
-  if (!g.ok) return g.res;
-
-  const event = await getStockEvent(id);
-  if (!event) return fail(404, "stock.eventNotFound");
-  return NextResponse.json(event);
-}
 
 /**
  * Rename a night, or move it to another day. The rows move with the night (their `occurredAt` is
@@ -35,9 +23,6 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   const parsed = await parseBody(req, PatchStockEvent);
   if (!parsed.ok) return parsed.res;
-
-  const event = await prisma.stockEvent.findUnique({ where: { id }, select: { id: true } });
-  if (!event) return fail(404, "stock.eventNotFound");
 
   const day = new Date(parsed.data.date);
 
@@ -70,7 +55,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       // Checked as a removal is: a replay can land a rung below zero.
       const products = await tx.stockProduct.findMany({
         where: { id: { in: productIds } },
-        select: { id: true, kind: true, category: true, volumeMl: true },
+        select: { id: true, kind: true, volumeMl: true },
       });
       await assertAllPossible(tx, products);
     }
@@ -96,9 +81,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const { id } = await ctx.params;
   const g = await gateEvent(id, "manage");
   if (!g.ok) return g.res;
-
-  const event = await prisma.stockEvent.findUnique({ where: { id }, select: { id: true } });
-  if (!event) return fail(404, "stock.eventNotFound");
 
   const touched = await prisma.stockEntry.findMany({
     where: { eventId: id },
@@ -126,7 +108,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     // Read for all products at once, not per product inside the transaction.
     const products = await tx.stockProduct.findMany({
       where: { id: { in: productIds } },
-      select: { id: true, kind: true, category: true, volumeMl: true },
+      select: { id: true, kind: true, volumeMl: true },
     });
     await assertAllPossible(tx, products);
 

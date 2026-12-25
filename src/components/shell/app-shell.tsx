@@ -11,7 +11,7 @@ import { MobileNav } from "./mobile-nav";
 import { TabBar, type TabBarItem } from "./tab-bar";
 import { NavCount } from "./nav-count";
 import { SectionBand, SectionNavProvider, type SectionNav } from "./section-nav";
-import { AppHeader, FiscalYearPicker, type FiscalYears } from "./app-header";
+import { AppHeader, FiscalYearPicker, type FiscalYears, type FortnoxLogin } from "./app-header";
 import { FiscalYearProvider } from "./fiscal-year-context";
 import { useGuides } from "./guide";
 import {
@@ -58,7 +58,7 @@ import {
   canMoveStock,
   isAdmin,
 } from "@/lib/domain/permissions";
-import type { CurrentUser, FortnoxStatus } from "@/lib/domain/types";
+import type { CurrentUser } from "@/lib/domain/types";
 import { SETTINGS_ROOT, SETTINGS_SECTIONS } from "./settings-sections";
 
 import { carriedSection, owningRoute } from "@/lib/ui/routes";
@@ -349,7 +349,7 @@ export function AppShell({
   fiscal = null,
 }: {
   children: React.ReactNode;
-  fortnox?: { session: FortnoxStatus["session"] | null; company: string | null };
+  fortnox?: FortnoxLogin;
   counts?: Record<string, number>;
   fiscal?: FiscalYears | null;
 }) {
@@ -454,10 +454,6 @@ export function AppShell({
     items: group.items.filter((i) => i.visible(user)),
   })).filter((group) => group.items.length > 0);
 
-  const profileGroup = {
-    ...PROFILE_GROUP,
-    items: PROFILE_GROUP.items.filter((i) => i.visible(user)),
-  };
   // A section's tabs stand only on pages beneath one of them. The sidebar keeps the section you came from lit on a
   // record (carriedSection), but an invoice opened from Översikt is not one of Översikt's pages, so no band.
   const ownRoute = sectionHref(pathname);
@@ -480,8 +476,8 @@ export function AppShell({
   };
 
   const tabGroups = TAB_ORDER.flatMap(({ group, tab }) => {
-    const g = [OVERVIEW_GROUP, ...groups, profileGroup].find((x) => x.label === group);
-    return g && g.items.length > 0 ? [{ group: g, tab }] : [];
+    const g = [OVERVIEW_GROUP, ...groups, PROFILE_GROUP].find((x) => x.label === group);
+    return g ? [{ group: g, tab }] : [];
   });
   const shownTabs = tabGroups.slice(0, TAB_COUNT);
   const hiddenTabs = tabGroups.slice(TAB_COUNT);

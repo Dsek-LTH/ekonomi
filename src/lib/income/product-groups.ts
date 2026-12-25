@@ -1,7 +1,5 @@
-// How a day's sold products are laid out: grouped by trimmed name (name order), variants indented
-// under it, sorted by variant (case-insensitive), account, unit price. Must stay in step with
-// intakt's pdf.go `productRowsToTex`, so the table and the rendered document match. One
-// difference: the variant-less row under a heading is also stepped in.
+// How a day's sold products are laid out, on the screen and in the document: grouped by trimmed name
+// (name order), variants indented under it, sorted by variant (case-insensitive), account, unit price.
 
 export interface GroupableLine {
   name: string;
@@ -23,13 +21,13 @@ export type ProductRow<T> =
       indented: boolean;
     };
 
-/** What one line is called on its own: "Läsk Stor" (the document's `displayName`). */
+/** What one line is called on its own: "Läsk Stor". */
 export function productDisplayName(line: GroupableLine): string {
   const variant = (line.variant ?? "").trim();
   return variant ? `${line.name} ${variant}` : line.name;
 }
 
-// Byte order, as Go's `slices.Sort`, so this sorts like the document ("å after z").
+// Code point order ("å after z"), so the screen and the document sort alike.
 export const byCodePoint = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
 
 export function productRows<T extends GroupableLine>(lines: readonly T[]): ProductRow<T>[] {

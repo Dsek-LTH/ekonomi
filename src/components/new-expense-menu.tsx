@@ -21,7 +21,6 @@ export function NewExpenseMenu({
   label,
   variant,
   size,
-  className,
   phoneIcon,
   compact,
 }: {
@@ -30,7 +29,6 @@ export function NewExpenseMenu({
   /** Matches the button this replaces: outlined in a toolbar, filled in an empty state. */
   variant?: React.ComponentProps<typeof Menu>["variant"];
   size?: React.ComponentProps<typeof Menu>["size"];
-  className?: string;
   /** The + alone on a phone, in a circle. */
   phoneIcon?: boolean;
   /** For a list's head: below sm a large bare + (ui/menu.tsx). */
@@ -45,7 +43,6 @@ export function NewExpenseMenu({
       icon={<IconPlus className="size-4" />}
       variant={variant}
       size={size}
-      className={className}
       phoneIcon={phoneIcon}
       compact={compact}
     >

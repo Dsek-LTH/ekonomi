@@ -34,25 +34,18 @@
   "editTitle": "Edit mileage claim {id}",
   "editTitleDraft": "Edit mileage claim",
   "blocker": {
-    "noReadings": "Enter the odometer both before and after the journey.",
     "notForward": "The reading after the journey must be higher than the one before. Check that the two are the right way round.",
-    "noRate": "No rate per kilometre has been set for the day of the journey. Ask the treasurer.",
-    "noRoute": "Enter at least two places you stopped at. The odometer shows how far the car went, not that the journey was the section's errand."
+    "noRate": "No rate per kilometre has been set for the day of the journey. Ask the treasurer."
   },
   "rates": {
     "title": "Mileage rate",
     "current": "In force",
     "col": {
-      "validFrom": "Valid from",
-      "rate": "Rate",
-      "note": "Note",
       "createdBy": "Added by"
     },
     "perKm": "{amount} kr/km",
     "perMil": "{amount} kr/mil",
     "new": "New rate",
-    "editTitle": "Edit rate",
-    "newTitle": "New rate",
     "validFrom": "Valid from",
     "rate": "Kronor per mil",
     "rateHint": "Skatteverket's standard rate is 25 kr/mil. Stored as öre per kilometre.",

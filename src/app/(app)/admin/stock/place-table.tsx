@@ -132,7 +132,6 @@ export function PlaceTable({
                 {(place.movements > 0 || place.archived) && (
                   <IconButton
                     label={place.archived ? t("restore") : t("archive")}
-                    title={place.archived ? t("restore") : t("archive")}
                     loading={pending === `${place.id}.archived`}
                     onClick={() => setArchived(place, !place.archived)}
                   >
@@ -146,7 +145,6 @@ export function PlaceTable({
                 {place.movements === 0 && (
                   <IconButton
                     label={t("remove")}
-                    title={t("remove")}
                     loading={pending === `${place.id}.remove`}
                     onClick={() => remove(place)}
                   >

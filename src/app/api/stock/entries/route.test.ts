@@ -67,9 +67,6 @@ vi.mock("@/lib/server/db", () => ({
 const replay = vi.fn(async () => 0);
 vi.mock("@/lib/server/stock-replay", () => ({ replayProduct: replay }));
 
-// The list read back by GET, irrelevant to every case here.
-vi.mock("@/lib/data/stock", () => ({ getStockLog: async () => [] }));
-
 const { POST } = await import("./route");
 
 type Body = Record<string, unknown>;

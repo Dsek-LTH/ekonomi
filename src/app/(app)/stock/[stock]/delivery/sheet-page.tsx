@@ -4,7 +4,7 @@ import { requireStockPage } from "@/lib/server/stock-page";
 import { prisma } from "@/lib/server/db";
 import { getStockLevels } from "@/lib/data/stock";
 import { userHoldsCard } from "@/lib/data/users";
-import { getCostCenters } from "@/lib/data/cost-centers";
+import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { today } from "@/lib/domain/date";
 import DeliveryClient, { type Direction } from "./delivery-client";
 
@@ -21,7 +21,7 @@ export async function StockSheetPage({
     getStockLevels(stock),
     prisma.stock.findUnique({ where: { id: stock }, select: { purchaseMode: true } }),
     userHoldsCard(user.id),
-    getCostCenters(),
+    getActiveCostCenters(),
   ]);
   return (
     <DeliveryClient
@@ -34,7 +34,7 @@ export async function StockSheetPage({
       makesExpense={row?.purchaseMode === "CAPITALISED"}
       holdsCard={holdsCard}
       // What the utlägg's rows can be charged to: the active ones, as in the utlägg wizard.
-      costCenters={costCenters.filter((c) => c.active).map((c) => ({ code: c.code, name: c.name }))}
+      costCenters={costCenters.map((c) => ({ code: c.code, name: c.name }))}
     />
   );
 }

@@ -25,8 +25,9 @@ import { useTableControls } from "@/lib/data/use-list-query";
 import { useFormat } from "@/lib/ui/use-format";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
 
-import { kr, kronor, useRemoveWithdrawal } from "./tab-view";
+import { kr, useRemoveWithdrawal } from "./tab-view";
 import { isCompleteDate } from "@/lib/domain/date";
+import { oreToSEK } from "@/lib/domain/money";
 import { cn } from "@/lib/ui/utils";
 import { EmptyState } from "@/components/ui/empty-state";
 import { IconCalendar, IconCheck, IconReceipt, IconTrash } from "@/components/ui/icons";
@@ -135,7 +136,7 @@ export default function WithdrawClient({
       value: (p) => p.priceOre,
       sortable: true,
       mobile: "meta",
-      cell: (p) => <Amount value={kronor(p.priceOre)} />,
+      cell: (p) => <Amount value={oreToSEK(p.priceOre)} />,
       mobileCell: (p) => (p.onHand <= 0 ? noneLeft : kr(p.priceOre)),
     },
     {
@@ -281,7 +282,7 @@ export default function WithdrawClient({
                           .join(", ")}
                       </p>
                     </div>
-                    <Amount value={kronor(w.amountOre)} />
+                    <Amount value={oreToSEK(w.amountOre)} />
                     {!w.invoiced && (
                       <Button
                         iconOnly={t("remove")}
@@ -326,7 +327,7 @@ export default function WithdrawClient({
                 {t("withdraw.today")}
               </PlainButton>
             )}
-            <Amount value={kronor(total)} size="md" className="ml-auto shrink-0" />
+            <Amount value={oreToSEK(total)} size="md" className="ml-auto shrink-0" />
             <Button
               className="min-w-0 shrink"
               disabled={!member || !isCompleteDate(day)}

@@ -1,5 +1,4 @@
 {
-  "title": "Bookkeeping",
   "book": "Book",
   "connectFirst": "Connect Fortnox first",
   "exportFailed": "{id}: the export failed",
@@ -27,7 +26,6 @@
     "reasonRequired": "Write how you know the voucher does not exist.",
     "markExported": "Mark as exported",
     "release": "Release the lock",
-    "cancel": "Cancel",
     "failed": "Could not resolve the export",
     "markedExported": "The expense is marked as exported.",
     "released": "The lock is released. The expense can be exported again."

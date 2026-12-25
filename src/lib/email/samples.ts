@@ -1,13 +1,10 @@
 // One made-up mail of every kind for the React Email preview server (emails/). Only the data is made up.
 import {
-  appUrl,
+  cardTransactionsEmail,
   digestEmail,
-  emailT,
   expenseNotice,
-  frame,
   invoiceNotice,
   reminderEmail,
-  transactionsBlock,
 } from "./content";
 import type { Email } from "./types";
 import type { NotificationKind } from "@/lib/domain/types";
@@ -25,8 +22,6 @@ const SAMPLE_EXPENSE = {
 const SAMPLE_INVOICE = {
   id: "preview",
   reference: "LEV26-0012",
-  supplierName: "Lunds Släpvagnsuthyrning AB",
-  invoiceNumber: "20417",
   description: "Släp till nollningen",
   amount: 125000,
   dueDate: new Date("2026-11-10"),
@@ -72,7 +67,10 @@ const EXPENSE: Partial<
   },
 };
 
-export function sampleEmail(kind: NotificationKind, name = "Maja Holm"): Email {
+/** Whose mail the samples are. */
+const NAME = "Maja Holm";
+
+export function sampleEmail(kind: NotificationKind): Email {
   const expense = EXPENSE[kind];
   if (expense) {
     return expenseNotice(
@@ -89,20 +87,7 @@ export function sampleEmail(kind: NotificationKind, name = "Maja Holm"): Email {
   }
 
   if (kind === "CARD_TRANSACTIONS_IMPORTED") {
-    const cards = emailT("cardMask", { last4: "4821" });
-    const count = SAMPLE_TRANSACTIONS.length;
-    const url = appUrl("/bank?scope=mine");
-    return {
-      subject: emailT("cardTransactions.subject", { count }),
-      tone: "card",
-      eyebrow: emailT("cardTransactions.eyebrow", { cards }),
-      heading: emailT("cardTransactions.heading", { count }),
-      intro: emailT("cardTransactions.intro"),
-      blocks: [transactionsBlock(SAMPLE_TRANSACTIONS, 30)],
-      action: { label: emailT("cardTransactions.button"), url },
-      orOpen: emailT("orOpen", { url }),
-      ...frame(emailT("reason.cardHolder", { cards })),
-    };
+    return cardTransactionsEmail(SAMPLE_TRANSACTIONS, ["4821"]);
   }
 
   if (kind === "SUPPLIER_INVOICE_ASSIGNED" || kind === "SUPPLIER_INVOICE_SUBMITTED") {
@@ -135,13 +120,13 @@ export function sampleEmail(kind: NotificationKind, name = "Maja Holm"): Email {
       [
         { expense: SAMPLE_EXPENSE, state: "attest", submitter: "Elsa Lindqvist" },
         { expense: decor, state: "attest", submitter: "Erik Ström" },
-        { expense: tickets, state: "draft", submitter: name },
+        { expense: tickets, state: "draft", submitter: NAME },
       ],
       SAMPLE_TRANSACTIONS.slice(0, 2),
     );
   }
 
-  return digestEmail(name, "2026-W41", {
+  return digestEmail(NAME, "2026-W41", {
     unmatched: SAMPLE_TRANSACTIONS.slice(1, 3),
     deadline: [
       {

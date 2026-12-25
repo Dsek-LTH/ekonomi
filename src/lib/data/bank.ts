@@ -15,6 +15,18 @@ import {
 } from "./list-query";
 import { isoDate } from "./shared";
 
+/** What toBankTransaction reads, and no more of the member and the utlägg. */
+const BANK_INCLUDE = {
+  matchedExpense: { select: { id: true, reference: true } },
+  card: { select: { last4: true, holderId: true, holder: { select: { name: true } } } },
+} satisfies Prisma.BankTransactionInclude;
+
+// Same-day purchases tie on transactionDate, hence the `id` tiebreaker.
+const BANK_DEFAULT_ORDER: Prisma.BankTransactionOrderByWithRelationInput[] = [
+  { transactionDate: "desc" },
+  { id: "desc" },
+];
+
 // `cardHolderId` filters to that member's own card purchases in the DB, so a page never ships the whole feed.
 // `alsoIds` adds back rows the screen must show regardless (e.g. the transaction an utlägg is matched to).
 export async function getBankTransactions(
@@ -25,9 +37,8 @@ export async function getBankTransactions(
   const txns = await prisma.bankTransaction.findMany({
     where:
       opts.cardHolderId && alsoIds.length ? { OR: [scoped, { id: { in: [...alsoIds] } }] } : scoped,
-    // Same-day purchases tie on transactionDate, hence the `id` tiebreaker.
-    orderBy: [{ transactionDate: "desc" }, { id: "desc" }],
-    include: { matchedExpense: true, card: { include: { holder: true } } },
+    orderBy: BANK_DEFAULT_ORDER,
+    include: BANK_INCLUDE,
   });
   return txns.map(toBankTransaction);
 }
@@ -41,8 +52,8 @@ export async function getBankTransactionsByIds(ids: readonly string[]): Promise<
   if (wanted.length === 0) return [];
   const txns = await prisma.bankTransaction.findMany({
     where: { id: { in: [...wanted] } },
-    orderBy: [{ transactionDate: "desc" }, { id: "desc" }],
-    include: { matchedExpense: true, card: { include: { holder: true } } },
+    orderBy: BANK_DEFAULT_ORDER,
+    include: BANK_INCLUDE,
   });
   return txns.map(toBankTransaction);
 }
@@ -86,11 +97,6 @@ const BANK_ORDER: Record<
   card: (d) => [{ cardLast4: d }, { id: d }],
 };
 
-const BANK_DEFAULT_ORDER: Prisma.BankTransactionOrderByWithRelationInput[] = [
-  { transactionDate: "desc" },
-  { id: "desc" },
-];
-
 /**
  * One page of the bank feed. `scope` narrows to a member's own card purchases or to the cards spent
  * for some result units; bookkeeping gets the whole feed.
@@ -114,7 +120,7 @@ export async function getBankTransactionPage(
   if (q.tab === "unaccounted") and.push({ matchedExpense: { is: null } });
   // On no card: on nobody's own feed, so only ever asked for on the section's.
   if (q.tab === "nocard") and.push({ cardId: null });
-  const date = dateRangeFilter(q, { dateOnly: true });
+  const date = dateRangeFilter(q);
   if (date) and.push({ transactionDate: date });
 
   if (q.q) {
@@ -138,7 +144,7 @@ export async function getBankTransactionPage(
       orderBy: order ? order(q.dir) : BANK_DEFAULT_ORDER,
       skip,
       take,
-      include: { matchedExpense: true, card: { include: { holder: true } } },
+      include: BANK_INCLUDE,
     }),
     prisma.bankTransaction.count({ where }),
   ]);

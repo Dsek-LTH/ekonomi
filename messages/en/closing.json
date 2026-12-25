@@ -1,5 +1,4 @@
 {
-  "title": "Year-end closing",
   "years": {
     "empty": "No financial years have been synced from Fortnox yet."
   },
@@ -95,11 +94,6 @@
     "deadlineWaivedHint": "The expense was filed after the deadline on an exemption.",
     "ownBooking": "Own booking",
     "ownBookingHint": "The same person booked and posted the expense."
-  },
-  "sections": {
-    "label": "Parts of the closing",
-    "vouchers": "Vouchers",
-    "accounts": "Reconciliations"
   },
   "accounts": {
     "tab": {

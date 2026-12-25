@@ -13,22 +13,11 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn("skeleton rounded-control", className)} />;
 }
 
-function SkeletonText({ lines = 3, className }: { lines?: number; className?: string }) {
-  return (
-    <div className={cn("space-y-2", className)}>
-      {Array.from({ length: lines }, (_, i) => (
-        <Skeleton key={i} className={cn("h-4", i === lines - 1 ? "w-2/5" : "w-full")} />
-      ))}
-    </div>
-  );
-}
-
 export function SkeletonPage({
   width = "wide",
   back = false,
   action = false,
   titleWidth = "w-56",
-  subtitle = false,
   aside,
   children,
 }: {
@@ -36,7 +25,6 @@ export function SkeletonPage({
   back?: boolean;
   action?: boolean;
   titleWidth?: string;
-  subtitle?: boolean;
   aside?: React.ReactNode;
   children?: React.ReactNode;
 }) {
@@ -49,12 +37,7 @@ export function SkeletonPage({
         right={action ? <Skeleton className="h-8 w-24 rounded-full" /> : undefined}
         title={
           <TitleOrBar
-            page={
-              <>
-                <Skeleton className={cn("h-7", titleWidth)} />
-                {subtitle && <Skeleton className="mt-1 h-7 w-44" />}
-              </>
-            }
+            page={<Skeleton className={cn("h-7", titleWidth)} />}
             bar={<Skeleton className="h-5 w-40" />}
           />
         }
@@ -154,28 +137,22 @@ export function SkeletonTableCard(props: React.ComponentProps<typeof SkeletonTab
 }
 
 export function SkeletonCard({
-  header = true,
   action = false,
   children,
-  className,
 }: {
-  header?: boolean;
   action?: boolean;
-  children?: React.ReactNode;
-  className?: string;
+  children: React.ReactNode;
 }) {
   return (
-    <Card className={className}>
-      {header && (
-        <div className="flex items-center justify-between gap-4 border-b border-border px-inset py-3">
-          <div className="min-w-0">
-            <Skeleton className="h-5 w-40" />
-            <Skeleton className="mt-1.5 h-3.5 w-56 max-w-full" />
-          </div>
-          {action && <Skeleton className="size-8 shrink-0 rounded-full" />}
+    <Card>
+      <div className="flex items-center justify-between gap-4 border-b border-border px-inset py-3">
+        <div className="min-w-0">
+          <Skeleton className="h-5 w-40" />
+          <Skeleton className="mt-1.5 h-3.5 w-56 max-w-full" />
         </div>
-      )}
-      <div className="px-inset py-4">{children ?? <SkeletonText lines={3} />}</div>
+        {action && <Skeleton className="size-8 shrink-0 rounded-full" />}
+      </div>
+      <div className="px-inset py-4">{children}</div>
     </Card>
   );
 }

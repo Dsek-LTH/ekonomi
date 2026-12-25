@@ -44,15 +44,11 @@ type BaseControls = {
    */
   clearFilters: () => void;
   pageSize: PageSize;
-  setPageSize: (n: PageSize) => void;
   page: number;
   setPage: (n: number) => void;
   sortKey: string | null;
   sortDir: SortDir;
   toggleSort: (key: string) => void;
-  /** The page's own segmented toggle (whose utlägg to show). On a URL-backed list it lives in the address. */
-  view: string;
-  setView: (v: string) => void;
 };
 
 export type ServerControls = BaseControls & {
@@ -79,7 +75,6 @@ type TableControlDefaults = {
   page?: number;
   sortKey?: string | null;
   sortDir?: SortDir;
-  view?: string;
 };
 
 const defaultTableControls: Required<TableControlDefaults> = {
@@ -94,7 +89,6 @@ const defaultTableControls: Required<TableControlDefaults> = {
   page: 0,
   sortKey: null,
   sortDir: "asc",
-  view: "",
 };
 
 export function useTableControls(defaults: TableControlDefaults = {}): ClientControls {
@@ -106,11 +100,10 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
   const [dateTo, setDateToRaw] = useState(d.dateTo);
   const [amountMin, setAmountMinRaw] = useState(d.amountMin);
   const [amountMax, setAmountMaxRaw] = useState(d.amountMax);
-  const [pageSize, setPageSizeRaw] = useState<PageSize>(d.pageSize);
   const [page, setPage] = useState(d.page);
   const [sortKey, setSortKey] = useState<string | null>(d.sortKey);
   const [sortDir, setSortDir] = useState<SortDir>(d.sortDir);
-  const [view, setViewRaw] = useState(d.view);
+  const { pageSize } = d;
 
   const withReset =
     <A,>(set: (v: A) => void) =>
@@ -125,8 +118,6 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
   const setDateTo = withReset(setDateToRaw);
   const setAmountMin = withReset(setAmountMinRaw);
   const setAmountMax = withReset(setAmountMaxRaw);
-  const setPageSize = withReset(setPageSizeRaw);
-  const setView = withReset(setViewRaw);
   const clearFilters = () => {
     setPage(0);
     setPicksRaw([]);
@@ -165,15 +156,12 @@ export function useTableControls(defaults: TableControlDefaults = {}): ClientCon
     setAmountMax,
     clearFilters,
     pageSize,
-    setPageSize,
     page,
     setPage,
     paginate,
     sortKey,
     sortDir,
     toggleSort,
-    view,
-    setView,
     server: false,
   };
 }
@@ -250,20 +238,7 @@ function useUrlDraft(
 }
 
 // Every parameter `listQueryToSearch` can write, so `commit` knows which are the list's to rewrite.
-const LIST_KEYS = [
-  "page",
-  "size",
-  "tab",
-  "picks",
-  "view",
-  "q",
-  "from",
-  "to",
-  "min",
-  "max",
-  "sort",
-  "dir",
-];
+const LIST_KEYS = ["page", "size", "tab", "picks", "q", "from", "to", "min", "max", "sort", "dir"];
 
 export function useUrlTableControls(
   total: number,
@@ -345,15 +320,12 @@ export function useUrlTableControls(
     setAmountMax,
     clearFilters,
     pageSize: q.pageSize,
-    setPageSize: set("pageSize"),
     page: q.page,
     // The one control that must NOT reset the page to zero.
     setPage: (n: number) => commit({ page: n }),
     sortKey: q.sort || null,
     sortDir: q.dir,
     toggleSort,
-    view: q.view,
-    setView: set("view"),
     server: true,
     total,
   };
@@ -381,7 +353,7 @@ export function useScopeSwitch(
 }
 
 /**
- * Client-side controls with the tab in the URL, for lists cut in the browser (Fakturor, Intäkter).
+ * Client-side controls with the tab in the URL, for lists cut in the browser (the bokslut accounts).
  * `replace`; the scope's own default is left out of the address.
  */
 export function useUrlTab<C extends ClientControls>(local: C, defaultTab: string): C {

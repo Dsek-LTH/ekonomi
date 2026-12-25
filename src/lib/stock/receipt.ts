@@ -120,10 +120,10 @@ const TILL_PANT = new RegExp(
   String.raw`Pant\s*[\d.,]*\s+(\d{1,5})${TIMES}(${AMOUNT})\s+(${AMOUNT})$`,
 );
 
-/** Lines on a till receipt that sit between a name and its numbers and are not a name. */
 /** A web receipt's packaging line under a product, "Flaska (500 ml)" or "Tomback, 15-buteljs (0 ml)": part of it. */
 const PACKAGING = /^(?:[^\d].*)?\(\d+\s*ml\)$/i;
 
+/** Lines on a till receipt that sit between a name and its numbers and are not a name. */
 const TILL_NOISE = /^(Retur|\(Vanlig retur\)|Nr:\s*\S+)$/i;
 
 /**

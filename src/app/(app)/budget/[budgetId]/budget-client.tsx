@@ -5,7 +5,6 @@ import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { Combobox } from "@/components/ui/combobox";
 import { EditableText } from "@/components/ui/editable-text";
@@ -35,7 +34,7 @@ import {
 import { Menu, MenuItem } from "@/components/ui/menu";
 import { Tag } from "@/components/ui/status-pill";
 
-import { buildGrid, orderedColumns, type BudgetGrid, type ColumnDef } from "@/lib/budget/grid";
+import { buildGrid, COLUMNS, type BudgetGrid } from "@/lib/budget/grid";
 import { sheetKey, sheetName } from "@/lib/budget";
 import { compareKey } from "@/lib/budget/compare";
 import { useFillViewport } from "@/lib/ui/use-fill-viewport";
@@ -291,8 +290,6 @@ export default function BudgetClient({
     [load, mutate, tCommon, tracked],
   );
 
-  const columns = useMemo<ColumnDef[]>(() => orderedColumns(), []);
-
   const grid = useMemo<BudgetGrid>(
     () =>
       buildGrid(
@@ -304,9 +301,8 @@ export default function BudgetClient({
             lineItems: a.lineItems.map((li) => ({ id: li.id })),
           })),
         })),
-        columns,
       ),
-    [budget, columns],
+    [budget],
   );
 
   // A locked budget is read-only for everyone, so edit affordances hang off `canEdit`, not
@@ -489,10 +485,16 @@ export default function BudgetClient({
     groupByResultUnit(budget.costCenters, resultUnitOf)[0]?.items[0]?.id ??
     VARS;
 
-  const cc =
-    selected !== RAMBUDGET && selected !== VARS && selected !== CHANGES
-      ? (budget.costCenters.find((c) => c.id === selected) ?? null)
-      : null;
+  const cc = budget.costCenters.find((c) => c.id === selected);
+  /** The open view's name, or null when a sheet is open. */
+  const viewName =
+    selected === RAMBUDGET
+      ? t("frameBudget")
+      : selected === VARS
+        ? t("variables")
+        : selected === CHANGES
+          ? t("changes")
+          : null;
   const ccCode = cc ? sheetKey(cc) : "";
 
   /** The sheet after `id` in the list as drawn (the one before, if it was last), else Variabler. */
@@ -555,15 +557,7 @@ export default function BudgetClient({
             <span aria-hidden className="font-normal text-faint">
               /
             </span>
-            {selected === RAMBUDGET ? (
-              t("frameBudget")
-            ) : selected === VARS ? (
-              t("variables")
-            ) : selected === CHANGES ? (
-              t("changes")
-            ) : cc ? (
-              <SheetTitle cc={cc} canEdit={canEdit} api={api} />
-            ) : null}
+            {viewName ?? (cc && <SheetTitle cc={cc} canEdit={canEdit} api={api} />)}
             {locked && (
               <Tag tone="purple" className="self-center">
                 {tList("locked")}
@@ -629,13 +623,8 @@ export default function BudgetClient({
               sheetLabel={t("pickCostCenter")}
 
               bar={
-                selected === RAMBUDGET ? (
-                  t("frameBudget")
-                ) : selected === VARS ? (
-                  t("variables")
-                ) : selected === CHANGES ? (
-                  t("changes")
-                ) : cc ? (
+                viewName ??
+                (cc && (
                   <span className="block min-w-0 truncate">
                     {cc.costCenter ? (
                       <>
@@ -646,9 +635,7 @@ export default function BudgetClient({
                       sheetName(cc, t("unnamed"))
                     )}
                   </span>
-                ) : (
-                  t("pickCostCenter")
-                )
+                ))
               }
             >
               {/* The budget's own views, each with its mark, over the sheets: what it adds up to, its variables
@@ -738,7 +725,6 @@ export default function BudgetClient({
                                 setClip({
                                   kind: "accounts",
                                   ids: c.accounts.map((a) => a.id),
-                                  label: sheetName(c, t("unnamed")),
                                 })
                               }
                               // The sheet beside it in the list, so removing the open one stays in a sheet.
@@ -836,14 +822,14 @@ export default function BudgetClient({
                   chart={accounts}
                   api={api}
                 />
-              ) : cc ? (
-                <>
+              ) : (
+                cc && (
                   <CostCenterSheet
                     cc={cc}
                     ccCode={ccCode}
                     ev={ev}
                     grid={grid}
-                    columns={columns}
+                    columns={COLUMNS}
                     compare={sheetCompare}
                     isAdmin={canEdit}
                     canComment={canComment}
@@ -863,11 +849,7 @@ export default function BudgetClient({
                     onCopy={setClip}
                     record={record}
                   />
-                </>
-              ) : (
-                <Card>
-                  <EmptyNote size="page">{t("pickCostCenter")}</EmptyNote>
-                </Card>
+                )
               )}
             </div>
           </div>

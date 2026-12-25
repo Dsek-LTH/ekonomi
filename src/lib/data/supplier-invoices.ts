@@ -23,24 +23,22 @@ import {
 } from "@/lib/domain/permissions";
 import {
   invoiceCapabilities,
-  invoiceQueue,
   invoiceWaitsOn,
-  type InvoiceQueue,
   type InvoiceCapabilities,
   type InvoiceViewer,
 } from "@/lib/domain/supplier-invoice";
 import { oreToSEK as ore } from "@/lib/domain/money";
 import type {
+  ExportClaimState,
   SupplierInvoiceEventType,
-  SupplierInvoiceSource,
   SupplierInvoiceStatus,
+  Viewer,
 } from "@/lib/domain/types";
 import type { AutoRule } from "@/lib/domain/inbound-mail";
 import { gmailConfig } from "@/lib/server/gmail";
 import { getRoleHolders } from "./users";
 import { keptScan, type DocumentReading } from "@/lib/server/invoice-documents";
 import type { InvoiceScan } from "@/lib/server/invoice-prefill";
-import type { Viewer } from "./expense-scope";
 import { isoDate } from "./shared";
 import { pageBounds, type ListQuery, type RowPage, type SortDir } from "./list-query";
 import type { During } from "@/lib/server/fiscal-year";
@@ -149,40 +147,27 @@ export interface SupplierInvoiceRow {
   /** "LEV26-0012". */
   reference: string | null;
   status: SupplierInvoiceStatus;
-  source: SupplierInvoiceSource;
   supplierName: string | null;
   invoiceNumber: string | null;
   description: string | null;
   amount: number | null; // SEK
   dueDate: string; // YYYY-MM-DD, or "" when not filled in
-  invoiceDate: string; // YYYY-MM-DD, or "" when not filled in
-  receivedAt: string; // ISO
   receivedByName: string | null;
   resultUnitName: string | null;
-  /** Where it stands for this viewer: the inbox section it goes in. */
-  queue: InvoiceQueue;
-  /** Something the viewer has to do: sort it, attest it, or export it. */
-  waitsOnViewer: boolean;
 }
 
 const ROW_SELECT = {
   id: true,
   reference: true,
   status: true,
-  source: true,
   supplierName: true,
   invoiceNumber: true,
   description: true,
   amount: true,
   dueDate: true,
-  invoiceDate: true,
-  createdAt: true,
-  resultUnitId: true,
-  assigneeId: true,
   assignee: { select: { name: true } },
   receivedBy: { select: { name: true } },
   resultUnit: { select: { name: true } },
-  allocations: { select: { approvedById: true, costCenter: { select: { code: true } } } },
 } satisfies Prisma.SupplierInvoiceSelect;
 
 /** Fakturor's stage tabs (app/(app)/invoices/scope.ts) as statuses. "all" is absent and narrows nothing. */
@@ -200,7 +185,7 @@ const tabOfStatus = (s: SupplierInvoiceStatus): string =>
  * The räkenskapsår an invoice belongs to: by its invoice date, or by when it arrived while none
  * has been read. `during` is a day range, which a timestamp compares against the same way.
  */
-const invoiceYearWhere = (during: During): Prisma.SupplierInvoiceWhereInput => ({
+export const invoiceYearWhere = (during: During): Prisma.SupplierInvoiceWhereInput => ({
   OR: [{ invoiceDate: during }, { invoiceDate: null, createdAt: during }],
 });
 
@@ -250,27 +235,20 @@ async function invoiceListWhere(q: ListQuery): Promise<Prisma.SupplierInvoiceWhe
 }
 
 function toRow(
-  v: InvoiceViewerCtx,
   r: Prisma.SupplierInvoiceGetPayload<{ select: typeof ROW_SELECT }>,
 ): SupplierInvoiceRow {
-  const facts = invoiceFactsOf(v, r);
   return {
     id: r.id,
     reference: r.reference,
     status: r.status,
-    source: r.source,
     supplierName: r.supplierName,
     invoiceNumber: r.invoiceNumber,
     description: r.description,
     amount: r.amount == null ? null : ore(r.amount),
     dueDate: isoDate(r.dueDate),
-    invoiceDate: isoDate(r.invoiceDate),
-    receivedAt: r.createdAt.toISOString(),
     receivedByName: r.receivedBy?.name ?? null,
     // Sent to a person rather than a unit: whose it is.
     resultUnitName: r.resultUnit?.name ?? r.assignee?.name ?? null,
-    queue: invoiceQueue(v, facts),
-    waitsOnViewer: invoiceWaitsOn(v, facts),
   };
 }
 
@@ -298,7 +276,7 @@ export async function getInvoicePage(
     }),
     prisma.supplierInvoice.count({ where }),
   ]);
-  return { rows: rows.map((r) => toRow(v, r)), total };
+  return { rows: rows.map((r) => toRow(r)), total };
 }
 
 /**
@@ -349,7 +327,6 @@ export interface SupplierInvoiceAllocationView {
   amount: number | null;
   comment: string | null;
   approvedByName: string | null;
-  approvedAt: string | null; // ISO
   canAttest: boolean;
 }
 
@@ -380,7 +357,6 @@ export interface SupplierInvoiceEventView {
 
 /** Who forwarded it, for a mailed invoice. The mail itself is read in the Inkorg, not on the invoice. */
 export interface InvoiceMailView {
-  fromAddress: string;
   fromName: string | null;
 }
 
@@ -389,7 +365,6 @@ export interface SupplierInvoiceView {
   /** "LEV26-0012". */
   reference: string | null;
   status: SupplierInvoiceStatus;
-  source: SupplierInvoiceSource;
   description: string | null;
   supplierName: string | null;
   supplierOrgNo: string | null;
@@ -399,7 +374,6 @@ export interface SupplierInvoiceView {
   amount: number | null; // SEK
   /** Öresutjämning, SEK, signed. See bookedShares. */
   rounding: number | null;
-  currency: string;
   ocr: string | null;
   bankgiro: string | null;
   plusgiro: string | null;
@@ -407,14 +381,12 @@ export interface SupplierInvoiceView {
   yourReference: string | null;
   /** "Vår referens", written at the booking. */
   ourReference: string | null;
-  /** Which fields were read from the PDF rather than typed. */
-  prefilled: string[];
   fortnoxSupplierNumber: string | null;
   fortnoxGivenNumber: string | null;
   exportedAt: string | null;
   /** Set while an export holds the lock. UNCERTAIN is the one to act on: the
    *  treasurer has to look in Fortnox and say whether it was made. */
-  exportState: "CLAIMED" | "SENT" | "UNCERTAIN" | null;
+  exportState: ExportClaimState | null;
   /** The picked Fortnox supplier as the app's copy of the register has it,
    *  for the giro check on the record before it is sent. */
   register: { name: string; bankgiro: string | null; plusgiro: string | null } | null;
@@ -426,7 +398,6 @@ export interface SupplierInvoiceView {
   assigneeId: string | null;
   assigneeName: string | null;
   receivedByName: string | null;
-  receivedAt: string;
   mail: InvoiceMailView | null;
   /** The cost centre the fördelning opens on: named in the mail or PDF "Er referens", else the supplier's last invoice's, else the unit's only one. */
   suggestedCostCenter: string | null;
@@ -552,12 +523,10 @@ export async function getInvoice(
       assignee: { select: { name: true } },
       inboundMail: {
         select: {
-          fromAddress: true,
           fromName: true,
           subject: true,
           note: true,
           originalFrom: true,
-          receivedAt: true,
         },
       },
       allocations: {
@@ -619,7 +588,6 @@ export async function getInvoice(
       id: inv.id,
       reference: inv.reference,
       status: inv.status,
-      source: inv.source,
       description: inv.description,
       supplierName: inv.supplierName,
       supplierOrgNo: inv.supplierOrgNo,
@@ -628,13 +596,11 @@ export async function getInvoice(
       dueDate: isoDate(inv.dueDate),
       amount: inv.amount == null ? null : ore(inv.amount),
       rounding: inv.rounding == null ? null : ore(inv.rounding),
-      currency: inv.currency,
       ocr: inv.ocr,
       bankgiro: inv.bankgiro,
       plusgiro: inv.plusgiro,
       yourReference: inv.yourReference,
       ourReference: inv.ourReference,
-      prefilled: inv.prefilled,
       fortnoxSupplierNumber: inv.fortnoxSupplierNumber,
       fortnoxGivenNumber: inv.fortnoxGivenNumber,
       exportedAt: inv.exportedAt?.toISOString() ?? null,
@@ -646,13 +612,7 @@ export async function getInvoice(
       assigneeId: inv.assigneeId,
       assigneeName: inv.assignee?.name ?? null,
       receivedByName: inv.receivedBy?.name ?? null,
-      receivedAt: inv.createdAt.toISOString(),
-      mail: m
-        ? {
-            fromAddress: m.fromAddress,
-            fromName: m.fromName,
-          }
-        : null,
+      mail: m ? { fromName: m.fromName } : null,
       suggestedCostCenter,
       allocations: inv.allocations.map((a, i) => ({
         id: a.id,
@@ -665,7 +625,6 @@ export async function getInvoice(
         amount: a.amount == null ? null : ore(a.amount),
         comment: a.comment,
         approvedByName: a.approvedBy?.name ?? null,
-        approvedAt: a.approvedAt?.toISOString() ?? null,
         canAttest: facts.allocations[i].viewerMayAttest,
       })),
       lines: inv.lines.map((l) => ({
@@ -708,7 +667,6 @@ export interface InboxHealth {
   connectedAt: string | null;
   lastSyncAt: string | null;
   lastError: string | null;
-  watchExpiresAt: string | null;
   rejected: {
     id: string;
     fromAddress: string;
@@ -747,7 +705,6 @@ export async function getInboxHealth(): Promise<InboxHealth> {
     connectedAt: state?.connectedAt?.toISOString() ?? null,
     lastSyncAt: state?.lastSyncAt?.toISOString() ?? null,
     lastError: state?.lastError ?? null,
-    watchExpiresAt: state?.watchExpiresAt?.toISOString() ?? null,
     rejected: rejected.map((r) => ({
       id: r.id,
       fromAddress: r.fromAddress,
@@ -756,13 +713,6 @@ export async function getInboxHealth(): Promise<InboxHealth> {
       receivedAt: r.receivedAt.toISOString(),
     })),
   };
-}
-
-export async function getAssignableResultUnits(): Promise<{ id: string; name: string }[]> {
-  return prisma.resultUnit.findMany({
-    orderBy: [{ name: "asc" }, { id: "asc" }],
-    select: { id: true, name: true },
-  });
 }
 
 /**

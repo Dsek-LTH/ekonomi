@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { buildInvoiceCoverData, renderInvoiceCover, type CoverFacts } from "./invoice-cover";
+import { buildInvoiceCoverData, type CoverFacts } from "@/lib/ui/invoice-cover";
+import { renderInvoiceCover } from "./invoice-cover";
 import { pdfLines } from "./pdf-text";
 
 const facts: CoverFacts = {

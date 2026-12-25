@@ -6,6 +6,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Field, Textarea } from "@/components/ui/field";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { Notice } from "@/components/ui/notice";
@@ -13,7 +14,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useQuery } from "@/components/shell/use-query";
 import type { ReminderPreview } from "@/lib/domain/reminders";
-import { IconMail, IconX } from "@/components/ui/icons";
+import { IconMail } from "@/components/ui/icons";
 
 export function ReminderDialog({
   expenseIds = [],
@@ -28,7 +29,6 @@ export function ReminderDialog({
   onSent?: () => void;
 }) {
   const t = useTranslations("expenses.reminders");
-  const tCommon = useTranslations("common");
   const { pending, mutate } = useMutation();
   const [message, setMessage] = useState("");
   const query = new URLSearchParams();
@@ -111,9 +111,7 @@ export function ReminderDialog({
         )}
       </ModalBody>
       <ModalFooter>
-        <Button iconOnly={tCommon("cancel")} variant="secondary" onClick={onClose}>
-          <IconX className="size-4" />
-        </Button>
+        <CancelButton onClick={onClose} />
         <Button loading={pending === "send"} disabled={!data || people === 0} onClick={send}>
           <IconMail className="size-4" />
           {people > 0 ? t("send", { count: people }) : t("sendNone")}

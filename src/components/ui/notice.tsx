@@ -21,16 +21,14 @@ const BAR: Record<Exclude<NoticeTone, "info">, { bar: string; icon: string }> = 
  */
 export function Notice({
   tone = "warning",
-  className,
   children,
 }: {
   tone?: NoticeTone;
-  className?: string;
   children: React.ReactNode;
 }) {
   if (tone === "info") {
     return (
-      <div role="status" className={cn("flex items-start gap-2 text-sm text-muted", className)}>
+      <div role="status" className="flex items-start gap-2 text-sm text-muted">
         <IconInfo className="mt-0.5 size-4 shrink-0" />
         <div className="min-w-0 space-y-1">{children}</div>
       </div>
@@ -41,11 +39,7 @@ export function Notice({
     // role="status": announced without taking focus; an alert would be too much.
     <div
       role="status"
-      className={cn(
-        "flex items-start gap-2 border-l-2 py-0.5 pl-3 text-sm text-foreground",
-        bar,
-        className,
-      )}
+      className={cn("flex items-start gap-2 border-l-2 py-0.5 pl-3 text-sm text-foreground", bar)}
     >
       <IconAlert className={cn("mt-0.5 size-4 shrink-0", icon)} />
       <div className="min-w-0 space-y-1">{children}</div>

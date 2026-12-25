@@ -7,10 +7,10 @@ import { getActiveAccounts } from "@/lib/data/accounts";
 import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { getActiveProjects } from "@/lib/data/projects";
 import { getLedgerYears } from "@/lib/ledger";
-import { reviewWarnings, voucherTextPrefix, type ReviewWarning } from "@/lib/domain/review";
+import { reviewWarnings, voucherTextPrefix } from "@/lib/domain/review";
 import { exportReviewBlocker } from "@/lib/server/review";
 import type { Expense } from "@/lib/domain/types";
-import ExpenseDetailClient from "./detail-client";
+import ExpenseDetailClient, { type BookkeepingReview } from "./detail-client";
 import { titled } from "@/lib/server/page-title";
 
 export const generateMetadata = titled("expense");
@@ -19,7 +19,7 @@ export const generateMetadata = titled("expense");
 async function bookkeepingReview(
   expense: Expense,
   user: Parameters<typeof exportReviewBlocker>[1],
-): Promise<{ warnings: ReviewWarning[]; ownBooking: boolean } | null> {
+): Promise<BookkeepingReview | null> {
   const verification = expense.verification;
   if (!verification) return null;
   const [accounts, costCenters, projects, years, blocker] = await Promise.all([
@@ -55,13 +55,7 @@ export default async function ExpenseDetailPage({ params }: { params: Promise<{ 
   ]);
 
   // What this viewer may do, decided before the bank rows since it decides which the page may carry.
-  const can = expense
-    ? expenseCapabilities(expense, {
-        id: user.id,
-        roles: user.roles,
-        capabilities: user.capabilities,
-      })
-    : null;
+  const can = expense ? expenseCapabilities(expense, user) : null;
 
   const matched = expense?.matchedTransactionId ? [expense.matchedTransactionId] : [];
   const bankTransactions = !expense

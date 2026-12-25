@@ -506,9 +506,9 @@ mean the capability of that stock.
 |---|---|---|
 | `GET /api/stock/stocks` | The stocks the caller can see, with flags | view of any |
 | `PATCH /api/stock/stocks/[slug]` | Accounts, cost centres, series, start date | `SETTINGS` |
-| `GET, POST /api/stock/groups?stock=`, `PATCH, DELETE /api/stock/groups/[id]` | The product types and their accounts. A group with products cannot be deleted | view / `SETTINGS` |
-| `GET, POST /api/stock/products`, `GET, PATCH /api/stock/products/[id]` | As today, with `stockId` | view / manage |
-| `GET, POST /api/stock/entries`, `PATCH, DELETE /api/stock/entries/[id]` | As today. Refuses `WITHDRAWAL` rows, which have their own route | view / manage |
+| `POST /api/stock/groups`, `PATCH, DELETE /api/stock/groups/[id]` | The product types and their accounts. A group with products cannot be deleted | `SETTINGS` |
+| `POST /api/stock/products`, `PATCH /api/stock/products/[id]` | As today, with `stockId` | manage |
+| `POST /api/stock/entries`, `PATCH, DELETE /api/stock/entries/[id]` | As today. Refuses `WITHDRAWAL` rows, which have their own route | manage |
 | `POST /api/stock/refills` | `{ stock, batchId, occurredAt, lines[{ productId, units }] }`, writes `ISSUE` rows in one transaction, replays the products | `CAFE_STOCK_REFILL` or manage |
 | `DELETE /api/stock/refills/[batchId]` | Undo a batch, audited | its author the same day, else manage |
 | `GET /api/board/withdrawals?scope=&tab=` | The caller's, or everyone's | `BOARD_TAB` or own rows / `BOOKKEEPING` |
@@ -883,7 +883,7 @@ Checked on 28 real receipts (13 PDFs, 15 photos and screenshots).
   columns are split every possible way, since a space also groups thousands, and the split that adds up wins.
   `matchLine` finds the product by article number, then by a name a person matched before
   (`StockProduct.receiptNames`), then by a guess on shared words where strength and size do not contradict.
-- `POST /api/stock/receipt?stock=` takes a PDF (manage), reads its text with `pdfLines` and returns the lines and their
+- `POST /api/stock/receipt?stock=` takes a PDF (manage), reads its text with `pdfRows` and returns the lines and their
   matches. Saves nothing.
 - The delivery sheet's **Läs kvitto** (superseded 2026-12-06, see "Receipt beside the sheet" below) opened a check
   in a dialog before the lines went onto the sheet.
@@ -1004,7 +1004,8 @@ up are flagged, and the rest is typed by hand.
 
 - The read receipt stays in the app's receipt panel (`ReceiptPanelSource`) beside the delivery sheet, with its zoom
   and rotation, so the rows are checked against it where they are typed. On a phone it is the receipt row under the
-  title. The file is held in memory only: a reload keeps the draft's rows and loses the receipt.
+  title. The file is kept in IndexedDB and what was read in localStorage, for a day, so a
+  reload keeps both the rows and the receipt.
 - The dialog is gone. Matched lines go onto the sheet at once (added to what a row says). Under each row's name are
   the receipt lines it came from, a guess marked as one, a line that does not add up marked, and **Fel produkt**,
   which takes the line off the row and back to waiting. Lines with no product wait above the rows, each to be given
@@ -1088,7 +1089,7 @@ up are flagged, and the rest is typed by hand.
   utlägg. Spara then opens a draft utlägg of the person saving: titled
   `Systembolaget - <Inköpt till>`, the receipt attached, the delivery day as its date and the receipt's total (else
   the sheet's) as its amount, and every delivery row pointing at it (`StockEntry.expenseId`). The person is taken to
-  the draft, to choose the cost centre and send it for attest. A draft, so a misread never goes into attest by itself.
+  the draft, to send it for attest (the cost centres are picked on the sheet). A draft, so a misread never goes into attest by itself.
 - The booking screen suggests the kontering of such an utlägg from its deliveries: one row per product type, on the
   type's stock account, at what the deliveries took in (`Expense.stockPurchase`, `lib/data/expenses.ts`). Whatever
   else the receipt held is left for the bookkeeper.

@@ -25,7 +25,6 @@ const expense = (over: Partial<Expense> = {}): Expense => ({
   status: "APPROVED",
   purchaseDate: "2026-03-01",
   grossAmount: 450,
-  currency: "SEK",
   submitterHasPayout: true,
   revisions: [],
   receipts: [],

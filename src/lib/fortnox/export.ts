@@ -1,5 +1,5 @@
-// Shared parts of pushing a voucher to Fortnox, used by api/expenses/[id]/export and
-// api/income/reports/[id]/export (keep their call order the same).
+// Shared parts of pushing to Fortnox. `userToken` is for every export, the rest for
+// api/expenses/[id]/export and api/income/reports/[id]/export (keep their call order the same).
 import "server-only";
 
 import { NextResponse } from "next/server";

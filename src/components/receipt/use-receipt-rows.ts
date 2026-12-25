@@ -20,7 +20,7 @@
 // are printed come from its scan at triage (scan-marks.tsx), so its documents are read for their rows only, and only
 // once it is split.
 import { useEffect, useMemo, useRef, useState } from "react";
-import { sekToInput } from "@/lib/domain/money";
+import { oreToSEK, sekToInput } from "@/lib/domain/money";
 import { CHART_NEUTRAL, seriesColor } from "@/lib/ui/chart-colors";
 import type { AllocationRow } from "@/components/allocation-editor";
 import type { ViewerMark } from "@/components/receipt/receipt-viewer-impl";
@@ -41,7 +41,7 @@ export function allocationColor(index: number): string {
 }
 
 /** The colour of a row not given to any fördelning row yet. */
-export const UNPICKED = CHART_NEUTRAL;
+const UNPICKED = CHART_NEUTRAL;
 
 /** A row's key: its document and its place among that document's rows. */
 const keyOf = (src: string, i: number) => `${src}#${i}`;
@@ -95,7 +95,7 @@ export function useReceiptRows({
   const [hovered, setHovered] = useState<string | null>(null);
   // The form field pointed at, or whose mark is.
   const [pointed, setPointed] = useState<ReceiptField | null>(null);
-  // Each document's steps so far, for the reader to see where the reading is (read-progress.tsx).
+  // Each document's steps so far, for the reader to see where the reading is (reading-status.tsx).
   const [steps, setSteps] = useState<Record<string, TimedStep[]>>({});
   const asked = useRef(new Set<string>());
   const onReadRef = useRef(onRead);
@@ -181,7 +181,7 @@ export function useReceiptRows({
     setAllocations(
       allocations.map((a) =>
         touched.has(a.id) && sum.has(a.id)
-          ? { ...a, amount: sekToInput(Math.abs(sum.get(a.id)!) / 100) }
+          ? { ...a, amount: sekToInput(oreToSEK(Math.abs(sum.get(a.id)!))) }
           : a,
       ),
     );

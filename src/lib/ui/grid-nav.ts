@@ -25,8 +25,7 @@ export function nextCell(
   const at = findCell(grid, key);
   if (!at) return null;
   let [r, c] = at;
-  const width = grid[r]?.length ?? 0;
-  if (width === 0) return null;
+  const width = grid[r].length;
   for (;;) {
     c += dir;
     if (c >= width) {

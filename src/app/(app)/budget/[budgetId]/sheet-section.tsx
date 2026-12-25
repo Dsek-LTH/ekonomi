@@ -75,7 +75,7 @@ function SheetHeadRows() {
             align={col.kind === "number" ? "right" : undefined}
             ruled={col.key !== "expression"}
           >
-            {col.custom ? col.name : tCol(col.name)}
+            {tCol(col.name)}
           </Hc>
         ))}
         {showCompare && compare && (
@@ -129,7 +129,7 @@ export function SheetGrid({ sections }: { sections: Section[] }) {
   return (
     // From md, `overflow-clip` rather than auto: a scrolling box would hold the pinned card's
     // rows inside itself, and a clip still rounds the corners.
-    // `data-card`: on a phone the grid runs to the screen's edges (globals.css, "Cards on the phone").
+    // `data-card`: on a phone the grid takes the full width of main's column (globals.css, "Cards on the phone").
     <div
       ref={wrap}
       data-card=""
@@ -279,6 +279,9 @@ const lineCell = (line: string, col: string) =>
     ? `tr[data-account-row="${CSS.escape(line.slice("acct:".length))}"] > td${col}`
     : `tr[data-line="${CSS.escape(line)}"] > td${col}`;
 
+/** The box round what is selected or picked. */
+const RANGE_FRAME = "z-5 bg-action-from/15 outline-1 -outline-offset-1 outline-faint";
+
 /**
  * The block of selected cells (use-range-select.ts): tinted, with the selected cell's graphite
  * outline (globals.css), since pink in the sheet means editing.
@@ -293,7 +296,7 @@ function RangeBox({ wrap }: { wrap: RefObject<HTMLDivElement | null> }) {
         wrap={wrap}
         from={lineCell(run[0], '[data-range-col="0"]')}
         to={lineCell(run[run.length - 1], '[data-range-col="1"]')}
-        className="z-[5] bg-action-from/15 outline outline-1 -outline-offset-1 outline-faint"
+        className={RANGE_FRAME}
       />
     ));
   if (!range.multi || !range.rect) return null;
@@ -305,7 +308,7 @@ function RangeBox({ wrap }: { wrap: RefObject<HTMLDivElement | null> }) {
       from={lineCell(first, `[data-range-col="${range.rect.left}"]`)}
       to={lineCell(last, `[data-range-col="${range.rect.right}"]`)}
       // Under the selected cell's box (z-10), which marks the active cell inside the block.
-      className="z-[5] bg-action-from/15 outline outline-1 -outline-offset-1 outline-faint"
+      className={RANGE_FRAME}
     />
   );
 }
@@ -379,7 +382,7 @@ function AccountBox({ wrap }: { wrap: RefObject<HTMLDivElement | null> }) {
           ? lineCell(p.lastLine, '[data-range-col="1"]')
           : `tr[data-account-row="${CSS.escape(p.last)}"] > [data-account-total]`
       }
-      className="z-[5] bg-action-from/15 outline outline-1 -outline-offset-1 outline-faint"
+      className={RANGE_FRAME}
     />
   );
 }

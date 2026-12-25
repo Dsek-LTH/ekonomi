@@ -12,10 +12,9 @@ type AccountCheck =
  * Omitted on rename, where the code decides the side.
  */
 export async function resolveBudgetAccount(
-  rawCode: string,
+  code: string,
   expect?: AccountKind,
 ): Promise<AccountCheck> {
-  const code = rawCode.trim();
   if (!code) return { ok: false, error: "budgetAccount.codeRequired" };
 
   const account = await prisma.account.findUnique({ where: { number: code } });

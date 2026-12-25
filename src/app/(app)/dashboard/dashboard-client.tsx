@@ -20,6 +20,7 @@ import {
   IconUsers,
 } from "@/components/ui/icons";
 import { ScoreNumber } from "@/components/member-score";
+import type { Pace } from "@/lib/budget/overview";
 import { formatSEK } from "@/lib/ui/format";
 import { cn } from "@/lib/ui/utils";
 import type { TodoBand, TodoGroup, TodoGroupKind, TodoItem, TodoKind } from "@/lib/domain/todo";
@@ -124,7 +125,7 @@ export interface BudgetFlags {
   scope: "all" | "own";
   ownCount: number;
   elapsed: number;
-  units: { name: string | null; pace: "OVER" | "AHEAD" | "ON_TRACK"; used: number }[];
+  units: { name: string | null; pace: Pace; used: number }[];
 }
 
 export function DashboardClient({
@@ -297,19 +298,11 @@ function QueueTiles({ groups }: { groups: TodoGroup[] }) {
 }
 
 /** A band's card header: its name (red for what is late) and how many it holds. CardHeader's spacing. */
-function BandHeader({
-  title,
-  count,
-  alert = false,
-}: {
-  title: string;
-  count?: number;
-  alert?: boolean;
-}) {
+function BandHeader({ title, count, alert }: { title: string; count: number; alert: boolean }) {
   return (
     <div className="flex items-baseline justify-between gap-4 px-inset pt-4 pb-1">
       <h2 className={cn("text-base font-semibold", alert && "text-danger")}>{title}</h2>
-      {count !== undefined && <span className="text-sm text-muted tabular-nums">{count}</span>}
+      <span className="text-sm text-muted tabular-nums">{count}</span>
     </div>
   );
 }
@@ -375,32 +368,28 @@ function WaitingCard({ rows }: { rows: WaitingOwn[] }) {
           </Link>
         }
       />
-      {rows.length === 0 ? (
-        <EmptyNote>{t("empty")}</EmptyNote>
-      ) : (
-        <ul className={LIST}>
-          {shown.map((e) => (
-            <li key={e.id}>
-              <Row href={`/expenses/${e.id}`}>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{e.title || t("untitled")}</span>
-                  <span className="block text-xs text-muted">{t(e.status)}</span>
-                </span>
-                <span className={cn("shrink-0 text-xs", e.stuck ? "text-danger" : "text-muted")}>
-                  {t("days", { count: e.days })}
-                </span>
-              </Row>
-            </li>
-          ))}
-          {more > 0 && (
-            <li className="px-inset py-2.5">
-              <Link href="/expenses" className={LINK}>
-                {t("more", { count: more })}
-              </Link>
-            </li>
-          )}
-        </ul>
-      )}
+      <ul className={LIST}>
+        {shown.map((e) => (
+          <li key={e.id}>
+            <Row href={`/expenses/${e.id}`}>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate font-medium">{e.title || t("untitled")}</span>
+                <span className="block text-xs text-muted">{t(e.status)}</span>
+              </span>
+              <span className={cn("shrink-0 text-xs", e.stuck ? "text-danger" : "text-muted")}>
+                {t("days", { count: e.days })}
+              </span>
+            </Row>
+          </li>
+        ))}
+        {more > 0 && (
+          <li className="px-inset py-2.5">
+            <Link href="/expenses" className={LINK}>
+              {t("more", { count: more })}
+            </Link>
+          </li>
+        )}
+      </ul>
     </Card>
   );
 }

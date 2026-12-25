@@ -5,15 +5,7 @@ import { IconCheck } from "./icons";
 
 /** The box as a picture, for a control that is already a button. Fill is `accent-soft` because the dark theme's accent is too pale for a foreground.
  * Empty, the edge is `faint` (3:1 against a card), not `border-border`. */
-export function CheckMark({
-  on,
-  mixed = false,
-  className,
-}: {
-  on: boolean;
-  mixed?: boolean;
-  className?: string;
-}) {
+export function CheckMark({ on, mixed = false }: { on: boolean; mixed?: boolean }) {
   return (
     <span
       aria-hidden
@@ -22,7 +14,6 @@ export function CheckMark({
       className={cn(
         "flex size-4 shrink-0 items-center justify-center rounded-mark border transition-colors",
         on || mixed ? "border-accent bg-accent-soft" : "border-faint bg-background",
-        className,
       )}
     >
       {mixed ? (
@@ -70,7 +61,7 @@ export function Checkbox({
           e.preventDefault();
           onChange();
         }}
-        className="peer sr-only"
+        className="sr-only"
       />
       {/* The square stands in for the input, its focus tint too (globals.css, by data-check). */}
       <CheckMark on={checked} mixed={indeterminate} />

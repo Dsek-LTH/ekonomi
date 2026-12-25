@@ -12,12 +12,10 @@ import { cn } from "@/lib/ui/utils";
 
 /** The chrome every dialog needs, without the card: portalled (position: fixed breaks under a transformed ancestor), scrim, Escape, focus trap, scroll lock. Separate from Modal because the confirm dialog wants a different card. */
 export function DialogLayer({
-  active = true,
   onDismiss,
   className,
   children,
 }: {
-  active?: boolean;
   onDismiss: () => void;
   className?: string;
   children: React.ReactNode;
@@ -25,20 +23,19 @@ export function DialogLayer({
   const boxRef = useRef<HTMLDivElement>(null);
 
   // Escape closes only this layer (lib/ui/escape.ts, lib/ui/focus-trap.ts).
-  useEscape(active, onDismiss);
-  useFocusTrap(active, boxRef);
+  useEscape(true, onDismiss);
+  useFocusTrap(true, boxRef);
 
   useEffect(() => {
-    if (!active) return;
     // Below md the document is what scrolls, so the page would drift behind the dialog.
     const previous = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     return () => {
       document.body.style.overflow = previous;
     };
-  }, [active]);
+  }, []);
 
-  if (!active || typeof document === "undefined") return null;
+  if (typeof document === "undefined") return null;
 
   return createPortal(
     // Clicking away is a mouse affordance; Escape is the keyboard equivalent.

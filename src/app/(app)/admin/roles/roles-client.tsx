@@ -11,12 +11,13 @@ import {
   useDraftRows,
 } from "@/components/settings/settings-draft";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ClientDataTable, type ClientTabFilter } from "@/components/ui/client-data-table";
 import { Combobox, MultiCombobox } from "@/components/ui/combobox";
 import { type Column } from "@/components/ui/data-table";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconLink, IconPlus, IconTrash, IconX } from "@/components/ui/icons";
+import { IconLink, IconPlus, IconTrash } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
 import { Notice } from "@/components/ui/notice";
 import { SidebarItem, SidebarPanel } from "@/components/ui/sidebar-list";
@@ -99,7 +100,6 @@ export function RolesClient({
 function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
   const t = useTranslations("admin.roles");
   const tRole = useTranslations("common.role");
-  const tCommon = useTranslations("common");
   const notify = useNotify();
   const confirm = useConfirm();
   const { pending, mutate } = useMutation();
@@ -363,14 +363,7 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
                 <IconLink className="size-4" />
                 {t("link")}
               </Button>
-              <Button
-                iconOnly={tCommon("cancel")}
-                variant="secondary"
-                size="sm"
-                onClick={() => setAdding(false)}
-              >
-                <IconX className="size-4" />
-              </Button>
+              <CancelButton onClick={() => setAdding(false)} />
             </div>
           )
         }

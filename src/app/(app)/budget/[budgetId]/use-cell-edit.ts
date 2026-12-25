@@ -1,4 +1,4 @@
-// Spreadsheet select-vs-edit for a budget sheet. A [data-cell] input (`gated: true`) is
+// Spreadsheet select-vs-edit for a budget sheet. A [data-cell] input is
 // selected on focus and read-only until Enter, F2, double-click or typing. Movement is Excel's:
 // the arrows move a selected cell, and also an edit begun by typing (which saves it, since
 // leaving a cell commits it); an edit begun by Enter, F2 or double-click keeps the arrows for
@@ -15,6 +15,7 @@ import {
   type MouseEvent,
   type RefObject,
 } from "react";
+import { verticalScroller } from "@/lib/ui/auto-scroll";
 import { cn } from "@/lib/ui/utils";
 
 interface CellEditProps {
@@ -76,15 +77,6 @@ export function neighbourCell(
   return best;
 }
 
-/** The nearest ancestor that scrolls vertically: the sheet pane from lg, otherwise the page. */
-function scrollerOf(el: HTMLElement): HTMLElement | null {
-  for (let p = el.parentElement; p; p = p.parentElement) {
-    const y = getComputedStyle(p).overflowY;
-    if ((y === "auto" || y === "scroll") && p.scrollHeight > p.clientHeight) return p;
-  }
-  return null;
-}
-
 /**
  * Keeps a focused cell out from under the pinned totals card ([data-sheet-head],
  * cost-center-sheet.tsx). The browser's own scroll-into-view does not know the card is there.
@@ -95,7 +87,7 @@ function revealCell(container: HTMLElement, input: HTMLElement) {
   const cell = (input.closest("td") ?? input).getBoundingClientRect();
   const covered = head.getBoundingClientRect().bottom - cell.top;
   if (covered <= 0) return;
-  const scroller = scrollerOf(input);
+  const scroller = verticalScroller(input.parentElement);
   if (scroller) scroller.scrollBy({ top: -covered });
   else window.scrollBy({ top: -covered });
 }
@@ -152,9 +144,8 @@ export function useCellEdit(
       }
       return;
     }
-    // Delete or Backspace with rows or a block chosen acts on those, from a selected cell or
-    // from a tick box, not on the one cell. Text being typed (a blank row, the comment box) keeps
-    // its keys.
+    // Delete or Backspace with rows or a block chosen acts on those, not on the one cell.
+    // Text being typed (a blank row, the comment box) keeps its keys.
     if ((e.key === "Delete" || e.key === "Backspace") && !editing && range?.current) {
       const typing =
         t instanceof HTMLTextAreaElement ||

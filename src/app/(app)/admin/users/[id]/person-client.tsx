@@ -16,10 +16,12 @@ import {
   SettingsStack,
 } from "@/components/settings/settings-card";
 import { Button } from "@/components/ui/button";
+import { CancelButton } from "@/components/ui/cancel-button";
+import { CardBody } from "@/components/ui/card";
 import { Combobox } from "@/components/ui/combobox";
 import { DateInput, Field, FieldGroup } from "@/components/ui/field";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconCheck, IconPlus, IconTrash, IconX } from "@/components/ui/icons";
+import { IconCheck, IconPlus, IconTrash } from "@/components/ui/icons";
 import { Notice } from "@/components/ui/notice";
 import { SegmentedControl } from "@/components/ui/segmented-control";
 import { Spinner } from "@/components/ui/spinner";
@@ -166,7 +168,6 @@ function GrantsCard({
   canGrant: boolean;
 }) {
   const t = useTranslations("admin.users");
-  const tCommon = useTranslations("common");
   const tRole = useTranslations("common.role");
   const tCap = useTranslations("common.capability");
   const confirm = useConfirm();
@@ -322,9 +323,7 @@ function GrantsCard({
             </Field>
           </div>
           <div className="flex justify-end gap-2">
-            <Button iconOnly={tCommon("cancel")} size="sm" variant="secondary" onClick={reset}>
-              <IconX className="size-4" />
-            </Button>
+            <CancelButton onClick={reset} />
             <Button
               size="sm"
               loading={pending === "grant-new"}
@@ -381,9 +380,9 @@ function EmailCard({ recipient }: { recipient: { id: string; name: string } }) {
   const t = useTranslations("admin.users");
   return (
     <SettingsCard title={t("emailTitle")}>
-      <div className="px-inset py-4">
+      <CardBody>
         <EmailLog recipient={recipient} />
-      </div>
+      </CardBody>
     </SettingsCard>
   );
 }

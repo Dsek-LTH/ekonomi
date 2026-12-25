@@ -3,7 +3,7 @@ import { canBookkeep, canTriageInvoices } from "@/lib/domain/permissions";
 import { getInboxDocuments } from "@/lib/data/invoice-inbox";
 import { attestReachOf, getInvoiceAssignees, invoiceViewerOf } from "@/lib/data/supplier-invoices";
 import { getActiveCostCenters } from "@/lib/data/cost-centers";
-import { getAssignableResultUnits } from "@/lib/data/supplier-invoices";
+import { getResultUnitOptions } from "@/lib/data/result-units";
 import { titled } from "@/lib/server/page-title";
 import { NewInvoiceClient } from "./new-client";
 
@@ -22,7 +22,7 @@ export default async function NewInvoicePage({
     invoiceViewerOf(user),
     getActiveCostCenters(),
     getInvoiceAssignees(),
-    getAssignableResultUnits(),
+    getResultUnitOptions(),
   ]);
   return (
     <NewInvoiceClient

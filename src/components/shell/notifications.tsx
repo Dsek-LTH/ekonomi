@@ -25,11 +25,9 @@ interface Notification {
 type NotifyOptions = string | { title?: string; action?: NotifyAction };
 
 interface NotifyApi {
-  error: (message: string, opts?: NotifyOptions) => string;
-  success: (message: string, opts?: NotifyOptions) => string;
-  info: (message: string, opts?: NotifyOptions) => string;
-  dismiss: (id: string) => void;
-  clear: () => void;
+  error: (message: string, opts?: NotifyOptions) => void;
+  success: (message: string, opts?: NotifyOptions) => void;
+  info: (message: string, opts?: NotifyOptions) => void;
 }
 
 const normalise = (opts?: NotifyOptions) =>
@@ -72,7 +70,6 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
           setTimeout(() => dismiss(id), ms),
         );
       }
-      return id;
     },
     [dismiss],
   );
@@ -82,10 +79,8 @@ export function NotificationsProvider({ children }: { children: React.ReactNode 
       error: (message, opts) => push("error", message, opts),
       success: (message, opts) => push("success", message, opts),
       info: (message, opts) => push("info", message, opts),
-      dismiss,
-      clear: () => setItems([]),
     }),
-    [push, dismiss],
+    [push],
   );
 
   const listValue = useMemo(() => ({ items, dismiss }), [items, dismiss]);

@@ -2,6 +2,7 @@
 // since budgets share no ids. Outer join at every level, so a dropped sheet or new account still shows.
 // Any number of sides, serving both the budget view and /budget/compare.
 import { effectiveKind, sheetKey, sheetName, type AccountKind } from "@/lib/budget";
+import type { EvaluatedBudgetPayload } from "./payload";
 
 /** One row, with its figure on this side. */
 interface CompareLine {
@@ -51,6 +52,9 @@ export function compareKey(cc: {
   return label ? `@${norm(label)}` : `#${cc.id}`;
 }
 
+/** The cost-centre code in a `compareKey`, or null for a detached sheet's ("@" its label, "#" its id). */
+export const codeOfKey = (key: string): string | null => (/^[@#]/.test(key) ? null : key);
+
 /** Row match key: the description, plus which of several same-described rows it is. */
 export function lineKeys(lines: { description: string }[]): string[] {
   const seen = new Map<string, number>();
@@ -66,33 +70,8 @@ export function lineKeys(lines: { description: string }[]): string[] {
 // the adoption date, since a year's budget is passed before that year begins.
 export const budgetLabel = (b: { year: number; name: string }) => `${b.year} - ${b.name}`;
 
-// The API payload for one budget, declared structurally so neither screen converts.
-interface BudgetLike {
-  id: string;
-  costCenters: {
-    id: string;
-    label: string | null;
-    costCenter: {
-      code: string;
-      name: string;
-      shortName?: string | null;
-      resultUnit?: string | null;
-    } | null;
-    accounts: {
-      accountCode: string;
-      accountName: string;
-      lineItems: { id: string; description: string }[];
-    }[];
-  }[];
-  evaluated: {
-    accounts: Record<string, number>;
-    lineItems: Record<string, number>;
-    vars: Record<string, number>;
-  };
-}
-
 /** One budget as a side. Figures are looked up by `sheetKey`, the sheet is matched across budgets by `compareKey`. */
-export function snapshotOf(budget: BudgetLike, label: string): Snapshot {
+export function snapshotOf(budget: EvaluatedBudgetPayload, label: string): Snapshot {
   return {
     id: budget.id,
     label,

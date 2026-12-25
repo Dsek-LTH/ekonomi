@@ -31,7 +31,7 @@ export function commentsAt(cc: BudgetCC, target: CommentTarget): Comment[] {
       continue;
     }
     const li = a.lineItems.find((l) => l.id === target.lineId);
-    if (li) return (li.comments ?? []).filter((c) => c.field === target.field);
+    if (li) return li.comments.filter((c) => c.field === target.field);
   }
   return [];
 }
@@ -101,7 +101,9 @@ export function CellMark({ target, count }: { target: CommentTarget; count: numb
 
 /** The open thread, beside what it belongs to. One per sheet. */
 export function CommentPanel() {
-  const { thread } = useSheet();
+  const {
+    comments: { thread },
+  } = useSheet();
   // The last thread shown stays drawn for the fade out after it closes. Followed during render,
   // React's pattern for state that tracks a prop, so the panel never draws a frame behind.
   const [last, setLast] = useState(thread);

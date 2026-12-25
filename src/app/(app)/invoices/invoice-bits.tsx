@@ -14,8 +14,8 @@ export function InvoiceStatusPill({ status }: { status: SupplierInvoiceStatus })
 }
 
 /** Plain over a week out, warned within the week, alarmed inside three days and once passed. */
-function dueTone(days: number | null): "plain" | "warning" | "danger" {
-  if (days == null || days > 7) return "plain";
+function dueTone(days: number): "plain" | "warning" | "danger" {
+  if (days > 7) return "plain";
   return days < 3 ? "danger" : "warning";
 }
 
@@ -23,12 +23,10 @@ function dueTone(days: number | null): "plain" | "warning" | "danger" {
  *  under it, for a record where the date is the one place that says so. In a list the colour and the hover do. */
 export function DueLabel({
   dueDate,
-  className,
   spelled = false,
   done = false,
 }: {
   dueDate: string | null;
-  className?: string;
   spelled?: boolean;
   /** Sent to Fortnox, where it is paid: the date asks nothing of anybody here, so it is the date alone. */
   done?: boolean;
@@ -36,7 +34,7 @@ export function DueLabel({
   const t = useTranslations("invoices.due");
   const { date } = useFormat();
   const days = daysUntilDue(dueDate || null, today());
-  if (days == null) return <span className={cn("text-muted", className)}>{t("none")}</span>;
+  if (days == null) return <span className="text-muted">{t("none")}</span>;
   const tone = done ? "plain" : dueTone(days);
   const hint = done
     ? undefined
@@ -54,7 +52,6 @@ export function DueLabel({
         "tabular-nums",
         tone === "danger" && "font-medium text-danger",
         tone === "warning" && "font-medium text-warning",
-        className,
       )}
     >
       {date(dueDate!)}

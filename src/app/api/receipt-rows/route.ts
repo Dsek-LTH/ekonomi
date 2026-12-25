@@ -3,9 +3,11 @@
 // date and amount stand, and the receipt's own date and total as read (lib/domain/invoice-extract), to fill them in. Nothing is saved: the file is read and forgotten. Read here,
 // on our own server, and never sent anywhere else: a PDF by its text layer, a photo or a scan through our own OCR
 // service (lib/server/receipt-ocr.ts).
+import { readFormFile } from "@/lib/api/form-file";
 import { fail, gate } from "@/lib/api/guard";
 import { documentText } from "@/lib/server/invoice-prefill";
 import { markOfWords, type DocumentMark } from "@/lib/document-marks";
+import { today } from "@/lib/domain/date";
 import { printedValues, receiptDate, receiptRows } from "@/lib/domain/receipt-rows";
 import { extractReceipt } from "@/lib/domain/invoice-extract";
 import { withVat } from "@/lib/domain/invoice-vat";
@@ -40,30 +42,19 @@ export interface ReadReceipt {
   amount: number | null;
 }
 
-/** Today in Sweden, YYYY-MM-DD. */
-const today = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Stockholm" });
-
 export async function POST(req: Request) {
   const g = await gate();
   if (!g.ok) return g.res;
   // An invoice's documents (?kind=invoice): its rows get their moms.
   const invoice = new URL(req.url).searchParams.get("kind") === "invoice";
 
-  const declared = Number(req.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_BYTES + 1024 * 1024) {
-    return fail(413, "receipt.tooLarge");
-  }
-  let form: FormData;
-  try {
-    form = await req.formData();
-  } catch {
-    return fail(400, "request.expectedMultipart");
-  }
-  const file = form.get("file");
-  if (!(file instanceof File)) return fail(400, "request.noFile");
-  if (file.size === 0 || file.size > MAX_BYTES) return fail(413, "receipt.tooLarge");
+  const upload = await readFormFile(req, {
+    maxBytes: MAX_BYTES,
+    tooLarge: () => fail(413, "receipt.tooLarge"),
+  });
+  if (!upload.ok) return upload.res;
 
-  const bytes = new Uint8Array(await file.arrayBuffer());
+  const bytes = new Uint8Array(await upload.file.arrayBuffer());
   // By its first bytes, not its claimed type: anything not a PDF is tried as a photo.
   const pdf = Buffer.from(bytes.subarray(0, 5)).toString("latin1") === "%PDF-";
 

@@ -197,7 +197,7 @@ export const IconUpload = (p: P) => (
   </Svg>
 );
 
-// An elbow marking a grouped row; matches \variantpil in intakt/assets/intakt.tex.
+// An elbow marking a grouped row.
 export const IconElbow = (p: P) => (
   <Svg {...p}>
     <path d="M8 5v9h9m-3-3 3 3-3 3" />

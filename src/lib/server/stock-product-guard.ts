@@ -16,7 +16,6 @@ export const isCollision = (e: unknown): boolean =>
 
 /**
  * Whether this barcode is free, and a sentence naming its owner if not. `self` is the product being edited.
- * A retired owner gets its own message, pointing at reactivation.
  */
 export async function eanTaken(ean: string, self?: string): Promise<NextResponse | null> {
   const owner = await prisma.stockProduct.findUnique({
@@ -38,7 +37,8 @@ export async function nameTaken(name: string, self?: string): Promise<NextRespon
 
 /**
  * The next of the section's own barcodes: one past the highest given out. See lib/stock/barcode.ts.
- * Two simultaneous products could get the same number; the unique index refuses the second and the route retries.
+ * Two simultaneous products could get the same number. The unique index refuses the second, which is answered as a
+ * barcode already in use.
  */
 export async function nextInternalCode(): Promise<string> {
   const rows = await prisma.stockProduct.findMany({
@@ -55,21 +55,18 @@ export function typedInternalCode(ean: string | undefined, current?: string | nu
 }
 
 /**
- * The group a product goes in: the one named, if it is this stock's, else the one its drink category
- * is pre-selected for, else the stock's only group. Null when none of those settles it.
+ * The group a product goes in: the one named, if it is this stock's, else the stock's only group.
+ * Null when neither settles it.
  */
 export async function resolveGroup(
   stock: StockSlug,
   groupId: string | undefined,
-  category: DrinkCategory | null | undefined,
 ): Promise<string | null> {
   const groups = await prisma.stockGroup.findMany({
     where: { stockId: stock },
-    select: { id: true, category: true },
+    select: { id: true },
   });
   if (groupId) return groups.some((g) => g.id === groupId) ? groupId : null;
-  const byCategory = category ? groups.find((g) => g.category === category) : undefined;
-  if (byCategory) return byCategory.id;
   return groups.length === 1 ? groups[0].id : null;
 }
 

@@ -74,7 +74,7 @@ async function exportHolding(
     where: { id },
     include: {
       verification: VOUCHER_INCLUDE,
-      // Every attached underlag, in upload order (the stapling order). No odometer readings: the cover reads them itself.
+      // Every attached underlag, in the reader's order (RECEIPT_ORDER, the stapling order). No odometer readings: the cover reads them itself.
       receipts: { orderBy: RECEIPT_ORDER },
     },
   });
@@ -117,7 +117,7 @@ async function exportHolding(
       }
       step = "readReceipt";
       const cover = new Uint8Array((await getObjectBuffer(stored.key)).bytes);
-      // Every underlag still attached, in upload order. A milersättning has none: its journey is on the cover.
+      // Every underlag still attached, in the reader's order (RECEIPT_ORDER). A milersättning has none: its journey is on the cover.
       const underlag = await Promise.all(
         expense.receipts.map(async (r) => ({
           bytes: new Uint8Array((await getObjectBuffer(r.objectKey)).bytes),

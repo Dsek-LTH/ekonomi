@@ -356,7 +356,7 @@ def parse_sheet(code):
 
     # drop empty accounts (header with no lines and no name carry no signal)
     accounts = [a for a in accounts if a["lineItems"]]
-    return {"code": code, "name": str(name).strip(), "lineItems_unused": False, "accounts": accounts}
+    return {"code": code, "name": str(name).strip(), "accounts": accounts}
 
 
 def rambudget_results():
@@ -445,7 +445,6 @@ def main():
             continue
         cc = parse_sheet(code)
         cc["resultUnit"] = units.get(code)
-        del cc["lineItems_unused"]
         cost_centers.append(cc)
 
     data = {

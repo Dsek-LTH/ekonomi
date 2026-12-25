@@ -6,7 +6,7 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
-import { Modal, ModalFooter, ModalHeader } from "@/components/ui/modal";
+import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { useMutation } from "@/components/shell/use-mutation";
 import { isQuantityInput, quantity } from "@/lib/stock/quantity";
 import type { PatchStockEntry } from "@/lib/api/schemas/stock";
@@ -54,7 +54,7 @@ export function EntryDialog({ row, onClose }: { row: CellarRowDto; onClose: () =
           date: row.occurredAt ?? row.at.slice(0, 10),
         })}
       />
-      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-inset py-4">
+      <ModalBody>
         <Field label={t("entry.qty")} hint={t("entry.qtyHint", { was })} requirement="required">
           <Input
             value={text}
@@ -67,7 +67,7 @@ export function EntryDialog({ row, onClose }: { row: CellarRowDto; onClose: () =
             }}
           />
         </Field>
-      </div>
+      </ModalBody>
       <ModalFooter blocker={qty === was ? t("entry.unchanged") : null}>
         <Button
           iconOnly={t("entry.remove")}

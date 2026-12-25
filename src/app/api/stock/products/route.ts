@@ -6,7 +6,6 @@ import { fail } from "@/lib/api/guard";
 import { gateStock } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { CreateStockProduct } from "@/lib/api/schemas/stock";
-import { getStockProducts } from "@/lib/data/stock";
 import {
   eanTaken,
   isCollision,
@@ -17,12 +16,6 @@ import {
   resolveGroup,
 } from "@/lib/server/stock-product-guard";
 import { STOCKS } from "@/lib/stock/stocks";
-
-export async function GET(req: Request) {
-  const g = await gateStock(new URL(req.url).searchParams.get("stock"), "view");
-  if (!g.ok) return g.res;
-  return NextResponse.json(await getStockProducts(g.stock));
-}
 
 export async function POST(req: Request) {
   const parsed = await parseBody(req, CreateStockProduct);
@@ -47,7 +40,7 @@ export async function POST(req: Request) {
   // Where the drink type is filed, it alone decides the group (its accounts). Elsewhere the group is picked.
   const group = traits.filesRestaurangrapport
     ? await categoryGroup(g.stock, body.category!)
-    : await resolveGroup(g.stock, body.groupId, body.category);
+    : await resolveGroup(g.stock, body.groupId);
   if (!group) return fail(422, "stock.groupRequired");
 
   // The needed size follows from the kind, which the schema cannot say: a spirit without bottle size
@@ -59,7 +52,7 @@ export async function POST(req: Request) {
     return fail(422, "stock.sizeRequired");
   }
 
-  // Names the owner (and whether retired) so the refusal is an instruction. A barcode, or none:
+  // Names the owner so the refusal is an instruction. A barcode, or none:
   // then it gets one of the section's own (lib/stock/barcode.ts).
   if (!body.noBarcode && !body.ean) return fail(422, "stock.eanRequired");
   if (!body.noBarcode && typedInternalCode(body.ean)) return fail(422, "stock.internalCodeTyped");

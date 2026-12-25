@@ -12,7 +12,7 @@ export const SURFACE = "rounded-panel bg-background shadow-card print:border pri
 
 export function Card({ className, children, ...rest }: React.ComponentProps<"div">) {
   return (
-    // `data-card`: a page's card runs to the screen's edges on a phone (globals.css, "Cards on the phone").
+    // `data-card`: a card straight on the page takes the full width of main's column on a phone (globals.css, "Cards on the phone").
     <div data-card="" {...rest} className={cn(SURFACE, className)}>
       {children}
     </div>
@@ -64,27 +64,4 @@ export function CardBody({
   children: React.ReactNode;
 }) {
   return <div className={cn("px-inset py-4", className)}>{children}</div>;
-}
-
-/** A lighter section inside a Card: a tint, no border or shadow, no padding. `dashed` marks a form not yet part of the record. */
-export function InsetPanel({
-  dashed = false,
-  className,
-  children,
-  ...rest
-}: {
-  dashed?: boolean;
-} & React.ComponentProps<"div">) {
-  return (
-    <div
-      {...rest}
-      className={cn(
-        "rounded-control",
-        dashed ? "border border-dashed border-border" : "bg-surface",
-        className,
-      )}
-    >
-      {children}
-    </div>
-  );
 }

@@ -21,16 +21,6 @@ export const roleCapabilities = cache(async (): Promise<Map<Role, Capability[]>>
   return byRole;
 });
 
-/** What a set of roles may do together: the deduped union. A role the matrix says nothing about gives nothing, not an error. */
-export async function capabilitiesOf(roles: readonly Role[]): Promise<Capability[]> {
-  const matrix = await roleCapabilities();
-  const caps = new Set<Capability>();
-  for (const role of roles) {
-    for (const cap of matrix.get(role) ?? []) caps.add(cap);
-  }
-  return [...caps];
-}
-
 /**
  * Whether at least one live person would still be able to reach Inställningar. The invariant this feature
  * cannot break: a grid saved with nobody holding SETTINGS locks everyone out. Checked against what people

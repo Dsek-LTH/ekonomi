@@ -1,8 +1,8 @@
-// Filling a levfaktura's fields from its document. Read once, when its unit opens the fördelning, and kept on the
-// document (SupplierInvoiceDocument.scan). Only into empty fields: what was read is recorded in `prefilled` so the
-// page can mark it for the treasurer to check. A PDF is read by its text layer. A scanned PDF (no text) and a photo
-// go through our own OCR service (lib/server/receipt-ocr.ts), never anywhere else. The fields are found in the words
-// by lib/domain/invoice-extract, measured on real invoices (docs/invoice-ocr.md).
+// Filling a levfaktura's fields from its document. Read when triage makes an invoice of it, or when the invoice's
+// pages first need it, and kept on the document (SupplierInvoiceDocument.scan). Only into empty fields: what was read
+// is recorded in `prefilled` so the page can mark it for the treasurer to check. A PDF is read by its text layer. A
+// scanned PDF (no text) and a photo go through our own OCR service (lib/server/receipt-ocr.ts), never anywhere else.
+// The fields are found in the words by lib/domain/invoice-extract, measured on real invoices (docs/invoice-ocr.md).
 import "server-only";
 
 import {
@@ -14,7 +14,7 @@ import {
 import { isoToDate } from "@/lib/domain/date";
 import { SECTION } from "@/lib/domain/section";
 import { markOfWords, type DocumentMark } from "@/lib/document-marks";
-import { normaliseImage } from "./images";
+import { isNormalisableImage, normaliseImage } from "./images";
 import { pdfHasHiddenText, pdfRows, wordsOfRow, type DocWord, type PdfBox } from "./pdf-text";
 import { ocrDocument, type OcrRead } from "./receipt-ocr";
 import type { ReadStep } from "@/lib/receipt-read-steps";
@@ -50,8 +50,6 @@ const CORE_ENOUGH = 3;
 
 /** A PDF with fewer lines of text than this is taken for a scan, with a stray line at most, and read by the OCR. */
 const MIN_TEXT_LINES = 3;
-
-const IMAGE_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"]);
 
 /**
  * A document's text: its lines top to bottom and page by page, where each is, and its words. `source` says whether
@@ -100,7 +98,7 @@ export async function documentText(
     onStep?.({ step: "ocrSend", bytes: bytes.length });
     return ocrText(await ocrDocument(bytes, "application/pdf", onStep), onStep);
   }
-  if (IMAGE_TYPES.has(mimeType)) {
+  if (isNormalisableImage(mimeType)) {
     // As a receipt photo: HEIC to JPEG, turned upright, at most 3000 px (lib/server/images.ts).
     onStep?.({ step: "prepare" });
     let image: Buffer;

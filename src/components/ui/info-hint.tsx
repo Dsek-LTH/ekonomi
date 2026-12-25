@@ -6,7 +6,6 @@ import { IconHelp } from "@/components/ui/icons";
 import { placeAnchored, useAnchorRect } from "@/lib/ui/anchored-panel";
 import { useDismissOnOutside } from "@/lib/ui/dismiss";
 import { useEscape } from "@/lib/ui/escape";
-import { cn } from "@/lib/ui/utils";
 import { PlainButton } from "./button";
 
 // A "?" with an explanation too long for a title attribute. Hover, focus and click all open it.
@@ -14,12 +13,10 @@ import { PlainButton } from "./button";
 export function InfoHint({
   label,
   children,
-  className,
   triggerClassName,
 }: {
   label: string;
   children: React.ReactNode;
-  className?: string;
   /** The "?" itself, in place of its own look: set into a button (InfoButton below), it takes that button's ink. */
   triggerClassName?: string;
 }) {
@@ -42,7 +39,7 @@ export function InfoHint({
   return (
     <span
       ref={wrap}
-      className={cn("relative inline-flex", className)}
+      className="relative inline-flex"
       onMouseEnter={show}
       onMouseLeave={() => setOpen(false)}
     >
@@ -89,37 +86,29 @@ export function InfoHint({
 /**
  * A button with its explanation at its end: the "?" sits inside the button's right edge, so the two read as one
  * control. Laid over the button, not in it (a button may not hold another): pressing the label is the button,
- * hovering or pressing the "?" opens the hint. The "?" is rounded concentrically with the button (rounded-nested),
- * 4px in from its edge. Dropped below sm, where the button is its icon alone (`phoneIcon`) and has no room for it.
+ * hovering or pressing the "?" opens the hint. The "?" is round, as the button is, and 4px in from its edge on every
+ * side, so the two curves are concentric. Dropped below sm, where the button is its icon alone (`phoneIcon`) and has no room for it.
  */
 export function InfoButton({
   hint,
   hintLabel,
   children,
-  pill = false,
-  className,
 }: {
-  /** The button is a pill (Button `pill`): the "?" is round too, which at an even 4px gap is concentric. */
-  pill?: boolean;
   /** What the "?" opens. */
   hint: React.ReactNode;
   /** The "?"'s accessible name. */
   hintLabel: string;
   /** The button, with room at its end for the "?" (`sm:pr-9`). */
   children: React.ReactNode;
-  className?: string;
 }) {
   return (
-    <span className={cn("relative inline-flex nest-control-1", className)}>
+    <span className="relative inline-flex">
       {children}
-      {/* Its own box: InfoHint's `relative` would beat an `absolute` passed to it. */}
+      {/* Its own box, since InfoHint is `relative` itself. */}
       <span className="absolute inset-y-0 right-1 flex items-center max-sm:hidden">
         <InfoHint
           label={hintLabel}
-          triggerClassName={cn(
-            "flex size-6 items-center justify-center text-current opacity-70 transition hover:bg-black/10 hover:opacity-100 focus-visible:opacity-100",
-            pill ? "rounded-full" : "rounded-nested",
-          )}
+          triggerClassName="flex size-6 items-center justify-center rounded-full text-current opacity-70 transition hover:bg-black/10 hover:opacity-100 focus-visible:opacity-100"
         >
           {hint}
         </InfoHint>

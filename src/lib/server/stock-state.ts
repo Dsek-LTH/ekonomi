@@ -10,7 +10,7 @@ import { prisma } from "@/lib/server/db";
 /** Either the client or a transaction's. Every read here works on both. */
 type StockReader = TxClient | typeof prisma;
 
-/** The four rung columns, as a Prisma `_sum` selection. */
+/** Units and the four rung columns, as a Prisma `_sum` selection. */
 export const OPEN_SUM = {
   units: true,
   open80: true,

@@ -1,7 +1,7 @@
 "use client";
 
 // The voucher table, shared by utlägg, daily takings and levfaktura booking. The rows are the
-// caller's state. With `accountsOnly` only the account on each row is editable.
+// caller's state.
 // On a phone it stays a spreadsheet, so every row is in view while one is edited. Below md it shows only what a row is
 // (Konto, Kostnadsställe, Debet, Kredit) and fits the screen. Benämning, Projekt and Beskrivning are a tap away
 // ("Visa alla kolumner"), and the table then scrolls sideways.
@@ -31,7 +31,7 @@ export interface VoucherEditorRow {
   account: string;
   description: string;
   costCenterCode: string;
-  /** Fortnox project number. Only on pages that show the project column. */
+  /** Fortnox project number. */
   project?: string;
   /** Kronor as typed, so "1 234,50" or "", never a number. See isAmountInput. */
   debit: string;
@@ -102,25 +102,18 @@ export function VoucherEditor({
   locked,
   totalDebit,
   totalCredit,
-  readOnly = false,
-  accountsOnly = false,
 }: {
   rows: VoucherEditorRow[];
   onChange: (rows: VoucherEditorRow[]) => void;
   accounts: AccountRecord[];
   costCenters: CostCenter[];
-  /** Given, the table has a project column picking from these. */
-  projects?: ProjectRecord[];
+  /** What the project column picks from. */
+  projects: ProjectRecord[];
   /** One, or several: a levfaktura's leverantörsskuld and its öresutjämning. */
   locked?: VoucherLockedRow | VoucherLockedRow[];
   /** Kronor, including the locked row. The page has already built the payload. */
   totalDebit: number;
   totalCredit: number;
-  /** A booked voucher being looked at rather than written. */
-  readOnly?: boolean;
-  /** The rows are given and stay as given, and only their accounts are
-   *  picked: no spare rows, no removing or moving one, no amount filled in. */
-  accountsOnly?: boolean;
 }) {
   const t = useTranslations("book");
   const tAlloc = useTranslations("allocation");
@@ -128,7 +121,6 @@ export function VoucherEditor({
 
   const accountName = (number: string) =>
     accounts.find((a) => a.number === number.trim())?.name ?? "";
-  const fixed = readOnly || accountsOnly;
 
   // `short` collapses the trigger to the bare code once picked. A value with no matching option
   // would render as the placeholder, so such values are carried as options of their own.
@@ -153,9 +145,8 @@ export function VoucherEditor({
     costCenters.map((c) => ({ value: c.code, label: `${c.code} - ${c.name}`, short: c.code })),
     rows.map((r) => r.costCenterCode),
   );
-  const showProjects = projects !== undefined;
   const projectOptions = withRowValues(
-    (projects ?? []).map((p) => ({
+    projects.map((p) => ({
       value: p.number,
       label: `${p.number} - ${p.name}`,
       short: p.number,
@@ -225,9 +216,9 @@ export function VoucherEditor({
   // from its own copy of the list.
   const stocked = withBlankRows(rows, BLANK_ROWS, isBlankVoucherRow, makeVoucherRow);
   useEffect(() => {
-    if (fixed || draggingId || !stocked) return;
+    if (draggingId || !stocked) return;
     onChange(stocked);
-  }, [stocked, fixed, draggingId, onChange]);
+  }, [stocked, draggingId, onChange]);
 
   function patch(id: string, change: Partial<VoucherEditorRow>) {
     onChange(rows.map((r) => (r.id === id ? { ...r, ...change } : r)));
@@ -259,7 +250,6 @@ export function VoucherEditor({
 
   /** On leaving a row with an account and no amount, fill in the amount that balances the voucher. */
   function balanceOnLeave(r: VoucherEditorRow) {
-    if (fixed) return;
     if (!r.account.trim() || r.debit.trim() || r.credit.trim()) return;
     if (Math.abs(outstanding) < 0.005) return;
     patch(
@@ -285,25 +275,8 @@ export function VoucherEditor({
   // Own layer at the right edge so the ✕ and the lock stay centred.
   const dragHandle = "absolute inset-y-0 right-2 flex items-center text-muted";
 
-  // The dash is for a read voucher. While writing, empty cells stay empty.
-  const cell = (value: string, dash = true) => (
+  const cell = (value: string) => (
     <div className="truncate text-center text-sm text-muted" title={value || undefined}>
-      {value || (dash ? "-" : "")}
-    </div>
-  );
-  const given = (value: string) => (
-    <div
-      className="flex h-9 items-center justify-center truncate px-2 text-sm md:h-8"
-      title={value || undefined}
-    >
-      {value}
-    </div>
-  );
-  const givenAmount = (value: string) => (
-    <div
-      className="flex h-9 items-center justify-end truncate px-2 text-sm md:h-8"
-      title={value || undefined}
-    >
       {value}
     </div>
   );
@@ -312,25 +285,18 @@ export function VoucherEditor({
   const unknown = (values: string[], has: (v: string) => boolean) => [
     ...new Set(values.map((v) => v.trim()).filter((v) => v && !has(v))),
   ];
-  const unknownAccounts = readOnly
-    ? []
-    : unknown(
-        rows.map((r) => r.account),
-        (v) => accounts.some((a) => a.number === v),
-      );
-  const unknownCostCenters = fixed
-    ? []
-    : unknown(
-        rows.map((r) => r.costCenterCode),
-        (v) => costCenters.some((c) => c.code === v),
-      );
-  const unknownProjects =
-    fixed || !showProjects
-      ? []
-      : unknown(
-          rows.map((r) => r.project ?? ""),
-          (v) => (projects ?? []).some((p) => p.number === v),
-        );
+  const unknownAccounts = unknown(
+    rows.map((r) => r.account),
+    (v) => accounts.some((a) => a.number === v),
+  );
+  const unknownCostCenters = unknown(
+    rows.map((r) => r.costCenterCode),
+    (v) => costCenters.some((c) => c.code === v),
+  );
+  const unknownProjects = unknown(
+    rows.map((r) => r.project ?? ""),
+    (v) => projects.some((p) => p.number === v),
+  );
   return (
     <>
       {/* Over the table they are about: the cells themselves are marked too. */}
@@ -375,23 +341,16 @@ export function VoucherEditor({
 
       <div className={cn(GRID_LINES, "@container/voucher")}>
         {/* Full width wherever it fits. On a phone with every column, wide enough to read and scrolled sideways. */}
-        <TableScroll
-          minWidth={cn(
-            showProjects ? "md:min-w-[600px]" : "md:min-w-[540px]",
-            allColumns && (showProjects ? "min-w-[720px]" : "min-w-[600px]"),
-          )}
-        >
+        <TableScroll minWidth={cn("md:min-w-[600px]", allColumns && "min-w-[720px]")}>
           {/* Separate borders, so a carried row takes its column rules along (lib/ui/grid-table.ts). */}
           <table className={cn("w-full table-fixed text-sm", GRID_TABLE)}>
             <thead>
               <tr className={cn("bg-surface text-xs text-muted *:border-b", COLUMN_RULES)}>
                 <th className={cn(headerCell, "w-[10%]")}>{t("colAccount")}</th>
-                <th
-                  className={cn(headerCell, extra, showProjects ? "w-[15%]" : "w-[18%]", nameCol)}
-                >
+                <th className={cn(headerCell, extra, "w-[15%]", nameCol)}>
                   <span>{t("colAccountName")}</span>
                 </th>
-                <th className={cn(headerCell, showProjects ? "w-[13%]" : "w-[18%]")}>
+                <th className={cn(headerCell, "w-[13%]")}>
                   {/* Short, so the head fits a narrow table. The full name is the hover and what is read aloud. */}
                   <abbr
                     title={t("colCostCenter")}
@@ -401,20 +360,16 @@ export function VoucherEditor({
                     {t("colCostCenterShort")}
                   </abbr>
                 </th>
-                {showProjects && (
-                  <th className={cn(headerCell, extra, "w-[13%]")}>
-                    <abbr
-                      title={t("colProject")}
-                      aria-label={t("colProject")}
-                      className="no-underline"
-                    >
-                      {t("colProjectShort")}
-                    </abbr>
-                  </th>
-                )}
-                <th className={cn(headerCell, extra, showProjects ? "w-[16%]" : "w-[15%]")}>
-                  {t("colDescription")}
+                <th className={cn(headerCell, extra, "w-[13%]")}>
+                  <abbr
+                    title={t("colProject")}
+                    aria-label={t("colProject")}
+                    className="no-underline"
+                  >
+                    {t("colProjectShort")}
+                  </abbr>
                 </th>
+                <th className={cn(headerCell, extra, "w-[16%]")}>{t("colDescription")}</th>
                 {/* Fixed widths: "10 000,00" fits on one line, and the row's two small controls need no more. */}
                 <th className={cn(amountHeader, "w-28")}>{t("colDebit")}</th>
                 <th className={cn(amountHeader, "w-28")}>{t("colCredit")}</th>
@@ -431,14 +386,12 @@ export function VoucherEditor({
                     {locked.account}
                   </td>
                   <td className={cn("px-2 align-middle", extra, nameCol)}>
-                    {cell(locked.accountName, false)}
+                    {cell(locked.accountName)}
                   </td>
                   <td className="px-2 text-center align-middle text-sm text-muted" />
-                  {showProjects && (
-                    <td className={cn("px-2 text-center align-middle text-sm text-muted", extra)} />
-                  )}
+                  <td className={cn("px-2 text-center align-middle text-sm text-muted", extra)} />
                   <td className={cn("px-2 align-middle", extra)}>
-                    {cell(locked.description ?? "", false)}
+                    {cell(locked.description ?? "")}
                   </td>
                   <td className="px-2 text-right align-middle text-sm whitespace-nowrap tabular-nums">
                     {locked.debit ? sekToInput(locked.debit) : ""}
@@ -459,8 +412,7 @@ export function VoucherEditor({
               ))}
               {rows.map((r) => {
                 const blank = isBlankVoucherRow(r);
-                const movable = !fixed;
-                const removable = !fixed && !blank;
+                const removable = !blank;
                 return (
                   <tr
                     key={r.id}
@@ -483,162 +435,84 @@ export function VoucherEditor({
                       balanceOnLeave(r);
                     }}
                     onKeyDown={(e) => {
-                      if (!e.altKey || fixed) return;
+                      if (!e.altKey) return;
                       if (e.key !== "ArrowUp" && e.key !== "ArrowDown") return;
                       e.preventDefault();
                       nudgeRow(r.id, e.key === "ArrowDown" ? 1 : -1);
                     }}
                   >
-                    <td
-                      title={accountName(r.account) || undefined}
-                      className={
-                        readOnly
-                          ? "px-2 py-1.5 text-center align-middle tabular-nums"
-                          : "p-0 align-middle"
-                      }
-                    >
-                      {readOnly ? (
-                        r.account || "-"
-                      ) : (
-                        <Combobox
-                          options={accountOptions}
-                          value={r.account}
-                          onChange={(v) => patchAccount(r, v)}
-                          // Empty, not absent: left off, the picker shows its own placeholder.
-                          placeholder=""
-                          searchPlaceholder={t("accountSearch")}
-                          align="center"
-                          buttonClassName={cellCombo}
-                          aria-label={t("colAccount")}
-                        />
-                      )}
+                    <td title={accountName(r.account) || undefined} className="p-0 align-middle">
+                      <Combobox
+                        options={accountOptions}
+                        value={r.account}
+                        onChange={(v) => patchAccount(r, v)}
+                        // Empty, not absent: left off, the picker shows its own placeholder.
+                        placeholder=""
+                        searchPlaceholder={t("accountSearch")}
+                        align="center"
+                        buttonClassName={cellCombo}
+                        aria-label={t("colAccount")}
+                      />
                     </td>
                     <td className={cn("px-2 align-middle", extra, nameCol)}>
-                      {cell(accountName(r.account), readOnly)}
+                      {cell(accountName(r.account))}
                     </td>
-                    <td
-                      className={
-                        fixed && !accountsOnly
-                          ? "px-2 text-center align-middle text-muted"
-                          : "p-0 align-middle"
-                      }
-                    >
-                      {accountsOnly ? (
-                        given(r.costCenterCode)
-                      ) : fixed ? (
-                        r.costCenterCode || "-"
-                      ) : (
-                        <Combobox
-                          options={ccOptions}
-                          value={r.costCenterCode}
-                          onChange={(v) =>
-                            patch(r.id, {
-                              costCenterCode: v,
-                              description: retagRowText(
-                                r.description,
-                                r.costCenterCode,
-                                v,
-                                isLocal,
-                              ),
-                            })
-                          }
-                          placeholder=""
-                          searchPlaceholder={tAlloc("search")}
-                          allowClear
-                          align="center"
-                          buttonClassName={cellCombo}
-                          aria-label={t("colCostCenter")}
-                        />
-                      )}
+                    <td className="p-0 align-middle">
+                      <Combobox
+                        options={ccOptions}
+                        value={r.costCenterCode}
+                        onChange={(v) =>
+                          patch(r.id, {
+                            costCenterCode: v,
+                            description: retagRowText(r.description, r.costCenterCode, v, isLocal),
+                          })
+                        }
+                        placeholder=""
+                        searchPlaceholder={tAlloc("search")}
+                        allowClear
+                        align="center"
+                        buttonClassName={cellCombo}
+                        aria-label={t("colCostCenter")}
+                      />
                     </td>
-                    {showProjects && (
-                      <td
-                        className={cn(
-                          fixed && !accountsOnly
-                            ? "px-2 text-center align-middle text-muted"
-                            : "p-0 align-middle",
-                          extra,
-                        )}
-                      >
-                        {accountsOnly ? (
-                          given(r.project ?? "")
-                        ) : fixed ? (
-                          r.project || "-"
-                        ) : (
-                          <Combobox
-                            options={projectOptions}
-                            value={r.project ?? ""}
-                            onChange={(v) => patch(r.id, { project: v })}
-                            placeholder=""
-                            searchPlaceholder={t("projectSearch")}
-                            allowClear
-                            align="center"
-                            buttonClassName={cellCombo}
-                            aria-label={t("colProject")}
-                          />
-                        )}
-                      </td>
-                    )}
-                    <td
-                      className={cn(
-                        fixed && !accountsOnly ? "px-2 align-middle" : "p-0 align-middle",
-                        extra,
-                      )}
-                    >
-                      {accountsOnly ? (
-                        given(r.description)
-                      ) : fixed ? (
-                        cell(r.description)
-                      ) : (
-                        // size=1 drops the default input width. Out of the tab order so Tab goes account, cost centre, amount.
-                        <input
-                          size={1}
-                          tabIndex={-1}
-                          value={r.description}
-                          onChange={(e) => patch(r.id, { description: e.target.value })}
-                          className={cellInput}
-                        />
-                      )}
+                    <td className={cn("p-0 align-middle", extra)}>
+                      <Combobox
+                        options={projectOptions}
+                        value={r.project ?? ""}
+                        onChange={(v) => patch(r.id, { project: v })}
+                        placeholder=""
+                        searchPlaceholder={t("projectSearch")}
+                        allowClear
+                        align="center"
+                        buttonClassName={cellCombo}
+                        aria-label={t("colProject")}
+                      />
                     </td>
-                    <td
-                      className={
-                        fixed && !accountsOnly
-                          ? "px-2 text-right align-middle whitespace-nowrap tabular-nums"
-                          : "p-0 align-middle"
-                      }
-                    >
-                      {accountsOnly ? (
-                        <div className="tabular-nums">{givenAmount(r.debit)}</div>
-                      ) : fixed ? (
-                        r.debit || "-"
-                      ) : (
-                        <input
-                          size={1}
-                          {...amountProps(r, "debit")}
-                          className={amountInput}
-                          aria-label={`${tVoucher("debit")} ${r.account || ""}`.trim()}
-                        />
-                      )}
+                    <td className={cn("p-0 align-middle", extra)}>
+                      {/* size=1 drops the default input width. Out of the tab order so Tab goes account, cost centre, amount. */}
+                      <input
+                        size={1}
+                        tabIndex={-1}
+                        value={r.description}
+                        onChange={(e) => patch(r.id, { description: e.target.value })}
+                        className={cellInput}
+                      />
                     </td>
-                    <td
-                      className={
-                        fixed && !accountsOnly
-                          ? "px-2 text-right align-middle whitespace-nowrap tabular-nums"
-                          : "p-0 align-middle"
-                      }
-                    >
-                      {accountsOnly ? (
-                        <div className="tabular-nums">{givenAmount(r.credit)}</div>
-                      ) : fixed ? (
-                        r.credit || "-"
-                      ) : (
-                        <input
-                          size={1}
-                          {...amountProps(r, "credit")}
-                          aria-label={`${tVoucher("credit")} ${r.account || ""}`.trim()}
-                          className={amountInput}
-                        />
-                      )}
+                    <td className="p-0 align-middle">
+                      <input
+                        size={1}
+                        {...amountProps(r, "debit")}
+                        className={amountInput}
+                        aria-label={`${tVoucher("debit")} ${r.account || ""}`.trim()}
+                      />
+                    </td>
+                    <td className="p-0 align-middle">
+                      <input
+                        size={1}
+                        {...amountProps(r, "credit")}
+                        aria-label={`${tVoucher("credit")} ${r.account || ""}`.trim()}
+                        className={amountInput}
+                      />
                     </td>
                     <td className="relative text-center align-middle">
                       {removable && (
@@ -652,13 +526,11 @@ export function VoucherEditor({
                           <IconX className="size-4" />
                         </IconButton>
                       )}
-                      {movable && (
-                        <DragHandle
-                          onPointerDown={(e) => !fixed && drag.start(e, r.id)}
-                          title={t("dragRow")}
-                          className={cn(dragHandle, draggingId === r.id && "opacity-100")}
-                        />
-                      )}
+                      <DragHandle
+                        onPointerDown={(e) => drag.start(e, r.id)}
+                        title={t("dragRow")}
+                        className={cn(dragHandle, draggingId === r.id && "opacity-100")}
+                      />
                     </td>
                   </tr>
                 );
@@ -666,9 +538,7 @@ export function VoucherEditor({
             </tbody>
             <tfoot className="text-sm">
               <tr className="font-medium *:border-t *:border-border">
-                <SpanLabel full={showProjects ? 5 : 4} compact={!allColumns}>
-                  {t("sum")}
-                </SpanLabel>
+                <SpanLabel compact={!allColumns}>{t("sum")}</SpanLabel>
                 <td className="px-2 py-1.5 text-right whitespace-nowrap tabular-nums">
                   {figure(totalDebit)}
                 </td>
@@ -678,9 +548,7 @@ export function VoucherEditor({
                 <td />
               </tr>
               <tr className="font-medium *:border-t *:border-border">
-                <SpanLabel full={showProjects ? 5 : 4} compact={!allColumns}>
-                  {t("differenceLabel")}
-                </SpanLabel>
+                <SpanLabel compact={!allColumns}>{t("differenceLabel")}</SpanLabel>
                 <td />
                 <td
                   className={cn(
@@ -701,30 +569,25 @@ export function VoucherEditor({
   );
 }
 
+/** The columns before the amounts, all shown. */
+const ALL_LABEL_COLUMNS = 5;
+
 /**
  * A footer label spanning the columns before the amounts. Their number differs with the phone's compact layout (Konto
  * and Kostnadsställe only), so both cells are drawn and CSS shows the one that fits: a hidden cell takes no part in
  * the table, and picking the span in script would disagree with the server's render on a phone.
  */
-function SpanLabel({
-  full,
-  compact,
-  children,
-}: {
-  full: number;
-  compact: boolean;
-  children: React.ReactNode;
-}) {
+function SpanLabel({ compact, children }: { compact: boolean; children: React.ReactNode }) {
   const label = "px-3 py-1.5 text-right";
   if (!compact)
     return (
-      <td colSpan={full} className={label}>
+      <td colSpan={ALL_LABEL_COLUMNS} className={label}>
         {children}
       </td>
     );
   return (
     <>
-      <td colSpan={full} className={cn(label, "max-md:hidden")}>
+      <td colSpan={ALL_LABEL_COLUMNS} className={cn(label, "max-md:hidden")}>
         {children}
       </td>
       <td colSpan={2} className={cn(label, "md:hidden")}>
