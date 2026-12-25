@@ -20,9 +20,8 @@
 ///
 /// An invoice is born when triage gives a document from the Inkorg to a unit
 /// (or the forwarded mail named the unit). Until then it is a document in the
-/// Inkorg (see SupplierInvoiceDocument). An invoice sent back there before
-/// anybody signed stops being one: its documents return to the Inkorg and the
-/// invoice goes.
+/// Inkorg (see SupplierInvoiceDocument). Until anybody has signed it, whoever
+/// it is with can send it on to another person.
 ///
 /// The unit's fördelning (which cost centres, how much each) signs the unit's
 /// own rows in the same step, so an invoice with only the unit's rows goes
@@ -281,9 +280,7 @@ model SupplierInvoiceLine {
 /// that arrives lands there first (forwarded mail, a hand upload), and triage
 /// gives it to a result unit, which makes it an invoice (ASSIGNED), or deletes
 /// it. Once on an invoice it stays there, since it is what the invoice is
-/// attested and booked on. It goes back to the Inkorg only with the whole
-/// invoice, when that is sent back: a file is only ever thrown away from the
-/// Inkorg, by somebody who has looked at it.
+/// attested and booked on, and goes only if the whole invoice is deleted.
 model SupplierInvoiceDocument {
   id        String           @id @default(cuid())
   invoice   SupplierInvoice? @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
@@ -293,12 +290,6 @@ model SupplierInvoiceDocument {
   /// shown beside it in the Inkorg.
   inboundMail   InboundMail? @relation(fields: [inboundMailId], references: [id], onDelete: SetNull)
   inboundMailId String?
-
-  /// For a document back with triage: which unit it came back from, and why,
-  /// as whoever sent it back wrote it ("Det här är Caféets"). Cleared when it
-  /// goes on an invoice again.
-  returnedFrom String?
-  returnNote   String?
 
   objectKey String
   filename  String

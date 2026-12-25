@@ -83,27 +83,22 @@
   "action": {
     "attest": "Approve",
     "sendForAttest": "Send for approval",
-    "decline": "Not ours",
     "request_changes": "Request changes",
     "withdraw_attest": "Withdraw approval",
     "commentLabel": "Comment",
     "confirm": {
       "request_changes": "The invoice goes back to the result unit, and every approval on it is removed.",
       "withdraw_attest": "Your approval is removed and the invoice goes back to waiting for approval.",
-      "return": "The invoice is removed and its documents go back to the inbox, with your answer as the reason.",
       "redistribute": "Every approval on the invoice is removed, yours too. The new split is sent to everyone it concerns again."
     },
     "done": {
-      "assign": "The invoice has been assigned",
+      "assign": "The invoice has been sent on",
       "attest": "Approved",
       "withdraw_attest": "The approval is withdrawn",
       "request_changes": "The invoice is sent back",
-      "return": "The documents are back in the inbox",
       "redistribute": "The split can be changed",
       "book": "The invoice is booked"
     },
-    "return": "Back to the inbox",
-    "returnLabel": "Why?",
     "redistribute": "Change the split"
   },
   "kontering": {
@@ -164,9 +159,7 @@
       "from": "Sender",
       "received": "Received",
       "type": "File type"
-    },
-    "returned": "Back from {unit}: {reason}",
-    "returnedNoUnit": "Back in the inbox: {reason}"
+    }
   },
   "attest": {
     "signersTitle": "Who approves",
@@ -200,9 +193,10 @@
   },
   "record": {
     "more": "More",
-    "move": "Change unit",
-    "moveTo": "Give to another unit",
-    "searchUnit": "Search result unit",
+    "forward": "Send to someone else",
+    "forwardTo": "Pick a person",
+    "searchPerson": "Search person",
+    "forwardSend": "Send",
     "unit": "Result unit",
     "waitingFor": "Waiting for {units}",
     "split": "Cost split",
@@ -248,14 +242,18 @@
     "close": "Close"
   },
   "new": {
+    "pickDocument": "Pick a document in the inbox",
+    "position": "{n} of {total}",
+    "previous": "Previous document",
+    "next": "Next document",
+    "upload": "Upload",
+    "link": "Link",
+    "closeInbox": "Back to the invoice's documents",
+    "inboxEmpty": "Nothing more in the inbox",
+    "unlink": "Unlink",
     "title": "New supplier invoice",
     "documents": "Documents",
-    "addDocument": "Add from the inbox",
-    "addMore": "Add more documents",
-    "searchDocument": "Search supplier or file",
-    "noDocuments": "The inbox is empty. Drop an invoice here, or mail it in.",
     "pickFirst": "Pick the invoice in the inbox",
-    "pickFirstLead": "Pick a document above, or drop a PDF here. What is read off the invoice is filled in for you.",
     "supplier": "Supplier",
     "distribution": "Allocation",
     "modeSelf": "Allocate now",

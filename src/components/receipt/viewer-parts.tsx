@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/ui/utils";
 
-export const TEXT_SELECTOR = ".textLayer span";
-export const TEXT_EXCLUDE = "textLayer span";
+/** Text to be selected, not dragged: a PDF's own, and a document's name on its caption. */
+export const TEXT_SELECTOR = ".textLayer span, .document-name";
+/** The same for react-zoom-pan-pinch, which puts the first dot there itself. */
+export const TEXT_EXCLUDE = ["textLayer span", "document-name"];
 
 export interface ViewerDocument {
   src: string;
@@ -352,7 +354,7 @@ export function Caption({
         <span className="shrink-0 tabular-nums text-faint">
           {position.index + 1}/{position.total}
         </span>
-        <span className="truncate">{position.name}</span>
+        <span className="document-name cursor-text select-text truncate">{position.name}</span>
         {actions && <span className="-mr-1 flex shrink-0 items-center">{actions}</span>}
       </div>
     </div>

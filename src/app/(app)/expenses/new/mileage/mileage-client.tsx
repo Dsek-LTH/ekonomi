@@ -8,17 +8,16 @@ import { useState } from "react";
 import { useTranslations } from "next-intl";
 import { useGoUp } from "@/components/shell/route-history";
 import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
+import { expenseCoverSrc } from "@/lib/expense/document-url";
 import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { PageShell } from "@/components/page-shell";
 import { AttestUnits } from "@/components/attest-units";
 import Link from "next/link";
-import { PaymentTag } from "@/components/ui/payment-tag";
 import { Card, CardBody } from "@/components/ui/card";
 import { ActionBar } from "@/components/action-bar";
 import { Field, FieldGroup, Input, DateInput } from "@/components/ui/field";
 import { SubmitBlockerNote } from "@/components/submit-blocker-note";
-import { Amount } from "@/components/ui/amount";
 import { IconX } from "@/components/ui/icons";
 import { IconButton } from "@/components/ui/icon-button";
 import { AllocationEditor, makeRow, type AllocationRow } from "@/components/allocation-editor";
@@ -285,9 +284,10 @@ export default function MileageClient({
 
   return (
     <PageShell title={pageTitle} back={back} width="content">
-      {/* The panel shows the utläggsräkning once there is a draft. It never takes an upload: there is nothing to upload on this form. */}
+      {/* The panel shows the utläggsräkning of a saved claim. Not of one being saved now: it is made empty and then filled
+          in, and was drawn in between, with nothing on it. It never takes an upload: there is nothing to upload on this form. */}
       <ReceiptPanelSource
-        documentUrl={draftId ? `/api/expenses/${draftId}/document` : null}
+        documentUrl={existing ? expenseCoverSrc(existing) : null}
         mimeType="application/pdf"
         filename={t("documentName")}
         emptyTitle={t("documentTitle")}
@@ -426,14 +426,6 @@ export default function MileageClient({
       </Card>
 
       <ActionBar
-        summary={
-          <>
-            <span className="font-medium">
-              <Amount value={grossSEK} />
-            </span>
-            <PaymentTag type="MILEAGE" />
-          </>
-        }
         missing={missing}
         missingLabel={tWizard("missingLabel")}
         note={

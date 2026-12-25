@@ -360,8 +360,8 @@
     },
     "needed": "Needed before the takings can be booked."
   },
-  "roles": {
-    "title": "Roles & permissions",
+  "groups": {
+    "title": "Groups",
     "addGroup": "Link group",
     "addGroupLabel": "Authentik group name",
     "noGroups": "No groups yet.",
@@ -378,23 +378,15 @@
     "rolesFor": "Roles for {group}",
     "holderCount": "{count, plural, =0 {nobody} =1 {1 person} other {# people}}",
     "probablyTypo": "Grants nobody anything",
-    "removeGroupLabel": "Remove {group}",
     "removeGroupTitle": "Remove the mapping?",
     "removeGroupBody": "{group} will stop granting roles and result units. This affects {count, plural, =0 {nobody right now} =1 {1 person} other {# people}}.",
     "removeGroupAction": "Remove",
-    "staleCounts": "{count, plural, =1 {1 member has} other {# members have}} not signed in since group lists started being kept, and so are not counted in the group figures below. The role figures cover every member.",
     "saved": "Saved.",
     "savedAffecting": "Saved. {count, plural, =1 {1 person} other {# people}} got new roles.",
     "saveFailed": "Could not save.",
     "confirmManyTitle": "This is a large group",
     "confirmManyBody": "{group} has {count} members. All of them get the change immediately.",
     "confirmManyAction": "Save anyway",
-    "confirmWideTitle": "A lot of people get this permission",
-    "confirmWideBody": "{role} has {count} people. All of them get {capability} immediately.",
-    "confirmWideAction": "Grant it",
-    "confirmOwnTitle": "You are taking something from yourself",
-    "confirmOwnBody": "You hold the {role} role. Removing {capability} from it removes it from you too.",
-    "confirmOwnAction": "Remove anyway",
     "colGroup": "Group",
     "colHolders": "People",
     "colRoles": "Roles",
@@ -402,6 +394,19 @@
     "searchGroups": "Search group names…",
     "useGroup": "Use {group}",
     "link": "Link",
+    "showRole": "Show {role}",
+    "actionsFor": "More for {group}"
+  },
+  "roles": {
+    "title": "Roles",
+    "holderCount": "{count, plural, =0 {nobody} =1 {1 person} other {# people}}",
+    "saveFailed": "Could not save.",
+    "confirmWideTitle": "A lot of people get this permission",
+    "confirmWideBody": "{role} has {count} people. All of them get {capability} immediately.",
+    "confirmWideAction": "Grant it",
+    "confirmOwnTitle": "You are taking something from yourself",
+    "confirmOwnBody": "You hold the {role} role. Removing {capability} from it removes it from you too.",
+    "confirmOwnAction": "Remove anyway",
     "area": {
       "expenses": "Expenses and approval",
       "bookkeeping": "Bookkeeping",
@@ -410,11 +415,7 @@
       "settings": "Settings"
     },
     "pickRole": "Pick a role",
-    "capabilityCount": "{count, plural, =0 {none} =1 {1 permission} other {# permissions}}",
-    "section": {
-      "roles": "What the roles may do",
-      "groups": "Groups in Authentik"
-    }
+    "capabilityCount": "{count, plural, =0 {none} =1 {1 permission} other {# permissions}}"
   },
   "stock": {
     "title": "Stock",

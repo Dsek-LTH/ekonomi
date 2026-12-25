@@ -1,10 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { expenseDocuments, underlagCaption } from "./document-url";
+import { expenseCoverSrc, expenseDocuments, underlagCaption } from "./document-url";
 
 const submitted = {
   id: "exp1",
   status: "APPROVED",
+  updatedAt: "2026-12-25T02:36:00.000Z",
   receipts: [{ id: "rec1", mimeType: "", filename: "kvitto.jpg" }],
 };
 
@@ -17,7 +18,7 @@ describe("expenseDocuments", () => {
         receipts: [{ id: "rec1", mimeType: "image/png", filename: "kvitto.png" }],
       }),
     ).toEqual([
-      { src: "/api/expenses/exp1/document", mimeType: "application/pdf", label: undefined },
+      { src: expenseCoverSrc(submitted), mimeType: "application/pdf", label: undefined },
       {
         src: "/api/receipts/rec1",
         mimeType: "image/png",
@@ -54,7 +55,7 @@ describe("expenseDocuments", () => {
       "Underlag 2 - faktura.pdf",
     ]);
     expect(docs.map((d) => d.src)).toEqual([
-      "/api/expenses/exp1/document",
+      expenseCoverSrc(submitted),
       "/api/receipts/rec1",
       "/api/receipts/rec2",
     ]);
@@ -116,18 +117,21 @@ describe("expenseDocuments", () => {
     expect(
       expenseDocuments({
         id: "exp1",
+        updatedAt: submitted.updatedAt,
         status: "APPROVED",
         paymentType: "MILEAGE",
         receipts: [],
       }),
-    ).toEqual([{ src: "/api/expenses/exp1/document", mimeType: "application/pdf" }]);
+    ).toEqual([{ src: expenseCoverSrc(submitted), mimeType: "application/pdf" }]);
   });
 
   it("shows a mileage draft that same cover, unlike any other draft", () => {
     // The one place its journey can be read, so it is shown before submission.
     expect(
-      expenseDocuments({ id: "exp1", status: "DRAFT", paymentType: "MILEAGE", receipts: [] }),
-    ).toEqual([{ src: "/api/expenses/exp1/document", mimeType: "application/pdf" }]);
+      expenseDocuments({ ...submitted, status: "DRAFT", paymentType: "MILEAGE", receipts: [] }),
+    ).toEqual([
+      { src: expenseCoverSrc({ ...submitted, status: "DRAFT" }), mimeType: "application/pdf" },
+    ]);
   });
 
   it("takes a missing utlägg without being asked to check first", () => {
@@ -149,5 +153,18 @@ describe("underlagCaption", () => {
   it("drops the dash rather than naming an empty file", () => {
     expect(underlagCaption("Underlag", 0, 1, undefined)).toBe("Underlag");
     expect(underlagCaption("Underlag", 0, 2, undefined)).toBe("Underlag 1");
+  });
+});
+
+describe("expenseCoverSrc", () => {
+  it("is a new address after a save and after an attest", () => {
+    const before = expenseCoverSrc({ ...submitted, allocations: [{}] });
+    expect(expenseCoverSrc({ ...submitted, allocations: [{}] })).toBe(before);
+    expect(
+      expenseCoverSrc({ ...submitted, updatedAt: "2026-12-25T02:37:00.000Z", allocations: [{}] }),
+    ).not.toBe(before);
+    expect(
+      expenseCoverSrc({ ...submitted, allocations: [{ approvedAt: "2026-12-25T03:00:00.000Z" }] }),
+    ).not.toBe(before);
   });
 });

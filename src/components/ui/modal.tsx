@@ -67,7 +67,12 @@ export function Modal({
   return (
     <DialogLayer
       onDismiss={onClose}
-      className={large ? undefined : "sm:flex sm:items-center sm:justify-center sm:p-6"}
+      // The large one fades in, as the menus do: it covers the page, and came as a jolt.
+      className={
+        large
+          ? "transition-opacity duration-150 ease-out-quint starting:opacity-0 motion-reduce:transition-none"
+          : "sm:flex sm:items-center sm:justify-center sm:p-6"
+      }
     >
       <Card
         role="dialog"
@@ -79,6 +84,7 @@ export function Modal({
             ? // Full screen on a phone, as a page: a card floating over the page there left a strip of it showing.
               cn(
                 "fixed inset-0 flex flex-col overflow-hidden sm:inset-8 lg:inset-12",
+                "transition-[scale] duration-150 ease-out-quint starting:scale-[0.98] motion-reduce:transition-none",
                 "max-sm:rounded-none max-sm:border-0 max-sm:pt-[env(safe-area-inset-top)] max-sm:pb-[env(safe-area-inset-bottom)]",
               )
             : cn(

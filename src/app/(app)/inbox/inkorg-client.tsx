@@ -20,6 +20,7 @@ import { cn } from "@/lib/ui/utils";
 import { useFormat } from "@/lib/ui/use-format";
 import { LABEL } from "@/components/record-card";
 import type { InboxDocument } from "@/lib/data/invoice-inbox";
+import { fileType, senderOf } from "./document-text";
 import type { InboxHealth } from "@/lib/data/supplier-invoices";
 
 export function InkorgClient({
@@ -232,22 +233,6 @@ function Mailbox({ health, canConnect }: { health: InboxHealth; canConnect: bool
   );
 }
 
-/** The file's type, as its extension is commonly written: PDF, JPG. */
-function fileType(d: InboxDocument): string {
-  const known: Record<string, string> = {
-    "application/pdf": "PDF",
-    "image/jpeg": "JPG",
-    "image/png": "PNG",
-    "image/webp": "WEBP",
-    "image/heic": "HEIC",
-    "image/heif": "HEIF",
-  };
-  return known[d.mimeType] ?? d.filename.split(".").pop()?.toUpperCase() ?? "-";
-}
-
-/** Who sent it: the forwarder of the mail, or whoever uploaded it. */
-const senderOf = (d: InboxDocument) => d.fromName ?? d.fromAddress;
-
 /**
  * Every document with no invoice yet, oldest first, as a list: what it is called, who sent it, when it came and what
  * kind of file it is. A click opens it in the panel, where the invoice is made from it.
@@ -274,18 +259,7 @@ function DocumentTable({
       value: (d) => d.filename,
       sortable: true,
       searchable: true,
-      cell: (d) => (
-        <>
-          <span className="font-medium">{d.filename}</span>
-          {d.returned && (
-            <span className="block text-xs whitespace-normal text-muted">
-              {d.returned.from
-                ? t("returned", { unit: d.returned.from, reason: d.returned.reason })
-                : t("returnedNoUnit", { reason: d.returned.reason })}
-            </span>
-          )}
-        </>
-      ),
+      cell: (d) => <span className="font-medium">{d.filename}</span>,
     },
     {
       key: "from",

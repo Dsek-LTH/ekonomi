@@ -243,8 +243,6 @@ export async function seedSupplierInvoices(ctx: SeedInvoicesCtx) {
     invoiceId?: string;
     inboundMailId?: string | null;
     uploadedById?: string | null;
-    returnedFrom?: string;
-    returnNote?: string;
   }) {
     const id = randomUUID();
     // The inbox key, as every document arriving gets one and keeps it on its invoice.
@@ -262,8 +260,6 @@ export async function seedSupplierInvoices(ctx: SeedInvoicesCtx) {
         position: 0,
         inboundMailId: opts.inboundMailId ?? null,
         uploadedById: opts.uploadedById ?? null,
-        returnedFrom: opts.returnedFrom ?? null,
-        returnNote: opts.returnNote ?? null,
         createdAt: opts.createdAt,
       },
     });
@@ -508,9 +504,6 @@ export async function seedSupplierInvoices(ctx: SeedInvoicesCtx) {
       createdAt: at(-8, "12:15"),
       inboundMailId: mailId,
       uploadedById: elsa,
-      returnedFrom: "Infoutskottet",
-      returnNote:
-        "Det här är inte vårt, vi har inte beställt några tryckta affischer den här terminen. Kolla med Sexmästeriet, de pratade om affischer till gasquen i december. Om det inte är deras kanske det är Aktivitetsutskottet, som hade flyers till pubrundan.",
     });
   }
 

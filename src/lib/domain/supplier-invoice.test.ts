@@ -157,32 +157,29 @@ describe("exportBlocker", () => {
 });
 
 describe("invoiceCapabilities", () => {
-  it("lets the unit fördela it and send it back, and nothing of the treasury's", () => {
+  it("lets the unit fördela it and send it on, and nothing of the treasury's", () => {
     expect(invoiceCapabilities(sexm, invoice())).toMatchObject({
       canAllocate: true,
-      canReturnToInbox: true,
-      canMove: false,
+      canForward: true,
       canBook: false,
     });
     expect(invoiceCapabilities(cafe, invoice())).toMatchObject({
       canAllocate: false,
-      canReturnToInbox: false,
+      canForward: false,
     });
   });
 
-  it("lets triage fördela on a unit's behalf, move it, or take it back", () => {
+  it("lets triage fördela on a unit's behalf, or send it on", () => {
     expect(invoiceCapabilities(triage, invoice())).toMatchObject({
       canAllocate: true,
-      canMove: true,
-      canReturnToInbox: true,
+      canForward: true,
     });
   });
 
-  it("never moves or returns an invoice anybody has signed", () => {
+  it("never sends on an invoice anybody has signed", () => {
     for (const status of ["PENDING_APPROVAL", "APPROVED", "BOOKED", "EXPORTED"] as const) {
       expect(invoiceCapabilities(triage, invoice({ status }))).toMatchObject({
-        canMove: false,
-        canReturnToInbox: false,
+        canForward: false,
       });
     }
   });

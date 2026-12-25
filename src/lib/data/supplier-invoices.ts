@@ -645,11 +645,12 @@ export async function getInvoice(
         debit: ore(l.debit),
         credit: ore(l.credit),
       })),
-      documents: inv.documents.map((d) => ({
+      documents: inv.documents.map((d, i) => ({
         id: d.id,
         filename: d.filename,
         mimeType: d.mimeType,
-        where: (d.scannedAt ? keptScan(d.scan)?.where : undefined) ?? {},
+        // Only the first is the invoice, and read (lib/server/invoice-documents.ts).
+        where: (i === 0 && d.scannedAt ? keptScan(d.scan)?.where : undefined) ?? {},
       })),
       events: inv.events.map((e) => ({
         id: e.id,

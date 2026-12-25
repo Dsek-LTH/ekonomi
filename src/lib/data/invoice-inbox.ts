@@ -21,8 +21,6 @@ export interface InboxDocument {
   receivedAt: string; // ISO
   fromName: string | null;
   fromAddress: string | null;
-  /** For one sent back with its invoice: which unit, and why. */
-  returned: { from: string | null; reason: string } | null;
   /** What the document says, read when triage made an invoice of it: suggestions, and where each is printed. Null until read. */
   scan: {
     fields: InvoiceTextFields;
@@ -51,8 +49,6 @@ const SELECT = {
   filename: true,
   mimeType: true,
   createdAt: true,
-  returnedFrom: true,
-  returnNote: true,
   scan: true,
   scannedAt: true,
   uploadedById: true,
@@ -114,7 +110,6 @@ function view(
     receivedAt: (d.inboundMail?.receivedAt ?? d.createdAt).toISOString(),
     fromName: d.inboundMail?.fromName ?? d.uploadedBy?.name ?? null,
     fromAddress: d.inboundMail?.fromAddress ?? null,
-    returned: d.returnNote ? { from: d.returnedFrom, reason: d.returnNote } : null,
     scan: scan ? { fields: scan.fields, where: scan.where } : null,
     suggestedUnitId: suggested?.resultUnitId ?? null,
     supplier: scan ? (known?.name ?? scan.fields.supplierName ?? null) : null,

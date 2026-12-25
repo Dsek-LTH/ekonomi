@@ -360,8 +360,8 @@
     },
     "needed": "Behövs innan intäkterna kan bokföras."
   },
-  "roles": {
-    "title": "Roller & behörigheter",
+  "groups": {
+    "title": "Grupper",
     "addGroup": "Koppla grupp",
     "addGroupLabel": "Namn på Authentik-grupp",
     "noGroups": "Inga grupper ännu.",
@@ -378,23 +378,15 @@
     "rolesFor": "Roller för {group}",
     "holderCount": "{count, plural, =0 {ingen} =1 {1 person} other {# personer}}",
     "probablyTypo": "Ger ingen något",
-    "removeGroupLabel": "Ta bort {group}",
     "removeGroupTitle": "Ta bort kopplingen?",
     "removeGroupBody": "{group} slutar ge roller och resultatenheter. Det påverkar {count, plural, =0 {ingen just nu} =1 {1 person} other {# personer}}.",
     "removeGroupAction": "Ta bort",
-    "staleCounts": "{count, plural, =1 {1 medlem} other {# medlemmar}} har inte loggat in sedan grupplistorna började sparas, och räknas därför inte i gruppernas siffror nedan. Rollsiffrorna omfattar alla medlemmar.",
     "saved": "Sparat.",
     "savedAffecting": "Sparat. {count, plural, =1 {1 person} other {# personer}} fick nya roller.",
     "saveFailed": "Kunde inte spara.",
     "confirmManyTitle": "Gruppen är stor",
     "confirmManyBody": "{group} har {count} medlemmar. Alla får ändringen direkt.",
     "confirmManyAction": "Spara ändå",
-    "confirmWideTitle": "Många får den här behörigheten",
-    "confirmWideBody": "{role} har {count} personer. Alla får {capability} direkt.",
-    "confirmWideAction": "Ge behörigheten",
-    "confirmOwnTitle": "Du tar bort något från dig själv",
-    "confirmOwnBody": "Du har rollen {role}. Tar du bort {capability} från den förlorar du den också.",
-    "confirmOwnAction": "Ta bort ändå",
     "colGroup": "Grupp",
     "colHolders": "Personer",
     "colRoles": "Roller",
@@ -402,6 +394,19 @@
     "searchGroups": "Sök bland gruppernas namn…",
     "useGroup": "Använd {group}",
     "link": "Koppla",
+    "showRole": "Visa {role}",
+    "actionsFor": "Fler val för {group}"
+  },
+  "roles": {
+    "title": "Roller",
+    "holderCount": "{count, plural, =0 {ingen} =1 {1 person} other {# personer}}",
+    "saveFailed": "Kunde inte spara.",
+    "confirmWideTitle": "Många får den här behörigheten",
+    "confirmWideBody": "{role} har {count} personer. Alla får {capability} direkt.",
+    "confirmWideAction": "Ge behörigheten",
+    "confirmOwnTitle": "Du tar bort något från dig själv",
+    "confirmOwnBody": "Du har rollen {role}. Tar du bort {capability} från den förlorar du den också.",
+    "confirmOwnAction": "Ta bort ändå",
     "area": {
       "expenses": "Utlägg och attest",
       "bookkeeping": "Bokföring",
@@ -410,11 +415,7 @@
       "settings": "Inställningar"
     },
     "pickRole": "Välj roll",
-    "capabilityCount": "{count, plural, =0 {inga} =1 {1 behörighet} other {# behörigheter}}",
-    "section": {
-      "roles": "Vad rollerna får göra",
-      "groups": "Grupper i Authentik"
-    }
+    "capabilityCount": "{count, plural, =0 {inga} =1 {1 behörighet} other {# behörigheter}}"
   },
   "stock": {
     "title": "Lager",

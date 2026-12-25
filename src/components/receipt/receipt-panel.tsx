@@ -74,12 +74,24 @@ type Source = {
   onClose?: () => void;
   /** Take the shown document away for good (the Inkorg deletes it): a button in the viewer's tools. */
   remove?: { label: string; busy: boolean; run: () => void };
+  /** The documents are only there to choose from and none is on the page's own record yet (a new levfaktura, going
+   *  through the Inkorg): the panel waits for one as it does with none. */
+  undecided?: boolean;
 };
 
+/**
+ * The documents belong to what the page makes (an utlägg, a levfaktura) and are the page's to change. The panel then
+ * has the same three rows on both: the shown document's name and a way to add more over them, a strip to order them in
+ * from two on, and a way to take the shown one away under them.
+ */
 export interface Arrange {
   keys: string[];
   onReorder: (keys: string[]) => void;
   onRemove: (key: string) => void;
+  /** What taking one away is called there, "Ta bort" unless said. */
+  removeLabel?: string;
+  /** What adding more does, the file picker unless given (a levfaktura: choose from the Inkorg). */
+  onAdd?: () => void;
   disabled?: boolean;
 }
 
@@ -93,6 +105,8 @@ type Ctx = {
   setWidth: (w: number) => void;
   footerSlot: HTMLElement | null;
   setFooterSlot: (el: HTMLElement | null) => void;
+  headerSlot: HTMLElement | null;
+  setHeaderSlot: (el: HTMLElement | null) => void;
   /** Bumped to ask the column to open, with its slide-in: the phone's receipt row lives in the page. */
   openRequests: number;
   requestOpen: () => void;
@@ -134,7 +148,7 @@ export function useOpenReceiptPanel(): () => void {
 }
 
 const isAwaitingUpload = (source: Source | null) =>
-  Boolean(source && source.docs.length === 0 && source.upload);
+  Boolean(source && (source.docs.length === 0 || source.undecided) && source.upload);
 
 const writeCookie = (name: string, value: string) => {
   document.cookie = `${name}=${value}; path=/; max-age=31536000; samesite=lax`;
@@ -153,6 +167,7 @@ export function ReceiptPanelProvider({
   const [collapsed, setCollapsedState] = useState(defaultCollapsed);
   const [width, setWidth] = useState(defaultWidth);
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
   const [openRequests, setOpenRequests] = useState(0);
   const requestOpen = useCallback(() => setOpenRequests((n) => n + 1), []);
   const pickerRef = useRef<(() => void) | null>(null);
@@ -179,6 +194,8 @@ export function ReceiptPanelProvider({
       setWidth,
       footerSlot,
       setFooterSlot,
+      headerSlot,
+      setHeaderSlot,
       openRequests,
       requestOpen,
       pick,
@@ -190,6 +207,7 @@ export function ReceiptPanelProvider({
       setCollapsed,
       width,
       footerSlot,
+      headerSlot,
       openRequests,
       requestOpen,
       pick,
@@ -214,6 +232,7 @@ export function ReceiptPanelSource({
   arrange,
   onClose,
   remove,
+  undecided = false,
 }: {
   documents?: ViewerDocument[];
   documentUrl?: string | null;
@@ -230,6 +249,8 @@ export function ReceiptPanelSource({
   onClose?: () => void;
   /** See Source.remove. */
   remove?: { label: string; busy?: boolean; run: () => void };
+  /** See Source.undecided. */
+  undecided?: boolean;
 }) {
   const { setSource } = usePanel();
 
@@ -251,15 +272,29 @@ export function ReceiptPanelSource({
   useEffect(() => {
     arrangeRef.current = arrange;
   });
-  const arrangeKey = arrange ? JSON.stringify([arrange.keys, Boolean(arrange.disabled)]) : "";
+  const arrangeKey = arrange
+    ? JSON.stringify([
+        arrange.keys,
+        Boolean(arrange.disabled),
+        arrange.removeLabel ?? null,
+        Boolean(arrange.onAdd),
+      ])
+    : "";
   const stableArrange = useMemo<Arrange | undefined>(() => {
     if (!arrangeKey) return undefined;
-    const [keys, disabled] = JSON.parse(arrangeKey) as [string[], boolean];
+    const [keys, disabled, label, adds] = JSON.parse(arrangeKey) as [
+      string[],
+      boolean,
+      string | null,
+      boolean,
+    ];
     return {
       keys,
       disabled,
       onReorder: (next) => arrangeRef.current?.onReorder(next),
       onRemove: (key) => arrangeRef.current?.onRemove(key),
+      removeLabel: label ?? undefined,
+      onAdd: adds ? () => arrangeRef.current?.onAdd?.() : undefined,
     };
   }, [arrangeKey]);
 
@@ -307,6 +342,7 @@ export function ReceiptPanelSource({
       arrange: stableArrange,
       onClose: closable ? stableOnClose : undefined,
       remove: stableRemove,
+      undecided,
     });
     return () => setSource(null);
   }, [
@@ -322,6 +358,7 @@ export function ReceiptPanelSource({
     closable,
     stableOnClose,
     stableRemove,
+    undecided,
     setSource,
   ]);
 
@@ -333,6 +370,12 @@ export function ReceiptPanelFooter({ children }: { children: React.ReactNode }) 
   return footerSlot ? createPortal(children, footerSlot) : null;
 }
 
+/** A row of the page's own over the documents and their tools (a new levfaktura's choice of document). */
+export function ReceiptPanelHeader({ children }: { children: React.ReactNode }) {
+  const { headerSlot } = usePanel();
+  return headerSlot ? createPortal(children, headerSlot) : null;
+}
+
 export function ReceiptPanelColumn() {
   const {
     source: liveSource,
@@ -341,6 +384,7 @@ export function ReceiptPanelColumn() {
     width,
     setWidth,
     setFooterSlot,
+    setHeaderSlot,
     openRequests,
     requestOpen,
     lendPicker,
@@ -382,7 +426,7 @@ export function ReceiptPanelColumn() {
   useEffect(() => {
     const now: PanelState = {
       source: Boolean(source),
-      receipt: Boolean(source && source.docs.length > 0),
+      receipt: Boolean(source && source.docs.length > 0 && !source.undecided),
       awaiting: awaitingUpload,
       docs: source?.docs.map((d) => d.src).join("|") ?? "",
     };
@@ -594,23 +638,19 @@ export function ReceiptPanelColumn() {
       }
     : {};
 
-  // One way to add a file, and where it is goes by how many there are. With one document the strip of documents
-  // is left out, so the document has the panel: adding (and taking it away again, where the page lets it) is in the
-  // viewer's tools. With two or more the strip is there, to pick, order and take away, and its last tile adds.
-  const arrange = source.arrange;
+  // Where the page arranges its documents (Arrange), adding and taking away are in the rows over and under them. Else
+  // both are in the viewer's tools.
+  const arrange = source.arrange && source.docs.length > 0 ? source.arrange : null;
   const strip = Boolean(arrange) && source.docs.length >= 2;
+  const busy = Boolean(arrange?.disabled) || Boolean(upload?.uploading);
+  const shownAt = Math.min(currentDoc, source.docs.length - 1);
   const addLabel = upload?.copy?.addLabel ?? t("replace");
-  const lone = arrange && source.docs.length === 1 ? arrange : null;
-  const removeLabel = t("removeDocumentN", { n: 1 });
-  const act = (key: "add" | "remove") => {
-    if (key === "add") pick();
-    else if (lone) lone.onRemove(lone.keys[0]!);
-    else source.remove?.run();
-  };
+  const addMore = () => (arrange?.onAdd ? arrange.onAdd() : pick());
   // The page's own way to take the document away (Source.remove), where arranging does not give one.
-  const removal = !lone && source.remove && source.docs.length > 0 ? source.remove : null;
+  const removal = !arrange && source.remove && source.docs.length > 0 ? source.remove : null;
+  const act = (key: "add" | "remove") => (key === "add" ? pick() : source.remove?.run());
   const hostTools: ViewerTool[] = [
-    ...(upload && source.docs.length > 0 && !strip
+    ...(upload && source.docs.length > 0 && !arrange
       ? [
           {
             key: "add",
@@ -618,17 +658,6 @@ export function ReceiptPanelColumn() {
             icon: upload.uploading ? <Spinner size="sm" /> : <IconPlus className="size-4" />,
             onClick: () => act("add"),
             disabled: upload.uploading,
-          },
-        ]
-      : []),
-    ...(lone
-      ? [
-          {
-            key: "remove",
-            label: removeLabel,
-            icon: <IconTrash className="size-4" />,
-            onClick: () => act("remove"),
-            disabled: Boolean(lone.disabled) || Boolean(upload?.uploading),
           },
         ]
       : []),
@@ -644,6 +673,22 @@ export function ReceiptPanelColumn() {
         ]
       : []),
   ];
+
+  // In the viewer's own bar, beside the name, so the two are one row. Its word goes where the panel is narrow.
+  const addButton = arrange && upload && (
+    <Button
+      variant="secondary"
+      loading={upload.uploading}
+      disabled={arrange.disabled}
+      onClick={addMore}
+      aria-label={addLabel}
+      title={addLabel}
+      className="max-@xl:px-2"
+    >
+      <IconPlus className="size-4" />
+      <span className="max-@xl:hidden">{addLabel}</span>
+    </Button>
+  );
 
   // On a phone a bar of its own over the documents rather than buttons floating on them: close, what is shown, and
   // the viewer's ⋯ (receipt-viewer-impl.tsx, PhoneMenu), which also holds adding a file.
@@ -670,23 +715,14 @@ export function ReceiptPanelColumn() {
   );
   // The same as the tools, as the phone's menu items. Written out rather than mapped from `hostTools`, whose clicks
   // reach the file input.
-  const canAdd = Boolean(upload) && source.docs.length > 0 && !strip;
+  const canAdd = Boolean(upload) && source.docs.length > 0;
   const barItems =
-    canAdd || lone || removal ? (
+    canAdd || removal ? (
       <>
         {canAdd && (
-          <MenuItem onClick={pick} disabled={upload?.uploading}>
+          <MenuItem onClick={addMore} disabled={busy}>
             <IconPlus className="size-4" />
             {addLabel}
-          </MenuItem>
-        )}
-        {lone && (
-          <MenuItem
-            onClick={() => lone.onRemove(lone.keys[0]!)}
-            disabled={Boolean(lone.disabled) || Boolean(upload?.uploading)}
-          >
-            <IconTrash className="size-4" />
-            {removeLabel}
           </MenuItem>
         )}
         {removal && (
@@ -701,25 +737,11 @@ export function ReceiptPanelColumn() {
   const body =
     source.docs.length > 0 ? (
       arrange && strip ? (
-        <>
-          <ReceiptViewer
-            documents={source.docs}
-            className="min-h-0 flex-1"
-            navigation={{ jumpTo, onCurrentChange: setCurrentDoc }}
-          />
-          <DocumentStrip
-            items={source.docs.map((d, i) => ({ ...d, key: arrange.keys[i] ?? d.src }))}
-            current={Math.min(currentDoc, source.docs.length - 1)}
-            onSelect={(index) => {
-              setCurrentDoc(index);
-              setJumpTo((j) => ({ index, seq: (j?.seq ?? 0) + 1 }));
-            }}
-            onReorder={arrange.onReorder}
-            onRemove={arrange.onRemove}
-            onAdd={upload ? pick : undefined}
-            disabled={Boolean(arrange.disabled) || Boolean(upload?.uploading)}
-          />
-        </>
+        <ReceiptViewer
+          documents={source.docs}
+          className="min-h-0 flex-1"
+          navigation={{ jumpTo, onCurrentChange: setCurrentDoc }}
+        />
       ) : (
         <ReceiptViewer documents={source.docs} className="min-h-0 flex-1" />
       )
@@ -769,10 +791,45 @@ export function ReceiptPanelColumn() {
 
   const viewer = (
     <ViewerBar.Provider
-      value={narrow ? { slot: barSlot, items: barItems } : { slot: null, tools: hostTools }}
+      value={
+        narrow
+          ? { slot: barSlot, items: barItems }
+          : {
+              slot: null,
+              tools: hostTools,
+              title: arrange ? source.docs[shownAt]?.filename : undefined,
+              action: addButton,
+            }
+      }
     >
       {narrow && phoneBar}
+      <div ref={setHeaderSlot} className="relative z-20 shrink-0 empty:hidden" />
       <div className="flex min-h-0 flex-1 flex-col">{body}</div>
+      {arrange && (
+        // One row: the documents by name, to pick and order from two on, and what is done to the one shown.
+        <div className="relative z-20 flex shrink-0 items-center justify-end gap-3 bg-background px-3 py-3 md:bg-surface">
+          {strip && (
+            <DocumentStrip
+              items={source.docs.map((d, i) => ({ ...d, key: arrange.keys[i] ?? d.src }))}
+              current={shownAt}
+              onSelect={(index) => {
+                setCurrentDoc(index);
+                setJumpTo((j) => ({ index, seq: (j?.seq ?? 0) + 1 }));
+              }}
+              onReorder={arrange.onReorder}
+              disabled={busy}
+            />
+          )}
+          <Button
+            variant="secondary"
+            className="shrink-0"
+            disabled={busy}
+            onClick={() => arrange.onRemove(arrange.keys[shownAt]!)}
+          >
+            {arrange.removeLabel ?? t("removeDocument")}
+          </Button>
+        </div>
+      )}
       {over && source.docs.length > 0 && !upload?.uploading && (
         <div className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center bg-background/80 text-center backdrop-blur-sm">
           <span className={ICON_TILE}>

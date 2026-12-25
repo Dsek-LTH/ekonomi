@@ -62,7 +62,7 @@ export function LoginClient({
           </p>
         )}
 
-        {/* The page's one step, so the primary button's look: a white pill with a pink icon (globals.css). */}
+        {/* The page's one step, so the primary button's look: a pink-tinted pill (globals.css). */}
         <PlainButton
           onClick={() => signIn("authentik", { callbackUrl })}
           className="action-pill mt-8 flex h-12 w-full items-center justify-center gap-2 rounded-full border text-sm font-medium active:scale-[0.98]"

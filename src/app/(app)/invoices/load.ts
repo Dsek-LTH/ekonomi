@@ -1,7 +1,11 @@
 import "server-only";
 
-import { attestReachOf, getInvoice, invoiceViewerOf } from "@/lib/data/supplier-invoices";
-import { getResultUnitOptions } from "@/lib/data/result-units";
+import {
+  attestReachOf,
+  getInvoice,
+  getInvoiceAssignees,
+  invoiceViewerOf,
+} from "@/lib/data/supplier-invoices";
 import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { getActiveAccounts } from "@/lib/data/accounts";
 import { getActiveProjects } from "@/lib/data/projects";
@@ -29,14 +33,14 @@ export async function loadWorkspace(
     ...invoice.allocations.map((a) => a.costCenterCode),
     ...invoice.lines.flatMap((l) => (l.costCenterCode ? [l.costCenterCode] : [])),
   ];
-  const [ctx, costCenters, accounts, projects, resultUnits] = await Promise.all([
+  const [ctx, costCenters, accounts, projects, people] = await Promise.all([
     invoiceViewerOf(viewer),
     can.canAllocate || can.canBook ? getActiveCostCenters(kept) : [],
     can.canBook ? getActiveAccounts(invoice.lines.map((l) => l.account)) : [],
     can.canBook
       ? getActiveProjects(invoice.lines.flatMap((l) => (l.project ? [l.project] : [])))
       : [],
-    can.canMove ? getResultUnitOptions() : [],
+    can.canForward ? getInvoiceAssignees() : [],
   ]);
 
   return {
@@ -46,6 +50,6 @@ export async function loadWorkspace(
     costCenters,
     accounts,
     projects,
-    resultUnits,
+    people,
   };
 }

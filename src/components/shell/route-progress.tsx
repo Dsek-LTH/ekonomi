@@ -76,7 +76,8 @@ function RouteProgress() {
   const value = active ? creep : 100;
 
   return (
-    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 print:hidden">
+    // z-210: over the settings overlay (z-200), whose own page changes it shows too.
+    <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-210 h-0.5 print:hidden">
       <div
         className="h-full bg-linear-to-r from-action-from to-action-to shadow-[0_0_10px_var(--color-action-to)] transition-[width,opacity] duration-200 ease-out-quint"
         style={{ width: `${value}%`, opacity: active ? 1 : 0 }}

@@ -1,6 +1,6 @@
 "use client";
 
-// The bars pinned to the foot of a long form or sheet: totals, what is missing, and the way out.
+// The bars at the foot of a form or a long sheet: totals, what is missing, and the way out.
 import { Fragment } from "react";
 import { Button, PlainButton } from "@/components/ui/button";
 import { cn } from "@/lib/ui/utils";
@@ -41,7 +41,11 @@ export function PinnedBar({
 /** Something still to fill in: a name, or a name that takes the reader to the field. */
 export type MissingItem = string | { label: string; go: () => void };
 
-/** Pinned to the foot of the form: what this utlägg comes to, what is missing before it can be sent, and the two ways out. */
+/**
+ * The end of a form: what is missing before it can be sent, and the ways out. It scrolls with the form,
+ * since a form is filled in from the top down and a pinned bar covered the rows being worked on.
+ * `pinned` keeps it in view from md, for a long sheet the reader jumps around in (a stocktake).
+ */
 export function ActionBar({
   summary,
   missing,
@@ -52,8 +56,10 @@ export function ActionBar({
   saveDisabled,
   saving,
   submit,
+  pinned = false,
 }: {
-  summary: React.ReactNode;
+  /** What it comes to, for a sheet whose sum is not in view (a stocktake's count). A form shows its own. */
+  summary?: React.ReactNode;
   /** Short names of what is still to fill in. Empty once nothing is. */
   missing: MissingItem[];
   /** "Saknas", what the list is led by. */
@@ -72,45 +78,49 @@ export function ActionBar({
     disabled: boolean;
     loading: boolean;
   };
+  pinned?: boolean;
 }) {
-  return (
-    // A column on a phone, the buttons sharing a row under the text.
-    <PinnedBar className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
-      {/* From md, as tall as the summary and its line under it, there or not, so the bar keeps its height while the
-          form is filled in. With no line the summary stands in the middle, level with the buttons. */}
-      <div className="flex min-w-0 flex-col text-sm md:min-h-9.5 md:flex-1 md:justify-center">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{summary}</div>
-        {/* One line from md. A note too long for it truncates (the form says it in full where it applies, such as under
-            the date). */}
-        {(missing.length > 0 || note) && (
-          <div className="mt-0.5 flex min-w-0 text-xs md:h-4 md:items-center md:overflow-hidden">
-            {missing.length > 0 ? (
-              <p className="min-w-0 text-warning md:truncate">
-                {`${missingLabel}: `}
-                {missing.map((item, i) => (
-                  <Fragment key={typeof item === "string" ? item : item.label}>
-                    {i > 0 && ", "}
-                    {typeof item === "string" ? (
-                      item
-                    ) : (
-                      // Dotted until hovered: a way to the field, quieter than a link in a line that is a warning.
-                      <PlainButton
-                        onClick={item.go}
-                        className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
-                      >
-                        {item.label}
-                      </PlainButton>
-                    )}
-                  </Fragment>
-                ))}
-              </p>
-            ) : (
-              note
-            )}
-          </div>
-        )}
-      </div>
-      <div className="flex gap-2.5 md:shrink-0">
+  const layout = "flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-4";
+  const content = (
+    // One row from md: what it comes to at the left, if given, and what is missing beside the buttons it holds back. It wraps
+    // where the document panel leaves too little room. A column on a phone, the buttons sharing a row under the text.
+    <>
+      {summary && (
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-base md:max-w-1/2 md:flex-nowrap">
+          {summary}
+        </div>
+      )}
+      {/* One line from md. A note too long for it truncates (the form says it in full where it applies, such as under
+          the date). */}
+      {(missing.length > 0 || note) && (
+        <div className="flex min-w-0 text-xs md:flex-1 md:basis-48 md:justify-end">
+          {missing.length > 0 ? (
+            // Muted, not a warning: a form half filled in is nothing wrong.
+            <p className="min-w-0 text-muted md:truncate">
+              {`${missingLabel}: `}
+              {missing.map((item, i) => (
+                <Fragment key={typeof item === "string" ? item : item.label}>
+                  {i > 0 && ", "}
+                  {typeof item === "string" ? (
+                    item
+                  ) : (
+                    // Dotted until hovered: a way to the field, quieter than a link.
+                    <PlainButton
+                      onClick={item.go}
+                      className="text-foreground underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                    >
+                      {item.label}
+                    </PlainButton>
+                  )}
+                </Fragment>
+              ))}
+            </p>
+          ) : (
+            note
+          )}
+        </div>
+      )}
+      <div className="flex gap-2 md:ml-auto md:shrink-0">
         {onSave && (
           <Button
             variant="secondary"
@@ -134,7 +144,12 @@ export function ActionBar({
           </Button>
         )}
       </div>
-    </PinnedBar>
+    </>
+  );
+  return pinned ? (
+    <PinnedBar className={layout}>{content}</PinnedBar>
+  ) : (
+    <div className={cn("mt-6", layout)}>{content}</div>
   );
 }
 

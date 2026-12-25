@@ -246,7 +246,7 @@ export function SettingsForm({ children }: { children: React.ReactNode }) {
   // A fixed height, the same as the overlay's header, at the foot of the overlay (its footer slot) whatever the
   // page's length. Outside the overlay it simply follows the page.
   const bar = (
-    <div className="flex h-14 items-center justify-end gap-2 border-t border-border bg-background px-4 sm:px-8">
+    <div className="flex h-14 items-center justify-end gap-2 bg-canvas px-4 sm:px-8">
       {dirty && <p className="mr-auto truncate text-sm text-muted">{t("unsaved")}</p>}
       <Button iconOnly={t("reset")} variant="secondary" disabled={!dirty || saving} onClick={reset}>
         <IconUndo className="size-4" />

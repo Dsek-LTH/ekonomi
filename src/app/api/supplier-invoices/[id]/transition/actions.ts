@@ -8,11 +8,11 @@ import {
   awaitsAllocation,
   duplicateBlocker,
   exportBlocker,
-  isInvoiceReturnable,
   isWithTreasury,
 } from "@/lib/domain/supplier-invoice";
 import { isoToDate } from "@/lib/domain/date";
 import { isoDate } from "@/lib/data/shared";
+import { getInvoiceAssignees } from "@/lib/data/supplier-invoices";
 import { readInvoiceScan } from "@/lib/server/invoice-documents";
 import { prefillData } from "@/lib/server/invoice-prefill";
 import type { SupplierInvoiceEventType, SupplierInvoiceStatus } from "@/lib/domain/types";
@@ -89,44 +89,38 @@ const done = (invoice: LoadedInvoice, status: SupplierInvoiceStatus) => {
   return NextResponse.json({ id: invoice.id, status });
 };
 
-/** Give it to another unit instead. Only while nothing on it is signed. It keeps where it was. Sending it back to the Inkorg is ../return. */
+/** Send it on to another person, who fördelar it instead. Only while nothing on it is signed. It keeps its status. */
 async function assign(ask: Ask) {
   const { invoice, can, actor } = ask;
-  const { comment, resultUnitId } = ask.body;
-  if (!can.canMove) return refuseChange(invoice, isInvoiceReturnable(invoice.status));
-  if (!resultUnitId) return fail(422, "supplierInvoice.noResultUnit");
+  const { assigneeId } = ask.body;
+  if (!can.canForward) return refuseChange(invoice, awaitsAllocation(invoice.status));
+  if (!assigneeId) return fail(422, "supplierInvoice.noAssignee");
+  if (assigneeId === invoice.assigneeId) return done(invoice, invoice.status);
 
-  const unit = await prisma.resultUnit.findUnique({
-    where: { id: resultUnitId },
-    select: { id: true, name: true },
-  });
-  if (!unit) return fail(422, "supplierInvoice.unknownResultUnit");
-  if (unit.id === invoice.resultUnitId && !invoice.assigneeId) return done(invoice, invoice.status);
+  // Somebody who can open the invoice once it is theirs.
+  const assignee = (await getInvoiceAssignees()).find((u) => u.id === assigneeId);
+  if (!assignee) return fail(422, "supplierInvoice.unknownAssignee");
 
-  const owners = await unitOwnersOf(unit.name);
   const result = await commit(() =>
     prisma.$transaction(async (tx) => {
       await move(tx, invoice, invoice.status, {
-        resultUnitId: unit.id,
-        // Given to a unit, it is no longer the person's it was first sent to.
-        assigneeId: null,
+        assigneeId: assignee.id,
+        // The person's now, no longer the unit's it was given to.
+        resultUnitId: null,
         assignedById: actor.id,
         assignedAt: new Date(),
       });
       await tx.supplierInvoiceEvent.create({
         data: event(ask, "ASSIGNED", {
-          comment,
-          diff: { from: invoice.resultUnit?.name ?? null, to: unit.name },
+          diff: { from: invoice.resultUnit?.name ?? null, to: assignee.name },
         }),
       });
       await notify(
         tx,
         "SUPPLIER_INVOICE_ASSIGNED",
-        owners,
-        about(ask, "assigned", { unit: unit.name }),
-        {
-          exclude: [actor.id],
-        },
+        [assignee.id],
+        invoiceNotice("assignedToYou", invoice, { actor: actor.name }),
+        { exclude: [actor.id] },
       );
     }),
   );

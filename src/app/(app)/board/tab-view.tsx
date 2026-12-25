@@ -4,7 +4,7 @@
 // (the invoices made, or who did what).
 import { IconTrash, IconSend } from "@/components/ui/icons";
 import { useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useOwnLocation } from "@/components/shell/page-location";
 import { useTranslations } from "next-intl";
 
 import { LABEL } from "@/components/record-card";
@@ -195,8 +195,8 @@ export function TabHistory({
 }) {
   const t = useTranslations("board");
   const router = useProgressRouter();
-  const pathname = usePathname();
-  const view = useSearchParams().get("view") === "events" ? "events" : "invoices";
+  const { pathname, params } = useOwnLocation();
+  const view = params.get("view") === "events" ? "events" : "invoices";
   return (
     <Card>
       <div className="px-inset pt-2">

@@ -6,7 +6,7 @@
 import type { StockTraits } from "@/lib/stock/stocks";
 import { useStock } from "@/components/stock/stock-context";
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useOwnLocation } from "@/components/shell/page-location";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -85,7 +85,7 @@ export default function StockLogClient({
   const t = useTranslations("stock");
   const { href, traits } = useStock();
   const router = useProgressRouter();
-  const params = useSearchParams();
+  const { params } = useOwnLocation();
   const controls = useTableControls();
   // Opens every night's breakdown at once, for reconciling a night by hand.
   const [showRevisions, setShowRevisions] = useState(false);

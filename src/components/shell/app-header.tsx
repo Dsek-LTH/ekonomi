@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePagePathname } from "./page-location";
 import { leaveComputer } from "@/lib/ui/leave-computer";
 import { useTranslations } from "next-intl";
 import { useProgressRouter } from "@/components/shell/route-progress";
@@ -53,7 +53,7 @@ export function AppHeader({
   waiting: boolean;
 }) {
   const t = useTranslations("nav");
-  const pathname = usePathname();
+  const pathname = usePagePathname();
   return (
     // The bottom border is kept, transparent, because h-app-bar counts it. The section band under the bar is the same
     // white, so the two read as one header with the band's rule as its one line.
@@ -139,7 +139,7 @@ export function MenuButton({
 export function FiscalYearPicker({ fiscal }: { fiscal: FiscalYears }) {
   const t = useTranslations("nav");
   const router = useProgressRouter();
-  const pathname = usePathname();
+  const pathname = usePagePathname();
   const applies = fiscalYearApplies(pathname);
   const year = fiscalYearLabel(fiscal.selected);
 
@@ -178,7 +178,7 @@ function FortnoxStatusButton({
   company: string | null;
 }) {
   const t = useTranslations("nav");
-  const pathname = usePathname();
+  const pathname = usePagePathname();
   const signedIn = Boolean(session);
   const state = signedIn ? t("fortnoxSignedIn") : t("fortnoxSignIn");
   const label = company ? `${state} - ${company}` : state;

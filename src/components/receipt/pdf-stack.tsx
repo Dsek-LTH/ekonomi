@@ -57,6 +57,10 @@ const MIN_ZOOM = 0.5;
 const MAX_ZOOM = 10;
 /** One press of zoom in or out, and a double click. */
 const ZOOM_STEP = 1.5;
+/** How fast a trackpad's pinch, or ctrl and the wheel, zooms: the share per pixel scrolled. */
+const WHEEL_ZOOM = 0.02;
+/** The most one wheel event counts for, in pixels, so a notch of a mouse wheel about doubles the size. */
+const WHEEL_MAX = 35;
 /** A double tap on a phone zooms to this, and back. */
 const TAP_ZOOM = 2.5;
 /** How long after the last move of a pinch the pages are drawn again at their new size. */
@@ -404,8 +408,11 @@ export function PdfStack({
     const wheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
       e.preventDefault();
-      const d = Math.max(-50, Math.min(50, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY));
-      engine.zoomTo(engine.zoom * Math.exp(-d * 0.01), { x: e.clientX, y: e.clientY }, true);
+      const d = Math.max(
+        -WHEEL_MAX,
+        Math.min(WHEEL_MAX, e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY),
+      );
+      engine.zoomTo(engine.zoom * Math.exp(-d * WHEEL_ZOOM), { x: e.clientX, y: e.clientY }, true);
     };
 
     let pinch: { d0: number; z0: number; anchor: Anchor } | null = null;
@@ -444,7 +451,8 @@ export function PdfStack({
       // On a touch screen the touches above have it already.
       if (coarse) return;
       const g = e as Event & { scale: number; clientX: number; clientY: number };
-      engine.zoomTo(g0 * g.scale, { x: g.clientX, y: g.clientY }, true);
+      // Squared, to zoom as fast as the wheel does.
+      engine.zoomTo(g0 * g.scale ** 2, { x: g.clientX, y: g.clientY }, true);
     };
 
     sc.addEventListener("wheel", wheel, { passive: false });
@@ -584,7 +592,8 @@ function PdfSheet(props: SheetProps) {
   const [attempt, setAttempt] = useState(0);
   const { doc } = props;
   const fetched = !doc.src.startsWith("blob:");
-  const fileSrc = attempt && fetched ? `${doc.src}?retry=${attempt}` : doc.src;
+  const fileSrc =
+    attempt && fetched ? `${doc.src}${doc.src.includes("?") ? "&" : "?"}retry=${attempt}` : doc.src;
   return (
     <PdfDocument
       // The attempt too: a file still waiting in the browser has the same address every time.

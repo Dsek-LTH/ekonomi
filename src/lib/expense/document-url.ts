@@ -10,6 +10,9 @@ interface ExpenseDocumentSubject {
   /** Every underlag attached, in the reader's order (RECEIPT_ORDER): the order they are stapled
    *  behind the cover for Fortnox. Empty on an utlägg with none. */
   receipts: { id: string; mimeType: string; filename: string }[];
+  updatedAt: string;
+  /** Its rows, for who has signed them: an attest shows on the cover. */
+  allocations?: { approvedAt?: string }[];
 }
 
 /** One document in the panel: where it is and what it is. */
@@ -34,6 +37,19 @@ export function underlagCaption(
   return filename ? `${numbered} - ${filename}` : numbered;
 }
 
+/** Where the utläggsräkning is. A new address whenever the page may have changed, so the panel and the browser's cache
+ * never go on showing it as it was before a save or an attest. */
+export function expenseCoverSrc(
+  expense: Pick<ExpenseDocumentSubject, "id" | "status" | "updatedAt" | "allocations">,
+): string {
+  const version = [
+    expense.status,
+    expense.updatedAt,
+    ...(expense.allocations ?? []).map((a) => a.approvedAt ?? ""),
+  ].join();
+  return `/api/expenses/${expense.id}/document?v=${encodeURIComponent(version)}`;
+}
+
 /** The documents for the receipt panel: the utläggsräkning first, then every underlag in the reader's order (RECEIPT_ORDER, the stapling order for Fortnox).
  * Empty with no receipt, so the empty panel can say a voucher is about to be booked with nothing behind it.
  * A draft gets its underlag and no cover (nothing attested, no reference yet, a render per open),
@@ -50,7 +66,7 @@ export function expenseDocuments(
 
   // A milersättning has no underlag: its journey is a section of the cover. The one utlägg whose cover is shown as a draft.
   if (expense.paymentType === "MILEAGE") {
-    return [{ src: `/api/expenses/${expense.id}/document`, mimeType: "application/pdf" }];
+    return [{ src: expenseCoverSrc(expense), mimeType: "application/pdf" }];
   }
 
   if (expense.receipts.length === 0) return [];
@@ -65,10 +81,9 @@ export function expenseDocuments(
   }));
   if (expense.status === "DRAFT") return underlag;
 
-  // No cache key on the cover: it is the cover alone, and each receipt has its own id.
   return [
     {
-      src: `/api/expenses/${expense.id}/document`,
+      src: expenseCoverSrc(expense),
       mimeType: "application/pdf",
       label: labels?.cover,
     },

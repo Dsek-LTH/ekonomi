@@ -23,7 +23,6 @@ import {
 import { isCompleteDate, isFutureDate } from "@/lib/domain/date";
 import { useFiscalYear } from "@/components/shell/fiscal-year-context";
 import { fiscalYearLabel, outsideFiscalYear } from "@/lib/ui/fiscal-year";
-import { Amount } from "@/components/ui/amount";
 // Still needed for the amounts that sit inside a translated sentence, where a
 // React node cannot go.
 import { formatSEK } from "@/lib/ui/format";
@@ -37,7 +36,7 @@ import type {
   PaymentType,
   ReceiptSummary,
 } from "@/lib/domain/types";
-import { PaymentIcon, PaymentTag } from "@/components/ui/payment-tag";
+import { PaymentIcon } from "@/components/ui/payment-tag";
 import { MatchHelp, TransactionPicker } from "@/components/transaction-picker";
 import { likelyDuplicates, type ExpenseFingerprint } from "@/lib/domain/duplicates";
 import { Notice } from "@/components/ui/notice";
@@ -84,6 +83,8 @@ type WizardDraft = {
   allocations: AllocationRow[];
   paymentType: PaymentType;
   matchId: string | null;
+  /** Which figures the reader set, so a receipt read again after a reload does not undo a correction to it. */
+  byHand: { date: boolean; gross: boolean };
 };
 
 /** Where a half-filled new utlägg waits. Versioned, so an outdated draft is left rather than loaded.
@@ -152,6 +153,7 @@ export default function NewExpenseClient({
           : [makeRow("", "")],
         paymentType: existing.paymentType,
         matchId: existing.matchedTransactionId ?? null,
+        byHand: { date: false, gross: false },
       }
     : {
         form: presetTxn
@@ -166,6 +168,7 @@ export default function NewExpenseClient({
         allocations: [makeRow("", presetTxn ? String(Math.abs(presetTxn.amount)) : "")],
         paymentType: holdsCard ? "CARD" : "REIMBURSEMENT",
         matchId: presetTxn ? presetTxn.id : null,
+        byHand: { date: false, gross: false },
       };
 
   /** Kept in this browser until the utlägg exists on the server. Only for a new one: a local copy of an edited utlägg could put a stale figure back.
@@ -196,6 +199,13 @@ export default function NewExpenseClient({
       matchId: CLAIMS[next].paymentType === "CARD" ? d.matchId : null,
     }));
 
+  /** The figures the reader has set since the page opened: a receipt picked now replaces an older draft's, never these. */
+  const setNow = useRef({ date: false, gross: false });
+  const markByHand = (field: "date" | "gross") => {
+    setNow.current[field] = true;
+    setDraft((d) => (d.byHand[field] ? d : { ...d, byHand: { ...d.byHand, [field]: true } }));
+  };
+
   const patchDraft = <K extends keyof WizardDraft>(key: K, value: WizardDraft[K]) =>
     setDraft((d) => ({ ...d, [key]: value }));
   const setForm = (value: WizardDraft["form"]) => patchDraft("form", value);
@@ -218,8 +228,9 @@ export default function NewExpenseClient({
 
   // Documents as picked, held in this browser until the save so an abandoned wizard leaves no row or file behind.
   // Several, since a receipt may need a complementary document (`multiple` on the panel).
+  // `restored` is one put back after a reload, not picked now.
   const [pendingFiles, setPendingFiles] = useState<
-    { id: string; file: File; previewUrl: string }[]
+    { id: string; file: File; previewUrl: string; restored?: boolean }[]
   >([]);
   // The documents in the reader's order, by key (stored receipt id or waiting local id). Anything missing goes after, in arrival order.
   const [order, setOrder] = useState<string[]>([]);
@@ -292,6 +303,7 @@ export default function NewExpenseClient({
             id: k.id,
             file: k.file,
             previewUrl: URL.createObjectURL(k.file),
+            restored: true,
           }));
         return restored.length > 0 ? [...files, ...restored] : files;
       });
@@ -387,6 +399,7 @@ export default function NewExpenseClient({
   // The fix for an amount typed wrong: take the bank's, and pick the row.
   function takeBankAmount(txn: BankTransaction) {
     const gross = sekToInput(Math.abs(txn.amount));
+    markByHand("gross");
     setDraft((d) => ({
       ...d,
       form: { ...d.form, gross },
@@ -592,28 +605,49 @@ export default function NewExpenseClient({
           filename: d.pending.file.name,
         },
   );
-  // What the receipt says (use-receipt-rows.ts): where the date and amount are printed on it, and once split in two
+  // What the first receipt says (use-receipt-rows.ts): where the date and amount are printed on it, and once split in two
   // or more rows, its rows to give to them. An empty date or amount is filled in from it.
+  // The first document also replaces a date or amount left in the browser's draft. One picked now replaces all but
+  // what was set since the page opened. One put back after a reload replaces all but what was ever set by hand, since
+  // that may be a correction to it. The figures of a card purchase the utlägg was opened from, or of a saved utlägg,
+  // are never replaced.
   const receiptRows = useReceiptRows({
     files: receiptFiles,
     allocations,
     setAllocations,
     date: dateComplete ? form.purchaseDate : "",
     amount: sekToOre(magnitude),
-    onRead: (read) =>
+    onRead: (read, src) => {
+      const first = docs[0];
+      const replaces =
+        !existing && !presetTxn && first?.kind === "pending" && first.pending.previewUrl === src;
+      const restored = first?.kind === "pending" && Boolean(first.pending.restored);
+      const now = { ...setNow.current };
+      const readDate = read.date ?? "";
+      const readGross = read.amount ? sekToInput(oreToSEK(Math.abs(read.amount))) : "";
       setDraft((d) => {
-        const date = d.form.purchaseDate || read.date || "";
-        const gross =
-          d.form.gross || (read.amount ? sekToInput(oreToSEK(Math.abs(read.amount))) : "");
-        if (date === d.form.purchaseDate && gross === d.form.gross) return d;
+        const { purchaseDate: heldDate, gross: heldGross } = d.form;
+        const kept = restored ? d.byHand : now;
+        const replacesDate = replaces && !kept.date && readDate !== "";
+        const replacesGross = replaces && !kept.gross && readGross !== "";
+        const date = replacesDate ? readDate : heldDate || readDate;
+        const gross = replacesGross ? readGross : heldGross || readGross;
         return {
           ...d,
+          // A figure from the receipt is no longer one set by hand.
+          byHand: {
+            date: d.byHand.date && !replacesDate,
+            gross: d.byHand.gross && !replacesGross,
+          },
           form: { ...d.form, purchaseDate: date, gross },
           // A single row is the whole amount, so it follows it.
           allocations:
-            d.allocations.length === 1 ? [{ ...d.allocations[0]!, amount: gross }] : d.allocations,
+            gross !== heldGross && d.allocations.length === 1
+              ? [{ ...d.allocations[0]!, amount: gross }]
+              : d.allocations,
         };
-      }),
+      });
+    },
   });
   /** Props for the date's and amount's wrapper: pointing at it picks out where it is on the receipt, and it is ringed
    *  while that is pointed at. */
@@ -624,7 +658,7 @@ export default function NewExpenseClient({
       "rounded-control transition-shadow",
       receiptRows.pointed === field &&
         receiptRows.foundOnReceipt(field) &&
-        "ring-2 ring-success/50",
+        (field === "date" ? "ring-2 ring-blue/50" : "ring-2 ring-success/50"),
     ),
   });
   const dateOnReceipt = receiptRows.foundOnReceipt("date");
@@ -702,11 +736,10 @@ export default function NewExpenseClient({
         {/* What the receipt reading found, in one line over the form (components/receipt/reading-status.tsx). */}
         <ReadingStatus
           kind="receipt"
-          docs={receiptFiles.map((f, i) => ({
+          docs={receiptFiles.slice(0, 1).map((f) => ({
             src: f.src,
             steps: receiptRows.steps[f.src] ?? [],
             state: receiptRows.readState(f.src),
-            label: receiptFiles.length > 1 ? documents[i]?.label : undefined,
           }))}
           found={
             dateOnReceipt && amountOnReceipt
@@ -794,7 +827,10 @@ export default function NewExpenseClient({
                         min={fiscalYear?.fromDate}
                         max={fiscalYear?.toDate}
                         value={form.purchaseDate}
-                        onChange={(e) => setForm({ ...form, purchaseDate: e.target.value })}
+                        onChange={(e) => {
+                          markByHand("date");
+                          setForm({ ...form, purchaseDate: e.target.value });
+                        }}
                       />
                     </div>
                   </Field>
@@ -803,6 +839,7 @@ export default function NewExpenseClient({
                       <AmountInput
                         value={form.gross}
                         onChange={(gross: string) => {
+                          markByHand("gross");
                           setForm({ ...form, gross });
                           // A single row is the whole amount, so it follows it.
                           if (allocations.length === 1) {
@@ -903,14 +940,6 @@ export default function NewExpenseClient({
       </div>
 
       <ActionBar
-        summary={
-          <>
-            <span className="font-medium">
-              <Amount value={grossSEK} signed />
-            </span>
-            <PaymentTag type={paymentType} />
-          </>
-        }
         missing={missing}
         missingLabel={t("missingLabel")}
         note={

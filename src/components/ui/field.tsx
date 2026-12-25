@@ -6,7 +6,7 @@ import { useTranslations } from "next-intl";
 import { cn } from "@/lib/ui/utils";
 import { isCompleteDate } from "@/lib/domain/date";
 import { DateInput as DateInputBase } from "./date-input";
-import { IconCalendar } from "./icons";
+import { IconCalendar, IconLock } from "./icons";
 import { PlainButton } from "./button";
 
 /** What a Field tells its control, by context (cloneElement breaks when the input is wrapped). The id ties the hint and error to the control for screen readers. */
@@ -41,7 +41,7 @@ type Requirement = "required" | "optional";
 
 // No focus styling here: the app draws one ring from globals.css.
 const CONTROL =
-  "field-fill w-full text-sm text-foreground placeholder:text-muted transition-[color,background-color] duration-150 disabled:text-muted disabled:cursor-not-allowed";
+  "field-fill w-full text-sm text-foreground placeholder:text-muted transition-[color,background-color] duration-150 disabled:text-muted disabled:cursor-default";
 
 // Two heights: 36 below sm (a thumb's target, 40 and 44 read as oversized on a phone), 32 from sm up. `field-ring` puts
 // the focus ring on the field's own border (see globals.css). Exported so the combobox shares it.
@@ -189,6 +189,21 @@ export function FieldGroup({
   );
 }
 
+/**
+ * A value among a form's fields that is never typed there, since it comes from somewhere else (a supplier's giro): a
+ * small lock and plain text, as tall as a field but no box, so there is nothing to click. It can be selected and copied.
+ */
+export function LockedValue({ value, empty }: { value?: string | null; empty: string }) {
+  return (
+    <p className="flex h-9 min-w-0 items-center gap-1.5 text-sm sm:h-8">
+      <IconLock className="size-3.5 shrink-0 text-faint" />
+      <span className={cn("truncate", value ? "tabular-nums" : "text-muted")}>
+        {value || empty}
+      </span>
+    </p>
+  );
+}
+
 export function Input({
   className,
   width = "full",
@@ -322,7 +337,7 @@ export function DateInput({
           : suffixBox(),
         "relative min-w-fit",
         FIELD_WIDTH[width],
-        disabled && "cursor-not-allowed text-muted",
+        disabled && "cursor-default text-muted",
         className,
       )}
     >

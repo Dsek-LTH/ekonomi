@@ -54,8 +54,7 @@
 
 /* A field at rest: a soft tint and no edge, a step darker under the pointer. The tint is see-through, so it reads as one
    step on whatever it lies on. Typing in it adds the line (.field-ring, under Focus). The edge is there but transparent,
-   so nothing moves when it shows. A locked field is the other way round, an edge and no tint, so it is never taken for
-   one to type in. */
+   so nothing moves when it shows. A locked field has half the tint and muted text, and does not answer to the pointer. */
 @utility field-fill {
   border: 1px solid transparent;
   background-color: color-mix(in srgb, var(--color-foreground) 6%, transparent);
@@ -64,20 +63,19 @@
   }
   &:disabled,
   &:has(> :is(input, textarea):disabled) {
-    border-color: var(--color-border);
-    background-color: transparent;
+    background-color: color-mix(in srgb, var(--color-foreground) 3%, transparent);
   }
   @media (prefers-contrast: more) {
     border-color: var(--color-border-control);
   }
 }
-/* A button, or a list's Filter, at rest: the field's tint and no edge. The main button has the same tint
-   (.action-pill), and its pink icon is what sets it apart. */
+/* A button, or a list's Filter, at rest: twice the field's tint and no edge, so what is pressed stands out from what
+   is typed in. The main button is pink instead (.action-pill). */
 @utility control-fill {
   border: 1px solid transparent;
-  background-color: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  background-color: color-mix(in srgb, var(--color-foreground) 12%, transparent);
   &:hover {
-    background-color: color-mix(in srgb, var(--color-foreground) 9%, transparent);
+    background-color: color-mix(in srgb, var(--color-foreground) 16%, transparent);
   }
   @media (prefers-contrast: more) {
     border-color: var(--color-border-control);
@@ -107,6 +105,11 @@
 }
 @utility rounded-nested {
   border-radius: max(2px, calc(var(--nest-radius, var(--radius-control)) - var(--nest-gap, 0px)));
+}
+/* The same rule from the inside out, for a thing that holds a whole panel near its corner: the settings overlay
+   around its sidebar. `rounded-around-2` is a panel's radius plus the 8px between the two. */
+@utility rounded-around-* {
+  border-radius: calc(var(--radius-panel) + --spacing(--value(number)));
 }
 
 /* The phone's app bar (app-shell.tsx): the desktop header's 48px row and its
@@ -197,7 +200,7 @@
   --color-grid-line: #d4d4d8;
 
   /* ── Brand ───────────────────────────────────────────────────
-       The primary button is a grey pill with a pink icon (.action-pill below
+       The primary button is a pink-tinted pill with an ink icon (.action-pill below
        and components/ui/button.tsx). On-brand is the label on a filled state that
        is not pink, such as a done checklist step.
 
@@ -701,19 +704,18 @@
   }
 }
 
-/* The primary button (`primary` in ui/button.tsx): a pill with the same tint as the search and the
-   buttons beside it (field-fill, control-fill), no edge, and its first icon in the brand pink. Every primary button carries an icon for it. The pink is 2.4:1 on white, under the 3:1
-   an icon needs, so the icon never speaks alone: a label stands beside it, or an aria-label where it is compact, and
-   its line is heavier than an icon's elsewhere. Disabled, it is grey.
+/* The primary button (`primary` in ui/button.tsx): a pill in a tint of the brand pink, no edge, with its label and
+   first icon in ink. The icon's line is heavier than an icon's elsewhere. Chosen on the real pages over a fainter tint
+   with a pink icon, which was hard to see on it, and over the full pink. Disabled, it is grey.
    Unlayered, so it wins over the button's utilities. */
 .action-pill {
-  background: color-mix(in srgb, var(--color-foreground) 6%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 40%, transparent);
   border-color: transparent;
   color: var(--color-foreground);
   transition: background-color 150ms var(--ease-out-quint);
 }
 .action-pill:not(:disabled):hover {
-  background: color-mix(in srgb, var(--color-foreground) 9%, transparent);
+  background: color-mix(in srgb, var(--color-brand) 55%, transparent);
 }
 /* Fainter with muted text when it cannot be pressed. Not while busy: that is not unavailable. */
 .action-pill:disabled:not([aria-busy]) {
@@ -727,11 +729,7 @@
 }
 .action-pill > svg:first-child,
 .action-pill > span > span > svg:first-child {
-  color: var(--color-brand);
   stroke-width: 2.4;
-}
-.action-pill:disabled > svg:first-child {
-  color: inherit;
 }
 /* Its icon alone, below sm (`compact` on Menu and ButtonLink, the stock's Ny produkt): a large pink mark with no
    fill. Still 36px to tap, as tall as the search. Pulled out at the sides, so the mark and not its empty box lines
@@ -746,6 +744,7 @@
     border-color: transparent;
   }
   .action-pill[data-compact] > svg:first-child {
+    color: var(--color-brand);
     width: 1.75rem;
     height: 1.75rem;
     flex-shrink: 0;

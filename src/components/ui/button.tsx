@@ -7,7 +7,7 @@ type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerOutline" | 
 type Size = "xs" | "md";
 
 /**
- * The pink hue: the third of the three looks a button may have (the grey pill with a pink icon, the plain grey, this). The sidebar's current
+ * The pink hue: the third of the three looks a button may have (the main button's, the plain grey, this). The sidebar's current
  * page wears it too. Also for anything chosen that is drawn by hand (a segment, a choice card), so a selected thing
  * is never black.
  */
@@ -16,12 +16,12 @@ export const SOFT_HOVER = "hover:bg-action-from/25";
 /** A text-only button's hover: a faint pink hue, so not even a hover turns a button grey. */
 export const TEXT_HOVER = "hover:bg-action-from/10";
 
-// A primary button is a grey pill with a pink icon (.action-pill in globals.css), as a list's Nytt utlägg
-// first was: every primary button carries an icon for it. Secondary is the same without the pink. Ghost
+// A primary button is a pink-tinted pill with an ink icon (.action-pill in globals.css), and every one carries an icon
+// for it. Secondary is the same in grey. Ghost
 // is text, with the faint hue on hover. Danger is red, which is a warning and not a fourth colour.
 const VARIANTS: Record<Variant, string> = {
   primary: "action-pill border active:scale-[0.98]",
-  // A soft grey tint and no edge, as a field and the primary have.
+  // Twice a field's grey tint, and no edge.
   secondary: "control-fill text-foreground active:scale-[0.98]",
   ghost: `text-foreground ${TEXT_HOVER}`,
   danger: "bg-danger text-on-danger hover:bg-danger-hover active:scale-[0.98]",

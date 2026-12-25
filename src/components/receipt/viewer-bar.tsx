@@ -11,6 +11,10 @@ export const ViewerBar = createContext<{
   items?: React.ReactNode;
   /** Buttons from the host for the bar of tools, after the viewer's own (add a file). */
   tools?: readonly ViewerTool[];
+  /** The shown document's name, at the start of the bar of tools, which then stand at its end. */
+  title?: string;
+  /** The host's own button in that bar (Lägg till fler), left out in full screen, where the panel is out of sight. */
+  action?: React.ReactNode;
 } | null>(null);
 
 export interface ViewerTool {

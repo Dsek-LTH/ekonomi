@@ -1,4 +1,4 @@
-// What Inställningar → Roller reads: the group-to-role mapping, and what the section actually holds
+// What Inställningar → Grupper and Roller read: the group-to-role mapping, what each role may do, and what the section actually holds
 // (`User.authentikGroups`, the group list at each person's last sign-in; lib/server/authentik-roles.ts).
 import "server-only";
 
@@ -16,25 +16,16 @@ export type GroupRow = {
   holders: number;
 };
 
-export type AuthorityData = {
-  groups: GroupRow[];
+export type RoleAuthority = {
   roleCapabilities: { role: Role; capability: Capability }[];
   roleHolders: Record<string, number>;
-  /** People whose group list we have never seen. Outside the group counts, inside `roleHolders`. */
-  membersWithoutGroups: number;
 };
 
-export async function getAuthority(): Promise<AuthorityData> {
-  const [groupRoles, roleCapabilities, users, withoutGroups] = await Promise.all([
+/** Grupper: which group gives which role. */
+export async function getGroups(): Promise<GroupRow[]> {
+  const [groupRoles, users] = await Promise.all([
     prisma.groupRole.findMany({ select: { group: true, role: true } }),
-    prisma.roleCapability.findMany({ select: { role: true, capability: true } }),
-    // Every *active* member, not only those whose group list we have seen: role counts come off a
-    // column every member has, and the narrower set made the grid skip its confirmation.
-    prisma.user.findMany({
-      where: { active: true },
-      select: { authentikGroups: true, roles: true },
-    }),
-    prisma.user.count({ where: { active: true, authentikGroups: { isEmpty: true } } }),
+    prisma.user.findMany({ where: { active: true }, select: { authentikGroups: true } }),
   ]);
 
   const holders = new Map<string, number>();
@@ -42,29 +33,32 @@ export async function getAuthority(): Promise<AuthorityData> {
     for (const g of u.authentikGroups) holders.set(g, (holders.get(g) ?? 0) + 1);
   }
 
-  // Over every active member, the population `someoneCanReachSettings` counts for the lockout check.
-  const roleHolders: Record<string, number> = {};
-  for (const u of users) {
-    for (const r of u.roles) roleHolders[r] = (roleHolders[r] ?? 0) + 1;
-  }
-
   // Union of the mapping and what people hold: both, only mapped (probably a typo), only held (undecided).
   const names = new Set<string>([...groupRoles.map((r) => r.group), ...holders.keys()]);
 
-  const groups: GroupRow[] = [...names]
+  return [...names]
     .sort((a, b) => a.localeCompare(b, "sv"))
     .map((group) => ({
       group,
       roles: groupRoles.filter((r) => r.group === group).map((r) => r.role),
       holders: holders.get(group) ?? 0,
     }));
+}
 
-  return {
-    groups,
-    roleCapabilities,
-    roleHolders,
-    membersWithoutGroups: withoutGroups,
-  };
+/** Roller: what each role may do, and how many hold it. */
+export async function getRoleAuthority(): Promise<RoleAuthority> {
+  const [roleCapabilities, users] = await Promise.all([
+    prisma.roleCapability.findMany({ select: { role: true, capability: true } }),
+    // Every *active* member, the population `someoneCanReachSettings` counts for the lockout check. Not only those whose
+    // group list we have seen: every member has roles, and the narrower set made the grid skip its confirmation.
+    prisma.user.findMany({ where: { active: true }, select: { roles: true } }),
+  ]);
+
+  const roleHolders: Record<string, number> = {};
+  for (const u of users) {
+    for (const r of u.roles) roleHolders[r] = (roleHolders[r] ?? 0) + 1;
+  }
+  return { roleCapabilities, roleHolders };
 }
 
 /** Every section group an active member held at their last sign-in, for the group pickers (a unit's attesters, a place). */

@@ -5,7 +5,6 @@ import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { ButtonLink } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Combobox } from "@/components/ui/combobox";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Notice } from "@/components/ui/notice";
 
@@ -44,12 +43,12 @@ import { RecordActionButtons, type RecordAction } from "@/components/record-acti
 import { UncertainExport } from "../book-view";
 import { DueLabel, InvoiceStatusPill, useInvoiceTitle } from "../invoice-bits";
 import {
+  ForwardSection,
   ReturnedNotice,
   Timeline,
   useGiroWarning,
   useInvoicePanelDocuments,
   useInvoiceUpload,
-  useReturnToInbox,
   useTransition,
   type WorkspaceProps,
 } from "../invoice-shared";
@@ -105,7 +104,7 @@ export function InvoiceRecordClient({
   // The invoice is gone: back out to the list rather than leaving its record in the history.
   const goUp = useGoUp();
   const upload = useInvoiceUpload(invoice, can);
-  const [moving, setMoving] = useState(false);
+  const [forwarding, setForwarding] = useState(false);
   const uncertain = invoice.exportLock === "uncertain" && can.canBook;
   const documents = useInvoicePanelDocuments(invoice);
   const giroWarning = useGiroWarning()(invoice, invoice.register);
@@ -118,7 +117,7 @@ export function InvoiceRecordClient({
         {...data}
         fortnox={fortnox}
         sendBlocked={uncertain}
-        onMove={() => setMoving(!moving)}
+        onForward={() => setForwarding(!forwarding)}
         onGone={() => goUp(backHref)}
       />
     </div>
@@ -140,12 +139,8 @@ export function InvoiceRecordClient({
       {uncertain && <UncertainExport invoice={invoice} mayResolve={mayResolve} />}
 
       <Card>
-        {moving && (
-          <MoveSection
-            invoice={invoice}
-            resultUnits={data.resultUnits}
-            onDone={() => setMoving(false)}
-          />
+        {forwarding && (
+          <ForwardSection invoice={invoice} people={data.people} onDone={() => goUp(backHref)} />
         )}
 
         <FactStrip invoice={invoice} />
@@ -191,12 +186,12 @@ function RecordActions({
   can,
   fortnox,
   sendBlocked,
-  onMove,
+  onForward,
   onGone,
 }: WorkspaceProps & {
   fortnox: FortnoxStatus | null;
   sendBlocked: boolean;
-  onMove: () => void;
+  onForward: () => void;
   onGone: () => void;
 }) {
   const t = useTranslations("invoices.record");
@@ -210,9 +205,6 @@ function RecordActions({
   const tr = useTransition(invoice.id);
   const sender = useMutation();
   const notify = useNotify();
-  const back = useReturnToInbox(invoice.id, (status) =>
-    status === "RETURNED" ? onGone() : undefined,
-  );
   const unit = invoice.resultUnitName ?? invoice.assigneeName ?? "-";
   const withTreasury = invoice.status === "APPROVED" || invoice.status === "BOOKED";
   const remover = useMutation();
@@ -361,13 +353,7 @@ function RecordActions({
         label: tAction("withdraw_attest"),
         onClick: () => void withdrawAttest(),
       },
-      can.canMove && { key: "move", label: t("move"), onClick: onMove },
-      can.canReturnToInbox && {
-        key: "return",
-        label: can.canMove ? tAction("return") : tAction("decline"),
-        onClick: () => void back.run(can.canMove ? tAction("return") : tAction("decline")),
-        danger: true,
-      },
+      can.canForward && { key: "forward", label: t("forward"), onClick: onForward },
       can.canDelete &&
         !sendBlocked && {
           key: "delete",
@@ -382,14 +368,12 @@ function RecordActions({
     ...actions.filter((a) => !a.danger),
     ...actions.filter((a) => a.danger),
   ];
-  const busy = tr.busy || back.busy || sender.busy || remover.busy;
+  const busy = tr.busy || sender.busy || remover.busy;
   if (!primary) return null;
 
   // Only the next step leads; quiet actions stay in the menu even alone.
   const quiet = (a: RecordAction) =>
-    ["redistribute", "withdraw", "move", "send_back", "not_ours", "return", "delete"].includes(
-      a.key,
-    );
+    ["redistribute", "withdraw", "forward", "send_back", "not_ours", "delete"].includes(a.key);
   const lead = quiet(primary) ? null : primary;
   return (
     <div className="flex w-full items-center gap-2.5 sm:w-auto">
@@ -400,37 +384,6 @@ function RecordActions({
         busy={busy}
       />
     </div>
-  );
-}
-
-function MoveSection({
-  invoice,
-  resultUnits,
-  onDone,
-}: {
-  invoice: SupplierInvoiceView;
-  resultUnits: { id: string; name: string }[];
-  onDone: () => void;
-}) {
-  const t = useTranslations("invoices.record");
-  const tr = useTransition(invoice.id);
-  return (
-    <section className="border-t border-border px-inset py-3 first:border-t-0">
-      <div className="max-w-sm">
-        <Combobox
-          options={resultUnits
-            .filter((u) => u.id !== invoice.resultUnitId)
-            .map((u) => ({ value: u.id, label: u.name }))}
-          value=""
-          onChange={async (v) => {
-            if (v && (await tr.run({ action: "assign", resultUnitId: v }))) onDone();
-          }}
-          placeholder={t("moveTo")}
-          searchPlaceholder={t("searchUnit")}
-          aria-label={t("moveTo")}
-        />
-      </div>
-    </section>
   );
 }
 

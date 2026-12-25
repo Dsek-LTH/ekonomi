@@ -83,27 +83,22 @@
   "action": {
     "attest": "Attestera",
     "sendForAttest": "Skicka på attest",
-    "decline": "Inte vår",
     "request_changes": "Begär ändring",
     "withdraw_attest": "Ångra attest",
     "commentLabel": "Kommentar",
     "confirm": {
       "request_changes": "Fakturan går tillbaka till resultatenheten, och alla attester på den tas bort.",
       "withdraw_attest": "Din attest tas bort och fakturan går tillbaka till att vänta på attest.",
-      "return": "Fakturan tas bort och dess dokument går tillbaka till inkorgen, med ditt svar som förklaring.",
       "redistribute": "Alla attester på fakturan tas bort, även din. Den nya fördelningen skickas till alla som berörs igen."
     },
     "done": {
-      "assign": "Fakturan har tilldelats",
+      "assign": "Fakturan är skickad vidare",
       "attest": "Attesterat",
       "withdraw_attest": "Attesten är borttagen",
       "request_changes": "Fakturan är skickad tillbaka",
-      "return": "Dokumenten är tillbaka i inkorgen",
       "redistribute": "Fördelningen kan ändras",
       "book": "Fakturan är konterad"
     },
-    "return": "Tillbaka till inkorgen",
-    "returnLabel": "Varför?",
     "redistribute": "Ändra fördelningen"
   },
   "kontering": {
@@ -164,9 +159,7 @@
       "from": "Avsändare",
       "received": "Inkom",
       "type": "Filtyp"
-    },
-    "returned": "Tillbaka från {unit}: {reason}",
-    "returnedNoUnit": "Tillbaka i inkorgen: {reason}"
+    }
   },
   "attest": {
     "signersTitle": "Vem attesterar",
@@ -200,9 +193,10 @@
   },
   "record": {
     "more": "Mer",
-    "move": "Byt enhet",
-    "moveTo": "Ge till en annan enhet",
-    "searchUnit": "Sök resultatenhet",
+    "forward": "Skicka till någon annan",
+    "forwardTo": "Välj person",
+    "searchPerson": "Sök person",
+    "forwardSend": "Skicka",
     "unit": "Resultatenhet",
     "waitingFor": "Väntar på {units}",
     "split": "Kostnadsfördelning",
@@ -248,14 +242,18 @@
     "close": "Stäng"
   },
   "new": {
+    "pickDocument": "Välj dokument i inkorgen",
+    "position": "{n} av {total}",
+    "previous": "Föregående dokument",
+    "next": "Nästa dokument",
+    "upload": "Ladda upp",
+    "link": "Koppla",
+    "closeInbox": "Tillbaka till fakturans dokument",
+    "inboxEmpty": "Inget mer i inkorgen",
+    "unlink": "Koppla bort",
     "title": "Ny leverantörsfaktura",
     "documents": "Underlag",
-    "addDocument": "Lägg till från inkorgen",
-    "addMore": "Lägg till fler underlag",
-    "searchDocument": "Sök leverantör eller fil",
-    "noDocuments": "Inkorgen är tom. Dra hit en faktura, eller mejla in den.",
     "pickFirst": "Välj fakturan i inkorgen",
-    "pickFirstLead": "Välj ett dokument ovan, eller dra hit en PDF. Det som läses av fakturan fylls i åt dig.",
     "supplier": "Leverantör",
     "distribution": "Fördelning",
     "modeSelf": "Fördela nu",

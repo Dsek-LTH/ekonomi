@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useOwnLocation } from "@/components/shell/page-location";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { useMutation } from "@/components/shell/use-mutation";
@@ -34,7 +34,7 @@ export default function AccountsClient({
   const { dateTime } = useFormat();
   // Whoever does the work opens on what is left. The bokslut's cards link to a tab.
   const defaultTab = canWork ? "open" : "all";
-  const tab = useSearchParams().get("tab") ?? defaultTab;
+  const tab = useOwnLocation().params.get("tab") ?? defaultTab;
   const controls = useUrlTab(useTableControls({ tab }), defaultTab);
 
   const tabs: ClientTabFilter<BalanceAccount> = [

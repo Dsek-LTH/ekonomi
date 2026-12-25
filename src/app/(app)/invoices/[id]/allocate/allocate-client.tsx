@@ -24,11 +24,11 @@ import type { CostCenter } from "@/lib/domain/types";
 import { LABEL } from "@/components/record-card";
 import { useInvoiceTitle } from "../../invoice-bits";
 import {
+  ForwardSection,
   ReturnedNotice,
   invoiceDocuments,
   useAttestRows,
   useInvoiceUpload,
-  useReturnToInbox,
   useTransition,
 } from "../../invoice-shared";
 import type { WorkspaceData } from "../../load";
@@ -73,11 +73,11 @@ export function InvoiceAllocateClient({
   defaults: AllocateDefaults;
   fromScan: AllocateFromScan;
 }) {
-  const { invoice, can, reach, costCenters } = data;
+  const { invoice, can, reach, costCenters, people } = data;
   const { documents, resultUnitName: unitName } = invoice;
   const t = useTranslations("invoices.allocate");
   const tField = useTranslations("invoices.field");
-  const tAction = useTranslations("invoices.action");
+  const tRecord = useTranslations("invoices.record");
   const tAttest = useTranslations("invoices.attest");
   const tErr = useTranslations("errors");
   const { date } = useFormat();
@@ -88,8 +88,7 @@ export function InvoiceAllocateClient({
   const upload = useInvoiceUpload(invoice, can);
   const record = `/invoices/${invoice.id}`;
   const tr = useTransition(invoice.id, () => goUp(record));
-  const back = useReturnToInbox(invoice.id, () => goUp("/invoices"));
-  const backLabel = can.canMove ? tAction("return") : tAction("decline");
+  const [forwarding, setForwarding] = useState(false);
   // Where the fields read off the documents are printed, to point at one from the other.
   const scan = useScanMarks(documents);
   // Settled by triage when it made the invoice (invoices/new): read here, not asked again.
@@ -364,14 +363,19 @@ export function InvoiceAllocateClient({
           </section>
         )}
 
+        {forwarding && (
+          <ForwardSection invoice={invoice} people={people} onDone={() => goUp("/invoices")} />
+        )}
+
         <CardFooterBar>
-          {can.canReturnToInbox ? (
+          {can.canForward ? (
             <Button
               variant="ghost"
-              disabled={tr.busy || back.busy}
-              onClick={() => void back.run(backLabel)}
+              disabled={tr.busy}
+              aria-expanded={forwarding}
+              onClick={() => setForwarding(!forwarding)}
             >
-              {backLabel}
+              {tRecord("forward")}
             </Button>
           ) : (
             <span />

@@ -59,7 +59,7 @@ describe("giving a document to a unit", () => {
     ]);
     expect(tx.supplierInvoiceDocument.updateMany).toHaveBeenCalledWith({
       where: { id: "d1", invoiceId: null },
-      data: { invoiceId: "inv1", position: 0, returnedFrom: null, returnNote: null },
+      data: { invoiceId: "inv1", position: 0 },
     });
   });
 

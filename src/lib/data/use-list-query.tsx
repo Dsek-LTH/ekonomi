@@ -2,7 +2,7 @@
 
 // Client end of list-query.ts: a list screen's state as React state.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useOwnLocation } from "@/components/shell/page-location";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import {
   DEFAULT_PAGE_SIZE,
@@ -246,8 +246,7 @@ export function useUrlTableControls(
   defaultTab?: string,
 ): ServerControls {
   const router = useProgressRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { pathname, params } = useOwnLocation();
 
   // The URL is the state, re-parsed on every render so Back, Forward and pasted links land like a click.
   const q = parseListQuery(Object.fromEntries(params.entries()), { defaultTab });
@@ -340,8 +339,7 @@ export function useScopeSwitch(
   defaultTab: (scope: string) => string,
 ): (scope: string) => void {
   const router = useProgressRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { pathname, params } = useOwnLocation();
   return (next) => {
     const q = new URLSearchParams(params.toString());
     q.set("scope", next);
@@ -358,8 +356,7 @@ export function useScopeSwitch(
  */
 export function useUrlTab<C extends ClientControls>(local: C, defaultTab: string): C {
   const router = useProgressRouter();
-  const pathname = usePathname();
-  const params = useSearchParams();
+  const { pathname, params } = useOwnLocation();
   return {
     ...local,
     setTab: (v: string) => {

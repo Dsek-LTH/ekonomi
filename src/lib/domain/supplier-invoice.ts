@@ -49,9 +49,6 @@ export const isWithTreasury = (s: SupplierInvoiceStatus): boolean => WITH_TREASU
 const ATTESTABLE: readonly SupplierInvoiceStatus[] = ["ASSIGNED", "CHANGES_REQUESTED"];
 export const awaitsAllocation = (s: SupplierInvoiceStatus): boolean => ATTESTABLE.includes(s);
 
-/** Whether it can still be moved to another unit or sent back to the Inkorg: only while nothing on it is signed. Back to the Inkorg deletes the invoice and returns its documents. */
-export const isInvoiceReturnable = awaitsAllocation;
-
 /** A levfaktura can be deleted in every state but the last. Once in Fortnox it is there, and is cancelled there. */
 export const isInvoiceDeletable = (s: SupplierInvoiceStatus): boolean => s !== "EXPORTED";
 
@@ -156,14 +153,13 @@ export interface InvoiceCapabilities {
   /** Fördela it and sign the rows the viewer may attest, in one step. Also open to triage and the admins on the unit's behalf. */
   canAllocate: boolean;
   canAttest: boolean;
-  /** Send it back to the Inkorg, with a reason. See isInvoiceReturnable. */
-  canReturnToInbox: boolean;
+  /** Send it on to another person, to fördela instead: whoever has it and triage, while nothing on it is signed. */
+  canForward: boolean;
   canWithdrawAttest: boolean;
   /** Reopen the split while other units are signing: every signature comes off, since a signature is on the split as it stood. */
   canRedistribute: boolean;
   /** Send it back to the unit with a comment: by another unit's attester while it waits, or by the treasury once attested. */
   canRequestChanges: boolean;
-  canMove: boolean;
   /** Kontera it: supplier, amount, dates, OCR and the account on each row. Bookkeeping, once every row is attested and until it is in Fortnox. */
   canBook: boolean;
   canSend: boolean;
@@ -188,12 +184,11 @@ export function invoiceCapabilities(
   return {
     canAllocate: allocate,
     canAttest: s === "PENDING_APPROVAL" && pendingMine,
-    canReturnToInbox: isInvoiceReturnable(s) && (owner || triage),
+    canForward: awaitsAllocation(s) && (owner || triage),
     canWithdrawAttest: (s === "PENDING_APPROVAL" || isWithTreasury(s)) && signedByMe,
     canRedistribute: s === "PENDING_APPROVAL" && (owner || triage),
     canRequestChanges:
       (s === "PENDING_APPROVAL" && pendingMine) || (isWithTreasury(s) && bookkeeper),
-    canMove: triage && isInvoiceReturnable(s),
     canBook: bookkeeper && isWithTreasury(s),
     canSend: bookkeeper && s === "BOOKED",
     // The PDF is what is attested, so it is fixed once anybody has signed.

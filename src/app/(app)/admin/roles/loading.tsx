@@ -1,12 +1,11 @@
-import { Card } from "@/components/ui/card";
-import { SkeletonPage, SkeletonTable } from "@/components/ui/skeleton";
+import { SkeletonCard, SkeletonDetailList, SkeletonPage } from "@/components/ui/skeleton";
 
 export default function Loading() {
   return (
     <SkeletonPage>
-      <Card>
-        <SkeletonTable rows={8} columns={5} tabs />
-      </Card>
+      <SkeletonCard>
+        <SkeletonDetailList rows={8} />
+      </SkeletonCard>
     </SkeletonPage>
   );
 }

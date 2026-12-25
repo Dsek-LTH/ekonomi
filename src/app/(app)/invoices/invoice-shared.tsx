@@ -1,9 +1,10 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import { Button } from "@/components/ui/button";
+import { Combobox } from "@/components/ui/combobox";
 import { Notice } from "@/components/ui/notice";
-import { useConfirm } from "@/components/confirm-dialog";
 import { useMutation } from "@/components/shell/use-mutation";
 import type { InvoiceCapabilities } from "@/lib/domain/supplier-invoice";
 import { useFormat } from "@/lib/ui/use-format";
@@ -104,9 +105,9 @@ export interface WorkspaceProps {
   costCenters: CostCenter[];
   accounts: AccountRecord[];
   projects: ProjectRecord[];
-  resultUnits: { id: string; name: string }[];
-  /** Called with the resulting status, or RETURNED when it went back to the Inkorg. */
-  onDone?: (status: SupplierInvoiceStatus | "RETURNED") => void;
+  /** Who it can be sent on to. */
+  people: { id: string; name: string; units: string[] }[];
+  onDone?: (status: SupplierInvoiceStatus) => void;
 }
 
 export function ReturnedNotice({ invoice }: { invoice: SupplierInvoiceView }) {
@@ -136,27 +137,49 @@ export function useTransition(invoiceId: string, onDone?: WorkspaceProps["onDone
   return { ...m, run };
 }
 
-/** Sends the invoice back to the Inkorg (it stops being an invoice), reason asked first. */
-export function useReturnToInbox(invoiceId: string, onDone?: WorkspaceProps["onDone"]) {
-  const tAction = useTranslations("invoices.action");
-  const confirm = useConfirm();
-  const m = useMutation();
-  async function run(title: string) {
-    const ok = await confirm({
-      title,
-      message: tAction("confirm.return"),
-      confirmLabel: title,
-      comment: { label: tAction("returnLabel"), required: true },
-    });
-    if (!ok) return;
-    const res = await m.mutate(`/api/supplier-invoices/${invoiceId}/return`, {
-      body: { reason: ok.comment },
-      success: tAction("done.return"),
-      refresh: !onDone,
-    });
-    if (res && onDone) onDone("RETURNED");
-  }
-  return { run, busy: m.busy };
+/** Send the invoice on to another person, on the record and on the fördelning. `onDone` leaves it: it is theirs now. */
+export function ForwardSection({
+  invoice,
+  people,
+  onDone,
+}: {
+  invoice: SupplierInvoiceView;
+  people: WorkspaceProps["people"];
+  onDone: () => void;
+}) {
+  const t = useTranslations("invoices.record");
+  const [person, setPerson] = useState("");
+  const tr = useTransition(invoice.id, onDone);
+  return (
+    <section className="border-t border-divider px-inset py-4 first:border-t-0">
+      <h3 className={cn(LABEL, "mb-2")}>{t("forward")}</h3>
+      <div className="flex max-w-md items-center gap-2">
+        <Combobox
+          className="flex-1"
+          options={people
+            .filter((p) => p.id !== invoice.assigneeId)
+            .map((p) => ({
+              value: p.id,
+              label: p.units.length ? `${p.name} - ${p.units.join(", ")}` : p.name,
+              short: p.name,
+            }))}
+          value={person}
+          onChange={setPerson}
+          placeholder={t("forwardTo")}
+          searchPlaceholder={t("searchPerson")}
+          aria-label={t("forwardTo")}
+        />
+        <Button
+          variant="secondary"
+          disabled={!person || tr.busy}
+          loading={tr.busy}
+          onClick={() => void tr.run({ action: "assign", assigneeId: person })}
+        >
+          {t("forwardSend")}
+        </Button>
+      </div>
+    </section>
+  );
 }
 
 /** The fördelning as it is sent, and who signs what. `label` is what the button does with it. */

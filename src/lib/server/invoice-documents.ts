@@ -16,7 +16,7 @@ interface LooseDocument {
   mimeType: string;
 }
 
-/** What an invoice's documents gave, and who that says it is from. */
+/** What an invoice's first document gave, and who that says it is from. */
 export interface DocumentReading {
   fields: InvoiceTextFields;
   supplier: KnownSupplier | null;
@@ -60,44 +60,39 @@ export async function scanDocumentNow(
 const waiting = new Map<string, number>();
 const RETRY_AFTER_MS = 5 * 60_000;
 
-/** What an invoice's documents say, read now for any not read before. The first document to say a thing is believed. Best effort. */
+/** What a document says, as kept, else read now: one never read, or read before the scan kept where its fields are. */
+async function fieldsOf(
+  doc: LooseDocument & { scan: unknown; scannedAt: Date | null },
+): Promise<InvoiceTextFields> {
+  const kept = doc.scannedAt ? keptScan(doc.scan) : null;
+  if (kept) return kept.fields;
+  if ((waiting.get(doc.id) ?? 0) > Date.now()) return {};
+  waiting.delete(doc.id);
+  try {
+    const scan = await readNow(doc);
+    if (scan.unread) {
+      waiting.set(doc.id, Date.now() + RETRY_AFTER_MS);
+      return {};
+    }
+    await prisma.supplierInvoiceDocument.update({ where: { id: doc.id }, data: keep(scan) });
+    return scan.fields;
+  } catch (err) {
+    console.warn("[supplier-invoices] could not read document", doc.id, err);
+    return {};
+  }
+}
+
+/**
+ * What an invoice says, read now if it was not before. Only its first document is the invoice: what the rest
+ * (a specification, a delivery note) say never fills in for it. Best effort.
+ */
 export async function readInvoiceScan(invoiceId: string): Promise<DocumentReading> {
-  const docs = await prisma.supplierInvoiceDocument.findMany({
+  const doc = await prisma.supplierInvoiceDocument.findFirst({
     where: { invoiceId },
     orderBy: [{ position: "asc" }, { createdAt: "asc" }, { id: "asc" }],
     select: { id: true, objectKey: true, mimeType: true, scan: true, scannedAt: true },
   });
-  // Read now: one never read, and one read before the scan kept where its fields are (and before photos and scanned
-  // PDFs were read at all), so it gets both.
-  const scans = await Promise.all(
-    docs.map(async (d): Promise<InvoiceTextFields> => {
-      const kept = d.scannedAt ? keptScan(d.scan) : null;
-      if (kept) return kept.fields;
-      if ((waiting.get(d.id) ?? 0) > Date.now()) return {};
-      waiting.delete(d.id);
-      try {
-        const scan = await readNow(d);
-        if (scan.unread) {
-          waiting.set(d.id, Date.now() + RETRY_AFTER_MS);
-          return {};
-        }
-        await prisma.supplierInvoiceDocument.update({
-          where: { id: d.id },
-          data: keep(scan),
-        });
-        return scan.fields;
-      } catch (err) {
-        console.warn("[supplier-invoices] could not read document", d.id, err);
-        return {};
-      }
-    }),
-  );
-  const fields: InvoiceTextFields = {};
-  for (const scan of scans) {
-    for (const [k, v] of Object.entries(scan) as [keyof InvoiceTextFields, never][]) {
-      if (v !== undefined && fields[k] === undefined) fields[k] = v;
-    }
-  }
+  const fields = doc ? await fieldsOf(doc) : {};
   const match = await supplierMatcher();
   return { fields, supplier: match(fields) };
 }

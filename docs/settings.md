@@ -15,12 +15,16 @@ The sidebar groups the sections under four headings, in this order
 Bokföring    Fortnox, Kostnadsställen, Resultatenheter
 Utlägg       Bokföring & milersättning, Sektionskort
 Verksamhet   Försäljning, Lager
-Åtkomst      Användare, Roller & behörigheter
+Åtkomst      Användare, Grupper, Roller
 System       E-post
 ```
 
-- On a laptop the overlay opens on the first section. On a phone it opens on
-  the list of sections, under the same headings.
+- On a laptop the overlay opens on the first section. The sidebar is the app's
+  own (`components/shell/nav-style.ts`): a rounded card, grey here
+  where the app's is pink, with the groups under their headings.
+- On a phone it opens on the list of sections, under the same headings.
+- The bar, the page and the save bar share the page's grey, with no lines
+  between them.
 - Somebody holding GRANT_ACCESS without SETTINGS sees only Användare.
 - A new section goes under the heading it belongs to. A fifth heading needs a
   reason the four cannot hold.
@@ -119,8 +123,9 @@ show it, and link to its home.
 - Its sales are set up on Försäljning, which is laid out unit by unit. The
   unit's page shows a summary and links there.
 - A stock place's groups are edited on the place, on Lager.
-- Roller & behörigheter holds what is about roles only: which group gives which
-  role, and what each role may do.
+- Grupper holds which Authentik group gives which role, Roller what each role
+  may do. A group's menu leads to its roles. They are two pages, each with its
+  own Spara.
 - A member's personal grants are edited on their page under Användare.
 - Fortnox holds the connection and the syncing, nothing else. What is booked
   how lives with what is booked: utlägg's accounts on the Utlägg page,

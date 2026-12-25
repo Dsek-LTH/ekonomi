@@ -143,7 +143,7 @@ export async function POST(req: Request) {
           applied(
             await tx.supplierInvoiceDocument.updateMany({
               where: { id: d.id, invoiceId: null },
-              data: { invoiceId: invoice.id, position, returnedFrom: null, returnNote: null },
+              data: { invoiceId: invoice.id, position },
             }),
             "supplierInvoice.changedMeanwhile",
           );

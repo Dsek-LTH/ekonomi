@@ -494,6 +494,7 @@ export default function StocktakeClient({
       </Card>
 
       <ActionBar
+        pinned
         summary={
           <span className="font-medium">
             {t("stocktakeSheet.progress", {

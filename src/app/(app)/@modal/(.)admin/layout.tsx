@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useLayoutEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -8,13 +8,12 @@ import { useTranslations } from "next-intl";
 import { Modal } from "@/components/ui/modal";
 import { IconChevronLeft, IconX } from "@/components/ui/icons";
 import {
-  SETTINGS_GROUPS,
   SETTINGS_ROOT,
+  firstSettingsHref,
   sectionOf,
-  type SettingsSectionGroup,
+  settingsGroupsFor,
 } from "@/components/shell/settings-sections";
 import { useRole } from "@/components/shell/role-context";
-import { canAccessSettings } from "@/lib/domain/permissions";
 import { useCloseOverlay } from "@/components/shell/route-history";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { SettingsTitleSlot } from "@/components/shell/settings-title";
@@ -25,6 +24,7 @@ import {
   useConfirmLeave,
 } from "@/components/settings/settings-draft";
 import { isPlainClick } from "@/lib/ui/plain-click";
+import { navIconClass, navRowClass, SETTINGS_SIDEBAR_CARD } from "@/components/shell/nav-style";
 import { cn } from "@/lib/ui/utils";
 
 export default function SettingsOverlayLayout({ children }: { children: React.ReactNode }) {
@@ -52,14 +52,8 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
   );
   const close = () => leave(backToApp.close);
 
-  // Somebody who may give access but not run the settings sees only Användare (docs/settings.md).
-  const groups: SettingsSectionGroup[] = canAccessSettings(user.capabilities)
-    ? SETTINGS_GROUPS
-    : SETTINGS_GROUPS.map((g) => ({
-        ...g,
-        sections: g.sections.filter((s) => s.href === "/admin/users"),
-      })).filter((g) => g.sections.length > 0);
-  const first = groups[0]?.sections[0]?.href ?? "/admin/users";
+  const groups = settingsGroupsFor(user.capabilities);
+  const first = firstSettingsHref(user.capabilities);
 
   // From sm the sidebar lists the sections, so the /admin grid is replaced before paint.
   const atRoot = pathname === SETTINGS_ROOT;
@@ -72,6 +66,12 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
     }
   }, [atRoot, router, first]);
 
+  // Every page starts at its top. The column is the same one for them all, and kept how far down the last was scrolled.
+  const columnRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    columnRef.current?.scrollTo(0, 0);
+  }, [pathname]);
+
   // Replace rather than push so Back leaves settings in one press. Modified or non-left clicks must reach the real href.
   const switchSection = (href: string) => (e: React.MouseEvent) => {
     if (e.defaultPrevented || !isPlainClick(e)) return;
@@ -80,18 +80,30 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
   };
 
   return (
-    <Modal variant="large" label={tAdmin("title")} onClose={close}>
+    <Modal
+      variant="large"
+      label={tAdmin("title")}
+      onClose={close}
+      className="bg-canvas! sm:rounded-around-2!"
+    >
       <div className="flex h-full min-h-0">
+        {/* The app's own sidebar again: a rounded card, in grey rather than pink. Its groups have titles, as the sections are many. */}
         <nav
           aria-label={t("settings")}
-          className="hidden w-60 shrink-0 flex-col gap-0.5 overflow-y-auto border-r border-border px-3 pb-3 sm:flex"
+          className={cn(
+            "my-2 ml-2 hidden w-64 shrink-0 flex-col gap-4 overflow-y-auto overscroll-contain p-2 sm:flex",
+            SETTINGS_SIDEBAR_CARD,
+          )}
         >
-          <p className="-mx-3 mb-2 flex h-14 shrink-0 items-center border-b border-border px-6 text-sm font-semibold">
-            {t("settings")}
-          </p>
           {groups.map((g) => (
-            <div key={g.label} className="flex flex-col gap-0.5 pb-3">
-              <p className="px-3 pb-1 pt-2 text-xs font-medium text-muted">
+            <div
+              key={g.label}
+              role="group"
+              aria-label={tAdmin(`group.${g.label}`)}
+              className="flex flex-col gap-0.5"
+            >
+              {/* Ink let through rather than the muted grey, which is too faint on this ground. */}
+              <p aria-hidden className="px-2 pt-1 pb-1 text-xs font-medium text-foreground/70">
                 {tAdmin(`group.${g.label}`)}
               </p>
               {g.sections.map((s) => {
@@ -103,15 +115,10 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
                     href={s.href}
                     onClick={switchSection(s.href)}
                     aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex items-center gap-3 rounded-control px-3 py-2 text-sm font-medium transition-colors",
-                      active
-                        ? "bg-accent-soft font-semibold text-accent"
-                        : "text-foreground hover:bg-hover",
-                    )}
+                    className={navRowClass(active)}
                   >
-                    <Icon className="size-[18px] shrink-0" />
-                    {t(s.label)}
+                    <Icon className={navIconClass(active)} />
+                    <span className="min-w-0 flex-1 truncate">{t(s.label)}</span>
                   </Link>
                 );
               })}
@@ -119,10 +126,12 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
           ))}
         </nav>
 
-        {/* The open section stands on the page's grey, as an app page does, so its cards read as surfaces. On the
-        overlay's white they were only outlines. */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-canvas">
-          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b border-border bg-background pl-4 pr-2.5 sm:pl-8">
+        {/* Bar and page share the page's grey, so only the sidebar and the cards read as surfaces. */}
+        <div
+          ref={columnRef}
+          className="flex min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-canvas"
+        >
+          <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 bg-canvas pl-4 pr-2.5 sm:pl-8">
             {!atRoot && !atRecord && (
               <Link
                 href={SETTINGS_ROOT}
@@ -148,7 +157,7 @@ export default function SettingsOverlayLayout({ children }: { children: React.Re
             </Link>
           </header>
 
-          <div className="mx-auto w-full flex-1 px-4 py-6 sm:px-8">
+          <div className="mx-auto w-full flex-1 px-4 pt-2 pb-6 sm:px-8">
             <div className={cn(atRoot && "sm:hidden")}>
               <SettingsDirtyCtx.Provider value={setDirty}>
                 <SettingsLeaveCtx.Provider value={leave}>

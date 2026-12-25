@@ -29,14 +29,18 @@ crowding. These rules keep every form and card on one scale.
   shadow does not read. A menu or popover floats instead: a border and
   `--shadow-pop`.
 - Corners are 4, 6 and 12px (mark, control, panel), so a card rounds clearly
-  more than what is in it.
+  more than what is in it. Where one lies close inside another the curves
+  share a centre: the inner radius is the outer less the gap
+  (`rounded-nested`), or the outer is a panel's plus the gap
+  (`rounded-around-2`, the settings overlay round its sidebar).
 - Two line weights. `--color-border` is structural: a table's head, a total,
   the band under the page's header. `--color-divider` is everything inside a
   card: rows of a list, parts of a record, rows of a setting. Where spacing
   already separates two things (a list's tabs, toolbar and pagination, a
   card's title and body) there is no line.
 - A field at rest is a soft tint with no edge (`field-fill` in globals.css). A
-  locked one is an edge with no tint.
+  locked one has half the tint. A value that is never typed in the form (a
+  supplier's giro) is no field: a small lock and plain text (`LockedValue`).
 - The field being typed in has a stronger tint and no line
   (`.field-ring` in globals.css). Buttons, tabs, column headings and links
   are tinted the same way. A tick box is tinted with a
@@ -107,6 +111,9 @@ and danger differs from warning in colour only (`components/ui/notice.tsx`).
 - Every button is round (`ui/button.tsx`): a circle round an icon alone, a pill
   round a word. Fields, menu rows and sidebar rows are not buttons and keep
   their own corners.
+- The main button is a pink tint (`.action-pill`) and the others a grey one
+  (`control-fill`), twice as strong as a field's, so they stand out from what is
+  typed in.
 - The icon speaks for itself where everybody knows it: new, edit, delete,
   close, undo, download, upload, scan, sync, copy, more. Then the button is
   `iconOnly`, which takes the name for the tooltip and for screen readers.

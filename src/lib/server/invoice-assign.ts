@@ -65,7 +65,7 @@ export async function assignDocument(
   applied(
     await tx.supplierInvoiceDocument.updateMany({
       where: { id: doc.id, invoiceId: null },
-      data: { invoiceId: invoice.id, position: 0, returnedFrom: null, returnNote: null },
+      data: { invoiceId: invoice.id, position: 0 },
     }),
     "supplierInvoice.changedMeanwhile",
   );

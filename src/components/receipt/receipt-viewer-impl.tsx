@@ -55,6 +55,8 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
 ).toString();
 
 const ZOOM_SETTLE_MS = 300;
+/** How fast a trackpad's pinch, or ctrl and the wheel, zooms a photo at its opening size. */
+const WHEEL_STEP = 0.01;
 
 /** Mobile Safari refuses a canvas over 16.7M pixels outright, which is the number this has to stay under. */
 const MAX_CANVAS_WIDTH = 3200;
@@ -366,14 +368,15 @@ export default function ReceiptViewerImpl({
 
   if (documents.length === 0) return null;
 
-  // Room above and below the stack, for the captions and the jump bar.
+  // Room below the stack for the jump bar, and above it on a phone for the menu where that floats over the documents.
+  // Elsewhere the tools are a row of their own, and the first caption sits right under them.
   const stackPad =
     documents.length > 1
       ? phone
         ? bar?.slot
           ? "pb-4 pt-2"
           : "pb-4 pt-10"
-        : "pb-14 pt-10"
+        : "pb-14 pt-1"
       : undefined;
   const positionOf = (d: ViewerDocument, i: number): SheetPosition | undefined =>
     documents.length > 1 ? { index: i, total: documents.length, name: docName(d, i) } : undefined;
@@ -413,6 +416,11 @@ export default function ReceiptViewerImpl({
       aria-label={t("tools")}
       className="@container relative z-10 flex h-11 shrink-0 items-center gap-0.5 bg-surface px-1.5"
     >
+      {bar?.title && (
+        <p className="min-w-0 flex-1 cursor-text select-text truncate px-2 text-sm font-medium">
+          {bar.title}
+        </p>
+      )}
       {lone && (
         <BarBtn label={t("rotateDoc", { name: docName(lone, 0) })} onClick={() => rotate(lone)}>
           <RotateIcon />
@@ -433,7 +441,8 @@ export default function ReceiptViewerImpl({
           <span aria-hidden className="mx-1 h-4 w-px bg-border" />
           <BarBtn
             label={t("downloadDoc", { name: docName(lone, 0) })}
-            text={t("download")}
+            // The name beside the tools needs the room.
+            text={bar?.title ? undefined : t("download")}
             onClick={() => download(lone)}
           >
             <IconDownload className="size-4" />
@@ -451,7 +460,8 @@ export default function ReceiptViewerImpl({
           {tool.icon}
         </BarBtn>
       ))}
-      <span className="flex-1" />
+      {!bar?.title && <span className="flex-1" />}
+      {!fullscreen && bar?.action && <span className="ml-1.5 mr-1 flex">{bar.action}</span>}
       <BarBtn
         label={fullscreen ? t("exitFullscreen") : t("fullscreen")}
         title={fullscreen ? t("exitFullscreenKey") : t("fullscreenKey")}
@@ -519,17 +529,20 @@ export default function ReceiptViewerImpl({
       // Up and down only while the page fits the width: there is nothing to the side to pan to. Zoomed in, the page is
       // wider than the panel and both ways open up.
       // "button": a caption's own buttons are pressed, not grabbed.
-      panning={{ excluded: [TEXT_EXCLUDE, "button"], lockAxisX: zoom <= 1 }}
+      panning={{ excluded: [...TEXT_EXCLUDE, "button"], lockAxisX: zoom <= 1 }}
       // A double tap on a phone goes in and back out, as a photo does; a double click keeps zooming in.
-      doubleClick={{ mode: coarse ? "toggle" : "zoomIn", excluded: [TEXT_EXCLUDE, "button"] }}
-      wheel={{ step: 0.005, wheelDisabled: true }}
+      doubleClick={{ mode: coarse ? "toggle" : "zoomIn", excluded: [...TEXT_EXCLUDE, "button"] }}
+      // The library adds the step to the scale, so a fixed one is half as fast at twice the size. In proportion to the
+      // scale it feels the same all the way: from the settled zoom here, and kept up during a pinch in onTransform.
+      wheel={{ step: WHEEL_STEP * zoom, wheelDisabled: true }}
       trackPadPanning={{ disabled: false, lockAxisX: zoom <= 1 }}
       // Pan on the compositor (translate3d). The library defaults to 2D because 3D blurs SVG on Safari.
       customTransform={(x, y, scale) => `translate3d(${x}px, ${y}px, 0) scale(${scale})`}
       // Settled before it reaches state: re-rasterising an A4 page every frame costs too much.
-      onTransform={(_ref, state) => {
+      onTransform={({ instance }, state) => {
         measureEdges();
         const scale = state.scale;
+        instance.setup.wheel = { ...instance.setup.wheel, step: WHEEL_STEP * scale };
         // Back at the scale we last rendered: any pending settle is aimed at the wrong number.
         if (scale === settledZoom.current) {
           clearTimeout(zoomSettle.current);
@@ -715,7 +728,8 @@ function DocumentSheet({
   const [failed, setFailed] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const fetched = !doc.src.startsWith("blob:");
-  const fileSrc = attempt && fetched ? `${doc.src}?retry=${attempt}` : doc.src;
+  const fileSrc =
+    attempt && fetched ? `${doc.src}${doc.src.includes("?") ? "&" : "?"}retry=${attempt}` : doc.src;
   const retry = () => {
     setFailed(false);
     setAttempt((n) => n + 1);

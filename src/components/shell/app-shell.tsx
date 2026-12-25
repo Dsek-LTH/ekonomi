@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useEscape } from "@/lib/ui/escape";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { navIconClass, navRowClass, SIDEBAR_CARD } from "./nav-style";
+import { usePagePathname } from "./page-location";
 import { useTranslations } from "next-intl";
 import { useRole } from "./role-context";
 import { ReceiptPanelColumn } from "../receipt/receipt-panel";
@@ -59,7 +60,7 @@ import {
   isAdmin,
 } from "@/lib/domain/permissions";
 import type { CurrentUser } from "@/lib/domain/types";
-import { SETTINGS_ROOT, SETTINGS_SECTIONS } from "./settings-sections";
+import { firstSettingsHref, SETTINGS_ROOT, SETTINGS_SECTIONS } from "./settings-sections";
 
 import { carriedSection, owningRoute } from "@/lib/ui/routes";
 import { useDismissOnOutside } from "@/lib/ui/dismiss";
@@ -351,7 +352,7 @@ export function AppShell({
   counts: Record<string, number>;
   fiscal: FiscalYears | null;
 }) {
-  const pathname = usePathname();
+  const pathname = usePagePathname();
   const { user } = useRole();
   const counts = useLiveNavCounts(seededCounts);
   const t = useTranslations("nav");
@@ -403,7 +404,8 @@ export function AppShell({
 
   const navLink = (item: NavItem) =>
     navRow({
-      href: item.href,
+      // Straight to the first section: by way of the root, the settings opened empty and then moved on to it.
+      href: item === SETTINGS ? firstSettingsHref(user.capabilities) : item.href,
       label: t(item.label),
       icon: item.icon,
       active: navActive(item.href),
@@ -433,16 +435,17 @@ export function AppShell({
         onClick={closeNav}
         data-tour={tour}
         aria-current={active ? "page" : undefined}
-        className={cn(
-          "flex h-8 items-center gap-2.5 rounded-control px-2 text-sm transition-colors",
-          active
-            ? "bg-action-from/15 font-medium text-foreground"
-            : "text-foreground hover:bg-hover",
-        )}
+        className={navRowClass(active)}
       >
-        <Icon className={cn("size-[18px] shrink-0", active && "text-action-from")} />
+        <Icon className={navIconClass(active)} />
         <span className="min-w-0 flex-1 truncate">{label}</span>
-        {count > 0 && <NavCount count={count} />}
+        {count > 0 && (
+          // White on the sidebar's pink, where its own pink would be lost. On the white row it keeps it.
+          <NavCount
+            count={count}
+            className={active ? undefined : "bg-white/70! dark:bg-white/15!"}
+          />
+        )}
       </Link>
     );
   };
@@ -533,20 +536,29 @@ export function AppShell({
       />
 
       <div className="relative flex min-h-0 flex-1 print:block">
+        {/* A rounded card with a gap to the window's edges, lifted off the page by its shadow alone, with no border. A step
+        under the header, so none of the shadow falls on that. A pink ground, solid: white was lost over white cards, and
+        a grey one would be the page's own. */}
         <div
           id="app-nav"
           ref={navRef}
           inert={!navShown}
           className={cn(
-            "absolute inset-y-0 left-0 z-30 hidden w-64 print:hidden md:block",
+            "absolute bottom-2 left-2 top-1 z-29 hidden w-64 print:hidden md:block",
             "transition-[translate,visibility] duration-250 ease-out",
-            navShown ? "translate-x-0" : "invisible -translate-x-full",
+            // Its own width and the gap beside it, and out of reach of its shadow.
+            navShown ? "translate-x-0" : "invisible -translate-x-[calc(100%+2rem)]",
           )}
         >
-          <aside className="flex h-full w-64 flex-col border-r border-border bg-background shadow-xl">
+          <aside
+            className={cn(
+              "flex h-full w-64 flex-col overflow-hidden shadow-[var(--shadow-pop)]",
+              SIDEBAR_CARD,
+            )}
+          >
             <nav
               aria-label={t("mainNav")}
-              className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain px-3 py-2"
+              className="flex flex-1 flex-col gap-4 overflow-y-auto overflow-x-hidden overscroll-contain p-2"
             >
               <div className="flex flex-col gap-0.5">
                 {navLink(OVERVIEW)}

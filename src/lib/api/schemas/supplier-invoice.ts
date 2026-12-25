@@ -66,7 +66,7 @@ export type PatchSupplierInvoice = z.infer<typeof PatchSupplierInvoice>;
 /**
  * POST /api/supplier-invoices/[id]/transition. `attest` carries the fördelning when the invoice is waiting for one, and
  * nothing when another unit is signing its share. `request_changes` requires a comment (checked by the route).
- * Returning to the Inkorg is ../return and sending to Fortnox is ../export.
+ * Sending to Fortnox is ../export.
  */
 export const TransitionSupplierInvoice = z.object({
   action: z.enum([
@@ -77,7 +77,8 @@ export const TransitionSupplierInvoice = z.object({
     "book",
     "request_changes",
   ]),
-  resultUnitId: Id.optional(),
+  /** With `assign`: the person to fördela it instead. */
+  assigneeId: Id.optional(),
   rows: z.array(KonteringRow).min(1).max(20).optional(),
   /** With the fördelning: the amount it is split against, öre, as the unit
    *  read it off the invoice. */
@@ -128,10 +129,6 @@ export const CreateSupplierInvoice = z
     message: "rows or assigneeId",
   });
 export type CreateSupplierInvoice = z.infer<typeof CreateSupplierInvoice>;
-
-/** POST /api/supplier-invoices/[id]/return: back to the Inkorg, and why. */
-export const ReturnSupplierInvoice = z.object({ reason: Trimmed.min(1).max(500) });
-export type ReturnSupplierInvoice = z.infer<typeof ReturnSupplierInvoice>;
 
 /** POST /api/supplier-invoices/:id/export. */
 export const ExportSupplierInvoice = z.object({

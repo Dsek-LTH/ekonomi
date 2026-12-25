@@ -4,9 +4,10 @@
 // the cover for Fortnox.
 import { useEffect, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
-import { IconPlus, IconReceipt, IconX } from "@/components/ui/icons";
+import { IconReceipt } from "@/components/ui/icons";
+import { useScrollStrip } from "@/lib/ui/scroll-strip";
 import { cn } from "@/lib/ui/utils";
-import { PlainButton } from "@/components/ui/button";
+import { PlainButton, SOFT_FILL } from "@/components/ui/button";
 
 export interface StripItem {
   key: string;
@@ -33,19 +34,18 @@ export function DocumentStrip({
   current,
   onSelect,
   onReorder,
-  onRemove,
-  onAdd,
   disabled,
 }: {
   items: StripItem[];
   current: number;
   onSelect: (i: number) => void;
   onReorder: (keys: string[]) => void;
-  onRemove: (key: string) => void;
-  onAdd?: () => void;
   disabled: boolean;
 }) {
   const t = useTranslations("receipt");
+  const bar = useRef<HTMLDivElement>(null);
+  const row = useRef<HTMLUListElement>(null);
+  useScrollStrip(bar, current, row);
   const drag = useRef<Drag | null>(null);
   const [draggingKey, setDraggingKey] = useState<string | null>(null);
   const [draggedBy, setDraggedBy] = useState(0);
@@ -128,18 +128,17 @@ export function DocumentStrip({
   }, [draggingKey, disabled]);
 
   return (
-    <div className="shrink-0 border-t border-border bg-background px-3 py-2.5">
-      <ul
-        className="-mx-1.5 -mt-1.5 flex items-start gap-2 overflow-x-auto px-1.5 pb-0.5 pt-1.5"
-        aria-label={t("documents")}
-      >
+    // Scrolls where they do not all fit, with the one shown kept in view.
+    <div ref={bar} className="scroll-strip relative -my-1 min-w-0 flex-1 overflow-x-auto py-1">
+      <ul ref={row} className="relative flex w-max items-center gap-2" aria-label={t("documents")}>
         {items.map((item, i) => {
           const held = draggingKey === item.key;
+          const name = item.filename ?? "";
           return (
             <li
               key={item.key}
               style={held && moving ? { transform: `translateX(${draggedBy}px)` } : undefined}
-              className={cn("group relative shrink-0", held && moving && "z-10")}
+              className={cn("relative shrink-0", held && moving && "z-10")}
             >
               <PlainButton
                 onPointerDown={(e) => press(e, item.key, i)}
@@ -157,76 +156,50 @@ export function DocumentStrip({
                   }
                 }}
                 aria-current={i === current ? "true" : undefined}
-                aria-label={t("showDocument", {
-                  n: i + 1,
-                  name: item.filename ?? "",
-                })}
-                title={t("documentTileHint")}
+                aria-label={t("showDocument", { n: i + 1, name })}
+                title={`${name}\n${t("documentTileHint")}`}
                 className={cn(
-                  "focus-line flex h-16 w-12 touch-none select-none items-center justify-center overflow-hidden rounded-control border bg-surface",
-                  i === current ? "border-accent ring-1 ring-accent" : "border-border",
-                  // Important, since globals.css gives every button the pointing hand.
-                  held && moving && "cursor-grabbing! shadow-[var(--shadow-card)]",
+                  // All as wide, which the drag counts its steps by.
+                  "flex h-9 w-28 touch-none select-none items-center gap-2 rounded-control px-1.5 text-left text-xs transition-colors md:w-40",
+                  i === current
+                    ? cn(SOFT_FILL, "font-medium")
+                    : "text-muted hover:bg-hover hover:text-foreground",
+                  // Solid while it is dragged over the others. The cursor is important, since globals.css gives every
+                  // button the pointing hand.
+                  held && moving && "cursor-grabbing! bg-background! shadow-[var(--shadow-card)]",
                 )}
               >
                 <Thumb item={item} />
-              </PlainButton>
-              <span className="pointer-events-none absolute bottom-1 left-1 rounded-mark bg-background/90 px-1 text-[10px] font-medium tabular-nums">
-                {i + 1}
-              </span>
-              <PlainButton
-                onClick={() => onRemove(item.key)}
-                onPointerDown={(e) => e.stopPropagation()}
-                disabled={disabled}
-                aria-label={t("removeDocumentN", { n: i + 1 })}
-                title={t("removeDocumentN", { n: i + 1 })}
-                className="absolute -right-1.5 -top-1.5 flex size-5 items-center justify-center rounded-full border border-border bg-background text-muted opacity-0 shadow-sm transition-opacity hover:text-foreground focus:opacity-100 group-hover:opacity-100 disabled:hidden [@media(hover:none)]:opacity-100"
-              >
-                <IconX className="size-3" />
+                <span className="min-w-0 truncate">
+                  <span className="tabular-nums">{i + 1}.</span> {name}
+                </span>
               </PlainButton>
             </li>
           );
         })}
-        {onAdd && (
-          <li className="shrink-0">
-            <PlainButton
-              onClick={onAdd}
-              disabled={disabled}
-              aria-label={t("addDocument")}
-              title={t("addDocument")}
-              className="flex h-16 w-12 items-center justify-center rounded-control border border-dashed border-border text-muted hover:bg-hover hover:text-foreground disabled:opacity-40"
-            >
-              <IconPlus className="size-4" />
-            </PlainButton>
-          </li>
-        )}
       </ul>
-      <p className="mt-1.5 text-xs text-muted">{t("stripHint")}</p>
     </div>
   );
 }
 
+/** The photo itself, small, or a receipt for what cannot be drawn that way. */
 function Thumb({ item }: { item: StripItem }) {
   const [failed, setFailed] = useState(false);
   const image = item.mimeType.startsWith("image/") && !/hei[cf]/.test(item.mimeType);
-  if (image && !failed) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element -- a local object URL or an authenticated archive route, neither of which next/image can optimise
-      <img
-        src={item.src}
-        alt=""
-        draggable={false}
-        onError={() => setFailed(true)}
-        className="size-full object-cover"
-      />
-    );
-  }
   return (
-    <span className="flex flex-col items-center gap-0.5 text-muted">
-      <IconReceipt className="size-4" />
-      <span className="text-[9px] font-semibold uppercase">
-        {item.mimeType === "application/pdf" ? "PDF" : item.mimeType.split("/")[1]?.slice(0, 4)}
-      </span>
+    <span className="flex size-6 shrink-0 items-center justify-center overflow-hidden rounded-mark">
+      {image && !failed ? (
+        // eslint-disable-next-line @next/next/no-img-element -- a local object URL or an authenticated archive route, neither of which next/image can optimise
+        <img
+          src={item.src}
+          alt=""
+          draggable={false}
+          onError={() => setFailed(true)}
+          className="size-full object-cover"
+        />
+      ) : (
+        <IconReceipt className="size-4" />
+      )}
     </span>
   );
 }

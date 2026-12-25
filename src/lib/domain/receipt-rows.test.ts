@@ -59,6 +59,29 @@ describe("receiptRows", () => {
     ]);
   });
 
+  it("takes a unit price under a priced row, the card slip and the moms table for no rows", () => {
+    expect(
+      read(
+        "Teknologmössa 54, vit + blått överdrag 1350,00kr",
+        "2 st á 675,00kr",
+        "Nr:570020",
+        "Teknologmössa + Tofs -1950,00kr",
+        "39 á-50,00kr",
+        "Nr:23026980891019",
+        "Tofs 4797,00kr",
+        "39 st à 123,00kr",
+        "Totalt att betala 4197,00kr",
+        "BELOPP SEK 4197,00",
+        "Moms Netto Moms Brutto",
+        "25% 3357,60kr 839,40kr 4197,00kr",
+      ),
+    ).toEqual([
+      ["Teknologmössa 54, vit + blått överdrag", 135000],
+      ["Teknologmössa + Tofs", -195000],
+      ["Tofs", 479700],
+    ]);
+  });
+
   it("keeps two of the same thing on two lines", () => {
     expect(read("ICA presentkort 300,00", "ICA presentkort 300,00", "Totalt 600,00")).toEqual([
       ["ICA presentkort", 30000],

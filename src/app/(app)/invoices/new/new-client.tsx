@@ -11,14 +11,13 @@ import { AttestUnits } from "@/components/attest-units";
 import { Card, CardBody } from "@/components/ui/card";
 import { AmountInput } from "@/components/ui/amount-input";
 import { Combobox } from "@/components/ui/combobox";
-import { DateInput, Field, FieldGroup, Input } from "@/components/ui/field";
+import { DateInput, Field, FieldGroup, Input, LockedValue } from "@/components/ui/field";
 import { IconChevronDown, IconPerson, IconUsers } from "@/components/ui/icons";
-import { PlainButton } from "@/components/ui/button";
-import { Notice } from "@/components/ui/notice";
+import { Button, PlainButton } from "@/components/ui/button";
 import { cn } from "@/lib/ui/utils";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { AllocationEditor, makeRow, type AllocationRow } from "@/components/allocation-editor";
-import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
+import { ReceiptPanelSource, useOpenReceiptPanel } from "@/components/receipt/receipt-panel";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useQuery } from "@/components/shell/use-query";
 import { useProgressRouter } from "@/components/shell/route-progress";
@@ -26,8 +25,6 @@ import { oreToSEK, parseSEK, sekToInput, sekToOre } from "@/lib/domain/money";
 import { attestBlocker, costTotal, isValidOcr, parseRounding } from "@/lib/domain/supplier-invoice";
 import { isCompleteDate } from "@/lib/domain/date";
 import { matchSupplier } from "@/lib/domain/payment-ref";
-import { formatSEK } from "@/lib/ui/format";
-import { useFormat } from "@/lib/ui/use-format";
 import type { CostCenter } from "@/lib/domain/types";
 import type { FortnoxSupplier } from "@/lib/fortnox";
 import type { AttestReach } from "@/lib/data/supplier-invoices";
@@ -39,6 +36,7 @@ import { ReadingStatus } from "@/components/receipt/reading-status";
 import { allocationColor, useReceiptRows } from "@/components/receipt/use-receipt-rows";
 import { ReceiptRowsList } from "@/components/receipt/receipt-rows-list";
 import { useDocumentScans } from "./use-document-scans";
+import { InkorgPicker } from "./inkorg-picker";
 
 type Mode = "send" | "self";
 
@@ -126,7 +124,7 @@ export function NewInvoiceClient({
   const tWorkspace = useTranslations("invoices.workspace");
   const tInkorg = useTranslations("invoices.inkorg");
   const tErr = useTranslations("errors");
-  const { date } = useFormat();
+  const tReceipt = useTranslations("receipt");
   const router = useProgressRouter();
   const create = useMutation();
   const upload = useMutation();
@@ -147,8 +145,8 @@ export function NewInvoiceClient({
   const [ids, setIds] = useState<string[]>(initialDocumentId ? [initialDocumentId] : []);
   const picked = useMemo(() => ids.flatMap((id) => byId.get(id) ?? []), [ids, byId]);
   const first = picked[0];
-  // Each document is read once it is on the form, not as it arrived (use-document-scans.ts).
-  const reading = useDocumentScans(picked, put);
+  // Only the first is read, once it is on the form, not as it arrived (use-document-scans.ts).
+  const reading = useDocumentScans(first, put);
 
   // What the first document says fills every field nobody has typed in. A field typed in is the typist's.
   const [typed, setTyped] = useState<Set<keyof Facts>>(new Set());
@@ -165,7 +163,7 @@ export function NewInvoiceClient({
     setTyped((s) => new Set(s).add(k));
   };
 
-  const scan = useScanMarks(picked.flatMap((d) => (d.scan ? [d.scan] : [])));
+  const scan = useScanMarks(first?.scan ? [first.scan] : []);
   /** A field's cell in the grid: its scan mark's props, with its place in the grid added to their class. */
   const cell = (f: ScanField, place: string) => {
     const props = scan.target(f);
@@ -219,7 +217,24 @@ export function NewInvoiceClient({
   const supplier = register.find((s) => s.number === supplierNo) ?? null;
 
   // ── Documents ──────────────────────────────────────────────────────────
-  const free = docs.filter((d) => !ids.includes(d.id));
+  // The panel shows the invoice's own documents, or goes through the rest of the Inkorg for one to link: while there is
+  // none, and when more are asked for (inkorg-picker.tsx).
+  const [addingMore, setAddingMore] = useState(false);
+  const choosing = addingMore || picked.length === 0;
+  const listed = choosing ? docs.filter((d) => !ids.includes(d.id)) : picked;
+  const [shownId, setShownId] = useState<string | null>(initialDocumentId);
+  const shown = listed.find((d) => d.id === shownId) ?? listed[0];
+  const openPanel = useOpenReceiptPanel();
+  const link = (id: string) => {
+    setIds((cur) => (cur.includes(id) ? cur : [...cur, id]));
+    setShownId(id);
+    setAddingMore(false);
+  };
+  const unlink = (id: string) => {
+    setIds((cur) => cur.filter((x) => x !== id));
+    setShownId(id);
+  };
+  // An uploaded file is one in the Inkorg like any other: shown there, to be linked or left.
   async function uploadFile(file: File) {
     const form = new FormData();
     form.append("file", file);
@@ -227,10 +242,10 @@ export function NewInvoiceClient({
       body: form,
       key: file.name,
     });
-    if (made) {
-      put(made);
-      setIds((cur) => [...cur, made.id]);
-    }
+    if (!made) return;
+    put(made);
+    setShownId(made.id);
+    setAddingMore(true);
   }
 
   // ── Fördelning ─────────────────────────────────────────────────────────
@@ -242,7 +257,7 @@ export function NewInvoiceClient({
       .querySelector<HTMLElement>(`[data-goto="${key}"]`)
       ?.scrollIntoView({ block: "center", behavior: "smooth" });
   const missing = [
-    picked.length === 0 && { label: t("documents"), go: () => goTo("documents") },
+    picked.length === 0 && { label: t("documents"), go: openPanel },
     totalOre == null && { label: tField("amount"), go: () => goTo("amount") },
     !isCompleteDate(facts.dueDate) && { label: tField("dueDate"), go: () => goTo("dueDate") },
     mode === "self" &&
@@ -303,65 +318,69 @@ export function NewInvoiceClient({
     if (made) router.push(`/invoices/${made.id}`);
   }
 
-  const docLabel = (d: InboxDocument) =>
-    [
-      d.supplier ?? d.filename,
-      d.scan?.fields.amount != null && formatSEK(oreToSEK(d.scan.fields.amount)),
-    ]
-      .filter(Boolean)
-      .join(" - ");
-
   return (
     <PageShell title={t("title")} back="/inbox" width="content">
       <ReceiptPanelSource
-        documents={picked.map((d) => ({
+        documents={(choosing ? listed.filter((d) => d === shown) : picked).map((d) => ({
           src: `/api/supplier-invoice-documents/${d.id}`,
           mimeType: d.mimeType,
           filename: d.filename,
-          label: picked.length > 1 ? d.filename : undefined,
-          marks: [
-            ...(d.scan ? scan.marksFor(d.scan.where) : []),
-            ...rowsOf.marksFor(`/api/supplier-invoice-documents/${d.id}`),
-          ],
+          label: !choosing && picked.length > 1 ? d.filename : undefined,
+          marks: choosing
+            ? []
+            : [
+                ...(d === first && d.scan ? scan.marksFor(d.scan.where) : []),
+                ...rowsOf.marksFor(`/api/supplier-invoice-documents/${d.id}`),
+              ],
         }))}
+        arrange={
+          choosing
+            ? undefined
+            : {
+                keys: picked.map((d) => d.id),
+                onReorder: setIds,
+                onRemove: unlink,
+                removeLabel: t("unlink"),
+                onAdd: () => setAddingMore(true),
+                disabled: create.busy,
+              }
+        }
+        undecided={picked.length === 0}
         onFile={(f) => void uploadFile(f)}
         uploading={upload.busy}
         multiple
-        arrange={{
-          keys: picked.map((d) => d.id),
-          onReorder: setIds,
-          onRemove: (id) => setIds((cur) => cur.filter((x) => x !== id)),
-          disabled: create.busy,
-        }}
         uploadCopy={{
           lead: tInkorg("dropLead"),
           leadShort: tInkorg("pickLead"),
           action: tInkorg("pick"),
-          addLabel: t("addMore"),
+          addLabel: choosing ? t("upload") : tReceipt("addDocument"),
         }}
-        emptyTitle={t("pickFirst")}
-        emptyDescription={t("pickFirstLead")}
       />
+      {choosing && (
+        <InkorgPicker
+          documents={listed}
+          shown={shown}
+          onShow={setShownId}
+          onLink={link}
+          onClose={picked.length > 0 ? () => setAddingMore(false) : undefined}
+          disabled={create.busy}
+        />
+      )}
 
       <div className="space-y-6">
-        {picked.map(
-          (d) =>
-            d.returned && (
-              <Notice key={d.id}>
-                {d.returned.from
-                  ? tInkorg("returned", { unit: d.returned.from, reason: d.returned.reason })
-                  : tInkorg("returnedNoUnit", { reason: d.returned.reason })}
-              </Notice>
-            ),
+        {/* A phone's panel is put away while the form is read, so the way back to the Inkorg is on the page. */}
+        {picked.length === 0 && (
+          <Button variant="secondary" onClick={openPanel} className="w-full md:hidden">
+            {t("pickFirst")}
+          </Button>
         )}
         {/* How the reading of the documents went, in one line over the form (components/receipt/reading-status.tsx). */}
         <ReadingStatus
           kind="invoice"
-          docs={picked.map((d) => ({
+          docs={picked.slice(0, 1).map((d) => ({
             src: d.id,
             steps: reading.steps[d.id] ?? [],
             state: reading.stateOf(d.id),
-            label: picked.length > 1 ? d.filename : undefined,
           }))}
           found={
             Object.keys(read).length > 0
@@ -371,23 +390,6 @@ export function NewInvoiceClient({
         />
         <Card>
           <CardBody className="space-y-3">
-            <div data-goto="documents">
-              <FieldGroup label={picked.length ? t("addMore") : t("addDocument")}>
-                <Combobox
-                  options={free.map((d) => ({
-                    value: d.id,
-                    label: `${docLabel(d)} - ${date(d.receivedAt)}`,
-                  }))}
-                  value=""
-                  onChange={(id) => id && setIds((cur) => [...cur, id])}
-                  placeholder={free.length ? t("addDocument") : t("noDocuments")}
-                  searchPlaceholder={t("searchDocument")}
-                  disabled={free.length === 0}
-                  aria-label={t("addDocument")}
-                />
-              </FieldGroup>
-            </div>
-
             {/* Laid out as Fortnox lays out a supplier invoice: who and how much on the first row, how to pay and what it
                 is on the second, the references and giros under "Ytterligare uppgifter". Twelve columns where the card is
                 wide enough (56rem), four beside the document panel (36rem), two on a phone. */}
@@ -549,26 +551,24 @@ export function NewInvoiceClient({
                       </Field>
                     </div>
                     <div {...cell("bankgiro", "@4xl:col-span-2")}>
-                      <Field label={tField("bankgiro")}>
+                      <FieldGroup label={tField("bankgiro")}>
                         {/* The leverantör's own, from the register: never typed here. What the invoice prints is
                             still kept (facts.bankgiro), for kontering to warn when the two differ. */}
-                        <Input
-                          value={supplier?.bankgiro ?? ""}
-                          readOnly
-                          placeholder={t("giroFromSupplier")}
+                        <LockedValue
+                          value={supplier?.bankgiro}
+                          empty={supplier ? "-" : t("giroFromSupplier")}
                         />
-                      </Field>
+                      </FieldGroup>
                     </div>
                     <div {...cell("plusgiro", "@4xl:col-span-2")}>
-                      <Field label={tField("plusgiro")}>
+                      <FieldGroup label={tField("plusgiro")}>
                         {/* The leverantör's own, from the register: never typed here. What the invoice prints is
                             still kept (facts.plusgiro), for kontering to warn when the two differ. */}
-                        <Input
-                          value={supplier?.plusgiro ?? ""}
-                          readOnly
-                          placeholder={t("giroFromSupplier")}
+                        <LockedValue
+                          value={supplier?.plusgiro}
+                          empty={supplier ? "-" : t("giroFromSupplier")}
                         />
-                      </Field>
+                      </FieldGroup>
                     </div>
                   </div>
                 )}
@@ -645,16 +645,6 @@ export function NewInvoiceClient({
       </div>
 
       <ActionBar
-        summary={
-          <>
-            <span className="font-medium tabular-nums">
-              {totalOre == null ? "-" : formatSEK(oreToSEK(totalOre))}
-            </span>
-            {(supplier?.name ?? facts.supplierName) && (
-              <span className="truncate text-muted">{supplier?.name ?? facts.supplierName}</span>
-            )}
-          </>
-        }
         missing={missing}
         missingLabel={t("missing")}
         note={blocker ? <span className="text-warning">{tErr(blocker)}</span> : undefined}

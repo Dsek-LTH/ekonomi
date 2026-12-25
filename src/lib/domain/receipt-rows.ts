@@ -31,6 +31,9 @@ const TOTAL =
  *  read onto its line ("KOPIA Totalt 650,00 2600,00 3250,00"). */
 const TOTAL_AFTER_SCRAP = /\btotalt:?( (kr|sek|-?\d[\d.,]*))+$/;
 
+/** The card slip's amount: "BELOPP SEK 30732,00". */
+const SLIP_AMOUNT = /^belopp:?( (kr|sek|-?\d[\d.,]*(kr)?))+$/;
+
 /** Lines with a price that are no row: tax and what it is reckoned on ("Momspl. belopp", "Momsbelopp"), change, the card,
  *  rounding. */
 const NOT_A_ROW =
@@ -38,6 +41,9 @@ const NOT_A_ROW =
 
 /** A line with no name of its own: a quantity and a unit price ("2 st x 49,90", "0,512 kg x 89,00/kg"). */
 const QUANTITY_ONLY = /^[\d\s,.]*(st|x|\*|kg|g|l|\/kg|a)?[\d\s,.x*/kgst]*$/;
+
+/** What stands before a unit price: a quantity and "à" ("3 st à" of "3 st à 675,00kr"). */
+const BEFORE_UNIT_PRICE = /^\d+([.,]\d+)? ?(st|kg|g|l)?\.? ?(a|x|\*|@)$/;
 
 export function receiptRows(words: readonly DocWord[]): ReceiptRow[] {
   const lines = linesOf(words);
@@ -72,7 +78,12 @@ export function receiptRows(words: readonly DocWord[]): ReceiptRow[] {
 
     // A total, the moms table or the payment: no row, and no name for the line under it either (the moms table's
     // figures stand on the line under its heading).
-    if (TOTAL.test(folded) || TOTAL_AFTER_SCRAP.test(folded) || NOT_A_ROW.test(folded)) {
+    if (
+      TOTAL.test(folded) ||
+      TOTAL_AFTER_SCRAP.test(folded) ||
+      SLIP_AMOUNT.test(folded) ||
+      NOT_A_ROW.test(folded)
+    ) {
       previous = null;
       continue;
     }
@@ -83,6 +94,9 @@ export function receiptRows(words: readonly DocWord[]): ReceiptRow[] {
 
     const name = ws.slice(0, price.from);
     const nameText = name.map((i) => words[i]!.text).join(" ");
+    // A quantity and unit price under a row that has its price already ("Tofs  4797,00kr" over "39 st à 123,00kr"):
+    // the row's detail, bought once.
+    if (previous?.priced && BEFORE_UNIT_PRICE.test(fold(nameText))) continue;
     // "Rabatt:", "Belopp före rabatt:": a figure with its label, a summary of the rows. So is a line with more
     // figures beside a label ("Belopp före rabatt: 2 909,84  Rabatt: -17,05"), and a sentence is no thing bought.
     // A colon inside a word is part of a name ("S:t Eriks"). A long line with no quantity or unit price is a
@@ -98,7 +112,10 @@ export function receiptRows(words: readonly DocWord[]): ReceiptRow[] {
       previous = { ws, priced: true };
       continue;
     }
-    const letters = fold(nameText).replace(/[^a-z]/g, "");
+    // The currency is no name: the moms table's "25% 24585,60kr 6146,40kr 30732,00kr" has none.
+    const letters = fold(nameText)
+      .replace(/(?<![a-z])(kr|sek)(?![a-z])/g, "")
+      .replace(/[^a-z]/g, "");
     // A quantity under its name: the line above, if it has no price of its own, names the row.
     const above =
       previous && !previous.priced && (letters.length < 3 || QUANTITY_ONLY.test(fold(nameText)))

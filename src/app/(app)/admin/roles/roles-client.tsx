@@ -2,38 +2,19 @@
 
 import { useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
-import { PageShell } from "@/components/page-shell";
-import { SettingsCard, SettingsGroup, SettingsSection } from "@/components/settings/settings-card";
-import {
-  SettingsForm,
-  useDraft,
-  useDraftPart,
-  useDraftRows,
-} from "@/components/settings/settings-draft";
-import { Button } from "@/components/ui/button";
-import { CancelButton } from "@/components/ui/cancel-button";
+import { SettingsCard, SettingsGroup } from "@/components/settings/settings-card";
+import { SettingsForm, useDraft, useDraftPart } from "@/components/settings/settings-draft";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ClientDataTable, type ClientTabFilter } from "@/components/ui/client-data-table";
-import { Combobox, MultiCombobox } from "@/components/ui/combobox";
-import { type Column } from "@/components/ui/data-table";
-import { IconButton } from "@/components/ui/icon-button";
-import { IconLink, IconPlus, IconTrash } from "@/components/ui/icons";
 import { InfoHint } from "@/components/ui/info-hint";
-import { Notice } from "@/components/ui/notice";
 import { SidebarItem, SidebarPanel } from "@/components/ui/sidebar-list";
-import { Tag } from "@/components/ui/status-pill";
 import { useConfirm } from "@/components/confirm-dialog";
-import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
-import { useTableControls } from "@/lib/data/use-list-query";
-import { CAPABILITIES, GRANTABLE_ROLES, ROLES } from "@/lib/domain/permissions";
-import { isSectionGroup } from "@/lib/domain/group-name";
-import type { AuthorityData, GroupRow } from "@/lib/data/authority";
+import { CAPABILITIES, ROLES } from "@/lib/domain/permissions";
+import type { RoleAuthority } from "@/lib/data/authority";
 import type { Capability, Role } from "@/lib/domain/types";
 
+/** A permission that reaches this many members is asked about first. */
 const MANY = 25;
-
-const grants = (g: GroupRow) => g.roles.length > 0;
 
 const AREA_OF: Record<Capability, Area> = {
   ADMIN: "expenses",
@@ -63,321 +44,28 @@ const AREA_OF: Record<Capability, Area> = {
 const AREAS = ["expenses", "bookkeeping", "budget", "stock", "settings"] as const;
 type Area = (typeof AREAS)[number];
 
-// Two tables, so two sections of the page rather than a view toggle (docs/settings.md): what each role may do,
-// and which Authentik groups give which role. A result unit's groups are set on the unit, a place's on the place.
-export function RolesClient({
-  groups,
-  roleCapabilities,
-  roleHolders,
-  membersWithoutGroups,
-  viewerRoles,
-}: AuthorityData & { viewerRoles: Role[] }) {
-  const t = useTranslations("admin.roles");
+type Props = RoleAuthority & {
+  viewerRoles: Role[];
+  /** The role to show first (`?role=`, from a group's menu on Grupper). */
+  initialRole?: Role;
+};
 
+// What each role may do. Which groups give the roles is Grupper's.
+export function RolesClient(props: Props) {
   return (
-    <PageShell title={t("title")}>
-      <SettingsForm>
-        <div className="space-y-10">
-          <SettingsSection title={t("section.roles")}>
-            <CapabilitiesView
-              roleCapabilities={roleCapabilities}
-              roleHolders={roleHolders}
-              viewerRoles={viewerRoles}
-            />
-          </SettingsSection>
-          <SettingsSection title={t("section.groups")}>
-            {membersWithoutGroups > 0 && (
-              <Notice tone="info">{t("staleCounts", { count: membersWithoutGroups })}</Notice>
-            )}
-            <GroupsView groups={groups} />
-          </SettingsSection>
-        </div>
-      </SettingsForm>
-    </PageShell>
+    <SettingsForm>
+      <RoleCapabilities {...props} />
+    </SettingsForm>
   );
 }
 
-/** What /api/authority/groups answers: how many members the change reaches. */
-type Affected = { affected: number };
-
-function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
-  const t = useTranslations("admin.roles");
-  const tRole = useTranslations("common.role");
-  const notify = useNotify();
-  const confirm = useConfirm();
-  const { pending, mutate } = useMutation();
-  const controls = useTableControls();
-
-  // RESULTATANSVARIG comes with a result unit and is set on the unit; ORDINARIE is everyone's.
-  const roleOptions = GRANTABLE_ROLES.map((r) => ({ value: r, label: tRole(r) }));
-
-  const [adding, setAdding] = useState(false);
-  const [draft, setDraft] = useState<{ group: string; roles: Role[] }>({ group: "", roles: [] });
-
-  const candidates = useMemo(
-    () =>
-      groups
-        .filter((g) => !grants(g))
-        .sort((a, b) => b.holders - a.holders)
-        .map((g) => ({
-          value: g.group,
-          label: `${g.group} (${t("holderCount", { count: g.holders })})`,
-          short: g.group,
-        })),
-    [groups, t],
-  );
-
-  const mapped = groups.filter(grants);
-  const tabs: ClientTabFilter<GroupRow> = [
-    { value: "mapped", label: t("filter.mapped"), badge: mapped.length, predicate: grants },
-    {
-      value: "silent",
-      label: t("filter.silent"),
-      badge: mapped.filter((g) => g.holders === 0).length,
-      predicate: (g) => grants(g) && g.holders === 0,
-    },
-    { value: "all", label: t("filter.all"), badge: groups.length },
-  ];
-
-  // A group's roles wait for the page's Spara. Linking a new group and removing one happen at once.
-  const rows = useMemo(() => groups.map((g) => ({ ...g, id: g.group })), [groups]);
-  const edits = useDraftRows(rows);
-  const shown = rows.map(edits.get);
-
-  /** A change that reaches many members is asked about first. */
-  const agreed = async (group: string, count: number) =>
-    count < MANY ||
-    Boolean(
-      await confirm({
-        title: t("confirmManyTitle"),
-        message: t("confirmManyBody", { group, count }),
-        confirmLabel: t("confirmManyAction"),
-      }),
-    );
-
-  async function saveGroup(row: GroupRow, roles: Role[]) {
-    // Asked once per group, when it is first changed.
-    const first = !edits.changes.some(([id]) => id === row.group);
-    if (first && !(await agreed(row.group, row.holders))) return;
-    edits.set(row.group, { roles });
-  }
-
-  useDraftPart({
-    dirty: edits.dirty,
-    save: async () => {
-      let affected = 0;
-      for (const [group, change] of edits.changes) {
-        const data = await mutate<Affected>("/api/authority/groups", {
-          method: "PUT",
-          body: { group, roles: change.roles },
-          error: t("saveFailed"),
-          refresh: false,
-        });
-        if (!data) return false;
-        affected += data.affected;
-      }
-      if (affected > 0) notify.success(t("savedAffecting", { count: affected }));
-      return true;
-    },
-    commit: edits.commit,
-    reset: edits.reset,
-  });
-
-  function saved({ affected }: Affected) {
-    notify.success(affected > 0 ? t("savedAffecting", { count: affected }) : t("saved"));
-  }
-
-  async function put(group: string, holders: number, roles: Role[]) {
-    if (!(await agreed(group, holders))) return false;
-    const data = await mutate<Affected>("/api/authority/groups", {
-      key: `group-${group}`,
-      method: "PUT",
-      body: { group, roles },
-      error: t("saveFailed"),
-    });
-    if (!data) return false;
-    saved(data);
-    return true;
-  }
-
-  async function link() {
-    const group = draft.group.trim().toLowerCase();
-    if (!group) return;
-    if (!isSectionGroup(group)) {
-      notify.error(t("outsideSection", { group }));
-      return;
-    }
-    if (mapped.some((g) => g.group === group)) {
-      notify.error(t("groupExists", { group }));
-      return;
-    }
-    const holders = groups.find((g) => g.group === group)?.holders ?? 0;
-    if (await put(group, holders, draft.roles)) {
-      setDraft({ group: "", roles: [] });
-      setAdding(false);
-    }
-  }
-
-  async function removeGroup(row: GroupRow) {
-    const ok = await confirm({
-      title: t("removeGroupTitle"),
-      message: t("removeGroupBody", { group: row.group, count: row.holders }),
-      confirmLabel: t("removeGroupAction"),
-      tone: "danger",
-    });
-    if (!ok) return;
-    const data = await mutate<Affected>("/api/authority/groups", {
-      key: `group-${row.group}`,
-      method: "DELETE",
-      body: { group: row.group },
-      error: t("saveFailed"),
-    });
-    if (!data) return;
-    saved(data);
-  }
-
-  const columns: Column<GroupRow>[] = [
-    {
-      key: "group",
-      header: t("colGroup"),
-      value: (g) => g.group,
-      sortable: true,
-      searchable: true,
-      mobile: "title",
-      cell: (g) => (
-        <span className="flex flex-wrap items-center gap-2">
-          <code className="font-mono text-sm">{g.group}</code>
-          {grants(g) && g.holders === 0 && <Tag tone="warning">{t("probablyTypo")}</Tag>}
-        </span>
-      ),
-    },
-    {
-      key: "holders",
-      mobile: "hide",
-      header: t("colHolders"),
-      value: (g) => g.holders,
-      sortable: true,
-      align: "right",
-      className: "w-24 tabular-nums",
-      cell: (g) => (g.holders > 0 ? g.holders : <span className="text-muted">0</span>),
-    },
-    {
-      key: "roles",
-      mobile: "meta",
-      mobileCell: (g) => g.roles.map((r) => tRole(r)).join(", "),
-      header: t("colRoles"),
-      value: (g) => g.roles.map((r) => tRole(r)).join(" "),
-      searchable: true,
-      cell: (g) => (
-        <MultiCombobox
-          values={g.roles}
-          onChange={(v) => void saveGroup(g, v as Role[])}
-          options={roleOptions}
-          placeholder={t("noRoles")}
-          aria-label={t("rolesFor", { group: g.group })}
-          className="w-full sm:w-52"
-        />
-      ),
-    },
-    {
-      key: "actions",
-      header: "",
-      align: "right",
-      mobile: "actions",
-      className: "w-14",
-      cell: (g) =>
-        grants(g) && (
-          <IconButton
-            onClick={() => removeGroup(g)}
-            disabled={pending === `group-${g.group}`}
-            label={t("removeGroupLabel", { group: g.group })}
-            tone="danger"
-          >
-            <IconTrash className="size-4" />
-          </IconButton>
-        ),
-    },
-  ];
-
-  return (
-    <SettingsCard>
-      <ClientDataTable
-        columns={columns}
-        rows={shown}
-        controls={controls}
-        tabs={tabs}
-        searchPlaceholder={t("searchPlaceholder")}
-        rowKey={(g) => g.group}
-        empty={groups.length === 0 ? t("noGroups") : t("noMatches")}
-        action={
-          !adding && (
-            <Button phoneIcon={t("addGroup")} onClick={() => setAdding(true)}>
-              <IconPlus className="size-4" />
-            </Button>
-          )
-        }
-        compactAction
-        actionPanel={
-          adding && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Combobox
-                className="w-full sm:w-72"
-                options={
-                  draft.group && !candidates.some((c) => c.value === draft.group)
-                    ? [
-                        {
-                          value: draft.group,
-                          label: draft.group,
-                          short: draft.group,
-                        },
-                        ...candidates,
-                      ]
-                    : candidates
-                }
-                value={draft.group}
-                onChange={(group) => setDraft({ ...draft, group })}
-                onCreate={(group) => setDraft({ ...draft, group: group.trim().toLowerCase() })}
-                createLabel={(text) => t("useGroup", { group: text })}
-                placeholder={t("pickGroup")}
-                searchPlaceholder={t("searchGroups")}
-                aria-label={t("addGroupLabel")}
-              />
-              <MultiCombobox
-                values={draft.roles}
-                onChange={(v) => setDraft({ ...draft, roles: v as Role[] })}
-                options={roleOptions}
-                placeholder={t("noRoles")}
-                aria-label={t("colRoles")}
-                className="w-full sm:w-48"
-              />
-              <Button
-                loading={pending === `group-${draft.group}`}
-                disabled={!draft.group || draft.roles.length === 0}
-                onClick={link}
-              >
-                <IconLink className="size-4" />
-                {t("link")}
-              </Button>
-              <CancelButton onClick={() => setAdding(false)} />
-            </div>
-          )
-        }
-      />
-    </SettingsCard>
-  );
-}
-
-function CapabilitiesView({
-  roleCapabilities,
-  roleHolders,
-  viewerRoles,
-}: Pick<AuthorityData, "roleCapabilities" | "roleHolders"> & { viewerRoles: Role[] }) {
+function RoleCapabilities({ roleCapabilities, roleHolders, viewerRoles, initialRole }: Props) {
   const t = useTranslations("admin.roles");
   const tRole = useTranslations("common.role");
   const tCap = useTranslations("common.capability");
   const confirm = useConfirm();
   const { mutate } = useMutation();
-  const [role, setRole] = useState<Role>(ROLES[0]);
+  const [role, setRole] = useState<Role>(initialRole ?? ROLES[0]);
 
   // What each role may do, as a draft until the page's Spara. The lockout check runs then, per role.
   const base = useMemo(

@@ -117,6 +117,11 @@ vi.mock("@/lib/server/result-units", () => ({
   }),
 }));
 
+vi.mock("@/lib/data/supplier-invoices", async (actual) => ({
+  ...(await actual<typeof import("@/lib/data/supplier-invoices")>()),
+  getInvoiceAssignees: async () => [{ id: "elsa", name: "Elsa", units: [] }],
+}));
+
 vi.mock("@/lib/server/notify", () => ({
   notify: h.notify,
   attestersOf: async () => h.attesters,
@@ -185,48 +190,47 @@ const assigned = {
   resultUnit: { name: "Sexmästeriet" },
 };
 
-describe("assign, to another unit", () => {
-  it("moves it and mails the new unit's resultatansvarig, keeping where it was", async () => {
+describe("assign, to another person", () => {
+  it("gives it to them and mails them, keeping where it was", async () => {
     h.capabilities = ["INVOICE_TRIAGE"];
-    const res = await call({ action: "assign", resultUnitId: "unit-sex" });
+    const res = await call({ action: "assign", assigneeId: "elsa" });
     expect(res.status).toBe(200);
     expect(h.invoiceUpdate).toHaveBeenCalledWith({
       where: { id: "inv1", status: "ASSIGNED", ...FREE },
       data: expect.objectContaining({
         status: "ASSIGNED",
-        resultUnitId: "unit-sex",
-        assigneeId: null,
+        assigneeId: "elsa",
+        resultUnitId: null,
         assignedById: "actor",
       }),
     });
-    expect(h.event.mock.calls[0][0].data.diff).toEqual({
-      from: "Caféutskottet",
-      to: "Sexmästeriet",
-    });
+    expect(h.event.mock.calls[0][0].data.diff).toEqual({ from: "Caféutskottet", to: "Elsa" });
     expect(h.notify.mock.calls[0][1]).toBe("SUPPLIER_INVOICE_ASSIGNED");
+    expect(h.notify.mock.calls[0][2]).toEqual(["elsa"]);
   });
 
-  it("takes it from the person it was sent to, also when the unit is the same", async () => {
-    h.capabilities = ["INVOICE_TRIAGE"];
-    h.invoice = { ...assigned, assigneeId: "member" };
-    expect((await call({ action: "assign", resultUnitId: "unit-sex" })).status).toBe(200);
-    expect(h.invoiceUpdate.mock.calls[0][0].data.assigneeId).toBeNull();
+  it("is open to the person it was sent to", async () => {
+    h.invoice = { resultUnitId: null, resultUnit: null, assigneeId: "actor" };
+    expect((await call({ action: "assign", assigneeId: "elsa" })).status).toBe(200);
+    expect(h.invoiceUpdate.mock.calls[0][0].data.assigneeId).toBe("elsa");
   });
 
-  it("needs a unit to move it to", async () => {
+  it("needs a person, and one who can open it", async () => {
     h.capabilities = ["INVOICE_TRIAGE"];
     expect((await call({ action: "assign" })).status).toBe(422);
+    expect((await call({ action: "assign", assigneeId: "okand" })).status).toBe(422);
+    expect(h.invoiceUpdate).not.toHaveBeenCalled();
   });
 
-  it("is triage's alone", async () => {
+  it("is not for somebody it is not with", async () => {
     h.capabilities = ["BOOKKEEPING"];
-    expect((await call({ action: "assign", resultUnitId: "unit-sex" })).status).toBe(403);
+    expect((await call({ action: "assign", assigneeId: "elsa" })).status).toBe(403);
   });
 
   it("answers 409 when somebody moved it first", async () => {
     h.capabilities = ["INVOICE_TRIAGE"];
     h.invoiceUpdate.mockResolvedValue({ count: 0 });
-    expect((await call({ action: "assign", resultUnitId: "unit-sex" })).status).toBe(409);
+    expect((await call({ action: "assign", assigneeId: "elsa" })).status).toBe(409);
     expect(h.notify).not.toHaveBeenCalled();
   });
 });
