@@ -9,7 +9,7 @@ import { isSectionGroup, normaliseGroup } from "@/lib/domain/group-name";
 import { canAccessSettings } from "@/lib/domain/permissions";
 import { reapplyGrants } from "@/lib/server/authentik-roles";
 import { prisma } from "@/lib/server/db";
-import { isCollision } from "@/lib/server/stock-product-guard";
+import { isCollision } from "@/lib/server/unique";
 import { serializable } from "@/lib/server/tx";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {

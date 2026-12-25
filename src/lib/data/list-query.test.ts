@@ -20,12 +20,20 @@ describe("date filters survive the round trip", () => {
     });
   });
 
-  it.each(["2", "20", "2026", "2026-0", "2026-05", "2026-05-0", "yesterday", "2026-13-40x"])(
-    "drops %o, which is not a filter yet",
-    (partial) => {
-      expect(parse({ from: partial, to: partial })).toMatchObject({ from: "", to: "" });
-    },
-  );
+  it.each([
+    "2",
+    "20",
+    "2026",
+    "2026-0",
+    "2026-05",
+    "2026-05-0",
+    "yesterday",
+    "2026-13-40x",
+    "2026-13-01",
+    "2026-02-30",
+  ])("drops %o, which is not a filter yet", (partial) => {
+    expect(parse({ from: partial, to: partial })).toMatchObject({ from: "", to: "" });
+  });
 
   it("agrees with isWholeDate about every one of those", () => {
     for (const v of ["2026-05-01", "2", "2026", "2026-05", "", "nonsense"]) {

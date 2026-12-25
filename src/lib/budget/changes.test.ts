@@ -108,7 +108,13 @@ describe("validateChange", () => {
       expect(v.ok).toBe(false);
       if (v.ok) return;
       expect(v.error).toBe("notNeutral");
-      expect(v.values?.net).toBe("-300");
+      // Entries are öre, the message says kr.
+      expect(v.values?.net).toBe("\u22123");
+    });
+
+    it("says what is left in whole kronor and öre", () => {
+      const v = validateChange("FORFLYTTNING", [cost("a", 1_234_550), cost("b", -34_500)]);
+      expect(v.ok ? null : String(v.values?.net).replace(/\s/g, " ")).toBe("\u221212 000,5");
     });
 
     it("refuses one that crosses resultatenheter, and names them", () => {

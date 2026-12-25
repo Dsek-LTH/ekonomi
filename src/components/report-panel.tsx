@@ -10,6 +10,7 @@ import { DateInput } from "@/components/ui/field";
 import { IconDownload } from "@/components/ui/icons";
 import { Menu } from "@/components/ui/menu";
 import { ViewToggle } from "@/components/ui/view-toggle";
+import { isCompleteDate } from "@/lib/domain/date";
 import { cn } from "@/lib/ui/utils";
 
 /**
@@ -116,9 +117,6 @@ export function PeriodDate({
     setShown(value);
     setDraft(value ?? "");
   }
-  const isDate = (s: string) =>
-    /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(`${s}T00:00:00Z`).getTime());
-
   return (
     <DateInput
       // Two of these share a row in a 20rem column (PeriodRow): the field sets the width, and the
@@ -130,10 +128,10 @@ export function PeriodDate({
       onChange={(e) => {
         const next = e.target.value;
         setDraft(next);
-        if (isDate(next) && next !== value) onCommit(next);
+        if (isCompleteDate(next) && next !== value) onCommit(next);
       }}
       onBlur={() => {
-        if (!isDate(draft)) setDraft(value ?? "");
+        if (!isCompleteDate(draft)) setDraft(value ?? "");
       }}
     />
   );

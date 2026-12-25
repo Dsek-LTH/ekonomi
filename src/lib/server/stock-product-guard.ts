@@ -3,16 +3,13 @@ import "server-only";
 // Product form checks a schema cannot catch (is this value already somebody else's, and whose), shared by create and edit.
 
 import { prisma } from "./db";
+import { isCollision } from "./unique";
 import { INTERNAL_PREFIX, internalCode, internalNumber, isInternalCode } from "@/lib/stock/barcode";
 import { fail } from "@/lib/api/guard";
 import type { NextResponse } from "next/server";
 import type { DrinkCategory } from "@/lib/domain/types";
 import type { StockSlug } from "@/lib/stock/stocks";
 import { CATEGORIES } from "@/lib/domain/categories";
-
-/** Whether a Prisma failure is a unique-index collision. */
-export const isCollision = (e: unknown): boolean =>
-  typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2002";
 
 /**
  * Whether this barcode is free, and a sentence naming its owner if not. `self` is the product being edited.

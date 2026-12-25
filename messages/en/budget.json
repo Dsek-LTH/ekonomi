@@ -220,7 +220,9 @@
     "diffColumn": "Difference",
     "diffHintActuals": "The outcome minus the budget. Green is better than budgeted (more income or lower costs), red worse.",
     "diffHintBudget": "This budget minus the comparison. Green is better in this budget (more income or lower costs), red worse.",
-    "ofBudget": "{label} (budget)"
+    "ofBudget": "{label} (budget)",
+    "outcome": "Outcome {year}",
+    "outcomeNotSynced": "Outcome {year} (not synced)"
   },
   "print": {
     "budget": "Budget",

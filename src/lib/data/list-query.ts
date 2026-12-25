@@ -1,5 +1,6 @@
 // A list screen's state (page, tab, search, sort) as one value read from the URL, so a view is
 // linkable and Back works. Each list translates it into its own query.
+import { isCompleteDate } from "@/lib/domain/date";
 import { sekToOre } from "@/lib/domain/money";
 
 /** Rows per page: the sizes `?size=` may ask for. */
@@ -32,11 +33,10 @@ export type SearchParams = Record<string, string | string[] | undefined>;
 const one = (v: string | string[] | undefined): string =>
   (Array.isArray(v) ? v[0] : v)?.trim() ?? "";
 
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const KRONOR = /^\d+(\.\d{1,2})?$/;
 
-/** Whether this is a whole YYYY-MM-DD. The controls that write the URL must apply the same rule, or a half-typed date blanks the field. */
-export const isWholeDate = (v: string) => ISO_DATE.test(v);
+/** Whether this is a whole YYYY-MM-DD, and a day that exists. The controls that write the URL must apply the same rule, or a half-typed date blanks the field. */
+export const isWholeDate = (v: string) => isCompleteDate(v);
 
 /** Read a list's state out of a URL. Every field falls back to its default rather than rejecting. */
 export function parseListQuery(
@@ -63,8 +63,8 @@ export function parseListQuery(
     picks: one(sp.picks).split(",").filter(Boolean),
     q: one(sp.q),
     // A partial date is not a filter: drop it rather than hand it to `new Date`.
-    from: ISO_DATE.test(from) ? from : "",
-    to: ISO_DATE.test(to) ? to : "",
+    from: isWholeDate(from) ? from : "",
+    to: isWholeDate(to) ? to : "",
     min: KRONOR.test(min) ? min : "",
     max: KRONOR.test(max) ? max : "",
     sort: one(sp.sort),

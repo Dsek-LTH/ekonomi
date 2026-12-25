@@ -21,6 +21,7 @@ import { cn } from "@/lib/ui/utils";
 import { useTableControls } from "@/lib/data/use-list-query";
 import type { StockLogRowDto } from "@/lib/data/stock";
 import { levelSummary } from "@/lib/stock/levels";
+import { isCompleteDate } from "@/lib/domain/date";
 import type { StockEntryKind } from "@/lib/domain/types";
 import { formatOreKr, formatSigned } from "@/lib/ui/format";
 
@@ -359,7 +360,7 @@ function DateFilter({
         onChange={(e) => {
           const next = e.target.value;
           setTyped(next);
-          if (next === "" || /^\d{4}-\d{2}-\d{2}$/.test(next)) onCommit(next);
+          if (next === "" || isCompleteDate(next)) onCommit(next);
         }}
       />
     </span>

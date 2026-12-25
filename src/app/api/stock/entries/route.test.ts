@@ -51,9 +51,8 @@ const entryTable = {
 vi.mock("@/lib/server/db", () => ({
   prisma: {
     stockProduct: { findUnique: async () => h.product },
-    stockEntry: entryTable,
-    // The non-stocktake path writes its change row outside the transaction.
-    stockChange: { create: h.change, createMany: h.createMany },
+    // Writes go through the transaction only.
+    stockEntry: { ...entryTable, create: undefined, createManyAndReturn: undefined },
     stockEvent: { findUnique: async () => ({ id: "ev1" }) },
     expense: { findUnique: async () => ({ id: "x1" }) },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>

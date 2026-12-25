@@ -1,6 +1,7 @@
 // Correcting a row that belongs to the cellar rather than a night (delivery, stocktake, write-off).
-// The row is changed in place; the before-state and who changed it go to StockChange. The shelf is
-// checked against what the row would become (lib/server/stock-replay.ts re-derives later counts).
+// The row is changed in place, and the before-state and who changed it go to StockChange. The shelf is
+// checked last, when the later counts have been re-derived (lib/server/stock-replay.ts). A move between
+// two places is two rows of one product, and they are changed or removed together.
 
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
@@ -13,7 +14,13 @@ import { entryFault } from "@/lib/stock/entry";
 import type { OpenBottles } from "@/lib/stock/levels";
 import { assertPossible, NEGATIVE_STOCK, openColumns, openOf } from "@/lib/server/stock-state";
 import { replayProduct } from "@/lib/server/stock-replay";
-import { bulkTransaction } from "@/lib/server/tx";
+import { assertPlacesPossible, MOVE_KINDS } from "@/lib/server/stock-move";
+import { fiscalYearAround, type During } from "@/lib/server/fiscal-year";
+import { bulkTransaction, type TxClient } from "@/lib/server/tx";
+import type { Prisma } from "@/lib/generated/prisma/client";
+import { isoDay } from "@/lib/domain/date";
+
+const TAKES_OUT: StockEntryKind[] = ["CHECKOUT", "WASTE", "SPOILAGE", "ISSUE", "SUPPLIER_RETURN"];
 
 /** The figure a row shows a person: positive, in things. */
 const shown = (e: {
@@ -48,7 +55,37 @@ const ENTRY = {
   createdAt: true,
   note: true,
   eventId: true,
+  batchId: true,
+  placeId: true,
 } as const;
+
+type Entry = Prisma.StockEntryGetPayload<{ select: typeof ENTRY }>;
+
+/** The rows that change with this one: both ends of a move, else only itself. */
+async function together(entry: Entry): Promise<Entry[]> {
+  if (!entry.placeId || !entry.batchId) return [entry];
+  return prisma.stockEntry.findMany({
+    where: {
+      batchId: entry.batchId,
+      productId: entry.productId,
+      kind: { in: [...MOVE_KINDS] },
+      placeId: { not: null },
+    },
+    select: ENTRY,
+  });
+}
+
+/** Refuse what the log cannot hold: a shelf below zero, or a place that returned more than it took. */
+async function assertHolds(
+  tx: TxClient,
+  product: Parameters<typeof assertPossible>[1],
+  rows: readonly Entry[],
+  years: readonly (During | null)[],
+) {
+  await replayProduct(tx, product.id);
+  await assertPossible(tx, product);
+  if (rows.some((r) => r.placeId)) await assertPlacesPossible(tx, rows, years);
+}
 
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -79,14 +116,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const qty = parsed.data.qty;
 
   // Only the size changes: rung and direction are what the row is.
-  const sign =
-    entry.kind === "CHECKOUT" ||
-    entry.kind === "WASTE" ||
-    entry.kind === "SPOILAGE" ||
-    entry.kind === "ISSUE" ||
-    entry.kind === "SUPPLIER_RETURN"
-      ? -1
-      : 1;
+  const signOf = (kind: StockEntryKind) => (TAKES_OUT.includes(kind) ? -1 : 1);
+  const sign = signOf(entry.kind);
   const open: OpenBottles = {};
   let units = 0;
   let spilledQty = 0;
@@ -97,34 +128,38 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const fault = entryFault({ kind: entry.kind, units, open, spilledQty }, product);
   if (fault) return fail(422, `stock.${fault}`);
 
+  const rows = await together(entry);
+  // A place's net is per räkenskapsår, so a new date is checked in the year it leaves and the one it enters.
+  const days = [isoDay(entry.occurredAt), parsed.data.occurredAt ?? isoDay(entry.occurredAt)];
+  const years = entry.placeId ? await Promise.all(days.map((d) => fiscalYearAround(d))) : [];
+
   const updated = await bulkTransaction(async (tx) => {
-    await tx.stockEntry.update({
-      where: { id },
-      data: {
-        units,
-        ...openColumns(open),
-        spilledQty,
-        occurredAt: parsed.data.occurredAt ? new Date(parsed.data.occurredAt) : undefined,
-        note: parsed.data.note === undefined ? undefined : (parsed.data.note ?? null),
-      },
-    });
-
-    // The shelf as it stands, checked after because a row's effect depends on the rest.
-    await assertPossible(tx, product);
-
-    await tx.stockChange.create({
-      data: {
-        entryId: id,
-        productId: entry.productId,
-        action: "UPDATE",
-        kind: entry.kind,
-        level: entry.level,
-        fromQty: was,
-        toQty: qty,
-        actorId: g.actor.id,
-      },
-    });
-    await replayProduct(tx, entry.productId);
+    for (const row of rows) {
+      await tx.stockEntry.update({
+        where: { id: row.id },
+        data: {
+          // The other end of a move is the same figure the other way.
+          units: units * sign * signOf(row.kind),
+          ...openColumns(open),
+          spilledQty,
+          occurredAt: parsed.data.occurredAt ? new Date(parsed.data.occurredAt) : undefined,
+          note: parsed.data.note === undefined ? undefined : (parsed.data.note ?? null),
+        },
+      });
+      await tx.stockChange.create({
+        data: {
+          entryId: row.id,
+          productId: row.productId,
+          action: "UPDATE",
+          kind: row.kind,
+          level: row.level,
+          fromQty: was,
+          toQty: qty,
+          actorId: g.actor.id,
+        },
+      });
+    }
+    await assertHolds(tx, product, rows, years);
     return true;
   }).catch((e: Error) => e.message);
 
@@ -152,22 +187,25 @@ export async function DELETE(_req: Request, { params }: { params: Promise<{ id: 
   });
   if (!product) return fail(404, "stock.productNotFound");
 
-  const gone = await bulkTransaction(async (tx) => {
-    await tx.stockEntry.delete({ where: { id } });
-    await assertPossible(tx, product);
+  const rows = await together(entry);
+  const years = entry.placeId ? [await fiscalYearAround(isoDay(entry.occurredAt))] : [];
 
-    await tx.stockChange.create({
-      data: {
-        entryId: id,
-        productId: entry.productId,
-        action: "DELETE",
-        kind: entry.kind,
-        level: entry.level,
-        fromQty: shown(entry),
-        actorId: g.actor.id,
-      },
-    });
-    await replayProduct(tx, entry.productId);
+  const gone = await bulkTransaction(async (tx) => {
+    for (const row of rows) {
+      await tx.stockEntry.delete({ where: { id: row.id } });
+      await tx.stockChange.create({
+        data: {
+          entryId: row.id,
+          productId: row.productId,
+          action: "DELETE",
+          kind: row.kind,
+          level: row.level,
+          fromQty: shown(row),
+          actorId: g.actor.id,
+        },
+      });
+    }
+    await assertHolds(tx, product, rows, years);
     return true;
   }).catch((e: Error) => e.message);
 

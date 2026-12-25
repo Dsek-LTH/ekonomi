@@ -6,7 +6,7 @@ import {
   canBookStock,
   canUnexport,
 } from "@/lib/domain/permissions";
-import { today } from "@/lib/domain/date";
+import { isCompleteDate, today } from "@/lib/domain/date";
 import { requireStockPage } from "@/lib/server/stock-page";
 import { titled } from "@/lib/server/page-title";
 import { getReconciliation, getSentVouchers, loadPosting } from "@/lib/server/stock-posting";
@@ -16,7 +16,7 @@ import BookkeepingClient from "./bookkeeping-client";
 
 export const generateMetadata = titled("stockVouchers");
 
-const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isDate = (v: unknown): v is string => typeof v === "string" && isCompleteDate(v);
 
 // A stock's value in the books. Nothing goes to Fortnox by itself: a bookkeeper picks a date, and every day not yet
 // sent up to it goes as one voucher. The days waiting are computed from the log each time. See docs/stock.md.

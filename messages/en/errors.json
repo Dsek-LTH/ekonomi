@@ -193,7 +193,8 @@
       "crossesScopes": "A budget transfer has to stay within one result unit. The entries sit in {scopes}. Record it as a budget deviation instead.",
       "notNeutral": "The entries do not cancel out: the frame budget would move by {net} kr. A budget transfer has to sum to zero.",
       "noEffect": "The entries cancel out, so the frame budget is unaffected. Record it as a budget transfer instead."
-    }
+    },
+    "variableExists": "The budget already has a variable with that name"
   },
   "fortnox": {
     "notConnected": "Fortnox is not connected.",

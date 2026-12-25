@@ -4,6 +4,7 @@ import { useState } from "react";
 import { usePhone } from "@/lib/ui/media";
 import { toStored, toDisplay, type BudgetGrid } from "@/lib/budget/grid";
 import { cn } from "@/lib/ui/utils";
+import { withField } from "./patch-budget";
 import { recomputeBudget } from "./recompute";
 import {
   editFormula,
@@ -72,94 +73,17 @@ export function useBudgetCells({
       return n;
     });
 
-  // A cell edit applies locally and re-runs the evaluator on the client (`recomputeBudget`)
-  // rather than refetching, and PATCHes in the background, reloading only on failure.
-
-  function mergeValues(
-    cur: Record<string, string>,
-    patch: Record<string, string>,
-  ): Record<string, string> {
-    const merged = { ...cur };
-    for (const [k, v] of Object.entries(patch)) {
-      if (typeof v !== "string") continue;
-      if (v.trim() === "") delete merged[k];
-      else merged[k] = v.trim();
-    }
-    return merged;
-  }
-
-  function applyLocal(rev: Budget, url: string, payload: Record<string, unknown>): Budget | null {
-    const str = (k: string, fallback: string) =>
-      typeof payload[k] === "string" ? payload[k] : fallback;
-    let m: RegExpMatchArray | null;
-    if ((m = url.match(/\/line-items\/([^/]+)$/))) {
-      const id = m[1];
-      return {
-        ...rev,
-        costCenters: rev.costCenters.map((cc) => ({
-          ...cc,
-          accounts: cc.accounts.map((a) => ({
-            ...a,
-            lineItems: a.lineItems.map((li) =>
-              li.id !== id
-                ? li
-                : {
-                    ...li,
-                    description: str("description", li.description),
-                    expression: str("expression", li.expression),
-                    values:
-                      payload.columnValues && typeof payload.columnValues === "object"
-                        ? mergeValues(li.values, payload.columnValues as Record<string, string>)
-                        : li.values,
-                  },
-            ),
-          })),
-        })),
-      };
-    }
-    if ((m = url.match(/\/accounts\/([^/]+)$/))) {
-      const id = m[1];
-      return {
-        ...rev,
-        costCenters: rev.costCenters.map((cc) => ({
-          ...cc,
-          accounts: cc.accounts.map((a) =>
-            a.id !== id
-              ? a
-              : {
-                  ...a,
-                  accountCode: str("accountCode", a.accountCode),
-                  accountName: str("accountName", a.accountName),
-                },
-          ),
-        })),
-      };
-    }
-    if ((m = url.match(/\/variables\/([^/]+)$/))) {
-      const id = m[1];
-      return {
-        ...rev,
-        variables: rev.variables.map((v) =>
-          v.id !== id
-            ? v
-            : {
-                ...v,
-                name: str("name", v.name),
-                expression: str("expression", v.expression),
-              },
-        ),
-      };
-    }
-    return null;
-  }
-
-  // The optimistic path: show the edit, then tell the server through the shared `mutate`,
-  // without a refresh (the value is already on screen; see components/shell/use-mutation.ts).
+  // The optimistic path: apply the edit here and re-run the evaluator (`recomputeBudget`), then
+  // tell the server through the shared `mutate`, without a refresh (the value is already on
+  // screen, see components/shell/use-mutation.ts).
   async function commitField(url: string, payload: Record<string, unknown>) {
-    const next = applyLocal(budget, url, payload);
-    if (!next) return void api(url, "PATCH", payload); // unknown shape → reload path
+    if (!withField(budget, url, payload)) return void api(url, "PATCH", payload); // unknown shape: reload
     await tracked(async () => {
-      setBudget(recomputeBudget(next));
+      // From the budget as it stands: two cells can be saved before the screen is drawn again.
+      setBudget((b) => {
+        const next = withField(b, url, payload);
+        return next ? recomputeBudget(next) : b;
+      });
       const ok = await mutate(url, { method: "PATCH", body: payload, refresh: false });
       if (!ok) await load(); // rejected: the screen is ahead of the server, resync
     });

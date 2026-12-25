@@ -193,7 +193,8 @@
       "crossesScopes": "En budgetförflyttning måste hålla sig inom en resultatenhet. Posterna ligger i {scopes}. Registrera det som ett budgetavsteg i stället.",
       "notNeutral": "Posterna tar inte ut varandra: rambudgeten skulle ändras med {net} kr. En budgetförflyttning måste summera till noll.",
       "noEffect": "Posterna tar ut varandra, så rambudgeten påverkas inte. Registrera det som en budgetförflyttning i stället."
-    }
+    },
+    "variableExists": "Det finns redan en variabel med det namnet i budgeten"
   },
   "fortnox": {
     "notConnected": "Fortnox är inte anslutet.",

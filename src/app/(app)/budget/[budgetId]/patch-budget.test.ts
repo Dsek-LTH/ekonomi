@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   withAccountCode,
   withComment,
+  withField,
   withoutComment,
   withLine,
   withLineOrder,
@@ -66,6 +67,43 @@ describe("withLineOrder", () => {
   it("leaves accounts the order does not name alone", () => {
     const b = withLineOrder(budgetOf(account("A", ["1"]), account("B", ["2", "3"])), "A", ["1"]);
     expect(idsOf(b, "B")).toEqual(["2", "3"]);
+  });
+});
+
+describe("withField", () => {
+  const b = {
+    ...budgetOf(account("A", ["1", "2"])),
+    variables: [{ id: "v1", name: "TACK", expression: "40", sortOrder: 0 }],
+  } as unknown as Budget;
+
+  it("writes a line's formula, at the address the sheet saves it to", () => {
+    const next = withField(b, "/api/budget-line-items/2", { expression: "=3*5" });
+    expect(next?.costCenters[0].accounts[0].lineItems.map((l) => l.expression)).toEqual([
+      "0",
+      "=3*5",
+    ]);
+  });
+
+  it("writes a variable's name or value and leaves the other", () => {
+    expect(withField(b, "/api/budget-variables/v1", { expression: "50" })?.variables).toMatchObject(
+      [{ name: "TACK", expression: "50" }],
+    );
+  });
+
+  it("writes an account's number with its name", () => {
+    const next = withField(b, "/api/budget-accounts/A", {
+      accountCode: "3001",
+      accountName: "Försäljning",
+    });
+    expect(next?.costCenters[0].accounts[0]).toMatchObject({
+      accountCode: "3001",
+      accountName: "Försäljning",
+    });
+  });
+
+  it("does not guess at another address", () => {
+    expect(withField(b, "/api/budget-line-items/2/comments", { body: "x" })).toBeNull();
+    expect(withField(b, "/api/budgets/b1", { name: "x" })).toBeNull();
   });
 });
 

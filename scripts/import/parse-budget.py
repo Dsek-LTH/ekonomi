@@ -414,18 +414,15 @@ def reconcile(data):
             want = ram.get(cc["code"], {}).get(side)
             if want is None or abs(got - want) > 1:
                 bad.append((cc["code"], got, want))
-        # Only the left column is imported (see import-budget.ts), so only it
-        # can make this fail; the previous column is reported for information.
-        imported = side == "rev"
-        label = data["name"] if imported else f"{data['previousName']} (importeras ej)"
+        # Both columns are imported (see import-budget.ts), so both have to add up.
+        label = data["name"] if side == "rev" else data["previousName"]
         stated = ram_total[side] or 0
         reconciled = not bad and abs(total - stated) <= 1
-        mark = "OK " if reconciled else ("!! " if imported else "-- ")
+        ok = ok and reconciled
+        mark = "OK " if reconciled else "!! "
         print(f"{mark}{label:30} parsed {total:>14,.2f}   rambudget {stated:>14,.2f}   "
               f"diff {total - stated:>12,.2f}")
         for code, got, want in bad:
-            if imported:
-                ok = False
             print(f"     {code:8} parsed {got:>13,.2f}   sheet states {want if want is None else f'{want:,.2f}':>13}"
                   f"   diff {got - (want or 0):>12,.2f}")
     return ok

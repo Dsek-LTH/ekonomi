@@ -70,6 +70,7 @@
     "onPage": " (page {page} of {of})",
     "ocrFound": "Found {boxes, plural, one {# text box} other {# text boxes}} with {words, plural, one {# word} other {# words}}",
     "ocrSure": ", {percent} % sure on average",
+    "ocrTurn": "The text lies on its side, turning the image and reading again",
     "ocrPaper": "Removed {count, plural, one {# box} other {# boxes}} outside the paper",
     "ocrPaperNone": "Nothing outside the paper to remove",
     "ocrLines": "Arranged the words in {lines, plural, one {# line} other {# lines}}",

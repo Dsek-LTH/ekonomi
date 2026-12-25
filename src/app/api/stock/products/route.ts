@@ -4,11 +4,11 @@ import { prisma } from "@/lib/server/db";
 import { isAlcoholFreeAbv } from "@/lib/stock/alcohol-free";
 import { fail } from "@/lib/api/guard";
 import { gateStock } from "@/lib/api/stock-gate";
+import { isCollision } from "@/lib/server/unique";
 import { parseBody } from "@/lib/api/parse";
 import { CreateStockProduct } from "@/lib/api/schemas/stock";
 import {
   eanTaken,
-  isCollision,
   nameTaken,
   nextInternalCode,
   typedInternalCode,

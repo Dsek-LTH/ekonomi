@@ -7,7 +7,7 @@ import { parseBody } from "@/lib/api/parse";
 import { CreateStockGroup } from "@/lib/api/schemas/stock";
 import { canAccessSettings } from "@/lib/domain/permissions";
 import { prisma } from "@/lib/server/db";
-import { isCollision } from "@/lib/server/stock-product-guard";
+import { isCollision } from "@/lib/server/unique";
 import { recordSettingsChanges, unknownAccount } from "@/lib/server/stock-settings-change";
 
 export async function POST(req: Request) {

@@ -18,26 +18,46 @@ import {
   type JoinedSheet,
   type Snapshot,
 } from "@/lib/budget/compare";
-import { fmt, fmtSigned } from "../[budgetId]/budget-helpers";
+import { fmt, fmtScalar, fmtSigned } from "../[budgetId]/budget-helpers";
 import { cn } from "@/lib/ui/utils";
 import { HEAD_ROW, NUM, TD, TH } from "@/lib/ui/table-style";
 
+type Unit = "ore" | "scalar";
+
 // Spreadsheet notation (whole kronor, no unit), not `Amount`: it must read like /budget/[id].
-function Cell({ value, className }: { value: number | undefined; className?: string }) {
+// A variable is not öre but whatever it means (a headcount, a ratio), so it is printed as it stands.
+function Cell({
+  value,
+  unit = "ore",
+  className,
+}: {
+  value: number | undefined;
+  unit?: Unit;
+  className?: string;
+}) {
+  const show = unit === "scalar" ? fmtScalar : fmt;
   return (
     <td className={cn(TD, NUM, className)}>
-      {value !== undefined ? fmt(value) : <span className="text-muted">-</span>}
+      {value !== undefined ? show(value) : <span className="text-muted">-</span>}
     </td>
   );
 }
 
 // Only meaningful between exactly two columns.
-function Diff({ values, className }: { values: (number | undefined)[]; className?: string }) {
+function Diff({
+  values,
+  unit = "ore",
+  className,
+}: {
+  values: (number | undefined)[];
+  unit?: Unit;
+  className?: string;
+}) {
   const diff = (values[1] ?? 0) - (values[0] ?? 0);
   if (diff === 0) return <td className={cn(TD, NUM, "text-muted", className)}>-</td>;
   return (
     <td className={cn(TD, NUM, diff > 0 ? "text-success" : "text-danger", className)}>
-      {fmtSigned(diff)}
+      {unit === "scalar" ? `${diff > 0 ? "+" : ""}${fmtScalar(diff)}` : fmtSigned(diff)}
     </td>
   );
 }
@@ -88,7 +108,7 @@ export function CompareClient({
               <thead>
                 <tr className={HEAD_ROW}>
                   <th className={TH}>{t("colRow")}</th>
-                  {snapshots.map((s, i) => (
+                  {snapshots.map((s) => (
                     <th key={s.id} className={cn(TH, "text-right")}>
                       <span className="inline-flex items-center gap-1">
                         {s.label}
@@ -97,7 +117,9 @@ export function CompareClient({
                             label: s.label,
                           })}
                           tone="danger"
-                          onClick={() => setIds(ids.filter((_, j) => j !== i))}
+                          onClick={() =>
+                            setIds(snapshots.map((o) => o.id).filter((id) => id !== s.id))
+                          }
                         >
                           <IconX className="size-3.5" />
                         </IconButton>
@@ -118,9 +140,9 @@ export function CompareClient({
                       >
                         <td className="h-10 px-4 py-2 font-mono text-xs font-semibold">{v.name}</td>
                         {v.values.map((value, i) => (
-                          <Cell key={i} value={value} />
+                          <Cell key={i} value={value} unit="scalar" />
                         ))}
-                        {showDiff && <Diff values={v.values} />}
+                        {showDiff && <Diff values={v.values} unit="scalar" />}
                       </tr>
                     ))}
                   </>

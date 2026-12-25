@@ -1,6 +1,7 @@
 // What Statistik's address asks for. Read by the page and by its PDF, so the two always cover the same thing.
 import "server-only";
 
+import { isCompleteDate } from "@/lib/domain/date";
 import { getFiscalYear } from "@/lib/server/fiscal-year";
 
 export type StatsParams = Record<string, string | string[] | undefined>;
@@ -10,7 +11,7 @@ const list = (v: string | string[] | undefined): string[] =>
   first(v)?.split(",").filter(Boolean) ?? [];
 const date = (v: string | string[] | undefined): string | undefined => {
   const s = first(v);
-  return s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : undefined;
+  return s && isCompleteDate(s) ? s : undefined;
 };
 
 export async function readStatsQuery(sp: StatsParams) {

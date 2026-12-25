@@ -245,51 +245,55 @@ export async function POST(req: Request) {
   const bestBeforeAt =
     body.kind === "PURCHASE" ? bestBeforeOf(body.occurredAt, product.shelfLifeMonths) : null;
 
-  // Recorded as something somebody did, for the product's feed (a delivery has no event).
-  const entry = await prisma.stockEntry.create({
-    data: {
-      productId: product.id,
-      kind: body.kind,
-      units,
-      ...openColumns(open),
-      valueDeltaOre,
-      // The price now, captured so re-pricing cannot move it.
-      unitCostOre: product.costPriceOre,
-      // On a delivery, also the shelf life, captured for the same reason (lib/stock/expiry.ts).
-      // Null on other kinds.
-      bestBefore: bestBeforeAt ? new Date(bestBeforeAt) : null,
-      spilledQty,
-      level,
-      eventId: body.eventId ?? null,
-      occurredAt: new Date(body.occurredAt),
-      actorId: g.actor.id,
-      expenseId: body.expenseId ?? null,
-      correctsId: body.correctsId ?? null,
-      note: body.note ?? null,
-    },
-    select: { id: true },
-  });
-
   // The figure typed at the rung the row is about. A spill carries its own count; otherwise the
   // shelf columns' move, which for an opened bottle is the rung rather than `units`.
   const movedQty =
     body.kind === "WASTE" ? spilledQty : Math.abs(isLevel(level) ? (open[level] ?? 0) : units);
 
-  await prisma.stockChange.create({
-    data: {
-      entryId: entry.id,
-      productId: product.id,
-      eventId: body.eventId ?? null,
-      action: "CREATE",
-      kind: body.kind,
-      level,
-      toQty: movedQty,
-      actorId: g.actor.id,
-    },
-  });
+  // The row, its trail and what it changes for later rows, all or nothing.
+  const entry = await bulkTransaction(async (tx) => {
+    const made = await tx.stockEntry.create({
+      data: {
+        productId: product.id,
+        kind: body.kind,
+        units,
+        ...openColumns(open),
+        valueDeltaOre,
+        // The price now, captured so re-pricing cannot move it.
+        unitCostOre: product.costPriceOre,
+        // On a delivery, also the shelf life, captured for the same reason (lib/stock/expiry.ts).
+        // Null on other kinds.
+        bestBefore: bestBeforeAt ? new Date(bestBeforeAt) : null,
+        spilledQty,
+        level,
+        eventId: body.eventId ?? null,
+        occurredAt: new Date(body.occurredAt),
+        actorId: g.actor.id,
+        expenseId: body.expenseId ?? null,
+        correctsId: body.correctsId ?? null,
+        note: body.note ?? null,
+      },
+      select: { id: true },
+    });
 
-  // A delivery dated before existing rows changes their cost, and a row before a count changes its difference.
-  await bulkTransaction(async (tx) => replayProduct(tx, product.id));
+    // Recorded as something somebody did, for the product's feed (a delivery has no event).
+    await tx.stockChange.create({
+      data: {
+        entryId: made.id,
+        productId: product.id,
+        eventId: body.eventId ?? null,
+        action: "CREATE",
+        kind: body.kind,
+        level,
+        toQty: movedQty,
+        actorId: g.actor.id,
+      },
+    });
+
+    // A delivery dated before existing rows changes their cost, and a row before a count changes its difference.
+    await replayProduct(tx, product.id);
+    return made;
+  });
 
   return NextResponse.json({ id: entry.id }, { status: 201 });
 }

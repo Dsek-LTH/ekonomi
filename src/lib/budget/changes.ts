@@ -3,7 +3,8 @@
 // An AVSTEG must actually move it. Amounts are integer öre, signed in the account's own orientation;
 // `parseAmount` is the only place kronor become öre.
 import type { AccountKind } from "@/lib/budget";
-import { sekToOre } from "@/lib/domain/money";
+import { formatSigned } from "@/lib/ui/format";
+import { oreToSEK, sekToOre } from "@/lib/domain/money";
 
 export type ChangeKind = "AVSTEG" | "FORFLYTTNING";
 
@@ -150,7 +151,7 @@ export function validateChange(kind: ChangeKind, entries: readonly ResolvedEntry
       return {
         ok: false,
         error: "notNeutral",
-        values: { net: `${net > 0 ? "+" : ""}${Math.round(net)}` },
+        values: { net: formatSigned(oreToSEK(net)) },
       };
     }
     return { ok: true };

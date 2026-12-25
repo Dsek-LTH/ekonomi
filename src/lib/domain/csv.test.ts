@@ -70,4 +70,9 @@ describe("decodeCsvBytes", () => {
     // What Excel writes on a Swedish Windows machine: å ä ö as single bytes.
     expect(decodeCsvBytes(Buffer.from("Sexm\xe4steriet", "latin1"))).toBe("Sexmästeriet");
   });
+
+  it("reads the punctuation Windows Excel writes, not control characters", () => {
+    const bytes = Buffer.from([0x32, 0x96, 0x33, 0x20, 0x80, 0x20, 0x94, 0xe5, 0x9f]);
+    expect(decodeCsvBytes(bytes)).toBe("2\u20133 \u20ac \u201d\u00e5\u0178");
+  });
 });

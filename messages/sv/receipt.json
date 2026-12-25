@@ -70,6 +70,7 @@
     "onPage": " (sida {page} av {of})",
     "ocrFound": "Hittade {boxes, plural, one {# textruta} other {# textrutor}} med {words, plural, one {# ord} other {# ord}}",
     "ocrSure": ", i snitt {percent} % säker",
+    "ocrTurn": "Texten ligger på sidan, vänder bilden och läser igen",
     "ocrPaper": "Tog bort {count, plural, one {# ruta} other {# rutor}} utanför papperet",
     "ocrPaperNone": "Inget utanför papperet att ta bort",
     "ocrLines": "Ordnade orden i {lines, plural, one {# rad} other {# rader}}",

@@ -3,6 +3,7 @@
 // Amounts are SEK with a sign; negative = outgoing. A row is dated by Transdag (matches the member's receipt),
 // not Bokfdag; rows without Transdag (fees, interest) fall back to Bokfdag.
 import { createHash } from "node:crypto";
+import { isCompleteDate } from "@/lib/domain/date";
 import { amountToOre, splitCsvLine } from "@/lib/domain/csv";
 
 interface ParsedTransaction {
@@ -57,8 +58,7 @@ export function parseBankCsv(text: string): ParseResult {
     const transdag = cols[6].trim();
     const referens = cols[8].trim();
     const amount = amountToOre(cols[10]);
-    const isDate = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s);
-    const date = isDate(transdag) ? transdag : isDate(bokfdag) ? bokfdag : null;
+    const date = isCompleteDate(transdag) ? transdag : isCompleteDate(bokfdag) ? bokfdag : null;
     if (date === null || amount === null) {
       skippedRows++;
       continue;

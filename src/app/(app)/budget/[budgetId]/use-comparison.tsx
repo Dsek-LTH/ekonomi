@@ -5,6 +5,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import {
   budgetLabel,
   joinSnapshots,
@@ -33,6 +34,7 @@ export interface Comparison {
 }
 
 export function useComparison(budget: Budget) {
+  const t = useTranslations("budget.compareGroups");
   const [target, setTarget] = useState("");
 
   const { data: budgets } = useQuery<Pick<BudgetSummary, "id" | "year" | "name">[]>("/api/budgets");
@@ -48,9 +50,9 @@ export function useComparison(budget: Budget) {
     const out: CompareOption[] = [
       {
         value: ACTUALS,
-        label: budget.actualsSynced
-          ? `Utfall ${budget.actualsYear}`
-          : `Utfall ${budget.actualsYear ?? budget.year} (ej synkat)`,
+        label: t(budget.actualsSynced ? "outcome" : "outcomeNotSynced", {
+          year: String(budget.actualsYear ?? budget.year),
+        }),
       },
     ];
     for (const b of budgets ?? []) {
@@ -58,13 +60,13 @@ export function useComparison(budget: Budget) {
       out.push({ value: b.id, label: budgetLabel(b) });
     }
     return out;
-  }, [budgets, budget]);
+  }, [budgets, budget, t]);
 
   const comparison = useMemo<Comparison>(() => {
     const own = snapshotOf(budget, budgetLabel(budget));
 
     if (target === ACTUALS) {
-      const label = `Utfall ${budget.actualsYear ?? budget.year}`;
+      const label = t("outcome", { year: String(budget.actualsYear ?? budget.year) });
       const actuals: Snapshot = {
         id: ACTUALS,
         label,
@@ -83,7 +85,7 @@ export function useComparison(budget: Budget) {
       };
     }
     return { joined: joinSnapshots([own]), otherLabel: null, vsActuals: false };
-  }, [budget, target, other]);
+  }, [budget, target, other, t]);
 
   return { target, setTarget, options, comparison };
 }

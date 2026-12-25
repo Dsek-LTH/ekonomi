@@ -6,7 +6,7 @@ import { parseBody } from "@/lib/api/parse";
 import { PatchStockGroup } from "@/lib/api/schemas/stock";
 import { canAccessSettings } from "@/lib/domain/permissions";
 import { prisma } from "@/lib/server/db";
-import { isCollision } from "@/lib/server/stock-product-guard";
+import { isCollision } from "@/lib/server/unique";
 import { recordSettingsChanges, unknownAccount } from "@/lib/server/stock-settings-change";
 
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {

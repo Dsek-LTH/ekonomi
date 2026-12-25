@@ -173,7 +173,7 @@ export async function moveBatch(
   return { ok: true, duplicate: false, written };
 }
 
-/** Thrown when undoing a move would leave a place having returned more than it took. Turned into a 422. */
+/** Thrown when changing or undoing a move would leave a place having returned more than it took. Turned into a 422. */
 export const RETURNED_SINCE = "stock.moveReturnedSince";
 
 /**
@@ -216,9 +216,24 @@ export async function removeMoveBatch(
   });
   await assertAllPossible(tx, products);
 
-  const issuedTo = [
-    ...new Set(entries.filter((e) => e.kind === "ISSUE" && e.placeId).map((e) => e.placeId!)),
-  ];
-  const taken = await placeTaken(tx, { placeIds: issuedTo, productIds, during });
-  if ([...taken.values()].some((units) => units < 0)) throw new Error(RETURNED_SINCE);
+  // Only what an ISSUE gave can be missed. Taking a RETURN away leaves its place with more.
+  await assertPlacesPossible(
+    tx,
+    entries.filter((e) => e.kind === "ISSUE"),
+    [during],
+  );
+}
+
+/** Refuse (by throwing) when a place one of these rows touches has returned more than it took in any of these years. */
+export async function assertPlacesPossible(
+  tx: TxClient,
+  entries: readonly { productId: string; placeId: string | null }[],
+  years: readonly (During | null)[],
+): Promise<void> {
+  const placeIds = [...new Set(entries.flatMap((e) => e.placeId ?? []))];
+  const productIds = [...new Set(entries.map((e) => e.productId))];
+  for (const during of years) {
+    const taken = await placeTaken(tx, { placeIds, productIds, during });
+    if ([...taken.values()].some((units) => units < 0)) throw new Error(RETURNED_SINCE);
+  }
 }

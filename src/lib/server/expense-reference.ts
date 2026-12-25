@@ -2,11 +2,8 @@
 // in lib/domain/reference.ts; this is the half that needs the database.
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { nextReference, referencePrefix } from "@/lib/domain/reference";
+import { isCollision } from "./unique";
 import { today } from "@/lib/domain/date";
-
-// A unique-constraint violation, which here can only be two people taking the same reference. Duck-typed.
-const isUniqueViolation = (e: unknown) =>
-  typeof e === "object" && e !== null && (e as { code?: unknown }).code === "P2002";
 
 /**
  * Run `work` again if it lost a race for a reference (read-then-written; `Expense.reference` is unique).
@@ -17,7 +14,7 @@ export async function withReferenceRetry<T>(work: () => Promise<T>, attempts = 5
     try {
       return await work();
     } catch (e) {
-      if (i >= attempts || !isUniqueViolation(e)) throw e;
+      if (i >= attempts || !isCollision(e)) throw e;
     }
   }
 }

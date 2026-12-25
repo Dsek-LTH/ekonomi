@@ -4,7 +4,7 @@
 // sheet arrives as a context (./sheet-context) rather than as props.
 import { LIFTED_ROW } from "@/lib/ui/grid-table";
 import { effectiveKind, type AccountKind } from "@/lib/budget";
-import { lineKeys, type JoinedAccount } from "@/lib/budget/compare";
+import type { JoinedAccount } from "@/lib/budget/compare";
 import type { ColumnDef } from "@/lib/budget/grid";
 import { cn } from "@/lib/ui/utils";
 import { Combobox } from "@/components/ui/combobox";
@@ -17,10 +17,6 @@ import type { Account, LineItem } from "./budget-types";
 import type { CommentField } from "@/lib/budget/payload";
 import { CellMark, type CommentTarget } from "./sheet-comments";
 import { headerKey } from "./use-range-select";
-
-// Every budget column is ruled off on its right except Belopp, the last: the actions beside it
-// are not a column of their own.
-const rule = (col: ColumnDef) => (col.key === "expression" ? "" : "border-r border-border");
 
 function lineCell(sheet: SheetValue, col: ColumnDef, li: LineItem) {
   const {
@@ -144,13 +140,10 @@ export function AccountBlock({ account }: { account: Account }) {
   const d = draft(account.id);
   const incomeLike = effectiveKind(account.accountCode) === "INCOME";
 
-  // The same account on the other side, matched on description (lineKeys): `keys[i]` is this
-  // sheet's i-th row there, and what is left over is a row only they have.
+  // The same account on the other side.
   const cmp = compareAccounts.get(account.accountCode);
   // Off the rows as drawn: a dragged row's comparison travels with it.
   const lines = linesOf(account);
-  const keys = lineKeys(lines);
-  const ghostLines = (cmp?.lines ?? []).filter((l) => !keys.includes(l.key));
 
   // Editorial changes in force. They are already inside `total` (lib/budget/eval.ts); the
   // rows make the figure explicable.
@@ -377,19 +370,6 @@ export function AccountBlock({ account }: { account: Account }) {
             </span>
           </td>
           <td className="px-2 py-1 text-right font-medium tabular-nums">{fmtSigned(row.amount)}</td>
-          <td />
-        </tr>
-      ))}
-
-      {ghostLines.map((l) => (
-        <tr key={`ghost-${l.key}`} className="*:border-t text-muted">
-          {gut(undefined)}
-          {columns.map((col) => (
-            <td key={col.key} className={cn(rule(col), "px-2 py-1 text-sm")}>
-              {col.key === "beskrivning" && <span className="pl-3">{l.description || "-"}</span>}
-            </td>
-          ))}
-          <CompareCells other={l.values[1]} own={undefined} incomeLike={incomeLike} />
           <td />
         </tr>
       ))}

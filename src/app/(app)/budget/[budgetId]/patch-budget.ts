@@ -35,6 +35,32 @@ export function withLineFields(
   };
 }
 
+/**
+ * The budget with one saved field in it, told apart by the address it is saved to, or null for
+ * an address this does not know.
+ */
+export function withField(b: Budget, url: string, payload: Record<string, unknown>): Budget | null {
+  const [, kind, id] = /\/budget-(line-items|accounts|variables)\/([^/]+)$/.exec(url) ?? [];
+  const text = (k: string) => (typeof payload[k] === "string" ? { [k]: payload[k] } : {});
+  if (kind === "line-items") {
+    return withLineFields(b, id, { ...text("description"), ...text("expression") });
+  }
+  if (kind === "accounts") {
+    const { accountCode, accountName } = payload;
+    if (typeof accountCode !== "string" || typeof accountName !== "string") return null;
+    return withAccountCode(b, id, accountCode, accountName);
+  }
+  if (kind === "variables") {
+    return {
+      ...b,
+      variables: b.variables.map((v) =>
+        v.id === id ? { ...v, ...text("name"), ...text("expression") } : v,
+      ),
+    };
+  }
+  return null;
+}
+
 export function withLine(b: Budget, accountId: string, line: LineItem): Budget {
   // The create route answers with the bare row: a new line has nothing said about it yet.
   const made = { ...line, comments: line.comments ?? [] };

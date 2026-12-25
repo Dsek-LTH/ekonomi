@@ -471,7 +471,7 @@ export default function BudgetClient({
   );
 
   const groups = groupByResultUnit(filteredCc, resultUnitOf);
-  // Opens on the first cost centre as listed unfiltered (so searching does not move it), or on
+  // Opens on the first cost centre in the sidebar unfiltered (so searching does not move it), or on
   // the variables if there are none.
   // A sheet named by an old link may be gone, so an unknown id opens the default too.
   const known =
@@ -480,9 +480,7 @@ export default function BudgetClient({
     picked === CHANGES ||
     budget.costCenters.some((c) => c.id === picked);
   const selected =
-    (known ? picked : null) ??
-    groupByResultUnit(budget.costCenters, resultUnitOf)[0]?.items[0]?.id ??
-    VARS;
+    (known ? picked : null) ?? groupByResultUnit(sortedCc, resultUnitOf)[0]?.items[0]?.id ?? VARS;
 
   const cc = budget.costCenters.find((c) => c.id === selected);
   /** The open view's name, or null when a sheet is open. */

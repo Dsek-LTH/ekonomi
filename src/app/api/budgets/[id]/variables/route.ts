@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { appendInOrder, nextSortOrder } from "@/lib/server/sort-order";
 import { allowBudgetWrite } from "@/lib/budget/access";
+import { fail } from "@/lib/api/guard";
+import { isCollision } from "@/lib/server/unique";
 import { parseBody } from "@/lib/api/parse";
 import { CreateVariable } from "@/lib/api/schemas/budget";
 
@@ -22,6 +24,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return tx.budgetVariable.create({
       data: { budgetId, name, expression, sortOrder: nextSortOrder(last) },
     });
+  }).catch((e: unknown) => {
+    if (isCollision(e)) return null;
+    throw e;
   });
+  if (!variable) return fail(409, "budget.variableExists");
   return NextResponse.json(variable, { status: 201 });
 }

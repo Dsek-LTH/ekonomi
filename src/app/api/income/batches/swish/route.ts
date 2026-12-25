@@ -7,6 +7,7 @@ import { NextResponse } from "next/server";
 import { fail, gate } from "@/lib/api/guard";
 import { denyOutsideFiscalYear } from "@/lib/api/fiscal-year";
 import { canBookkeep } from "@/lib/domain/permissions";
+import { isCompleteDate } from "@/lib/domain/date";
 import { createDayBatch } from "@/lib/income/batch";
 import { parseSwishPayments, SwishParseError } from "@/lib/income/swish";
 import { loadRoutingTable } from "@/lib/income/config";
@@ -15,8 +16,6 @@ import { routeSwishPayments } from "@/lib/income/routing";
 
 // A term's export is a couple of hundred kilobytes; this bounds memory.
 const MAX_BYTES = 8 * 1024 * 1024;
-
-const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 export async function POST(req: Request) {
   const g = await gate(canBookkeep, "auth.denied");
@@ -27,7 +26,7 @@ export async function POST(req: Request) {
   const to = url.searchParams.get("to") ?? "";
   const filename = url.searchParams.get("filename") ?? "swish.csv";
 
-  if (!ISO_DATE.test(from) || !ISO_DATE.test(to)) return fail(422, "income.rangeRequired");
+  if (!isCompleteDate(from) || !isCompleteDate(to)) return fail(422, "income.rangeRequired");
   if (to < from) return fail(422, "income.rangeBackwards");
   // In the year picked in the header, as a Zettle fetch is.
   const offYear = (await denyOutsideFiscalYear(from)) ?? (await denyOutsideFiscalYear(to));
