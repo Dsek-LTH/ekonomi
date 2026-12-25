@@ -53,13 +53,12 @@ async function load(submitterIds: string[] | null, now: string) {
         },
       },
     }),
-    // The same purchases the nav counts as unaccounted (countUnaccountedPurchases),
-    // the money going out only: a refund on the card is nothing to redovisa.
+    // The same purchases the nav counts as unaccounted (countUnaccountedPurchases). A refund on the card is
+    // something to redovisa too.
     prisma.bankTransaction.findMany({
       where: {
         card: { holderId: who ?? { not: null } },
         matchedExpense: { is: null },
-        amount: { lt: 0 },
         transactionDate: { gte: since },
       },
       select: {
@@ -190,6 +189,7 @@ async function loadAttests(memberIds: string[] | null, since: Date) {
         reference: true,
         supplierName: true,
         status: true,
+        assigneeId: true,
         resultUnit: { select: { name: true } },
         events: { where: { type: { in: [...INVOICE_ATTEST_EVENTS] } }, ...eventFields },
         allocations: allocationSelect,
@@ -255,11 +255,12 @@ async function loadAttests(memberIds: string[] | null, since: Date) {
   for (const i of invoices) {
     const signers = new Set(i.allocations.map((a) => a.approvedById).filter(Boolean));
     // Before its split is signed the faktura is the unit's to fördela; after, the rest waits on the remaining rows' units.
+    // One sent to a person is theirs to fördela, with or without a unit.
     const waitingOn =
       i.status === "PENDING_APPROVAL"
         ? unsignedUnits(i.allocations).flatMap(ownersOf)
         : (INVOICE_WAITING as readonly string[]).includes(i.status)
-          ? ownersOf(i.resultUnit?.name ?? null)
+          ? [...ownersOf(i.resultUnit?.name ?? null), ...(i.assigneeId ? [i.assigneeId] : [])]
           : [];
     const readyOn = lastOf(i.events, [
       "ASSIGNED",

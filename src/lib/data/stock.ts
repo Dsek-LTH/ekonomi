@@ -539,6 +539,15 @@ export async function getStockEvents(stock: StockSlug, take = 50): Promise<Stock
 }
 
 /** One event, with what it moved per product and what each cell reads. Cells are sums over the log, never stored. */
+/** What a night is called, for a list narrowed to it. */
+export async function getStockEventName(stock: StockSlug, id: string): Promise<string | null> {
+  const event = await prisma.stockEvent.findFirst({
+    where: { id, stockId: stock },
+    select: { name: true },
+  });
+  return event?.name ?? null;
+}
+
 export async function getStockEvent(id: string): Promise<StockEventDetailDto | null> {
   const event = await prisma.stockEvent.findUnique({
     where: { id },

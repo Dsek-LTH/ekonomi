@@ -134,13 +134,15 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       select: { id: true, name: true },
     });
     if (!unit) return fail(422, "supplierInvoice.unknownResultUnit");
-    if (unit.id === invoice.resultUnitId) return done(invoice.status);
+    if (unit.id === invoice.resultUnitId && !invoice.assigneeId) return done(invoice.status);
 
     const owners = await unitOwnersOf(unit.name);
     const result = await commit(() =>
       prisma.$transaction(async (tx) => {
         await move(tx, invoice, invoice.status, {
           resultUnitId: unit.id,
+          // Given to a unit, it is no longer the person's it was first sent to.
+          assigneeId: null,
           assignedById: actor.id,
           assignedAt: new Date(),
         });
@@ -264,6 +266,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const now = new Date();
     const result = await commit(() =>
       prisma.$transaction(async (tx) => {
+        // Restates the status and holds the invoice's row, so two units signing their last shares take turns and the
+        // second one counts the first one's signature.
+        await move(tx, invoice, invoice.status);
         // Still unsigned is part of the condition, so another's signature is never written over.
         applied(
           await tx.supplierInvoiceAllocation.updateMany({

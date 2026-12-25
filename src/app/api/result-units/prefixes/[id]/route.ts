@@ -9,6 +9,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const g = await gate(canAccessSettings, "auth.adminOnly");
   if (!g.ok) return g.res;
 
-  await prisma.resultUnitPrefix.delete({ where: { id } }).catch(() => null);
+  // Matching nothing is fine: it was already gone.
+  await prisma.resultUnitPrefix.deleteMany({ where: { id } });
   return new Response(null, { status: 204 });
 }

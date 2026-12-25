@@ -74,11 +74,13 @@ describe("messages", () => {
 
   it("has no key the app never asks for", () => {
     // The leaf is what a call site writes, since `useTranslations("a.b")` splits namespace and leaf. Matched as a
-    // quoted string or a template/property fragment.
+    // quoted string or a template/property fragment. The words so written are collected in one pass, since a search
+    // of the whole source for each key takes seconds. A leaf that is not one word is searched for on its own.
+    const written = new Set(Array.from(CODE.matchAll(/["'`.](\w+)/g), (m) => m[1]));
     const unused = svKeys.filter((key) => {
       if (dynamic(key)) return false;
       const leaf = key.split(".").pop()!;
-      return !new RegExp(`["'\`.]${leaf}\\b`).test(CODE);
+      return /^\w+$/.test(leaf) ? !written.has(leaf) : !new RegExp(`["'\`.]${leaf}\\b`).test(CODE);
     });
     expect(unused).toEqual([]);
   });

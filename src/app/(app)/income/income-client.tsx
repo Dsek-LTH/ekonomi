@@ -108,13 +108,12 @@ export default function IncomeClient({
     }
     const summary = t(`bulk.${step}Done`, { count: done, total: days.length });
     if (unattached.length > 0) {
-      // Not reloaded, or the days to attach by hand would be gone before anybody had read them.
       notify.info(`${summary} ${t("bulk.unattached", { days: unattached.join(", ") })}`);
-      router.refresh();
-      return;
+    } else {
+      notify.success(summary);
     }
-    notify.success(summary);
-    window.location.reload();
+    // Refreshed, not reloaded: a reload takes the messages away before anybody has read them.
+    router.refresh();
   }
 
   async function unexport(r: IncomeReportRow) {

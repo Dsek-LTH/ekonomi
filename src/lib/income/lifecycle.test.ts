@@ -5,6 +5,7 @@ const h = vi.hoisted(() => ({
   updateMany: vi.fn(),
   deleteMany: vi.fn(),
   dropVoucher: vi.fn(),
+  clearVoucher: vi.fn(),
   dropFile: vi.fn(),
 }));
 
@@ -14,7 +15,10 @@ vi.mock("@/lib/server/db", () => {
     updateMany: h.updateMany,
     deleteMany: h.deleteMany,
   };
-  const tx = { incomeReport, verification: { deleteMany: h.dropVoucher } };
+  const tx = {
+    incomeReport,
+    verification: { deleteMany: h.dropVoucher, updateMany: h.clearVoucher },
+  };
   return {
     prisma: { ...tx, $transaction: async (fn: (t: typeof tx) => Promise<unknown>) => fn(tx) },
   };
@@ -22,7 +26,8 @@ vi.mock("@/lib/server/db", () => {
 vi.mock("@/lib/server/storage", () => ({ deleteObjectBestEffort: h.dropFile }));
 vi.mock("@/lib/api/guard", () => ({ fail: () => null }));
 
-const { reopenIncomeReport, deleteIncomeReport } = await import("./lifecycle");
+const { reopenIncomeReport, deleteIncomeReport, unexportIncomeReport } =
+  await import("./lifecycle");
 
 beforeEach(() => {
   h.report = {
@@ -38,6 +43,7 @@ beforeEach(() => {
   h.updateMany.mockReset().mockResolvedValue({ count: 1 });
   h.deleteMany.mockReset().mockResolvedValue({ count: 1 });
   h.dropVoucher.mockReset();
+  h.clearVoucher.mockReset();
   h.dropFile.mockReset();
 });
 
@@ -71,5 +77,24 @@ describe.each([
     await expect(act()).rejects.toMatchObject({ code: "income.changedMeanwhile" });
     expect(h.dropVoucher).not.toHaveBeenCalled();
     expect(h.dropFile).not.toHaveBeenCalled();
+  });
+});
+
+describe("unexporting an income day", () => {
+  beforeEach(() => {
+    h.report.status = "EXPORTED";
+  });
+
+  it("forgets the Fortnox voucher", async () => {
+    expect(await unexportIncomeReport("r1")).toEqual({ ok: true });
+    expect(h.clearVoucher).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the voucher alone when somebody else undid the export first", async () => {
+    h.updateMany.mockResolvedValue({ count: 0 });
+    await expect(unexportIncomeReport("r1")).rejects.toMatchObject({
+      code: "income.changedMeanwhile",
+    });
+    expect(h.clearVoucher).not.toHaveBeenCalled();
   });
 });

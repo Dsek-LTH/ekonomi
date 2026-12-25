@@ -201,7 +201,10 @@ export default function BankClient({
           <IconButton
             size="sm"
             tone="danger"
-            onClick={() => deleteTxn(tx.id)}
+            // A matched one is refused by the server, so say why here rather than ask to confirm it first.
+            onClick={() =>
+              tx.matchedExpenseId ? notify.info(t("deleteBlocked")) : void deleteTxn(tx.id)
+            }
             loading={pending === tx.id}
             label={tx.matchedExpenseId ? t("deleteBlocked") : t("delete")}
           >

@@ -151,7 +151,8 @@
     "prefix_extendedBy": "Prefixet är början på det befintliga prefixet {prefix} ({resultUnit}). Då skulle ett kostnadsställe kunna hamna i båda. Välj ett prefix som inte överlappar.",
     "deleteBlockedBoth": "Kan inte radera {name}: {owners, plural, one {# resultatansvarig är kopplad} other {# resultatansvariga är kopplade}} och {pending, plural, one {# utlägg väntar} other {# utlägg väntar}} på attest under resultatenheten. Ta bort de resultatansvariga och hantera utläggen först.",
     "deleteBlockedOwners": "Kan inte radera {name}: {owners, plural, one {# resultatansvarig är kopplad} other {# resultatansvariga är kopplade}}. Ta bort dem först.",
-    "deleteBlockedPending": "Kan inte radera {name}: {pending, plural, one {# utlägg väntar} other {# utlägg väntar}} på attest under resultatenheten. Hantera dem först."
+    "deleteBlockedPending": "Kan inte radera {name}: {pending, plural, one {# utlägg väntar} other {# utlägg väntar}} på attest under resultatenheten. Hantera dem först.",
+    "deleteBlockedIncome": "Kan inte radera {name}: det finns intäkter på resultatenheten."
   },
   "costCenter": {
     "notFound": "Kostnadsstället finns inte",
@@ -383,7 +384,8 @@
     "placeInUse": "Det har flyttats till eller från platsen, så den finns kvar i historiken. Arkivera den i stället.",
     "supplierReturnSealed": "En retur till leverantören är oöppnad.",
     "alcoholFree": "Alkoholfria drycker (högst 2,25 %) lagerförs inte och kan inte läggas upp i alkohollagret.",
-    "reportFailed": "Kunde inte skapa rapporten."
+    "reportFailed": "Kunde inte skapa rapporten.",
+    "batchChanged": "Uttaget var redan sparat, så som det såg ut första gången du tryckte Spara. Ändringen är inte sparad. Rätta uttaget på kontot om det är fel."
   },
   "mileage": {
     "noRoute": "Milersättningen saknar resväg. Ange minst två platser.",
@@ -504,7 +506,8 @@
     "costCenterNotFound": "Kostnadsstället hittades inte.",
     "customerMissing": "Välj en kund i Fortnox för varje ledamot. Finns kunden inte, lägg upp den i Fortnox först.",
     "sendInProgress": "Någon annan skickar redan fakturan. Vänta en stund och ladda om sidan.",
-    "invoiceNotFound": "Fakturan hittades inte."
+    "invoiceNotFound": "Fakturan hittades inte.",
+    "tabChanged": "Kontot ändrades medan fakturan skapades. Ingen faktura är gjord. Försök igen."
   },
   "grant": {
     "endsInPast": "Slutdatumet har redan passerat.",

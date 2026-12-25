@@ -523,7 +523,8 @@ export default function NewExpenseClient({
     if (paymentType !== "CARD") return id;
     const matched = await mutate(`/api/expenses/${id}/match`, {
       key: "save",
-      body: { transactionId: matchId },
+      // A picked purchase the amount no longer fits is let go: the server refuses it, and the draft must be saveable.
+      body: { transactionId: matchedTxn && !matchDone ? null : matchId },
       error: t("matchSaveFailed"),
     });
     return matched === null ? null : id;

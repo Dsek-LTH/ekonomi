@@ -349,6 +349,8 @@ export function ProductDialog({
     onClose();
   }
 
+  const title = product ? product.name : t("products.new");
+
   if (step === "source") {
     return (
       <Modal label={t("products.new")} onClose={onClose} className="max-w-2xl">
@@ -398,8 +400,8 @@ export function ProductDialog({
   }
 
   return (
-    <Modal label={t("products.new")} onClose={onClose} className="max-w-2xl">
-      <ModalHeader title={product ? product.name : t("products.new")} />
+    <Modal label={title} onClose={onClose} className="max-w-2xl">
+      <ModalHeader title={title} />
       {/* Six columns from sm: the short fields share a row (halves where the drink type is filed, thirds in the café), so the whole
           product fits without scrolling. Required ones carry the star, and what is missing stands by the button. */}
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-inset py-4">

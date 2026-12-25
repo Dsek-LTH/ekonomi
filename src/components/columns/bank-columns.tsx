@@ -62,7 +62,7 @@ export const bankCardColumn = (header: string, hidden = false): Column<BankTrans
  * the Referens ends in K####) is ordinary and reads as a dash.
  */
 export function BankCardHolder({ tx }: { tx: BankTransaction }) {
-  if (!tx.cardLast4) return <span className="text-muted"></span>;
+  if (!tx.cardLast4) return <span className="text-muted">-</span>;
   // Spans, not paragraphs: a changeable screen wraps this in a button (phrasing content only).
   // The name truncates first, the number never. Capped at the picker's 240px, since a cell's
   // width is only a floor. Wide enough for "David Mitterer Stråhle" beside the number.

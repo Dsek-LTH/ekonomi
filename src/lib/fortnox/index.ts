@@ -316,31 +316,46 @@ export async function getUserToken(userId: string): Promise<string> {
     throw new FortnoxAuthRequiredError("fortnox.loginExpired");
   }
 
-  if (session.tokenExpiresAt.getTime() - EXPIRY_SKEW_MS > Date.now()) {
-    return decryptSecret(session.accessToken);
-  }
+  if (isFresh(session.tokenExpiresAt)) return decryptSecret(session.accessToken);
 
-  // Refresh silently. A refusal from Fortnox is unrecoverable, so drop the session.
-  let token: TokenResponse;
-  try {
-    token = await refreshTokens(decryptSecret(session.refreshToken));
-  } catch {
-    await clearUserSession(userId);
-    throw new FortnoxAuthRequiredError("fortnox.loginRefreshFailed");
-  }
+  // Refreshed silently, under a lock as the service token is: Fortnox rotates the refresh token, so of two refreshes at
+  // once the second would be refused and end the login the first one just renewed.
+  const token = await prisma.$transaction(
+    async (tx): Promise<string | null> => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${USER_REFRESH_LOCK}::int, hashtext(${userId}))`;
+      const current = await tx.fortnoxUserSession.findUnique({ where: { userId } });
+      if (!current) return null;
+      if (isFresh(current.tokenExpiresAt)) return decryptSecret(current.accessToken);
 
-  await prisma.fortnoxUserSession.update({
-    where: { userId },
-    data: {
-      accessToken: encryptSecret(token.access_token),
-      refreshToken: encryptSecret(token.refresh_token),
-      tokenExpiresAt: new Date(Date.now() + token.expires_in * 1000),
-      scopes: token.scope || session.scopes,
-      // Refreshing must not extend sessionExpiresAt, only a fresh login does.
+      let fresh: TokenResponse;
+      try {
+        fresh = await refreshTokens(decryptSecret(current.refreshToken));
+      } catch (e) {
+        // Only a refusal ends the login. Fortnox being down does not: the same token works when it is back.
+        if (!refusedByFortnox(e)) throw e;
+        await tx.fortnoxUserSession.deleteMany({ where: { userId } });
+        return null;
+      }
+      await tx.fortnoxUserSession.update({
+        where: { userId },
+        data: {
+          accessToken: encryptSecret(fresh.access_token),
+          refreshToken: encryptSecret(fresh.refresh_token),
+          tokenExpiresAt: new Date(Date.now() + fresh.expires_in * 1000),
+          scopes: fresh.scope || current.scopes,
+          // Refreshing must not extend sessionExpiresAt, only a fresh login does.
+        },
+      });
+      return fresh.access_token;
     },
-  });
-  return token.access_token;
+    { timeout: 30_000, maxWait: 30_000 },
+  );
+  if (token === null) throw new FortnoxAuthRequiredError("fortnox.loginRefreshFailed");
+  return token;
 }
+
+/** The first half of a two-part advisory lock, so it cannot meet SERVICE_REFRESH_LOCK. The second is the user. */
+const USER_REFRESH_LOCK = 724_502;
 
 // ── REST helpers ──────────────────────────────────────────────────
 

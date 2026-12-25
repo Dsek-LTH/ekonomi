@@ -60,6 +60,8 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
 
   async function add() {
     const code = draft.code.trim().toUpperCase();
+    // Enter in a field comes here past the button, which is off while something is missing or being saved.
+    if (!code || !draft.name.trim() || pending === "new") return;
     const data = await mutate("/api/cost-centers", {
       key: "new",
       body: { code, name: draft.name.trim() },

@@ -27,6 +27,7 @@ import {
 } from "./report-table";
 import { ReportCharts, type TrendResponse } from "./report-charts";
 import { ReportPrint } from "./report-print";
+import { PrintedAt } from "./printed-at";
 import { reportToCsv, rowKey } from "./report-view";
 import { downloadCsv } from "@/lib/ui/csv";
 import { PanelTools } from "@/components/report-panel";
@@ -39,7 +40,7 @@ import {
   type ReportAccount,
   type ReportGroup,
   type ReportResponse,
-  type RowView,
+  type RowsView,
 } from "./report-types";
 
 import { periodOptions } from "@/lib/ui/period";
@@ -89,7 +90,7 @@ export default function LedgerClient({
   const [mode, setMode] = useState<"TABLE" | "CHART">("TABLE");
 
   const [openKey, setOpenKey] = useState<string | null>(null);
-  const [rows, setRows] = useState<Record<string, RowView[]>>({});
+  const [rows, setRows] = useState<Record<string, RowsView>>({});
   /**
    * Which report the cached rows belong to. Bumped by `update` (which empties the cache) so a drill-down in flight
    * when a filter changed cannot refill the cache with last period's transactions.
@@ -130,10 +131,14 @@ export default function LedgerClient({
         if (q.budget) params.set("budget", q.budget);
         if (q.prior) params.set("prior", "1");
         const res = await fetch(`/api/ledger/report?${params.toString()}`);
-        const json = await res.json();
+        // An answer that is not JSON (a proxy's error page) is a failed load, not a JSON error to read.
+        const json = await res.json().catch(() => null);
         if (id !== latest.current) return;
         // Through resolveApiError: `json.error` is a message code ("auth.signedOut"), not text.
-        if (!res.ok) throw new Error(resolveApiError(tAll, json) ?? t("loadFailed"));
+        if (!res.ok || !json) {
+          setError(resolveApiError(tAll, json) ?? t("loadFailed"));
+          return;
+        }
         setData(json);
         // The server clamps the period and picks a default, so the controls follow what it reported on.
         setQuery((cur) => ({
@@ -144,9 +149,9 @@ export default function LedgerClient({
           // The server resolves which budget was used (the one adopted last unless asked otherwise).
           budget: json.budget ?? null,
         }));
-      } catch (e) {
+      } catch {
         if (id !== latest.current) return;
-        setError(e instanceof Error ? e.message : tCommon("error.network"));
+        setError(tCommon("error.network"));
       } finally {
         if (id === latest.current) setLoading(false);
       }
@@ -193,6 +198,8 @@ export default function LedgerClient({
     next.group = next.costCenters.length > 0 ? "SPECIFIED" : "SUMMED";
     // A balansrapport has nothing the charts draw: put a viewer in the charts back in the table.
     if (next.kind !== "RESULT") setMode("TABLE");
+    // Nor has it a budget to be compared with.
+    if (next.kind === "BALANCE" && next.compare === "BUDGET") next.compare = "NONE";
     // The result report takes last year as columns, not as its comparison: "Föregående år" becomes the column.
     if (next.kind === "RESULT" && next.compare === "PRIOR") {
       next.compare = "NONE";
@@ -229,20 +236,24 @@ export default function LedgerClient({
       else for (const cc of query.costCenters) params.append("costCenter", cc);
       if (query.from) params.set("from", query.from);
       if (query.to) params.set("to", query.to);
-      // Say a failed drill-down failed (not "nothing behind this account"); the row stays open for a retry.
+      // A failed drill-down says so and closes the row, so opening it again tries again.
+      const failed = (message: string) => {
+        notify.error(message);
+        setOpenKey((open) => (open === key ? null : open));
+      };
       try {
         const res = await fetch(`/api/ledger/rows?${params.toString()}`);
         const json = await res.json().catch(() => ({}));
         // The report moved while this was in flight: its failure is not worth reporting.
         if (generation !== reportGeneration.current) return;
         if (!res.ok) {
-          notify.error(resolveApiError(tAll, json) ?? t("rowsFailed"));
+          failed(resolveApiError(tAll, json) ?? t("rowsFailed"));
           return;
         }
-        setRows((r) => ({ ...r, [key]: json.rows }));
+        setRows((r) => ({ ...r, [key]: { rows: json.rows, more: json.more } }));
       } catch {
         if (generation !== reportGeneration.current) return;
-        notify.error(tCommon("error.network"));
+        failed(tCommon("error.network"));
       }
     }
   }
@@ -477,7 +488,7 @@ export default function LedgerClient({
                       .join(" - ")}
                   </p>
                   <p className="mt-0.5 text-xs text-muted">
-                    {t("printedAt", { time: dateTime(new Date().toISOString()) })}
+                    <PrintedAt />
                   </p>
                 </div>
               )}

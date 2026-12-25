@@ -2,7 +2,7 @@ import { getTranslations } from "next-intl/server";
 
 import { PageShell } from "@/components/page-shell";
 import { getActiveAccounts } from "@/lib/data/accounts";
-import { getActiveCostCenters } from "@/lib/data/cost-centers";
+import { getCostCenters } from "@/lib/data/cost-centers";
 import { getIncomeConfig } from "@/lib/data/income-config";
 import { getResultUnits } from "@/lib/data/result-units";
 import { canAccessSettings } from "@/lib/domain/permissions";
@@ -25,17 +25,25 @@ export default async function AdminIncomePage() {
     incomeSetupSteps(),
   ]);
 
-  const assigned = [
-    ...resultUnits.flatMap((u) =>
-      u.income?.defaultCostCenterCode ? [u.income.defaultCostCenterCode] : [],
-    ),
-    ...(config.settings.zettleFeeCostCenterCode ? [config.settings.zettleFeeCostCenterCode] : []),
-  ];
-  const { zettleClearingAccount, swishClearingAccount, zettleFeeAccount } = config.settings;
-  const [costCenters, accounts] = await Promise.all([
-    getActiveCostCenters(assigned),
-    getActiveAccounts([zettleClearingAccount, swishClearingAccount, zettleFeeAccount]),
+  // What is chosen stays on offer when it is retired, or its picker would look empty while it is still set.
+  const { settings } = config;
+  const units = resultUnits.flatMap((u) => u.income ?? []);
+  const [allCentres, accounts] = await Promise.all([
+    getCostCenters(),
+    getActiveAccounts([
+      settings.zettleClearingAccount,
+      settings.swishClearingAccount,
+      settings.zettleFeeAccount,
+      settings.incomeFallbackAccount,
+      ...units.flatMap((u) => u.prefixes.map((p) => p.account)),
+    ]),
   ]);
+  const chosen = new Set(
+    units.flatMap((u) => [u.defaultCostCenterId, ...u.prefixes.map((p) => p.costCenterId)]),
+  );
+  const costCenters = allCentres.filter(
+    (c) => c.active || chosen.has(c.id) || c.code === settings.zettleFeeCostCenterCode,
+  );
 
   return (
     <PageShell title={t("title")}>

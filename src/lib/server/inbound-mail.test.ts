@@ -18,8 +18,6 @@ const h = vi.hoisted(() => ({
   assign: vi.fn(),
   docCreate: vi.fn(),
   mailCreate: vi.fn(),
-  mailDelete: vi.fn(),
-  mailUpdate: vi.fn(),
   syncUpdate: vi.fn(),
   put: vi.fn(),
   del: vi.fn(),
@@ -67,18 +65,18 @@ vi.mock("./gmail", () => {
   };
 });
 
+const createMail = async (args: unknown) => {
+  h.mailCreate(args);
+  if (h.claimFails) throw Object.assign(new Error("unique"), { code: "P2002" });
+  return { id: "mail1" };
+};
+
 vi.mock("@/lib/server/db", () => ({
   prisma: {
     inboundMail: {
       findUnique: async ({ where }: { where: { gmailId: string } }) =>
         h.existing.has(where.gmailId) ? { id: "seen" } : null,
-      create: async (args: unknown) => {
-        h.mailCreate(args);
-        if (h.claimFails) throw Object.assign(new Error("unique"), { code: "P2002" });
-        return { id: "mail1" };
-      },
-      delete: h.mailDelete,
-      update: h.mailUpdate,
+      create: createMail,
     },
     user: {
       findFirst: async () => h.sender,
@@ -96,10 +94,12 @@ vi.mock("@/lib/server/db", () => ({
       findUnique: async () => ({ refreshToken: h.refreshToken }),
       update: h.syncUpdate,
     },
-    supplierInvoiceDocument: { createMany: h.docCreate },
     supplier: { findMany: async () => [] },
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
-      fn({ supplierInvoiceDocument: { create: h.assignedCreate } }),
+      fn({
+        inboundMail: { create: createMail },
+        supplierInvoiceDocument: { create: h.assignedCreate, createMany: h.docCreate },
+      }),
   },
 }));
 
@@ -180,8 +180,6 @@ beforeEach(() => {
     h.assign,
     h.docCreate,
     h.mailCreate,
-    h.mailDelete,
-    h.mailUpdate,
     h.syncUpdate,
     h.put,
     h.del,
@@ -190,7 +188,6 @@ beforeEach(() => {
   ]) {
     fn.mockReset();
   }
-  h.mailDelete.mockResolvedValue({});
   h.assignedCreate.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => data);
   h.getMessage.mockImplementation(async () =>
     mail({ attachments: [{ name: "faktura.pdf", id: "a1", bytes: PDF }] }),
@@ -263,9 +260,9 @@ describe("one mail", () => {
   it("refuses a mail without a PDF, saying so", async () => {
     h.getMessage.mockResolvedValue(mail({ text: "Länk till fakturan: https://..." }));
     expect(await syncInbox()).toEqual({ accepted: 0, rejected: 1, skipped: 0 });
-    expect(h.mailUpdate).toHaveBeenCalledWith({
-      where: { id: "mail1" },
-      data: { status: "REJECTED", rejectReason: "noPdf" },
+    expect(h.mailCreate.mock.calls[0][0].data).toMatchObject({
+      status: "REJECTED",
+      rejectReason: "noPdf",
     });
     expect(h.assignedCreate).not.toHaveBeenCalled();
     expect(h.docCreate).not.toHaveBeenCalled();
@@ -308,17 +305,24 @@ describe("one mail", () => {
     expect(h.getMessage).not.toHaveBeenCalled();
   });
 
-  it("leaves a mail to whoever claimed it first", async () => {
+  it("leaves a mail to whoever wrote it first, and clears its own copy of the file", async () => {
     h.claimFails = true;
     expect(await syncInbox()).toEqual({ accepted: 0, rejected: 0, skipped: 1 });
-    expect(h.put).not.toHaveBeenCalled();
+    expect(h.docCreate).not.toHaveBeenCalled();
+    expect(h.assignedCreate).not.toHaveBeenCalled();
+    expect(h.del).toHaveBeenCalledTimes(1);
   });
 
-  it("undoes the claim and the stored files when the documents cannot be written", async () => {
+  it("writes no row for the mail before its files are stored, so one cut short is read again", async () => {
+    h.put.mockRejectedValue(new Error("storage down"));
+    await expect(syncInbox()).rejects.toThrow("storage down");
+    expect(h.mailCreate).not.toHaveBeenCalled();
+  });
+
+  it("clears the stored files when the documents cannot be written", async () => {
     h.assignedCreate.mockRejectedValue(new Error("db down"));
     await expect(syncInbox()).rejects.toThrow("db down");
     expect(h.del).toHaveBeenCalledTimes(1);
-    expect(h.mailDelete).toHaveBeenCalledWith({ where: { id: "mail1" } });
   });
 });
 

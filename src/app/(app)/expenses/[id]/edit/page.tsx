@@ -17,13 +17,7 @@ export default async function EditExpensePage({ params }: { params: Promise<{ id
   const { id } = await params;
   const user = await requireUser();
 
-  const [expense, costCenters, bankTransactions, holdsCard, payout] = await Promise.all([
-    getExpense(id, user),
-    getCostCenters(),
-    getBankTransactions({ cardHolderId: user.id }),
-    userHoldsCard(user.id),
-    getPayoutAccount(user.id),
-  ]);
+  const [expense, costCenters] = await Promise.all([getExpense(id, user), getCostCenters()]);
 
   if (!expense) redirect("/expenses");
   if (!isEditable(expense.status)) redirect(`/expenses/${expense.id}`);
@@ -31,6 +25,13 @@ export default async function EditExpensePage({ params }: { params: Promise<{ id
   if (expense.submitterId !== user.id && !isAdmin(user.capabilities)) {
     redirect(`/expenses/${expense.id}`);
   }
+
+  // The submitter's card purchases, card and payout account, not the viewer's: an admin may be the one editing.
+  const [bankTransactions, holdsCard, payout] = await Promise.all([
+    getBankTransactions({ cardHolderId: expense.submitterId }),
+    userHoldsCard(expense.submitterId),
+    getPayoutAccount(expense.submitterId),
+  ]);
 
   if (expense.paymentType === "MILEAGE") {
     return (

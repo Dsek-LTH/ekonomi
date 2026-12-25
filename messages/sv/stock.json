@@ -93,7 +93,9 @@
       "from": "Från",
       "to": "Till",
       "place": "Plats",
-      "allPlaces": "Alla platser"
+      "allPlaces": "Alla platser",
+      "event": "Tillfälle",
+      "clearEvent": "Visa alla tillfällen"
     },
     "col": {
       "date": "Datum",
@@ -272,7 +274,9 @@
       "commentFor": "Kommentar för {group}",
       "unpicked": "{count, plural, one {En rad saknar kostnadsställe.} other {# rader saknar kostnadsställe.}}",
       "alcoholFree": "Alkoholfritt"
-    }
+    },
+    "continuesExpense": "Utlägget är redan skapat. Raderna som är kvar kopplas till det.",
+    "newExpenseInstead": "Skapa ett nytt i stället"
   },
   "supplierReturnSheet": {
     "open": "Registrera retur",

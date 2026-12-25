@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 
 import { fail, gate } from "@/lib/api/guard";
+import { commit } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { UpdateIncomeLines } from "@/lib/api/schemas/income";
 import { canBookkeep } from "@/lib/domain/permissions";
@@ -16,7 +17,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const parsed = await parseBody(req, UpdateIncomeLines);
   if (!parsed.ok) return parsed.res;
 
-  const result = await updateIncomeLines(id, parsed.data.lines);
+  const result = await commit(() => updateIncomeLines(id, parsed.data.lines));
+  if (result instanceof NextResponse) return result;
   if (!result.ok) {
     switch (result.reason) {
       case "reportNotFound":

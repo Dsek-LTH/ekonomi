@@ -116,8 +116,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
     };
   });
 
-  await prisma.incomeReport.update({
-    where: { id },
+  const saved = await prisma.incomeReport.updateMany({
+    where: { id, status: "DRAFT" },
     data: {
       manualVoucher: rows as unknown as Prisma.InputJsonValue,
       manualVoucherBasis: voucherBasis(report.lines, report.total),
@@ -125,6 +125,8 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
       manualVoucherAt: new Date(),
     },
   });
+
+  if (saved.count === 0) return fail(409, "income.changedMeanwhile");
 
   return NextResponse.json({ id, rows: rows.length });
 }
@@ -139,8 +141,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const found = await draft(id);
   if (!found.ok) return found.res;
 
-  await prisma.incomeReport.update({
-    where: { id },
+  const saved = await prisma.incomeReport.updateMany({
+    where: { id, status: "DRAFT" },
     data: {
       manualVoucher: Prisma.DbNull,
       manualVoucherBasis: null,
@@ -148,5 +150,6 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
       manualVoucherAt: null,
     },
   });
+  if (saved.count === 0) return fail(409, "income.changedMeanwhile");
   return NextResponse.json({ id, reset: true });
 }

@@ -8,6 +8,7 @@ import {
   getCompanyInfo,
   getConnection,
   getMe,
+  getServiceToken,
   saveConnection,
   saveUserSession,
   FortnoxError,
@@ -74,7 +75,15 @@ export async function GET(req: Request) {
       return back(returnTo, { fortnox: "error", reason: "no_service_connection" });
     }
     const company = await getCompanyInfo(token.access_token);
-    if (conn.orgNumber && company.orgNumber && conn.orgNumber !== company.orgNumber) {
+    // The connection's number is missing when it could not be read as it was made. Then it is asked for now. Still not
+    // knowing either one is a refusal, not a pass.
+    const ours =
+      conn.orgNumber ??
+      (await getCompanyInfo(await getServiceToken()).catch(() => null))?.orgNumber;
+    if (!ours || !company.orgNumber) {
+      return back(returnTo, { fortnox: "error", reason: "unknown_company" });
+    }
+    if (ours !== company.orgNumber) {
       return back(returnTo, { fortnox: "error", reason: "wrong_company" });
     }
 

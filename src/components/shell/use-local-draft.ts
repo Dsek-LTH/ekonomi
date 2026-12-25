@@ -7,6 +7,7 @@
 // week is dropped too, and signing out drops them all (lib/ui/leave-computer.ts), since a computer may be shared.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRole } from "@/components/shell/role-context";
+import { fitDraft } from "@/lib/ui/fit-draft";
 
 interface Stored<T> {
   version: string;
@@ -68,8 +69,10 @@ export function useLocalDraft<T>({
   // Saved: the record moves on, and the form is about to leave. Nothing more to keep.
   const done = useRef(false);
   const restoreRef = useRef(restore);
+  const valueRef = useRef(value);
   useEffect(() => {
     restoreRef.current = restore;
+    valueRef.current = value;
   });
 
   useEffect(() => {
@@ -90,7 +93,7 @@ export function useLocalDraft<T>({
     const kept = found.value;
     // From a timer, so no state is written from the effect body itself (the same rule as use-query.ts).
     const timer = window.setTimeout(() => {
-      restoreRef.current(kept);
+      restoreRef.current(fitDraft(valueRef.current, kept));
       setRestored(true);
       ready.current = true;
     }, 0);

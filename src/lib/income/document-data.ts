@@ -6,6 +6,7 @@ import { oreToSEK } from "@/lib/domain/money";
 import type { IncomeLineKind } from "@/lib/domain/types";
 import { formatNumber } from "@/lib/ui/format";
 import { byCodePoint, productRows } from "./product-groups";
+import { buildDayVoucherLines } from "./voucher";
 
 /** One sold line, as the document is built from it. Amounts in öre. */
 export interface DocumentSourceLine {
@@ -16,7 +17,7 @@ export interface DocumentSourceLine {
   variant: string | null;
   account: string;
   accountName: string;
-  costCenter: { code: string; name: string } | null;
+  costCenter: { id: string; code: string; name: string } | null;
   quantity: number;
   unitPrice: number;
   discount: number;
@@ -32,6 +33,17 @@ export interface DocumentSource {
   /** Who reviewed the day against this document and approved it. */
   attestation: { name: string; studentId: string | null };
   lines: readonly DocumentSourceLine[];
+  /** The day's hand-written kontering, when that is what gets booked. Without the clearing row. */
+  kontering?: readonly DocumentVoucherRow[] | null;
+}
+
+/** One row of a hand-written kontering. Amounts in öre. */
+export interface DocumentVoucherRow {
+  account: string;
+  accountName: string;
+  costCenter: { code: string; name: string } | null;
+  debit: number;
+  credit: number;
 }
 
 type DocumentRow =
@@ -69,7 +81,7 @@ export interface IncomeDocumentData {
   sections: DocumentSection[];
   /** The day's Zettle fees, or null on a day with none. */
   fees: DocumentSection | null;
-  /** The voucher's rows in words: one per account and cost centre. */
+  /** The voucher's rows in words and in its order, all but the clearing row. */
   distribution: { account: string; name: string; costCenter: string; amount: string }[];
   salesTotal: string;
   /** What the clearing account moves by: sales less fees. */
@@ -117,6 +129,26 @@ function accountsOf(lines: readonly DocumentSourceLine[]): DocumentAccount[] {
   });
 }
 
+/** The rows the day is booked with: the hand-written kontering, else the ones the lines give (lib/income/voucher.ts). */
+function voucherRowsOf({ lines, kontering }: DocumentSource): readonly DocumentVoucherRow[] {
+  if (kontering) return kontering;
+  const accountName = new Map(lines.map((l) => [l.account, l.accountName]));
+  const costCenter = new Map(lines.map((l) => [l.costCenter?.id, l.costCenter]));
+  const CLEARING = "clearing";
+  return buildDayVoucherLines({
+    lines: lines.map((l) => ({
+      account: l.account,
+      costCenterId: l.costCenter?.id ?? null,
+      total: l.total,
+    })),
+    total: lines.reduce((s, l) => s + l.total, 0),
+    clearingAccount: CLEARING,
+    accountName: (n) => accountName.get(n) ?? "",
+  })
+    .filter((r) => r.account !== CLEARING)
+    .map((r) => ({ ...r, costCenter: costCenter.get(r.costCenterId ?? undefined) ?? null }));
+}
+
 export function buildIncomeDocumentData(source: DocumentSource): IncomeDocumentData {
   const sales = source.lines.filter((l) => l.kind === "SALE");
   const fees = source.lines.filter((l) => l.kind === "FEE");
@@ -136,33 +168,12 @@ export function buildIncomeDocumentData(source: DocumentSource): IncomeDocumentD
       return { title: unit || "-", total: kr(sum(lines)), accounts: accountsOf(lines) };
     });
 
-  // The same grouping as the voucher (lib/income/voucher.ts).
-  const byRow = new Map<
-    string,
-    { account: string; name: string; costCenter: string; total: number }
-  >();
-  for (const line of source.lines) {
-    const cc = line.costCenter ? `${line.costCenter.code} - ${line.costCenter.name}` : "-";
-    const key = `${line.account}|${cc}`;
-    const row = byRow.get(key);
-    if (row) row.total += line.total;
-    else
-      byRow.set(key, {
-        account: line.account,
-        name: line.accountName,
-        costCenter: cc,
-        total: line.total,
-      });
-  }
-  const distribution = [...byRow.values()]
-    .filter((r) => r.total !== 0)
-    .sort((a, b) => byCodePoint(a.account, b.account) || byCodePoint(a.costCenter, b.costCenter))
-    .map((r) => ({
-      account: r.account,
-      name: r.name,
-      costCenter: r.costCenter,
-      amount: kr(r.total),
-    }));
+  const distribution = voucherRowsOf(source).map((r) => ({
+    account: r.account,
+    name: r.accountName,
+    costCenter: r.costCenter ? `${r.costCenter.code} - ${r.costCenter.name}` : "-",
+    amount: kr(r.credit - r.debit),
+  }));
 
   return {
     paymentType: source.source === "SWISH" ? "Swish" : "Zettle",

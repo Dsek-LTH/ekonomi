@@ -6,6 +6,7 @@ import "server-only";
 
 import { prisma } from "@/lib/server/db";
 import { bulkTransaction } from "@/lib/server/tx";
+import { applied } from "@/lib/api/stale-write";
 import type { IncomeReportStatus } from "@/lib/domain/types";
 
 /** Why a change was refused. Each is a message key under `errors.income`. */
@@ -96,6 +97,15 @@ export async function updateIncomeLines(
   if (unitIds.some((id) => !unitById.get(id)?.active)) return { ok: false, reason: "unitNoIncome" };
 
   await bulkTransaction(async (tx) => {
+    // First, so a booking running at the same time either sees the change or has already closed the day. It also moves
+    // `updatedAt`, which the review screen puts in the document's address so the browser refetches the PDF.
+    applied(
+      await tx.incomeReport.updateMany({
+        where: { id: reportId, status: "DRAFT" },
+        data: { updatedAt: new Date() },
+      }),
+      "income.changedMeanwhile",
+    );
     for (const change of changes) {
       const line = own.get(change.id)!;
       const account = change.account ?? line.account;
@@ -122,8 +132,6 @@ export async function updateIncomeLines(
         },
       });
     }
-    // Written to move `updatedAt`, which the review screen puts in the document's address so the browser refetches the PDF.
-    await tx.incomeReport.update({ where: { id: reportId }, data: { updatedAt: new Date() } });
   });
 
   return { ok: true, updated: changes.length };

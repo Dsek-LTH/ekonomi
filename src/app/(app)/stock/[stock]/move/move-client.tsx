@@ -47,12 +47,15 @@ export default function MoveClient({
   places,
   batches,
   today,
+  canCreate,
 }: {
   products: MoveProductDto[];
   places: StockPlaceDto[];
   /** What this person has logged today, newest first. */
   batches: MoveBatchDto[];
   today: string;
+  /** May make products: whoever keeps the stock, not everybody who holds a place. */
+  canCreate: boolean;
 }) {
   const t = useTranslations("stock.move");
   const { stock } = useStock();
@@ -176,6 +179,7 @@ export default function MoveClient({
   // A scanned can goes up by one, like a tap on the stepper.
   const { scan, overlay } = useProductScan({
     unknownError: t("scanUnknown"),
+    canInvent: canCreate,
     onScanned: (id) => set(id, (draft.qty[id] ?? 0) + 1),
   });
 

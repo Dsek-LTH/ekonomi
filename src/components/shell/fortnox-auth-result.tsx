@@ -5,7 +5,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useNotify } from "./notifications";
 
-const KNOWN_REASONS = ["no_service_connection", "wrong_company", "forbidden", "invalid_state"];
+const KNOWN_REASONS = [
+  "no_service_connection",
+  "wrong_company",
+  "unknown_company",
+  "forbidden",
+  "invalid_state",
+];
 
 export function FortnoxAuthResult() {
   const t = useTranslations("fortnox.auth");

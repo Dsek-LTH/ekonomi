@@ -52,7 +52,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
 
   const resultUnit = await prisma.resultUnit.findUnique({
     where: { id },
-    include: { prefixes: true },
+    include: { prefixes: true, _count: { select: { incomeReports: true, incomeLines: true } } },
   });
   if (!resultUnit) return fail(404, "resultUnit.notFound");
 
@@ -84,6 +84,11 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     return fail(409, "resultUnit.deleteBlockedPending", {
       values: { name: resultUnit.name, pending },
     });
+  }
+
+  // Booked takings name the unit they were sold by, so one that has sold something stays.
+  if (resultUnit._count.incomeReports + resultUnit._count.incomeLines > 0) {
+    return fail(409, "resultUnit.deleteBlockedIncome", { values: { name: resultUnit.name } });
   }
 
   await prisma.resultUnit.delete({ where: { id } });

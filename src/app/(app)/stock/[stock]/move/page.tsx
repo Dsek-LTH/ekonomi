@@ -17,14 +17,15 @@ export default async function StockMovePage({ params }: { params: Promise<{ stoc
   if (!STOCKS[stock].usesPlaces) notFound();
   // Settled on the server so both renders agree.
   const day = today();
+  const keeps = canManageStock(user.capabilities, stock);
   const sheet = await getMoveSheet(
     stock,
     {
       id: user.id,
       stockPlaceIds: user.stockPlaceIds,
-      keeps: canManageStock(user.capabilities, stock),
+      keeps,
     },
     await fiscalYearAround(day),
   );
-  return <MoveClient {...sheet} today={day} />;
+  return <MoveClient {...sheet} today={day} canCreate={keeps} />;
 }

@@ -47,6 +47,7 @@ import { useTableControls } from "@/lib/data/use-list-query";
 import { EntryDialog } from "../entry-dialog";
 import { levelSummary } from "@/lib/stock/levels";
 import { alcoholPerKrona } from "@/lib/stock/onhand";
+import { stockholmDay } from "@/lib/domain/date";
 import { cn } from "@/lib/ui/utils";
 import {
   formatClPerKrona,
@@ -57,6 +58,10 @@ import {
   formatSigned,
 } from "@/lib/ui/format";
 import { systembolagetSearchUrl } from "@/lib/stock/systembolaget";
+
+/** The Swedish day a row is about. A correction has only when it was written. */
+const dayOf = (r: { occurredAt?: string | null; at: string }): string =>
+  r.occurredAt ?? stockholmDay.format(new Date(r.at));
 
 export default function StockProductClient({
   product,
@@ -155,7 +160,7 @@ export default function StockProductClient({
   const lastNight = events[0]?.date ?? "";
   // The day each row happened, as its Datum column shows it: a correction has only when it was written.
   const lastCellar = cellar.reduce((max, r) => {
-    const day = r.occurredAt ?? r.at.slice(0, 10);
+    const day = dayOf(r);
     return day > max ? day : max;
   }, "");
   const [historyTab, setHistoryTab] = useState<"events" | "cellar">(
@@ -570,10 +575,10 @@ function CellarTable({
       key: "date",
       header: t("log.col.date"),
       className: "tabular-nums whitespace-nowrap",
-      value: (r) => r.occurredAt ?? r.at.slice(0, 10),
+      value: (r) => dayOf(r),
       sortable: true,
       mobile: "meta",
-      cell: (r) => r.occurredAt ?? r.at.slice(0, 10),
+      cell: (r) => dayOf(r),
     },
     {
       key: "what",

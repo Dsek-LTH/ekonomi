@@ -9,6 +9,7 @@
   "errors": {
     "denied": "Inloggningen nekades. Ditt konto saknar ett student-id.",
     "unknownUser": "Det finns ingen sådan användare. Har databasen seedats (pnpm db:seed)?",
+    "emailTaken": "Din e-postadress hör redan till ett annat konto här. Hör av dig till skattmästaren.",
     "failed": "Inloggningen misslyckades. Försök igen."
   },
   "dev": {

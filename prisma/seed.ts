@@ -13,6 +13,7 @@ import {
 } from "../src/lib/server/authority-defaults";
 import { bucket, deleteKeys, endpoint, ensureBucket, listObjects } from "../scripts/storage-admin";
 import { isLocalAddress } from "../src/lib/local-address";
+import { OWNED_PREFIXES } from "../src/lib/storage-sweep";
 import {
   CARDS,
   CURRENT_USERS,
@@ -409,8 +410,8 @@ async function main() {
   // The bucket first: a fresh MinIO has none, and the receipts below need it.
   await ensureBucket();
   try {
-    // The levfakturor's PDFs went with their rows the same way.
-    for (const prefix of ["receipts/", "supplier-invoices/"]) {
+    // Everything else that is stored went with its rows the same way.
+    for (const prefix of OWNED_PREFIXES) {
       const stored = await listObjects(prefix);
       if (stored.length === 0) continue;
       const failures = await deleteKeys(stored.map((o) => o.key));

@@ -69,7 +69,8 @@ export function CustomerPicker({
       />
       {!value && !customers.loading && (
         <p className="mt-1 text-xs text-muted">
-          {t("missing")}{" "}
+          {/* With no register read there is nobody to be missing from it. */}
+          {customers.error ?? t("missing")}{" "}
           <PlainButton className="link" onClick={customers.reload}>
             {t("reload")}
           </PlainButton>

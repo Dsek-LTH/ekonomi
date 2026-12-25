@@ -1,5 +1,5 @@
 import { requireStockPage } from "@/lib/server/stock-page";
-import { getStockLog, getStockPlaces, getStockProducts } from "@/lib/data/stock";
+import { getStockEventName, getStockLog, getStockPlaces, getStockProducts } from "@/lib/data/stock";
 import { redirect } from "next/navigation";
 import { stockPath } from "@/lib/stock/stocks";
 import { isCompleteDate } from "@/lib/domain/date";
@@ -49,10 +49,11 @@ export default async function StockHistoryPage({
     from,
     to,
   };
-  const [log, products, places] = await Promise.all([
+  const [log, products, places, eventName] = await Promise.all([
     getStockLog({ ...filter, take: 500 }),
     getStockProducts(stock),
     getStockPlaces(stock),
+    filter.eventId ? getStockEventName(stock, filter.eventId) : null,
   ]);
   return (
     <StockLogClient
@@ -61,6 +62,7 @@ export default async function StockHistoryPage({
       places={places}
       boardLinked={canViewBookkeeping(user.capabilities)}
       filter={filter}
+      eventName={eventName}
     />
   );
 }

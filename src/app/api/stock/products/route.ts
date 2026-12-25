@@ -4,13 +4,12 @@ import { prisma } from "@/lib/server/db";
 import { isAlcoholFreeAbv } from "@/lib/stock/alcohol-free";
 import { fail } from "@/lib/api/guard";
 import { gateStock } from "@/lib/api/stock-gate";
-import { isCollision } from "@/lib/server/unique";
 import { parseBody } from "@/lib/api/parse";
 import { CreateStockProduct } from "@/lib/api/schemas/stock";
 import {
   eanTaken,
   nameTaken,
-  nextInternalCode,
+  withBarcode,
   typedInternalCode,
   categoryGroup,
   resolveGroup,
@@ -56,13 +55,13 @@ export async function POST(req: Request) {
   // then it gets one of the section's own (lib/stock/barcode.ts).
   if (!body.noBarcode && !body.ean) return fail(422, "stock.eanRequired");
   if (!body.noBarcode && typedInternalCode(body.ean)) return fail(422, "stock.internalCodeTyped");
-  const ean = body.noBarcode ? await nextInternalCode() : body.ean!;
+  const typed = body.noBarcode ? null : body.ean!;
 
-  const clash = (await eanTaken(ean)) ?? (await nameTaken(body.name));
+  const clash = (typed && (await eanTaken(typed))) || (await nameTaken(body.name));
   if (clash) return clash;
 
-  const product = await prisma.stockProduct
-    .create({
+  const product = await withBarcode(typed, (ean) =>
+    prisma.stockProduct.create({
       data: {
         name: body.name,
         kind: body.kind,
@@ -81,12 +80,8 @@ export async function POST(req: Request) {
         receiptNames: body.receiptNames ?? [],
       },
       select: { id: true },
-    })
-    .catch((err: unknown) => {
-      // The same collision, arriving between the check and the write.
-      if (isCollision(err)) return null;
-      throw err;
-    });
-  if (!product) return fail(409, "stock.eanTaken", { values: { name: body.name } });
+    }),
+  );
+  if (product instanceof NextResponse) return product;
   return NextResponse.json({ id: product.id }, { status: 201 });
 }

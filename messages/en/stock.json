@@ -93,7 +93,9 @@
       "from": "From",
       "to": "To",
       "place": "Place",
-      "allPlaces": "All places"
+      "allPlaces": "All places",
+      "event": "Event",
+      "clearEvent": "Show all events"
     },
     "col": {
       "date": "Date",
@@ -272,7 +274,9 @@
       "commentFor": "Comment for {group}",
       "unpicked": "{count, plural, one {One row has no cost centre.} other {# rows have no cost centre.}}",
       "alcoholFree": "Alcohol-free"
-    }
+    },
+    "continuesExpense": "The expense claim has already been created. The rows left are linked to it.",
+    "newExpenseInstead": "Create a new one instead"
   },
   "supplierReturnSheet": {
     "open": "Record a return",

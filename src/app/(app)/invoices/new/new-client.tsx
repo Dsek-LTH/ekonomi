@@ -14,6 +14,7 @@ import { Combobox } from "@/components/ui/combobox";
 import { DateInput, Field, FieldGroup, Input } from "@/components/ui/field";
 import { IconChevronDown, IconPerson, IconUsers } from "@/components/ui/icons";
 import { PlainButton } from "@/components/ui/button";
+import { Notice } from "@/components/ui/notice";
 import { cn } from "@/lib/ui/utils";
 import { ViewToggle } from "@/components/ui/view-toggle";
 import { AllocationEditor, makeRow, type AllocationRow } from "@/components/allocation-editor";
@@ -364,6 +365,16 @@ export function NewInvoiceClient({
       />
 
       <div className="space-y-6">
+        {picked.map(
+          (d) =>
+            d.returned && (
+              <Notice key={d.id}>
+                {d.returned.from
+                  ? tInkorg("returned", { unit: d.returned.from, reason: d.returned.reason })
+                  : tInkorg("returnedNoUnit", { reason: d.returned.reason })}
+              </Notice>
+            ),
+        )}
         {/* How the reading of the documents went, in one line over the form (components/receipt/reading-status.tsx). */}
         <ReadingStatus
           kind="invoice"

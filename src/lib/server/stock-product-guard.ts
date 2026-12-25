@@ -34,16 +34,40 @@ export async function nameTaken(name: string, self?: string): Promise<NextRespon
 
 /**
  * The next of the section's own barcodes: one past the highest given out. See lib/stock/barcode.ts.
- * Two simultaneous products could get the same number. The unique index refuses the second: a new product is
- * answered as a barcode already in use, an edit fails.
+ * Two simultaneous products can get the same number, and the unique index refuses the second: see `withBarcode`.
  */
-export async function nextInternalCode(): Promise<string> {
+async function nextInternalCode(): Promise<string> {
   const rows = await prisma.stockProduct.findMany({
     where: { ean: { startsWith: INTERNAL_PREFIX } },
     select: { ean: true },
   });
   const highest = rows.reduce((n, r) => Math.max(n, internalNumber(r.ean ?? "") ?? 0), 0);
   return internalCode(highest + 1);
+}
+
+/**
+ * Run `save` with the product's barcode: the one typed, or (null) the next of the section's own. One of ours that
+ * somebody else got in the meantime is handed out again. A typed one that was taken names its owner.
+ */
+export async function withBarcode<T>(
+  typed: string | null,
+  save: (ean: string) => Promise<T>,
+  self?: string,
+): Promise<T | NextResponse> {
+  for (let attempt = 1; ; attempt++) {
+    const ean = typed ?? (await nextInternalCode());
+    try {
+      return await save(ean);
+    } catch (e) {
+      if (!isCollision(e)) throw e;
+      if (typed !== null) {
+        const clash = await eanTaken(typed, self);
+        if (clash) return clash;
+        throw e;
+      }
+      if (attempt >= 5) throw e;
+    }
+  }
 }
 
 /** A barcode in the section's own range that this product was not given. The app hands those out, so one is never typed in. */

@@ -50,15 +50,17 @@ export interface LedgerRowView {
   credit: number; // SEK
 }
 
+const ROW_LIMIT = 500;
+
 // Voucher rows behind a (year, cost centre, account) cell: the report drill-down. `costCenterCodes` is the
-// report's filter, "" meaning the "no cost centre" bucket (cost-center-filter.ts).
+// report's filter, "" meaning the "no cost centre" bucket (cost-center-filter.ts). The first 500 by date; `more` says there are others.
 export async function getLedgerRows(
   financialYear: number,
   account: string,
   costCenterCodes: string[] | undefined,
   period?: { from: Date; to: Date },
-): Promise<LedgerRowView[]> {
-  const rows = await prisma.ledgerRow.findMany({
+): Promise<{ rows: LedgerRowView[]; more: boolean }> {
+  const found = await prisma.ledgerRow.findMany({
     where: {
       financialYear,
       account,
@@ -68,9 +70,10 @@ export async function getLedgerRows(
     include: { voucher: true },
     // On the row's own date, served by the filter's index; the id tiebreaker orders rows of one voucher.
     orderBy: [{ date: "asc" }, { id: "asc" }],
-    take: 500,
+    // One past the limit, to tell whether there are more.
+    take: ROW_LIMIT + 1,
   });
-  return rows.map((r) => ({
+  const rows = found.slice(0, ROW_LIMIT).map((r) => ({
     id: r.id,
     date: isoDay(r.voucher.date),
     voucher: `${r.voucher.series}-${r.voucher.number}`,
@@ -82,6 +85,7 @@ export async function getLedgerRows(
     debit: oreToSEK(r.debit),
     credit: oreToSEK(r.credit),
   }));
+  return { rows, more: found.length > ROW_LIMIT };
 }
 
 // Actuals for budget-vs-actual, keyed `${costCenterCode}|${account}` to the summed debit and credit in öre. Empty map when the year isn't synced.

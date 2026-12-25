@@ -198,10 +198,12 @@ async function draftInvoice(
       },
       select: { id: true, lines: { select: { id: true, description: true, unitPriceOre: true } } },
     });
-    // Each withdrawal on the line it was added into.
+    // Each withdrawal on the line it was added into. One taken back since it was read must not be charged for.
+    let locked = 0;
     for (const line of invoice.lines) {
-      await tx.boardWithdrawal.updateMany({
+      const { count } = await tx.boardWithdrawal.updateMany({
         where: {
+          invoiceLineId: null,
           id: {
             in: rows
               .filter(
@@ -213,7 +215,9 @@ async function draftInvoice(
         },
         data: { invoiceLineId: line.id },
       });
+      locked += count;
     }
+    if (locked !== rows.length) throw new BoardInvoiceError("board.tabChanged");
     return invoice.id;
   });
 }

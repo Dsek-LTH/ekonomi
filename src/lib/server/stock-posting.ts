@@ -649,9 +649,8 @@ export async function resolveStockVoucher(
     include: { verification: true, exportClaimedBy: { select: { name: true } } },
   });
   if (!voucher || !voucher.verification) return refuse(404, "stockVoucher.notFound");
-  if (voucher.exportClaimState == null) return refuse(409, "stockVoucher.alreadySent");
-
   const date = isoDay(voucher.date);
+  if (voucher.exportClaimState == null) return refuse(409, "stockVoucher.alreadySent", { date });
   if (exportLock(voucher.exportClaimState, voucher.exportClaimedAt, Date.now()) === "exporting") {
     return refuse(409, "stockVoucher.inProgress", {
       date,
@@ -663,7 +662,8 @@ export async function resolveStockVoucher(
   try {
     // Any series: the one set now may not be the one it was sent in, and the text names the stock, the kind and the date.
     existing = await findInFortnox(null, date, voucher.verification.description);
-  } catch {
+  } catch (e) {
+    console.error(`[stock] ${date}: could not look for the voucher in Fortnox`, e);
     return refuse(502, "stockVoucher.duplicateCheckFailed");
   }
   if (existing) {
@@ -987,6 +987,7 @@ export async function exportReconciliation(
       where: { id: voucher.id, exportClaimedAt: claim },
       data: { exportClaimState: "UNCERTAIN" },
     });
+    console.error(`[stock] ${stock} ${date}: the reconciliation came back with no clear answer`, e);
     return refuse(502, "stockVoucher.uncertain", { date });
   }
   await recordSent(voucher.id, voucher.verification!.id, created);

@@ -85,6 +85,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     if (e instanceof FortnoxError && e.status === 409) return fail(409, e.message);
     if (e instanceof FortnoxError && e.status === 404)
       return fail(422, "supplierInvoice.supplierGone");
+    if (e instanceof FortnoxError) return fail(502, e.message);
     throw e;
   }
 

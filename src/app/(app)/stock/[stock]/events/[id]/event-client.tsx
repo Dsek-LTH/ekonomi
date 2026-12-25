@@ -295,6 +295,8 @@ export default function EventClient({
         return { ...ref, expected: base.get(key) ?? 0, qty: number(key) };
       });
     if (cells.length === 0) return;
+    // As it was when sent, to tell what is typed while the request runs.
+    const sent = typed;
 
     const body: WriteStockCells = {
       occurredAt: event.date,
@@ -315,8 +317,15 @@ export default function EventClient({
     });
 
     // Refused, most often because another phone moved a cell: the draft is kept, and re-reading makes the next attempt
-    // carry the right `expected`. Saved: the draft goes, and the truth is re-read rather than reconstructed.
-    if (done) clearDraft();
+    // carry the right `expected`. Saved: what was sent goes, and the truth is re-read rather than reconstructed.
+    // A cell held back by its fault, or typed in since, stays on the sheet.
+    if (done) {
+      setTyped((now) =>
+        Object.fromEntries(
+          Object.entries(now).filter(([key, text]) => faults.has(key) || text !== sent[key]),
+        ),
+      );
+    }
     router.refresh();
   }
 
@@ -434,8 +443,9 @@ export default function EventClient({
     setSwapping(null);
   }
 
-  function add(productId: string) {
-    if (!byId.has(productId)) return;
+  /** `created`: just made here, so not among `products` until the page refreshes. It is drawn once it is. */
+  function add(productId: string, created = false) {
+    if (!created && !byId.has(productId)) return;
     setAdded((prev) => (prev.includes(productId) ? prev : [...prev, productId]));
     // Straight into the first box it can take: Ut for a new product, since In and Spill lock until something has gone out.
     setSeeking(productId);
@@ -445,11 +455,7 @@ export default function EventClient({
   const { scan, invent, overlay } = useProductScan({
     unknownError: t("scan.unknown"),
     knownTags: tagsInUse(products),
-    onScanned: (id) => {
-      add(id);
-      // add stops early for a product this page has not received yet, so the caret is asked for here too.
-      setSeeking(id);
-    },
+    onScanned: add,
   });
 
   // ── The grid ──
@@ -928,7 +934,7 @@ export default function EventClient({
                                       variant="ghost"
                                       size="xs"
                                       icon={<IconDots className="size-4" />}
-                                      className="shrink-0 opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100 md:opacity-100"
+                                      className="shrink-0"
                                     >
                                       <MenuItem onClick={() => setSwapping(productId)}>
                                         <IconSwap className="size-4 shrink-0 text-muted" />

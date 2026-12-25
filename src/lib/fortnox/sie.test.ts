@@ -88,6 +88,7 @@ describe("parseSie", () => {
         ['#VER A 1 20260101 "Ett"', "{", '#TRANS 4010 {6 "P1" 1 "SEX02"} 100.00', "}"].join("\n"),
       );
       expect(got.vouchers[0].transactions[0].costCenterCode).toBe("SEX02");
+      expect(got.vouchers[0].transactions[0].project).toBe("P1");
     });
 
     // Correction registrations beside #TRANS would double-count the voucher.

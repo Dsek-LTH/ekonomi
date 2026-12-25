@@ -3,7 +3,7 @@
 // The utfall as five hand-drawn charts (no charting library), sharing lib/ui/chart-geometry and lib/ui/chart-colors.
 // The three series over time are SVG; the two ranked lists are HTML bars.
 import { Button } from "@/components/ui/button";
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -266,7 +266,7 @@ function Cumulative({
   const geometry = useChartGeometry();
   const { W, H, PAD } = geometry;
   const plot = plotOf(geometry);
-  const { ref, at, track, clear } = usePointerIndex(months.length, geometry);
+  const { ref, at, track, clear } = usePointerIndex(months.length, geometry, "point");
 
   const pace = (i: number): number | null =>
     budgetTotal == null || yearLength <= 0 ? null : (budgetTotal * (offset + i + 1)) / yearLength;
@@ -508,7 +508,6 @@ function CostCenterStack({
   const { W, H, PAD } = geometry;
   const plot = plotOf(geometry);
   const { ref, at, track, clear } = usePointerIndex(trend.stack.length, geometry);
-  const clipId = useId();
 
   const bands = useMemo(() => {
     const spenders = trend.costCenters.filter((c) => c.costs < 0).sort((a, b) => a.costs - b.costs); // most negative first
@@ -544,7 +543,12 @@ function CostCenterStack({
   );
 
   const axis = useMemo(
-    () => axisTicks(0, Math.max(0, ...columns.map((c) => c.values.reduce((a, b) => a + b, 0)))),
+    // To what is drawn: a refund is left out of the stack, so a month's bar can be taller than its net sum.
+    () =>
+      axisTicks(
+        0,
+        Math.max(0, ...columns.map((c) => c.values.reduce((a, b) => a + Math.max(0, b), 0))),
+      ),
     [columns],
   );
   const hi = axis[axis.length - 1];
@@ -570,15 +574,9 @@ function CostCenterStack({
           onPointerMove={track}
           onPointerLeave={clear}
         >
-          <defs>
-            <clipPath id={clipId}>
-              <rect x={PAD.left} y={PAD.top} width={plot.w} height={plot.h} />
-            </clipPath>
-          </defs>
-
           <YGrid ticks={axis} y={y} geometry={geometry} format={fmt} />
 
-          <g clipPath={`url(#${clipId})`}>
+          <g>
             {columns.map((c, i) => {
               let floor = 0;
               return (

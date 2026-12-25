@@ -193,6 +193,7 @@ describe("assign, to another unit", () => {
       data: expect.objectContaining({
         status: "ASSIGNED",
         resultUnitId: "unit-sex",
+        assigneeId: null,
         assignedById: "actor",
       }),
     });
@@ -201,6 +202,13 @@ describe("assign, to another unit", () => {
       to: "Sexmästeriet",
     });
     expect(h.notify.mock.calls[0][1]).toBe("SUPPLIER_INVOICE_ASSIGNED");
+  });
+
+  it("takes it from the person it was sent to, also when the unit is the same", async () => {
+    h.capabilities = ["INVOICE_TRIAGE"];
+    h.invoice = { ...assigned, assigneeId: "member" };
+    expect((await call({ action: "assign", resultUnitId: "unit-sex" })).status).toBe(200);
+    expect(h.invoiceUpdate.mock.calls[0][0].data.assigneeId).toBeNull();
   });
 
   it("needs a unit to move it to", async () => {
@@ -419,6 +427,37 @@ describe("attest, another unit's share", () => {
       data: expect.objectContaining({ approvedById: "actor" }),
     });
     expect(h.allocationCreate).not.toHaveBeenCalled();
+  });
+});
+
+describe("attest, while somebody else acts", () => {
+  beforeEach(() => {
+    h.roles = ["RESULTATANSVARIG"];
+    h.capabilities = ["ATTEST_VIEW"];
+    h.ownedUnits = ["Caféutskottet"];
+    h.invoice = { ...assigned, status: "PENDING_APPROVAL" };
+    h.allocations = [
+      row({ id: "a1", amount: 80000 }),
+      row({ id: "a2", amount: 45000, costCenter: { code: "CAFE01", name: "Caféet" } }),
+    ];
+  });
+
+  it("holds the invoice's row before signing, and leaves it waiting for the rest", async () => {
+    h.remaining = 1;
+    expect((await (await call({ action: "attest" })).json()).status).toBe("PENDING_APPROVAL");
+    expect(h.invoiceUpdate).toHaveBeenCalledTimes(1);
+    expect(h.invoiceUpdate.mock.calls[0][0].data.status).toBe("PENDING_APPROVAL");
+    expect(h.invoiceUpdate.mock.invocationCallOrder[0]).toBeLessThan(
+      h.allocationUpdate.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("signs nothing on an invoice sent back in the meantime", async () => {
+    h.remaining = 1;
+    h.invoiceUpdate.mockResolvedValue({ count: 0 });
+    expect((await call({ action: "attest" })).status).toBe(409);
+    expect(h.allocationUpdate).not.toHaveBeenCalled();
+    expect(h.event).not.toHaveBeenCalled();
   });
 });
 

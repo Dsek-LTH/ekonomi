@@ -164,7 +164,9 @@
       "from": "Sender",
       "received": "Received",
       "type": "File type"
-    }
+    },
+    "returned": "Back from {unit}: {reason}",
+    "returnedNoUnit": "Back in the inbox: {reason}"
   },
   "attest": {
     "signersTitle": "Who attests",

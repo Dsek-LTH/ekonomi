@@ -35,13 +35,26 @@ export default async function AdminStockPage() {
     getPlaceSettings(),
   ]);
 
+  // A chosen cost centre stays on offer too, or its picker would look empty while it is still set.
+  const chosenCentres = new Set([
+    ...stocks.flatMap((s) => [
+      s.consumptionCostCenterId,
+      s.purchaseCostCenterId,
+      s.lossCostCenterId,
+      s.countDiffCostCenterId,
+      s.boardCostCenterId,
+      s.boardSalesCostCenterId,
+    ]),
+    ...places.places.map((p) => p.costCenterId),
+  ]);
+
   return (
     <PageShell title={t("title")}>
       <StockSettingsClient
         stocks={stocks}
         accounts={accounts}
         // Only what Fortnox has and has active can travel on a voucher row, plus whatever is already chosen.
-        costCenters={costCenters.filter((c) => c.active)}
+        costCenters={costCenters.filter((c) => c.active || chosenCentres.has(c.id))}
         places={places.places}
         knownGroups={places.knownGroups}
       />

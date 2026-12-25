@@ -91,7 +91,10 @@ export async function createDayBatch(
       },
     });
     // Before the new ones, so a failed import leaves what it was clearing.
-    if (stale.length > 0) await tx.incomeReport.deleteMany({ where: { id: { in: stale } } });
+    // Still drafts only: one booked while the fetch ran is a voucher now.
+    if (stale.length > 0) {
+      await tx.incomeReport.deleteMany({ where: { id: { in: stale }, status: "DRAFT" } });
+    }
 
     for (const day of days) {
       await tx.incomeReport.create({

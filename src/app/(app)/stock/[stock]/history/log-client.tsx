@@ -11,6 +11,8 @@ import { useProgressRouter } from "@/components/shell/route-progress";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
+import { Button } from "@/components/ui/button";
+import { IconX } from "@/components/ui/icons";
 import { Card } from "@/components/ui/card";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import type { Column } from "@/components/ui/data-table";
@@ -61,6 +63,7 @@ export default function StockLogClient({
   places,
   boardLinked,
   filter,
+  eventName,
 }: {
   log: StockLogRowDto[];
   products: { id: string; name: string }[];
@@ -76,6 +79,8 @@ export default function StockLogClient({
     from?: string;
     to?: string;
   };
+  /** The night the log is narrowed to, by name. Null when it is gone, or none is asked for. */
+  eventName: string | null;
 }) {
   const t = useTranslations("stock");
   const { href, traits } = useStock();
@@ -270,6 +275,18 @@ export default function StockLogClient({
                 />
                 {t("log.showRevisions")}
               </span>
+              {/* Arrived at from a night, not picked here, so it is shown only while it holds, and pressed away. */}
+              {filter.eventId && (
+                <Button
+                  variant="secondary"
+                  className="col-span-2 min-w-0"
+                  onClick={() => setParam("event", "")}
+                  title={t("log.filter.clearEvent")}
+                >
+                  <span className="truncate">{eventName ?? t("log.filter.event")}</span>
+                  <IconX className="size-4" aria-label={t("log.filter.clearEvent")} />
+                </Button>
+              )}
               {/* Several at a time, so "everything except stocktakes" is one pass. */}
               <div className="col-span-2 min-w-0 sm:min-w-48">
                 <MultiCombobox

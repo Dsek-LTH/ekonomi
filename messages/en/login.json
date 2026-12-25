@@ -9,6 +9,7 @@
   "errors": {
     "denied": "Sign-in was refused. Your account has no student id.",
     "unknownUser": "No such user. Has the database been seeded (pnpm db:seed)?",
+    "emailTaken": "Your email address already belongs to another account here. Contact the treasurer.",
     "failed": "Sign-in failed. Please try again."
   },
   "dev": {

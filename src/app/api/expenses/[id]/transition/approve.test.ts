@@ -101,6 +101,10 @@ describe("POST /api/expenses/[id]/transition: approve", () => {
     expect(res.status).toBe(200);
     expect(h.approvals.mock.calls[0][0].where.id.in).toEqual(["sex", "info"]);
     await expect(res.json()).resolves.toMatchObject({ status: "APPROVED" });
+    expect(h.event.mock.calls.map((c) => c[0].data.type)).toEqual([
+      "COST_CENTER_APPROVED",
+      "APPROVED",
+    ]);
   });
 
   it("signs only the picked row and leaves the utlägg waiting", async () => {
@@ -108,7 +112,21 @@ describe("POST /api/expenses/[id]/transition: approve", () => {
     expect(res.status).toBe(200);
     expect(h.approvals.mock.calls[0][0].where.id.in).toEqual(["sex"]);
     await expect(res.json()).resolves.toMatchObject({ status: "PENDING_APPROVAL" });
-    expect(h.update).not.toHaveBeenCalled();
+    // The utlägg's row is held while the signatures are counted, and stays waiting.
+    expect(h.update.mock.calls.map((c) => c[0])).toEqual([
+      { where: { id: "e1", status: "PENDING_APPROVAL" }, data: { status: "PENDING_APPROVAL" } },
+    ]);
+    expect(h.update.mock.invocationCallOrder[0]).toBeLessThan(
+      h.approvals.mock.invocationCallOrder[0],
+    );
+  });
+
+  it("signs nothing on an utlägg sent back in the meantime", async () => {
+    h.update.mockResolvedValue({ count: 0 });
+    const res = await approve(["sex"]);
+    expect(res.status).toBe(409);
+    expect(h.approvals).not.toHaveBeenCalled();
+    expect(h.event).not.toHaveBeenCalled();
   });
 
   it("refuses a picked row somebody else signed in the meantime", async () => {

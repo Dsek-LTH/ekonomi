@@ -10,7 +10,7 @@ export interface FingerprintRow {
   credit: number;
 }
 
-/** Rows are sorted first (order says nothing about what was booked). `project` is excluded: the SIE sync leaves it null, and adding it later would unreview every voucher. */
+/** Rows are sorted first (order says nothing about what was booked). `project` is excluded: the SIE sync did not read it at first, and adding it would unreview every voucher. */
 export function voucherFingerprint(voucher: {
   date: string;
   description: string;

@@ -107,6 +107,26 @@ describe("readInvoiceScan", () => {
   });
 });
 
+describe("readInvoiceScan, with the OCR down", () => {
+  it("keeps nothing, and does not ask again at once", async () => {
+    vi.mocked(prisma.supplierInvoiceDocument.update).mockClear();
+    vi.mocked(prefill.readInvoiceDocument).mockClear();
+    vi.mocked(prisma.supplierInvoiceDocument.findMany).mockResolvedValue([
+      { ...doc, id: "down1", scan: null, scannedAt: null },
+    ] as never);
+    vi.mocked(prefill.readInvoiceDocument).mockResolvedValue({
+      v: 5,
+      fields: {},
+      where: {},
+      unread: true,
+    });
+    expect((await readInvoiceScan("inv1")).fields).toEqual({});
+    await readInvoiceScan("inv1");
+    expect(prefill.readInvoiceDocument).toHaveBeenCalledTimes(1);
+    expect(prisma.supplierInvoiceDocument.update).not.toHaveBeenCalled();
+  });
+});
+
 describe("scanDocumentNow", () => {
   it("answers with the scan kept, reading nothing", async () => {
     vi.mocked(prefill.readInvoiceDocument).mockClear();

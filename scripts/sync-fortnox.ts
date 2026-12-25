@@ -3,18 +3,15 @@
 //   pnpm fortnox:sync --all    → sync every financial year (full backfill)
 //   pnpm fortnox:sync --year 9 → sync one Fortnox financial-year id
 //
-// Env (.env) is loaded before importing anything that reads DATABASE_URL.
-import { loadEnvFile } from "./load-env";
-
-loadEnvFile();
+// ./outside-next first: it loads .env and lets lib/server be read outside Next.
+import { arg, flag } from "./outside-next";
 
 async function main() {
   const { syncLedger } = await import("../src/lib/fortnox/sync");
 
-  const args = process.argv.slice(2);
-  const all = args.includes("--all");
-  const yearArg = args.indexOf("--year");
-  const year = yearArg >= 0 ? Number(args[yearArg + 1]) : undefined;
+  const all = flag("all");
+  const yearArg = arg("year");
+  const year = yearArg === undefined ? undefined : Number(yearArg);
 
   console.log(
     `Syncing Fortnox ledger (${year != null ? `year ${year}` : all ? "all years" : "current year"})…`,

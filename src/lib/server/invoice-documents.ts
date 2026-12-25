@@ -66,6 +66,13 @@ export async function scanDocumentNow(
   return { scan, kept: false };
 }
 
+/**
+ * Documents the OCR could not be asked about, and when to try them again. The invoice's pages and its attest each read
+ * what was not read before, and must not each wait for a service that is down (READ_TIMEOUT_MS in receipt-ocr.ts).
+ */
+const waiting = new Map<string, number>();
+const RETRY_AFTER_MS = 5 * 60_000;
+
 /** What an invoice's documents say, read now for any not read before. The first document to say a thing is believed. Best effort. */
 export const readInvoiceScan = (invoiceId: string) => readScan({ invoiceId });
 
@@ -81,8 +88,14 @@ async function readScan(where: { invoiceId: string }): Promise<DocumentReading> 
     docs.map(async (d): Promise<InvoiceTextFields> => {
       const kept = d.scannedAt ? keptScan(d.scan) : null;
       if (kept) return kept.fields;
+      if ((waiting.get(d.id) ?? 0) > Date.now()) return {};
+      waiting.delete(d.id);
       try {
         const scan = await scanOf({ ...d, scannedAt: null });
+        if (scan.unread) {
+          waiting.set(d.id, Date.now() + RETRY_AFTER_MS);
+          return {};
+        }
         await prisma.supplierInvoiceDocument.update({
           where: { id: d.id },
           data: { scan: scan as unknown as Prisma.InputJsonValue, scannedAt: new Date() },

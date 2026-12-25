@@ -59,10 +59,13 @@ export async function unexportIncomeReport(id: string): Promise<LifecycleResult>
 
   await prisma.$transaction(async (tx) => {
     // Still exported when the write lands, so two people undoing the same export cannot both win.
-    await tx.incomeReport.updateMany({
-      where: { id, status: "EXPORTED" },
-      data: { status: "BOOKED" },
-    });
+    applied(
+      await tx.incomeReport.updateMany({
+        where: { id, status: "EXPORTED" },
+        data: { status: "BOOKED" },
+      }),
+      "income.changedMeanwhile",
+    );
     await tx.verification.updateMany({
       where: { incomeReportId: id },
       data: { fortnoxSeries: null, fortnoxNumber: null, fortnoxYear: null, exportedAt: null },

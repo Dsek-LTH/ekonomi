@@ -30,6 +30,5 @@ export async function GET(req: Request) {
       ? { from: start, to: end }
       : undefined;
 
-  const rows = await getLedgerRows(year, account, costCenters, period);
-  return NextResponse.json({ rows });
+  return NextResponse.json(await getLedgerRows(year, account, costCenters, period));
 }

@@ -11,7 +11,7 @@ const line = (over: Partial<DocumentSourceLine> = {}): DocumentSourceLine => ({
   variant: null,
   account: "3000",
   accountName: "Försäljning",
-  costCenter: { code: "CAFE02", name: "D-café" },
+  costCenter: { id: "CAFE02", code: "CAFE02", name: "D-café" },
   quantity: 2,
   unitPrice: 1000,
   discount: 0,
@@ -33,7 +33,7 @@ const pub = line({
   name: "Öl",
   account: "3011",
   accountName: "Öl",
-  costCenter: { code: "SEX03", name: "Pubar" },
+  costCenter: { id: "SEX03", code: "SEX03", name: "Pubar" },
   quantity: 3,
   unitPrice: 4000,
   total: 12000,
@@ -45,7 +45,7 @@ const fee = line({
   name: "Zettleavgift",
   account: "6570",
   accountName: "Bankkostnader",
-  costCenter: { code: "SKT02", name: "Avgifter" },
+  costCenter: { id: "SKT02", code: "SKT02", name: "Avgifter" },
   quantity: 4,
   unitPrice: -50,
   total: -200,
@@ -76,7 +76,7 @@ describe("buildIncomeDocumentData", () => {
     const data = day([
       line(),
       line({ name: "Bulle", unitPrice: 500, quantity: 1, total: 500 }),
-      line({ costCenter: { code: "CAFE04", name: "Övriga evenemang" }, total: 300 }),
+      line({ costCenter: { id: "CAFE04", code: "CAFE04", name: "Övriga evenemang" }, total: 300 }),
       pub,
       fee,
     ]);
@@ -86,6 +86,43 @@ describe("buildIncomeDocumentData", () => {
       ["3011", "SEX03 - Pubar", "120,00"],
       ["6570", "SKT02 - Avgifter", "−" + "2,00"],
     ]);
+  });
+
+  it("lists the voucher's rows in the voucher's order, which is by the cost centre's id", () => {
+    const data = day([
+      line({ costCenter: { id: "b", code: "CAFE02", name: "D-café" }, total: 2000 }),
+      line({ costCenter: { id: "a", code: "CAFE04", name: "Övriga evenemang" }, total: 300 }),
+    ]);
+    expect(data.distribution.map((d) => d.costCenter)).toEqual([
+      "CAFE04 - Övriga evenemang",
+      "CAFE02 - D-café",
+    ]);
+  });
+
+  it("follows a hand-written kontering when that is what gets booked", () => {
+    const data = buildIncomeDocumentData({
+      source: "ZETTLE",
+      date: "2026-11-07",
+      created: "2026-11-08",
+      attestation: { name: "Anna Andersson", studentId: null },
+      lines: [line()],
+      kontering: [
+        {
+          account: "3990",
+          accountName: "Övriga intäkter",
+          costCenter: { code: "SEX03", name: "Pubar" },
+          debit: 0,
+          credit: 2500,
+        },
+        { account: "2640", accountName: "Moms", costCenter: null, debit: 500, credit: 0 },
+      ],
+    });
+    expect(data.distribution).toEqual([
+      { account: "3990", name: "Övriga intäkter", costCenter: "SEX03 - Pubar", amount: "25,00" },
+      { account: "2640", name: "Moms", costCenter: "-", amount: "−" + "5,00" },
+    ]);
+    // What was sold is still what was sold.
+    expect(data.salesTotal).toBe("20,00");
   });
 
   it("says a missing cost centre and StiL-ID as a dash, not a blank", () => {

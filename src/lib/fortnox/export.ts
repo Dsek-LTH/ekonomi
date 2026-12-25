@@ -11,6 +11,7 @@ import {
   connectFileToVoucher,
   getUserToken,
   FortnoxAuthRequiredError,
+  FortnoxError,
   type CreatedVoucher,
 } from ".";
 
@@ -32,6 +33,8 @@ export async function userToken(
     if (e instanceof FortnoxAuthRequiredError) {
       return { ok: false, res: fail(401, e.message, { extra: { needsFortnoxLogin: true } }) };
     }
+    // Fortnox did not answer the refresh. The login stands, so this is worth another try later.
+    if (e instanceof FortnoxError) return { ok: false, res: fail(502, e.message) };
     throw e;
   }
 }

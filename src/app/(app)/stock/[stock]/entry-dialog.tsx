@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Field, Input } from "@/components/ui/field";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
 import { useMutation } from "@/components/shell/use-mutation";
+import { stockholmDay } from "@/lib/domain/date";
 import { isQuantityInput, quantity } from "@/lib/stock/quantity";
 import type { PatchStockEntry } from "@/lib/api/schemas/stock";
 import type { CellarRowDto } from "@/lib/data/stock";
@@ -28,6 +29,7 @@ export function EntryDialog({ row, onClose }: { row: CellarRowDto; onClose: () =
 
   const parsed = quantity(text);
   const qty = parsed.ok ? parsed.value : was;
+  const blocked = pending !== null || qty === was;
 
   async function save(next: number) {
     const body: PatchStockEntry = { qty: next };
@@ -51,7 +53,7 @@ export function EntryDialog({ row, onClose }: { row: CellarRowDto; onClose: () =
         title={t("entry.title")}
         subtitle={t("entry.hint", {
           kind: t(`kind.${row.kind}`),
-          date: row.occurredAt ?? row.at.slice(0, 10),
+          date: row.occurredAt ?? stockholmDay.format(new Date(row.at)),
         })}
       />
       <ModalBody>
@@ -63,7 +65,7 @@ export function EntryDialog({ row, onClose }: { row: CellarRowDto; onClose: () =
             autoFocus
             onChange={(e) => isQuantityInput(e.target.value) && setText(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === "Enter") void save(qty);
+              if (e.key === "Enter" && !blocked) void save(qty);
             }}
           />
         </Field>
@@ -81,7 +83,7 @@ export function EntryDialog({ row, onClose }: { row: CellarRowDto; onClose: () =
           <Button iconOnly={t("cancel")} variant="ghost" onClick={onClose}>
             <IconX className="size-4" />
           </Button>
-          <Button onClick={() => void save(qty)} disabled={pending !== null || qty === was}>
+          <Button onClick={() => void save(qty)} disabled={blocked}>
             <IconCheck className="size-4" />
             {t("entry.save")}
           </Button>

@@ -139,8 +139,17 @@ export const { handlers, auth } = NextAuth({
       return origin === base || origin === baseUrl ? url : base;
     },
     // A missing student id cannot be keyed to a User row.
-    async signIn({ user }) {
-      return Boolean(user?.studentId);
+    async signIn({ user, account }) {
+      if (!user?.studentId) return false;
+      if (account?.provider !== "authentik" || !user.email) return true;
+      // Somebody new whose address is on another account: whose it is is for a person to settle, so say so.
+      const studentId = user.studentId.toLowerCase();
+      const holders = await prisma.user.findMany({
+        where: { OR: [{ studentId }, { email: user.email.toLowerCase() }] },
+        select: { studentId: true },
+      });
+      const taken = holders.length > 0 && !holders.some((h) => h.studentId === studentId);
+      return taken ? "/login?error=EmailTaken" : true;
     },
     async jwt({ token, user, account }) {
       const t = token as typeof token & AppToken;

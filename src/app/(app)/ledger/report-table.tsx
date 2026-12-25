@@ -18,7 +18,7 @@ import type {
   ReportGroup,
   ReportSection,
   ResultColumn,
-  RowView,
+  RowsView,
 } from "./report-types";
 import { resultColumns } from "./report-types";
 import { PlainButton } from "@/components/ui/button";
@@ -290,7 +290,7 @@ export function ReportGroupCard({
   groupMode: GroupMode;
   shape: Shape;
   openKey: string | null;
-  rows: Record<string, RowView[]>;
+  rows: Record<string, RowsView>;
   onToggle: (group: ReportGroup, account: ReportAccount) => void;
 }) {
   const t = useTranslations("ledger");
@@ -394,7 +394,7 @@ function SectionRows({
   shape: Shape;
   cols: ColumnSpec[];
   openKey: string | null;
-  rows: Record<string, RowView[]>;
+  rows: Record<string, RowsView>;
   onToggle: (group: ReportGroup, account: ReportAccount) => void;
 }) {
   const t = useTranslations("ledger");
@@ -464,7 +464,7 @@ function SectionRows({
             {open && (
               <div role="row" className="col-span-full border-t border-divider bg-surface">
                 <div role="cell" aria-colspan={cols.length} className="px-inset py-3">
-                  <VoucherRows rows={rows[key]} showCostCenter={groupMode === "SUMMED"} />
+                  <VoucherRows found={rows[key]} showCostCenter={groupMode === "SUMMED"} />
                 </div>
               </div>
             )}
@@ -486,36 +486,44 @@ function SectionRows({
 
 // The voucher rows behind one account, fetched on first expand: its own small table, unrelated to the report's grid.
 function VoucherRows({
-  rows,
+  found,
   showCostCenter,
 }: {
-  rows: RowView[] | undefined;
+  found: RowsView | undefined;
   showCostCenter: boolean;
 }) {
   const t = useTranslations("ledger");
   const { date } = useFormat();
-  if (!rows) return <p className="text-xs text-muted">{t("loadingVouchers")}</p>;
+  if (!found) return <p className="text-xs text-muted">{t("loadingVouchers")}</p>;
+  const { rows, more } = found;
   if (rows.length === 0) return <p className="text-xs text-muted">{t("noVoucherRows")}</p>;
   return (
-    <table className="w-full text-xs">
-      <tbody>
-        {rows.map((r) => (
-          <tr key={r.id} className="text-muted">
-            <td className="py-1 pr-3 whitespace-nowrap">{date(r.date)}</td>
-            <td className="py-1 pr-3 whitespace-nowrap font-medium text-foreground">{r.voucher}</td>
-            <td className="py-1 pr-3">{r.text || r.description}</td>
-            {showCostCenter && (
-              <td className="py-1 pr-3 whitespace-nowrap">{r.costCenter ?? "-"}</td>
-            )}
-            <td className="py-1 pr-3 text-right tabular-nums whitespace-nowrap">
-              {r.debit ? formatSEK(r.debit) : ""}
-            </td>
-            <td className="py-1 text-right tabular-nums whitespace-nowrap">
-              {r.credit ? formatSEK(r.credit) : ""}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <>
+      <table className="w-full text-xs">
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id} className="text-muted">
+              <td className="py-1 pr-3 whitespace-nowrap">{date(r.date)}</td>
+              <td className="py-1 pr-3 whitespace-nowrap font-medium text-foreground">
+                {r.voucher}
+              </td>
+              <td className="py-1 pr-3">{r.text || r.description}</td>
+              {showCostCenter && (
+                <td className="py-1 pr-3 whitespace-nowrap">{r.costCenter ?? "-"}</td>
+              )}
+              <td className="py-1 pr-3 text-right tabular-nums whitespace-nowrap">
+                {r.debit ? formatSEK(r.debit) : ""}
+              </td>
+              <td className="py-1 text-right tabular-nums whitespace-nowrap">
+                {r.credit ? formatSEK(r.credit) : ""}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {more && (
+        <p className="mt-2 text-xs text-muted">{t("moreVoucherRows", { count: rows.length })}</p>
+      )}
+    </>
   );
 }

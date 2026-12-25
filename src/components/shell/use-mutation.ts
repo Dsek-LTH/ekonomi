@@ -15,7 +15,8 @@ type MutateOptions = {
   error?: string;
   success?: string;
   refresh?: boolean;
-  onError?: (message: string) => void;
+  /** `code` is the server's error code, when it gave one. */
+  onError?: (message: string, code?: string) => void;
 };
 
 const isRawBody = (b: unknown): b is BodyInit => b instanceof Blob || b instanceof FormData;
@@ -54,7 +55,7 @@ export function useMutation() {
         if (!res.ok) {
           const message =
             resolveApiError(t, data) ?? `${error ?? t("common.error.action")} (${res.status})`;
-          onError?.(message);
+          onError?.(message, typeof data.error === "string" ? data.error : undefined);
           notify.error(message, { action: apiErrorAction(t, data) ?? undefined });
           return null;
         }

@@ -195,5 +195,6 @@
   },
   "exportPdf": "PDF",
   "exportCsvExcel": "CSV (Excel)",
-  "parameters": "Urval"
+  "parameters": "Urval",
+  "moreVoucherRows": "Bara de första {count} raderna visas. Välj en kortare period för att se resten."
 }

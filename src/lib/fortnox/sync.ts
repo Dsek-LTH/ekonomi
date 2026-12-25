@@ -276,6 +276,7 @@ async function syncYear(token: string, fyId: number): Promise<YearSyncResult> {
         costCenterName: tr.costCenterCode
           ? (parsed.costCenters.get(tr.costCenterCode) ?? null)
           : null,
+        project: tr.project ?? null,
         text: tr.text ?? null,
         debit: tr.amount > 0 ? sekToOre(tr.amount) : 0,
         credit: tr.amount < 0 ? sekToOre(-tr.amount) : 0,

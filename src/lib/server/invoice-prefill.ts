@@ -29,6 +29,8 @@ export interface InvoiceScan {
   v: 5;
   fields: InvoiceTextFields;
   where: Partial<Record<keyof InvoiceTextFields, DocumentMark>>;
+  /** The OCR service did not answer, so finding nothing says nothing about the document. Never kept. */
+  unread?: true;
 }
 
 export const SCAN_VERSION = 5;
@@ -63,6 +65,8 @@ export interface DocumentText {
   lines: string[];
   boxes: (PdfBox | undefined)[];
   words: DocWord[];
+  /** Not read, since the OCR service did not answer. */
+  unread?: true;
 }
 
 const NONE: DocumentText = { source: "none", lines: [], boxes: [], words: [] };
@@ -121,7 +125,7 @@ export async function documentText(
 function ocrText(read: OcrRead, onStep?: (step: ReadStep) => void): DocumentText {
   if (!read.ok) {
     onStep?.({ step: "ocrFailed", reason: read.reason });
-    return NONE;
+    return read.reason === "down" ? { ...NONE, unread: true } : NONE;
   }
   onStep?.({ step: "ocrDone", lines: read.lines.length, words: read.words.length });
   return { source: "ocr", ...read };
@@ -178,7 +182,7 @@ export function scanOf(text: DocumentText, x: Extraction = extractionOf(text)): 
     const mark = markOfWords(found.words, text.words);
     if (mark) where[key as keyof InvoiceTextFields] = mark;
   }
-  return { v: SCAN_VERSION, fields: x.fields, where };
+  return { v: SCAN_VERSION, fields: x.fields, where, ...(text.unread && { unread: true }) };
 }
 
 /** The invoice columns a prefill can write, and what each is called in `prefilled`. */

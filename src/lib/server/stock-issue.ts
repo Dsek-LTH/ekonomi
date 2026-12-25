@@ -19,7 +19,8 @@ export type IssueResult =
 /**
  * Take `lines` off the shelf in one batch. All or nothing: a line the log cannot cover refuses the whole batch and
  * names the product, because a shelf below zero has no cost to charge. A batch already written is answered with
- * what it wrote, so a retried submit is harmless.
+ * what it wrote, so a retried submit is harmless. One changed since it was written is refused, or the change would
+ * look saved.
  */
 export async function issueBatch(
   tx: TxClient,
@@ -31,22 +32,30 @@ export async function issueBatch(
     actorId: string;
   },
 ): Promise<IssueResult> {
+  // One line per product: the same product twice in a submit is one figure.
+  const wanted = new Map<string, number>();
+  for (const line of args.lines) {
+    wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + line.units);
+  }
+
   const already = await tx.stockEntry.findMany({
     where: { batchId: args.batchId },
-    select: { id: true, productId: true, units: true },
+    select: { id: true, productId: true, units: true, occurredAt: true },
   });
   if (already.length > 0) {
+    const same =
+      already.length === wanted.size &&
+      already.every(
+        (e) =>
+          wanted.get(e.productId) === -e.units &&
+          e.occurredAt.getTime() === args.occurredAt.getTime(),
+      );
+    if (!same) return { ok: false, error: "stock.batchChanged" };
     return {
       ok: true,
       duplicate: true,
       entries: already.map((e) => ({ id: e.id, productId: e.productId, units: -e.units })),
     };
-  }
-
-  // One line per product: the same product twice in a submit is one figure.
-  const wanted = new Map<string, number>();
-  for (const line of args.lines) {
-    wanted.set(line.productId, (wanted.get(line.productId) ?? 0) + line.units);
   }
 
   const products = await tx.stockProduct.findMany({

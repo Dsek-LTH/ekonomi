@@ -46,7 +46,7 @@ export async function generateViewport(): Promise<Viewport> {
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
 
-const CANVAS = { light: "#f4f4f5", dark: "#17171a" } as const;
+const CANVAS = { light: "#f4f4f5", dark: "#111113" } as const; // --color-canvas in globals.css
 
 export default async function RootLayout({
   children,

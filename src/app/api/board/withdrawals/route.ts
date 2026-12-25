@@ -48,7 +48,14 @@ export async function POST(req: Request) {
       lines: body.lines.map((l) => ({ productId: l.productId, units: l.qty })),
       actorId: g.actor.id,
     });
-    if (!issued.ok || issued.duplicate) return issued;
+    if (!issued.ok) return issued;
+    if (issued.duplicate) {
+      // The same goods sent again, now for somebody else, is not the same withdrawal.
+      const others = await tx.boardWithdrawal.count({
+        where: { entryId: { in: issued.entries.map((e) => e.id) }, memberId: { not: memberId } },
+      });
+      return others > 0 ? { ok: false as const, error: "stock.batchChanged" } : issued;
+    }
     await tx.boardWithdrawal.createMany({
       data: issued.entries.map((e) => ({
         entryId: e.id,
@@ -71,7 +78,10 @@ export async function POST(req: Request) {
     });
     return issued;
   });
-  if (!result.ok) return fail(422, result.error, { values: result.values });
+  if (!result.ok) {
+    const status = result.error === "stock.batchChanged" ? 409 : 422;
+    return fail(status, result.error, { values: "values" in result ? result.values : undefined });
+  }
 
   return NextResponse.json(
     { written: result.entries.length },

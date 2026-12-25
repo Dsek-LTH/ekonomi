@@ -23,7 +23,14 @@ const subscribeToHash = (onChange: () => void) => {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
 };
-const readHash = () => decodeURIComponent(window.location.hash.slice(1));
+const readHash = () => {
+  const raw = window.location.hash.slice(1);
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw; // "#100%" is no encoding: nothing to open, not an error
+  }
+};
 
 export function FaqClient({ sections }: { sections: FaqSection[] }) {
   const t = useTranslations("faq");

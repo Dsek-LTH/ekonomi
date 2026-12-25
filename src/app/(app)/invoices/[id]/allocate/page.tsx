@@ -22,9 +22,11 @@ export default async function InvoiceAllocatePage({ params }: { params: Promise<
   const data = await loadWorkspace(id, user, reading);
   if (!data) return <InvoiceMissing />;
   const { invoice } = data;
-  const scanned = reading.fields;
 
-  // What the invoice has, else what the scan read, for the unit to confirm or correct.
+  // What the invoice has, else what the scan read, for the unit to confirm or correct. Once triage has settled the
+  // facts they are shown, not asked, so what it left empty stays empty rather than being filled in unseen.
+  const settled = invoice.amount != null && Boolean(invoice.dueDate);
+  const scanned = settled ? {} : reading.fields;
   const defaults = {
     amount: invoice.amount ?? (scanned.amount == null ? null : oreToSEK(scanned.amount)),
     rounding: invoice.rounding ?? (scanned.rounding == null ? null : oreToSEK(scanned.rounding)),

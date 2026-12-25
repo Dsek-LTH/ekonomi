@@ -50,12 +50,11 @@ export async function getTodos(
   const [sentBack, submitted, purchases, invoices, cardless] = await Promise.all([
     lastEventDay(ids("FIX"), "CHANGES_REQUESTED"),
     lastEventDay(ids("ATTEST"), "SUBMITTED"),
-    // The same purchases the score counts: money out, on the reader's card, with no utlägg yet.
+    // The same purchases the score and the menu count: on the reader's card, with no utlägg yet. A refund is one too.
     prisma.bankTransaction.findMany({
       where: {
         card: { holderId: viewer.id },
         matchedExpense: { is: null },
-        amount: { lt: 0 },
         ...(during ? { transactionDate: during } : {}),
       },
       select: {

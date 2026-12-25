@@ -309,6 +309,7 @@ export function PdfStack({
   position,
   actions,
   sheetRef,
+  onSheets,
   onZoom,
   onPages,
   jumpQuiet,
@@ -323,6 +324,8 @@ export function PdfStack({
   position: (d: ViewerDocument, i: number) => SheetPosition | undefined;
   actions: (d: ViewerDocument, i: number) => React.ReactNode;
   sheetRef: (i: number, el: HTMLDivElement | null) => void;
+  /** The sheets are in the page. They wait for the panel's width. */
+  onSheets: () => void;
   /** The zoom, once it has settled. 1 is the page at its opening width. */
   onZoom: (zoom: number) => void;
   onPages: (src: string, pages: number) => void;
@@ -336,6 +339,10 @@ export function PdfStack({
   // settled: every value it takes draws every page in view again.
   const viewWidth = useSettledWidth(scrollRef);
   const { inset, pageWidth } = layoutFor(viewWidth, phone);
+  const drawn = viewWidth > 0;
+  useEffect(() => {
+    if (drawn) onSheets();
+  }, [drawn, onSheets]);
 
   // The drawing loop and the zoom, outside React: they run in listeners and between frames, never in a render.
   const [engine] = useState(() => new StackEngine());
@@ -518,7 +525,7 @@ export function PdfStack({
         )}
         style={{ paddingInline: padding }}
       >
-        {viewWidth > 0 &&
+        {drawn &&
           documents.map((d, i) => {
             const pos = position(d, i);
             return (
@@ -580,7 +587,8 @@ function PdfSheet(props: SheetProps) {
   const fileSrc = attempt && fetched ? `${doc.src}?retry=${attempt}` : doc.src;
   return (
     <PdfDocument
-      key={fileSrc}
+      // The attempt too: a file still waiting in the browser has the same address every time.
+      key={`${attempt}:${fileSrc}`}
       {...props}
       fileSrc={fileSrc}
       onRetry={() => setAttempt((n) => n + 1)}

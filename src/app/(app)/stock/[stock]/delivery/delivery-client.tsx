@@ -38,6 +38,7 @@ import { useNotify } from "@/components/shell/notifications";
 import { useConfirm } from "@/components/confirm-dialog";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
 import { useProductScan } from "@/components/stock/use-product-scan";
+import { onItsDay } from "@/lib/stock/sheet-day";
 import { tagsInUse } from "@/lib/stock/tags";
 import { isExpression, isQuantityInput, quantity } from "@/lib/stock/quantity";
 import { abvOf, foldName, volumeOf } from "@/lib/stock/receipt";
@@ -82,6 +83,10 @@ type Draft = {
   paidWith: PaidWith | null;
   /** The utlägg's rows, one per drink group (`splitOf`): the cost centre and comment chosen for each. */
   split?: Partial<Record<SplitKey, { code: string; comment: string }>>;
+  /** The day the sheet was begun (lib/stock/sheet-day.ts). */
+  openedOn?: string;
+  /** The utlägg a Spara made before a row was refused. The rows left go on it, not on a second one. */
+  expenseId?: string;
 };
 
 /**
@@ -150,18 +155,19 @@ function onePerProduct(
 /** Its own key per screen and per stock: a draft holds product ids, and the two stocks share none. */
 const deliveryDraftKey = (stock: string) => `stock:delivery:draft:${stock}`;
 
-/** Put products on the delivery sheet from another screen, `n` of each, into its draft. Throws where the browser refuses storage. `day` is for a draft with no date yet. */
+/** Put products on the delivery sheet from another screen, `n` of each, into its draft. Throws where the browser refuses storage. `day` is for a sheet with nothing on it. */
 export function addToDeliveryDraft(stock: string, lines: { id: string; n: number }[], day: string) {
   const key = deliveryDraftKey(stock);
   const raw = window.localStorage.getItem(key);
   const d: Draft = raw
     ? (JSON.parse(raw) as Draft)
     : { rows: [], typed: {}, occurredAt: day, note: "", paidWith: null };
+  // An empty sheet takes the day of what is put on it.
+  if (d.rows.length === 0) d.occurredAt = day;
   for (const { id, n } of lines) {
     if (!d.rows.includes(id)) d.rows.push(id);
     d.typed[id] = String(n);
   }
-  d.occurredAt ??= day;
   window.localStorage.setItem(key, JSON.stringify(d));
 }
 
@@ -206,13 +212,20 @@ export default function DeliveryClient({
 
   const returning = direction === "return";
   const draftKey = returning ? returnDraftKey(stock) : deliveryDraftKey(stock);
-  const [draft, setDraft, clearDraft] = useLocalDraft<Draft>(draftKey, {
+  const [stored, setStored, clearDraft] = useLocalDraft<Draft>(draftKey, {
     rows: [],
     typed: {},
     occurredAt: today,
     note: "",
     paidWith: null,
+    openedOn: today,
   });
+  const [receipt, setReceipt] = useState<HeldReceipt | null>(null);
+  // A read receipt gives the day too, before any of its lines is on the sheet.
+  const untouched = (d: Draft) => d.rows.length === 0 && !receipt;
+  const draft = onItsDay(stored, today, untouched(stored));
+  const setDraft = (next: (d: Draft) => Draft) =>
+    setStored((d) => next(onItsDay(d, today, untouched(d))));
   const { rows, typed, occurredAt, note } = draft;
   // The cards there are. A return is refunded to the card it was bought on, so it has no Eget utlägg. The card is
   // left out for somebody who holds none (`payable`), who cannot make a card utlägg.
@@ -279,7 +292,6 @@ export default function DeliveryClient({
   }>();
   /** A file is being dragged over the empty sheet's drop zone. */
   const [dropping, setDropping] = useState(false);
-  const [receipt, setReceipt] = useState<HeldReceipt | null>(null);
 
   // The receipt survives a reload, as the sheet's draft does: the file in IndexedDB (lib/ui/kept-file.ts, a photo is
   // too big for localStorage), what was read and chosen in localStorage beside the draft. Kept for a day, then let go.
@@ -397,6 +409,8 @@ export default function DeliveryClient({
         return;
       }
       forgetReceipt();
+      // Another receipt is another purchase, with an utlägg of its own.
+      setDraft((d) => ({ ...d, expenseId: undefined }));
       const chosen = way
         ? onePerProduct(
             read.matches.map((m, i) =>
@@ -533,7 +547,7 @@ export default function DeliveryClient({
       comment: chosen?.comment ?? "",
     };
   }).filter((g) => g.count > 0);
-  const makingExpense = paidWith !== "NONE";
+  const makingExpense = paidWith !== "NONE" && !draft.expenseId;
   const splitLabel = (key: SplitKey) =>
     key === "OTHER"
       ? t("delivery.split.other")
@@ -615,7 +629,7 @@ export default function DeliveryClient({
 
   /**
    * The purchase's utlägg, as a draft of the person saving: the receipt attached, the day and the amount filled in
-   * (the receipt's total, else the sheet's), and a row per drink group with the cost centre picked on the sheet.
+   * (the receipt's total, else the sheet's with the alcohol-free lines), and a row per drink group with the cost centre picked on the sheet.
    * Sending it for attest is theirs, on the utlägg.
    */
   async function openExpense(): Promise<string | null> {
@@ -646,7 +660,7 @@ export default function DeliveryClient({
       // Negative for a return: money back to the card (lib/domain/matching.ts matches it to the incoming row).
       body: {
         purchaseDate: occurredAt,
-        grossAmount: (returning ? -1 : 1) * (receiptTotal ?? totalOre),
+        grossAmount: (returning ? -1 : 1) * (receiptTotal ?? totalOre + freeOre),
         // One row per drink group, named in its comment so the utlägg and its attest show what was bought of each.
         allocations: groups.map((g) => ({
           costCenterCode: g.code,
@@ -669,12 +683,15 @@ export default function DeliveryClient({
     if (pendingRows.length === 0 || saving || waiting.length > 0 || splitUnpicked > 0) return;
     setSaving(true);
     const written: string[] = [];
-    let expenseId: string | null = null;
+    let expenseId = draft.expenseId ?? null;
     try {
       if (!(await learnFromReceipt())) return;
-      if (paidWith !== "NONE") {
-        expenseId = await openExpense();
-        if (!expenseId) return;
+      if (makingExpense) {
+        const made = await openExpense();
+        if (!made) return;
+        expenseId = made;
+        // Kept before the rows are written: if one is refused, the next Spara goes on with this one.
+        setDraft((d) => ({ ...d, expenseId: made }));
         setRemembered((r) => ({ ...r, ...Object.fromEntries(groups.map((g) => [g.key, g.code])) }));
       }
       for (const row of pendingRows) {
@@ -717,7 +734,18 @@ export default function DeliveryClient({
       typed: Object.fromEntries(Object.entries(d.typed).filter(([id]) => !done.has(id))),
     }));
     const all = written.length === pendingRows.length;
-    if (all) forgetReceipt();
+    if (all) {
+      forgetReceipt();
+      // The next delivery is another day, for something else.
+      setDraft((d) => ({
+        ...d,
+        occurredAt: today,
+        note: "",
+        openedOn: today,
+        split: undefined,
+        expenseId: undefined,
+      }));
+    }
     if (expenseId && all) {
       // The utlägg is the next thing to do: sending it for attest.
       notify.success(t("delivery.savedWithExpense", { count: written.length }));
@@ -754,8 +782,9 @@ export default function DeliveryClient({
     }
   }
 
-  function add(id: string) {
-    if (!byId.has(id)) return;
+  /** `created`: just made here, so not among `products` until the page refreshes. Its row waits in the draft until then. */
+  function add(id: string, created = false) {
+    if (!created && !byId.has(id)) return;
     setRows((prev) => (prev.includes(id) ? prev : [...prev, id]));
     // Straight into the box.
     setSeeking(id);
@@ -765,7 +794,7 @@ export default function DeliveryClient({
   const { scan, invent, overlay } = useProductScan({
     unknownError: t("scan.unknown"),
     knownTags: tagsInUse(products),
-    onScanned: (id) => add(id),
+    onScanned: add,
   });
 
   // ── Walking the sheet ──
@@ -870,12 +899,11 @@ export default function DeliveryClient({
         : pendingRows.length > 0
           ? t("delivery.rowCount", { count: pendingRows.length })
           : null;
-  const saveLabel =
-    paidWith === "NONE"
-      ? returning
-        ? t("delivery.saveReturn")
-        : t("delivery.save")
-      : t("delivery.saveWithExpense");
+  const saveLabel = !makingExpense
+    ? returning
+      ? t("delivery.saveReturn")
+      : t("delivery.save")
+    : t("delivery.saveWithExpense");
   /** The total, the status and the buttons: the closing card's foot on a wide page, a sticky bar under the sheet otherwise. */
   const saveBar = (
     <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
@@ -883,7 +911,7 @@ export default function DeliveryClient({
         <span className="flex items-baseline gap-2">
           <span className="text-xs text-muted">{t("delivery.total")}</span>
           <span className="text-lg font-semibold tabular-nums">
-            {formatOreKr(totalOre, { decimals: 2 })}
+            {formatOreKr(totalOre + (makingExpense ? freeOre : 0), { decimals: 2 })}
           </span>
         </span>
         {saveStatus && <div className="text-xs text-muted">{saveStatus}</div>}
@@ -910,40 +938,52 @@ export default function DeliveryClient({
   // The cards that can be chosen. A card is not offered to somebody who holds none (as in the utlägg wizard). A
   // return by such a person has only Inget utlägg left, said in a line rather than a card with nothing beside it.
   const payCards = payChoices.filter(payable);
-  const paySection =
-    payCards.length > 1 ? (
-      // Cards as in the utlägg wizard (expenses/new): the same marks, so the utlägg it makes reads as the same thing.
-      <FieldGroup label={t("delivery.paidWith")}>
-        <div className="@container">
-          <div className="grid gap-2 @xl:auto-cols-fr @xl:grid-flow-col">
-            {payCards.map((p) => (
-              <PlainButton
-                key={p}
-                onClick={() => setDraft((d) => ({ ...d, paidWith: p }))}
-                className={optionCard(paidWith === p)}
-                aria-pressed={paidWith === p}
-              >
-                <span className="flex items-start gap-2">
-                  {p === "NONE" ? (
-                    <IconInvoice className="mt-0.5 size-4 shrink-0 text-muted" />
-                  ) : (
-                    <PaymentIcon type={p} className="mt-0.5 size-4 shrink-0" />
-                  )}
-                  <span className="min-w-0 text-sm font-medium">
-                    {p === "NONE" ? t("delivery.paidNone") : tPay(`${p}.label`)}
-                  </span>
+  const paySection = draft.expenseId ? (
+    <Notice tone="info">
+      {t("delivery.continuesExpense")}{" "}
+      <Link href={`/expenses/${draft.expenseId}`} className="link">
+        {t("delivery.openExpense")}
+      </Link>{" "}
+      <PlainButton
+        onClick={() => setDraft((d) => ({ ...d, expenseId: undefined }))}
+        className="link"
+      >
+        {t("delivery.newExpenseInstead")}
+      </PlainButton>
+    </Notice>
+  ) : payCards.length > 1 ? (
+    // Cards as in the utlägg wizard (expenses/new): the same marks, so the utlägg it makes reads as the same thing.
+    <FieldGroup label={t("delivery.paidWith")}>
+      <div className="@container">
+        <div className="grid gap-2 @xl:auto-cols-fr @xl:grid-flow-col">
+          {payCards.map((p) => (
+            <PlainButton
+              key={p}
+              onClick={() => setDraft((d) => ({ ...d, paidWith: p }))}
+              className={optionCard(paidWith === p)}
+              aria-pressed={paidWith === p}
+            >
+              <span className="flex items-start gap-2">
+                {p === "NONE" ? (
+                  <IconInvoice className="mt-0.5 size-4 shrink-0 text-muted" />
+                ) : (
+                  <PaymentIcon type={p} className="mt-0.5 size-4 shrink-0" />
+                )}
+                <span className="min-w-0 text-sm font-medium">
+                  {p === "NONE" ? t("delivery.paidNone") : tPay(`${p}.label`)}
                 </span>
-                <span className="mt-0.5 block text-xs text-muted">
-                  {t(`delivery.payHint.${returning && p === "CARD" ? "return" : p}`)}
-                </span>
-              </PlainButton>
-            ))}
-          </div>
+              </span>
+              <span className="mt-0.5 block text-xs text-muted">
+                {t(`delivery.payHint.${returning && p === "CARD" ? "return" : p}`)}
+              </span>
+            </PlainButton>
+          ))}
         </div>
-      </FieldGroup>
-    ) : returning && makesExpense && !holdsCard ? (
-      <Notice tone="info">{t("delivery.payHint.returnNoCard")}</Notice>
-    ) : null;
+      </div>
+    </FieldGroup>
+  ) : returning && makesExpense && !holdsCard ? (
+    <Notice tone="info">{t("delivery.payHint.returnNoCard")}</Notice>
+  ) : null;
 
   const ccOptions = costCenters.map((c) => ({
     value: c.code,
@@ -1008,7 +1048,8 @@ export default function DeliveryClient({
 
   // The receipt's total beside the sheet's: the check that every line made it, at the right price.
   const receiptCheck =
-    receipt === null ? null : receipt.read.kind === "none" ? (
+    // With some rows booked already, what is left on the sheet is not the whole receipt.
+    receipt === null || draft.expenseId ? null : receipt.read.kind === "none" ? (
       <Notice tone="warning">{t("receipt.noLines")}</Notice>
     ) : receiptTotal === undefined ? (
       <Notice tone="warning">{t("receipt.noTotal")}</Notice>
@@ -1397,7 +1438,7 @@ export default function DeliveryClient({
                       <div className="min-w-0 flex-1">
                         <Combobox
                           value=""
-                          onChange={add}
+                          onChange={(id) => add(id)}
                           options={productOptions.filter((p) => !rows.includes(p.value))}
                           onCreate={invent}
                           createLabel={(text) => t("delivery.newProduct", { name: text })}

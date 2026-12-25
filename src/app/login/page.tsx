@@ -26,6 +26,7 @@ function errorKey(value: string | string[] | undefined) {
   if (!v) return null;
   if (v === "AccessDenied") return "denied";
   if (v === "CredentialsSignin") return "unknownUser";
+  if (v === "EmailTaken") return "emailTaken";
   return "failed";
 }
 

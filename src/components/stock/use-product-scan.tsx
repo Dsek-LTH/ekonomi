@@ -15,13 +15,16 @@ export function useProductScan({
   unknownError,
   knownTags,
   onScanned,
+  canInvent = true,
 }: {
   /** Shown when the barcode matches nothing (the caller's own wording). */
   unknownError: string;
   /** The tags the shelf already uses, offered by the product form when a product is invented here. */
   knownTags?: string[];
-  /** A product the scan found, or one just invented, for the sheet to take up. */
-  onScanned: (id: string) => void;
+  /** A product the scan found, or one just invented (`created`), for the sheet to take up. */
+  onScanned: (id: string, created?: boolean) => void;
+  /** Whether an unknown barcode opens the product form. Off for somebody who may not make products. */
+  canInvent?: boolean;
 }) {
   // Its own mutation scope, so a scan does not make the sheet's save button read as busy.
   const { mutate } = useMutation();
@@ -37,7 +40,7 @@ export function useProductScan({
       { key: "scan", method: "GET", refresh: false, error: unknownError },
     );
     if (!found) {
-      setNaming({ ean });
+      if (canInvent) setNaming({ ean });
       return;
     }
     onScanned(found.id);
@@ -60,7 +63,7 @@ export function useProductScan({
             ean={naming.ean}
             knownTags={knownTags}
             onClose={() => setNaming(null)}
-            onCreated={onScanned}
+            onCreated={(id) => onScanned(id, true)}
           />
         )}
       </>

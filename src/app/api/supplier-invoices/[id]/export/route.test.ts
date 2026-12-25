@@ -16,6 +16,7 @@ const h = vi.hoisted(() => ({
   connect: vi.fn(),
   existing: null as string | null,
   lineWrites: [] as unknown[],
+  supplierError: null as Error | null,
   supplier: {
     number: "12",
     name: "Lunds Släp AB",
@@ -162,7 +163,10 @@ vi.mock("@/lib/fortnox", () => {
       e instanceof FortnoxError && e.status != null && e.status >= 400 && e.status < 500,
     // The register is read as the organisation; only the writes are Maja's.
     getServiceToken: async () => "service-token",
-    getSupplier: async () => h.supplier,
+    getSupplier: async () => {
+      if (h.supplierError) throw h.supplierError;
+      return h.supplier;
+    },
     findSupplierInvoice: async () => h.existing,
     getSupplierInvoice: async (_t: string, n: string) => ({
       givenNumber: n,
@@ -268,6 +272,15 @@ describe("export", () => {
     expect(res.status).toBe(409);
     expect((await res.json()).error).toBe("supplierInvoice.exportInProgress");
     expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it("says what Fortnox said when the supplier cannot be read, before taking the lock", async () => {
+    h.supplierError = new FortnoxError("Fortnox svarar inte", 503);
+    const res = await call();
+    h.supplierError = null;
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toBe("Fortnox svarar inte");
+    expect(h.updates).toEqual([]);
   });
 
   it("lets the lock go when Fortnox refused outright, so it can be tried again", async () => {

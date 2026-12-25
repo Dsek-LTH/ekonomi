@@ -171,8 +171,10 @@ export function ButtonLink({
   "aria-label"?: string;
   onClick?: React.MouseEventHandler<HTMLAnchorElement>;
 }) {
+  // An address under /api is no page: Link would fetch it ahead of a click, and some of them start a sign-in.
+  const Anchor = href.startsWith("/api/") ? "a" : Link;
   return (
-    <Link
+    <Anchor
       href={href}
       onClick={onClick}
       aria-label={ariaLabel ?? iconOnly ?? phoneIcon}
@@ -186,6 +188,6 @@ export function ButtonLink({
       )}
     >
       {withWord(children, phoneIcon)}
-    </Link>
+    </Anchor>
   );
 }

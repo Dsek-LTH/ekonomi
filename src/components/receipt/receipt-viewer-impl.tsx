@@ -143,6 +143,10 @@ export default function ReceiptViewerImpl({
     setEdges((e) => (e.top === top && e.bottom === bottom ? e : { top, bottom }));
   }, []);
   const sheetRefs = useRef<(HTMLDivElement | null)[]>([]);
+  // How many times the PDF stack has put its sheets in the page. It does so only once it has a width, which is after
+  // the effect below that watches them first runs.
+  const [sheetsDrawn, setSheetsDrawn] = useState(0);
+  const onSheets = useCallback(() => setSheetsDrawn((n) => n + 1), []);
   const reportCurrent = useRef<(i: number) => void>(() => {});
   const registerBar = useCallback((set: ((i: number) => void) | null) => {
     reportCurrent.current = set ?? (() => {});
@@ -202,7 +206,7 @@ export default function ReceiptViewerImpl({
     const ro = new ResizeObserver(() => setStackHeight(el.offsetHeight));
     ro.observe(el);
     return () => ro.disconnect();
-  }, [fullscreen, docsKey]);
+  }, [fullscreen, docsKey, pdfOnly]);
 
   useEffect(() => {
     const root = containerRef.current;
@@ -231,7 +235,7 @@ export default function ReceiptViewerImpl({
     );
     for (const el of sheetRefs.current.slice(0, documents.length)) if (el) io.observe(el);
     return () => io.disconnect();
-  }, [docsKey, fullscreen, documents.length]);
+  }, [docsKey, fullscreen, documents.length, pdfOnly, sheetsDrawn]);
 
   const jump = (ctl: ReactZoomPanPinchContentRef, i: number) => {
     const sheet = sheetRefs.current[i];
@@ -500,6 +504,7 @@ export default function ReceiptViewerImpl({
           sheetRef={(i, el) => {
             sheetRefs.current[i] = el;
           }}
+          onSheets={onSheets}
           onZoom={setZoom}
           onPages={reportPages}
           jumpQuiet={jumpQuiet}
@@ -735,7 +740,8 @@ function DocumentSheet({
         <LiveSheet svg={doc.svg} width={width} turn={turn} />
       ) : isPdf ? (
         <Document
-          key={fileSrc}
+          // The attempt too: a file still waiting in the browser has the same address every time.
+          key={`${attempt}:${fileSrc}`}
           file={fileSrc}
           onLoadSuccess={({ numPages: n }) => {
             setNumPages(n);
@@ -746,7 +752,7 @@ function DocumentSheet({
           className="flex flex-col items-center gap-2"
         >
           {Array.from({ length: numPages }, (_, i) => (
-            // Marks only on a page as printed: one turned by its own rotation would need them turned the same way.
+            // Marks only on a page as printed: one turned would need them turned the same way.
             <div key={i} className="relative">
               <Page
                 pageNumber={i + 1}
@@ -763,7 +769,7 @@ function DocumentSheet({
                 className="overflow-hidden rounded-mark shadow-[var(--shadow-card)] [&_.textLayer]:select-text"
                 loading=""
               />
-              {!pageRotation(i) && <Marks marks={doc.marks} page={i} />}
+              {turn === 0 && <Marks marks={doc.marks} page={i} />}
             </div>
           ))}
         </Document>

@@ -32,6 +32,7 @@ import type { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { cn } from "@/lib/ui/utils";
 import { Checkbox } from "@/components/ui/checkbox";
 import { foldForSearch } from "@/lib/domain/search";
+import { onItsDay } from "@/lib/stock/sheet-day";
 
 /** What has been typed and not yet booked, as typed. */
 type Draft = {
@@ -41,11 +42,19 @@ type Draft = {
   open: Record<string, Partial<Record<Level, string>>>;
   occurredAt: string;
   note: string;
+  /** The day the sheet was begun (lib/stock/sheet-day.ts). */
+  openedOn?: string;
 };
 
 const draftKey = (stock: string) => `stock:stocktake:draft:${stock}`;
 
 const isEmpty = (text: string | undefined): boolean => (text ?? "").trim() === "";
+
+/** Nothing typed in any box. */
+const untouched = (d: Draft): boolean =>
+  [...Object.values(d.sealed), ...Object.values(d.open).flatMap((o) => Object.values(o))].every(
+    isEmpty,
+  );
 
 /** A box's figure: what was typed, worked out, or 0 for nothing. An unreadable box is 0 too, and `unreadable` stops the save. */
 const figure = (text: string | undefined): number => countOf(text) ?? 0;
@@ -67,12 +76,16 @@ export default function StocktakeClient({
   const [query, setQuery] = useState("");
   const [onlyDiffering, setOnlyDiffering] = useState(false);
 
-  const [draft, setDraft, clearDraft] = useLocalDraft<Draft>(draftKey(stock), {
+  const [stored, setStored, clearDraft] = useLocalDraft<Draft>(draftKey(stock), {
     sealed: {},
     open: {},
     occurredAt: today,
     note: "",
+    openedOn: today,
   });
+  const draft = onItsDay(stored, today, untouched(stored));
+  const setDraft = (next: (d: Draft) => Draft) =>
+    setStored((d) => next(onItsDay(d, today, untouched(d))));
 
   // Counted once its first box has something in it; a spirit's open bottles are optional and none when empty.
   const counted = (id: string) => !isEmpty(draft.sealed[id]);
@@ -221,11 +234,15 @@ export default function StocktakeClient({
     if (written.length === 0) return;
 
     const done = new Set(written);
-    setDraft((d) => ({
-      ...d,
-      sealed: Object.fromEntries(Object.entries(d.sealed).filter(([id]) => !done.has(id))),
-      open: Object.fromEntries(Object.entries(d.open).filter(([id]) => !done.has(id))),
-    }));
+    setDraft((d) => {
+      const left = {
+        ...d,
+        sealed: Object.fromEntries(Object.entries(d.sealed).filter(([id]) => !done.has(id))),
+        open: Object.fromEntries(Object.entries(d.open).filter(([id]) => !done.has(id))),
+      };
+      // All booked: the day and the note go with the figures.
+      return untouched(left) ? { ...left, occurredAt: today, note: "", openedOn: today } : left;
+    });
     notify.success(t("stocktakeSheet.saved", { count: written.length }));
     router.refresh();
   }

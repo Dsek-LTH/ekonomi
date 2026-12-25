@@ -151,7 +151,8 @@
     "prefix_extendedBy": "The prefix is the start of the existing prefix {prefix} ({resultUnit}). A cost center could then land in both. Pick a prefix that does not overlap.",
     "deleteBlockedBoth": "Cannot delete {name}: {owners, plural, one {# result unit owner is linked} other {# result unit owners are linked}} and {pending, plural, one {# expense is} other {# expenses are}} awaiting approval under the result unit. Remove the result unit owners and deal with the expenses first.",
     "deleteBlockedOwners": "Cannot delete {name}: {owners, plural, one {# result unit owner is linked} other {# result unit owners are linked}}. Remove them first.",
-    "deleteBlockedPending": "Cannot delete {name}: {pending, plural, one {# expense is} other {# expenses are}} awaiting approval under the result unit. Deal with them first."
+    "deleteBlockedPending": "Cannot delete {name}: {pending, plural, one {# expense is} other {# expenses are}} awaiting approval under the result unit. Deal with them first.",
+    "deleteBlockedIncome": "Cannot delete {name}: there is income on the result unit."
   },
   "costCenter": {
     "notFound": "The cost center does not exist",
@@ -383,7 +384,8 @@
     "placeInUse": "Stock has been moved to or from the place, so the history names it. Archive it instead.",
     "supplierReturnSealed": "A return to the supplier is sealed.",
     "alcoholFree": "Alcohol-free drinks (2.25 % or less) are not stocked and cannot be added to the alcohol stock.",
-    "reportFailed": "Could not make the report."
+    "reportFailed": "Could not make the report.",
+    "batchChanged": "The withdrawal was already saved, as it was the first time you pressed Save. The change is not saved. Correct the withdrawal on the tab if it is wrong."
   },
   "mileage": {
     "noRoute": "The mileage claim has no route. Enter at least two places.",
@@ -504,7 +506,8 @@
     "costCenterNotFound": "The cost centre was not found.",
     "customerMissing": "Choose a Fortnox customer for every member. If the customer is missing, add it in Fortnox first.",
     "sendInProgress": "Somebody else is already sending the invoice. Wait a moment and reload the page.",
-    "invoiceNotFound": "The invoice was not found."
+    "invoiceNotFound": "The invoice was not found.",
+    "tabChanged": "The tab changed while the invoice was being made. No invoice was made. Try again."
   },
   "grant": {
     "endsInPast": "The end date has already passed.",

@@ -26,6 +26,7 @@ import type {
   SentVoucherDto,
   ThroughRefusal,
 } from "@/lib/server/stock-posting";
+import { stockholmDay } from "@/lib/domain/date";
 import type { StockSetupGap } from "@/lib/stock/setup";
 import { stockPath, type StockSlug } from "@/lib/stock/stocks";
 import { formatOreKr } from "@/lib/ui/format";
@@ -201,7 +202,9 @@ export default function BookkeepingClient({
             title={t("recon.title")}
             subtitle={
               reconciliation.ledgerSyncedAt
-                ? t("recon.hint", { at: reconciliation.ledgerSyncedAt.slice(0, 10) })
+                ? t("recon.hint", {
+                    at: stockholmDay.format(new Date(reconciliation.ledgerSyncedAt)),
+                  })
                 : t("recon.neverSynced")
             }
           />

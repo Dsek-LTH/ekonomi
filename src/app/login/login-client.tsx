@@ -29,7 +29,7 @@ export function LoginClient({
   devUsers,
 }: {
   callbackUrl: string;
-  error: "denied" | "unknownUser" | "failed" | null;
+  error: "denied" | "unknownUser" | "emailTaken" | "failed" | null;
   devUsers: DevUser[];
 }) {
   const t = useTranslations("login");

@@ -221,7 +221,10 @@ export async function getLedgerReport(opts: ReportOptions): Promise<LedgerReport
   const buckets =
     group === "SPECIFIED"
       ? groupByCostCenter(list)
-      : [{ code: null, name: null, cells: mergeAcrossCostCenters(list) }];
+      : // Nothing booked is no report, as it is per cost centre.
+        list.length > 0
+        ? [{ code: null, name: null, cells: mergeAcrossCostCenters(list) }]
+        : [];
 
   const groups = buckets.map((b) => buildGroup(b.code, b.name, b.cells, kind, isBalance));
   const sum = (pick: (g: ReportGroup) => number | null) =>

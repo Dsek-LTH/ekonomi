@@ -164,7 +164,9 @@
       "from": "Avsändare",
       "received": "Inkom",
       "type": "Filtyp"
-    }
+    },
+    "returned": "Tillbaka från {unit}: {reason}",
+    "returnedNoUnit": "Tillbaka i inkorgen: {reason}"
   },
   "attest": {
     "signersTitle": "Vem attesterar",

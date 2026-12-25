@@ -61,6 +61,7 @@ export function AmountInput({
   inputClassName?: string;
 } & Omit<React.InputHTMLAttributes<HTMLInputElement>, "value" | "onChange" | "size" | "width">) {
   const field = amountFieldProps({ value, onChange });
+  const look = cn("tabular-nums", field["aria-invalid"] && "not-focus:text-danger");
 
   const shared = {
     ...props,
@@ -83,7 +84,7 @@ export function AmountInput({
       <SuffixedInput
         {...shared}
         className={className}
-        inputClassName={cn("tabular-nums", inputClassName)}
+        inputClassName={cn(look, inputClassName)}
         suffix={
           <span aria-hidden className="shrink-0 text-xs text-muted">
             {suffix}
@@ -92,5 +93,5 @@ export function AmountInput({
       />
     );
   }
-  return <Input {...shared} className={cn("tabular-nums", className, inputClassName)} />;
+  return <Input {...shared} className={cn(look, className, inputClassName)} />;
 }

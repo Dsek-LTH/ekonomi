@@ -149,6 +149,14 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const bookkeepers = await holdersOf("BOOKKEEPING");
     const result = await commit(() =>
       prisma.$transaction(async (tx) => {
+        // Restates the status and holds the utlägg's row, so two attesters signing the last rows take turns and the
+        // second one counts the first one's signature.
+        applied(
+          await tx.expense.updateMany({
+            where: { id: expense.id, status: "PENDING_APPROVAL" },
+            data: { status: "PENDING_APPROVAL" },
+          }),
+        );
         // Still pending is part of the write's condition, so it cannot overwrite a signature put there meanwhile.
         applied(
           await tx.expenseCostAllocation.updateMany({
@@ -173,6 +181,10 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
               data: { status: "APPROVED" },
             }),
           );
+          // Fully attested, for the history and the redovisningsbetyg (lib/domain/member-score.ts).
+          await tx.expenseEvent.create({
+            data: { expenseId: expense.id, type: "APPROVED", actorId },
+          });
           await notify(tx, "EXPENSE_APPROVED", [expense.submitterId], about("approved"), {
             exclude: [actorId],
           });

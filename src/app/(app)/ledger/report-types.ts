@@ -4,7 +4,14 @@ import type { BudgetOption, ComparisonMode } from "@/lib/ledger/comparison";
 
 // Re-exported so this file stays the one import the ledger screen needs. Types only: lib/ledger and its comparison
 // module query the database, so a value import would pull Prisma into the browser.
-export type { LedgerRowView as RowView, LedgerYear } from "@/lib/ledger";
+import type { LedgerRowView } from "@/lib/ledger";
+export type { LedgerYear } from "@/lib/ledger";
+
+/** The voucher rows behind an opened account. `more` when there are others past the limit. */
+export interface RowsView {
+  rows: LedgerRowView[];
+  more: boolean;
+}
 export type { BudgetOption, ComparisonMode } from "@/lib/ledger/comparison";
 export type {
   GroupMode,

@@ -6,6 +6,7 @@
 import { NextResponse } from "next/server";
 
 import { fail, gate } from "@/lib/api/guard";
+import { applied, commit } from "@/lib/api/stale-write";
 import { withCostCenterTag } from "@/lib/domain/cost-center-tag";
 import { canBookkeep } from "@/lib/domain/permissions";
 import { voucherBlocker } from "@/lib/domain/voucher";
@@ -170,10 +171,11 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
   const user = await loadUser(g.actor.id);
   if (!user) return fail(401, "auth.signedOut");
 
-  const document = await storeIncomeDocument(report.id, {
-    name: user.name,
-    studentId: user.studentId,
-  });
+  const document = await storeIncomeDocument(
+    report.id,
+    { name: user.name, studentId: user.studentId },
+    report.updatedAt,
+  );
   if (!document.ok) {
     switch (document.reason) {
       case "reportNotFound":
@@ -184,37 +186,52 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string }>
         return fail(502, "income.renderFailed", { values: { detail: document.detail } });
       case "storeFailed":
         return fail(502, "income.storeFailed");
+      case "changedMeanwhile":
+        return fail(409, "income.changedMeanwhile");
     }
   }
 
   // ── Book ──
 
-  await prisma.$transaction(async (tx) => {
-    await tx.verification.create({
-      data: {
-        incomeReportId: report.id,
-        date: report.date,
-        description: incomeVoucherDescription(report.source),
-        createdById: g.actor.id,
-        lines: {
-          create: lines.map((l) => ({
-            account: l.account,
-            accountName: l.accountName,
-            costCenterId: l.costCenterId,
-            project: l.project ?? null,
-            description: rowText(l.costCenterId, l.description),
-            debit: l.debit,
-            credit: l.credit,
-            sortOrder: l.sortOrder,
-          })),
+  const booked = await commit(() =>
+    prisma.$transaction(async (tx) => {
+      // Still the draft the document was drawn from, so the voucher and the document say the same.
+      applied(
+        await tx.incomeReport.updateMany({
+          where: { id: report.id, status: "DRAFT", updatedAt: document.updatedAt },
+          data: {
+            status: "BOOKED",
+            documentKey: document.key,
+            documentFilename: document.filename,
+            reviewedById: g.actor.id,
+            reviewedAt: new Date(),
+          },
+        }),
+        "income.changedMeanwhile",
+      );
+      await tx.verification.create({
+        data: {
+          incomeReportId: report.id,
+          date: report.date,
+          description: incomeVoucherDescription(report.source),
+          createdById: g.actor.id,
+          lines: {
+            create: lines.map((l) => ({
+              account: l.account,
+              accountName: l.accountName,
+              costCenterId: l.costCenterId,
+              project: l.project ?? null,
+              description: rowText(l.costCenterId, l.description),
+              debit: l.debit,
+              credit: l.credit,
+              sortOrder: l.sortOrder,
+            })),
+          },
         },
-      },
-    });
-    await tx.incomeReport.update({
-      where: { id: report.id },
-      data: { status: "BOOKED", reviewedById: g.actor.id, reviewedAt: new Date() },
-    });
-  });
+      });
+    }),
+  );
+  if (booked instanceof NextResponse) return booked;
 
   return NextResponse.json({ id: report.id, document: document.filename }, { status: 201 });
 }

@@ -50,13 +50,17 @@ function tokenize(line: string): string[] {
   return out;
 }
 
-// Cost-centre code (SIE dimension 1) from a {…} object list, undefined for `{}`.
-function costCenterFromObjects(brace: string): string | undefined {
+/** SIE's own numbers for what a posting can be on. */
+const COST_CENTER = "1";
+const PROJECT = "6";
+
+// The object of one dimension in a {…} list, undefined when it names none.
+function objectOf(brace: string, dimension: string): string | undefined {
   const inner = brace.slice(1, -1).trim();
   if (!inner) return undefined;
   const toks = tokenize(inner);
   for (let k = 0; k + 1 < toks.length; k += 2) {
-    if (toks[k] === "1") return toks[k + 1] || undefined;
+    if (toks[k] === dimension) return toks[k + 1] || undefined;
   }
   return undefined;
 }
@@ -64,6 +68,7 @@ function costCenterFromObjects(brace: string): string | undefined {
 interface SieTransaction {
   account: string;
   costCenterCode?: string;
+  project?: string;
   amount: number; // SEK decimal; positive = debit, negative = credit
   text?: string;
 }
@@ -137,7 +142,7 @@ export function parseSie(text: string): ParsedSie {
         // Optional in SIE.
         if (t[1] !== "0") break;
         const account = t[2] ?? "";
-        const cc = costCenterFromObjects(t[3] ?? "{}");
+        const cc = objectOf(t[3] ?? "{}", COST_CENTER);
         const balance = Number(t[4] ?? 0);
         if (!account || !cc || Number.isNaN(balance)) break;
         (t[0] === "#OIB" ? openingBalances : closingBalances).set(balanceKey(account, cc), balance);
@@ -165,7 +170,8 @@ export function parseSie(text: string): ParsedSie {
         if (!account || Number.isNaN(amount)) break;
         current.transactions.push({
           account,
-          costCenterCode: costCenterFromObjects(brace),
+          costCenterCode: objectOf(brace, COST_CENTER),
+          project: objectOf(brace, PROJECT),
           amount,
           text,
         });

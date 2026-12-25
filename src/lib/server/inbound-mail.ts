@@ -1,6 +1,6 @@
 // Turning mail in the levfaktura inkorg mailbox into Inkorg documents, and the stored login that reads it.
-// Run by the Pub/Sub push (api/inbound/gmail) and the cron job (api/cron/gmail-sync). Safe to run twice at once: each mail is
-// claimed by writing its InboundMail row first (unique Gmail id).
+// Run by the Pub/Sub push (api/inbound/gmail) and the cron job (api/cron/gmail-sync). Safe to run twice at once: a mail's
+// InboundMail row (unique Gmail id) is written together with its documents, so whoever comes second finds both or neither.
 // Outside dsek.se or unverified, or no PDF: REJECTED with a reason. One PDF with a note that settles whose
 // it is (autoAssign in lib/domain/inbound-mail.ts): given to that unit, which makes the invoice
 // (lib/server/invoice-assign.ts). Otherwise the PDFs go to the Inkorg for triage.
@@ -14,6 +14,8 @@ import { deliverSoon } from "@/lib/server/notify";
 import { decryptSecret, encryptSecret } from "@/lib/server/secrets";
 import { assignDocument } from "@/lib/server/invoice-assign";
 import { withReferenceRetry } from "@/lib/server/expense-reference";
+import { isCollision } from "@/lib/server/unique";
+import type { TxClient } from "@/lib/server/tx";
 import { SNIFF_BYTES, sniffReceiptType } from "@/lib/domain/file-type";
 import {
   autoAssign,
@@ -103,6 +105,9 @@ async function assignCtx(): Promise<AssignCtx> {
   };
 }
 
+/** Another sync wrote this mail first. */
+class MailTaken extends Error {}
+
 async function processMessage(
   c: GmailMailbox,
   gmailId: string,
@@ -127,36 +132,44 @@ async function processMessage(
       })
     : null;
 
-  // The claim: whoever writes this row first processes the mail.
-  let mailId: string;
-  try {
-    const row = await prisma.inboundMail.create({
-      data: {
-        gmailId,
-        messageId: headerValues(top, "Message-ID")[0] ?? null,
-        fromAddress: from?.address ?? "",
-        fromName: from?.name ?? null,
-        senderId: sender?.id ?? null,
-        subject,
-        note,
-        originalFrom,
-        // Only a member's mail is kept to read: a refused one may be anybody's.
-        body: reason ? null : text.trim().slice(0, MAX_BODY_CHARS) || null,
-        status: reason ? "REJECTED" : "ACCEPTED",
-        rejectReason: reason,
-        receivedAt,
-      },
-      select: { id: true },
-    });
-    mailId = row.id;
-  } catch (err) {
-    if ((err as { code?: unknown })?.code === "P2002") return "skipped";
-    throw err;
-  }
-  if (reason) return "rejected";
+  /** Write the mail's row, with whatever else belongs to it in the same transaction. */
+  const record = async (
+    tx: Pick<TxClient, "inboundMail">,
+    rejected: string | null,
+  ): Promise<string> => {
+    try {
+      const row = await tx.inboundMail.create({
+        data: {
+          gmailId,
+          messageId: headerValues(top, "Message-ID")[0] ?? null,
+          fromAddress: from?.address ?? "",
+          fromName: from?.name ?? null,
+          senderId: sender?.id ?? null,
+          subject,
+          note,
+          originalFrom,
+          // Only a member's mail is kept to read: a refused one may be anybody's.
+          body: reason ? null : text.trim().slice(0, MAX_BODY_CHARS) || null,
+          status: rejected ? "REJECTED" : "ACCEPTED",
+          rejectReason: rejected,
+          receivedAt,
+        },
+        select: { id: true },
+      });
+      return row.id;
+    } catch (err) {
+      if (isCollision(err)) throw new MailTaken();
+      throw err;
+    }
+  };
 
   const written: string[] = [];
   try {
+    if (reason) {
+      await record(prisma, reason);
+      return "rejected";
+    }
+
     // Documents first, each checked against its own bytes. A faktura.pdf that is not a PDF is left out.
     const docs: { documentId: string; key: string; filename: string; size: number }[] = [];
     for (const part of pdfParts(top)) {
@@ -181,10 +194,7 @@ async function processMessage(
     }
 
     if (docs.length === 0) {
-      await prisma.inboundMail.update({
-        where: { id: mailId },
-        data: { status: "REJECTED", rejectReason: "noPdf" },
-      });
+      await record(prisma, "noPdf");
       return "rejected";
     }
 
@@ -200,7 +210,7 @@ async function processMessage(
       forwarderUnitIds,
     });
     const unit = auto ? ctx.units.find((u) => u.id === auto.resultUnitId)! : null;
-    const documentRow = (d: (typeof docs)[number]) => ({
+    const documentRow = (d: (typeof docs)[number], mailId: string) => ({
       id: d.documentId,
       objectKey: d.key,
       filename: d.filename,
@@ -211,14 +221,20 @@ async function processMessage(
     });
 
     if (docs.length > 1 || !unit) {
-      await prisma.supplierInvoiceDocument.createMany({ data: docs.map(documentRow) });
+      await prisma.$transaction(async (tx) => {
+        const mailId = await record(tx, null);
+        await tx.supplierInvoiceDocument.createMany({
+          data: docs.map((d) => documentRow(d, mailId)),
+        });
+      });
       return "accepted";
     }
 
     const [only] = docs;
     await withReferenceRetry(() =>
       prisma.$transaction(async (tx) => {
-        await tx.supplierInvoiceDocument.create({ data: documentRow(only) });
+        const mailId = await record(tx, null);
+        await tx.supplierInvoiceDocument.create({ data: documentRow(only, mailId) });
         await assignDocument(tx, {
           doc: {
             id: only.documentId,
@@ -236,9 +252,9 @@ async function processMessage(
     );
     return "accepted";
   } catch (err) {
-    // Undo the claim and whatever reached storage, so the next sync retries the mail from the start.
+    // Nothing of the mail is in the database. Clear whatever reached storage, so the next sync starts over with it.
     for (const key of written) await deleteObjectBestEffort(key);
-    await prisma.inboundMail.delete({ where: { id: mailId } }).catch(() => {});
+    if (err instanceof MailTaken) return "skipped";
     throw err;
   }
 }

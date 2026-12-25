@@ -182,6 +182,12 @@ export default function WithdrawClient({
       body,
       error: t("saveFailed"),
       refresh: false,
+      onError: (_, code) => {
+        // Written the first time, though the answer was lost. The next one is a withdrawal of its own.
+        if (code !== "stock.batchChanged") return;
+        setDraft((d) => ({ ...d, member, qty: {}, batchId: "" }));
+        router.refresh();
+      },
     });
     if (done === null) return;
     // The member is kept: the treasurer logging a pile of slips is most likely on the same person.

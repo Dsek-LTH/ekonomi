@@ -83,8 +83,8 @@
 
 // ── Fördelning ────────────────────────────────────────────────────────
 //
-// The verifikation's rows in words, in the same order and with the same
-// figures, so a reader can lay this page beside the voucher in Fortnox and
+// The verifikation's rows in words (a hand-written kontering's too), all but
+// the clearing account, in the same order and with the same figures, so a reader can lay this page beside the voucher in Fortnox and
 // tick them off. A fee is a negative amount here, as it is what it takes out.
 #v(4pt)
 #text(size: heading-size, weight: "bold")[Fördelning]

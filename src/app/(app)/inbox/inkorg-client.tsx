@@ -278,7 +278,18 @@ function DocumentTable({
       value: (d) => d.filename,
       sortable: true,
       searchable: true,
-      cell: (d) => <span className="font-medium">{d.filename}</span>,
+      cell: (d) => (
+        <>
+          <span className="font-medium">{d.filename}</span>
+          {d.returned && (
+            <span className="block text-xs whitespace-normal text-muted">
+              {d.returned.from
+                ? t("returned", { unit: d.returned.from, reason: d.returned.reason })
+                : t("returnedNoUnit", { reason: d.returned.reason })}
+            </span>
+          )}
+        </>
+      ),
     },
     {
       key: "from",
