@@ -44,6 +44,21 @@ describe("receiptRows", () => {
     ]);
   });
 
+  it("leaves out a total with a scrap of another receipt before it", () => {
+    expect(
+      read(
+        "Gustave Lorentz Riesling Res 750",
+        "2225701 26 * 125,00 3 250,00",
+        "KOPIA Totalt 650,00 2600.00 3250,00",
+        "S Totalt SEK 3.250,00",
+        "Colgate Total 2 24,90 49,80",
+      ),
+    ).toEqual([
+      ["Gustave Lorentz Riesling Res 750", 325000],
+      ["Colgate Total 2 24,90", 4980],
+    ]);
+  });
+
   it("keeps two of the same thing on two lines", () => {
     expect(read("ICA presentkort 300,00", "ICA presentkort 300,00", "Totalt 600,00")).toEqual([
       ["ICA presentkort", 30000],

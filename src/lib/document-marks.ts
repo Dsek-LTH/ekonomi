@@ -60,14 +60,22 @@ export function markOfWords(at: readonly number[], words: readonly DocWord[]): D
   const first = words[at[0] ?? -1];
   if (!first) return null;
   const ws = at.map((i) => words[i]!).filter((w) => w && w.page === first.page);
+  // By the corners where there are any: on a photo lying on its side the word's box is not on the page as shown.
+  const corners = ws.flatMap(
+    (w): [number, number][] =>
+      w.corners ?? [
+        [w.x0, w.y0],
+        [w.x1, w.y1],
+      ],
+  );
   const rows = new Map<number, DocWord[]>();
   for (const w of ws) rows.set(w.line, [...(rows.get(w.line) ?? []), w]);
   return {
     page: first.page,
-    x0: Math.min(...ws.map((w) => w.x0)),
-    y0: Math.min(...ws.map((w) => w.y0)),
-    x1: Math.max(...ws.map((w) => w.x1)),
-    y1: Math.max(...ws.map((w) => w.y1)),
+    x0: Math.min(...corners.map((c) => c[0])),
+    y0: Math.min(...corners.map((c) => c[1])),
+    x1: Math.max(...corners.map((c) => c[0])),
+    y1: Math.max(...corners.map((c) => c[1])),
     rows: [...rows.entries()]
       .sort((a, b) => a[0] - b[0])
       .map(([, line]) => {

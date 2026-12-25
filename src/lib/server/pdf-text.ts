@@ -62,6 +62,7 @@ export interface PdfBox {
  * how sure the reader was (1 for a PDF's own text), and for a word read off a photo its four corners (top left, top
  * right, bottom right, bottom left), since a crooked photo's words are not upright boxes. `line` is the line of the
  * text it is on (by index), and `start` where on that line's text it begins.
+ * On a photo lying on its side the box is on the page turned upright, the corners on the page as it was sent.
  */
 export interface DocWord {
   text: string;

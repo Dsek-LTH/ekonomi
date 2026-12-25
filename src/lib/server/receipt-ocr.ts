@@ -101,6 +101,15 @@ interface OcrAnswer {
   outlines?: { top: [number, number][]; bottom: [number, number][] }[];
   words?: { t: string; s: number; q: [number, number][] }[][];
   pages?: number[];
+  /** How far each line's page was turned clockwise to be read: 0, 90 or 270. None from an older service. */
+  turns?: number[];
+}
+
+/** A place on the page as sent, as the place on the page turned clockwise by `turn`, the way its text reads. */
+function turned([x, y]: [number, number], turn: number): [number, number] {
+  if (turn === 90) return [1 - y, x];
+  if (turn === 270) return [y, 1 - x];
+  return [x, y];
 }
 
 /** The service's steps by its own names, as ours (lib/receipt-read-steps.ts). */
@@ -111,6 +120,7 @@ const SERVICE_STEPS: Record<string, ReadStep["step"]> = {
   queued: "ocrQueued",
   read: "ocrRead",
   found: "ocrFound",
+  turn: "ocrTurn",
   paper: "ocrPaper",
   lines: "ocrLines",
 };
@@ -151,8 +161,9 @@ async function followSteps(
   }
 }
 
-function readOf(answer: OcrAnswer): OcrRead {
-  const { text, boxes = [], outlines = [], words = [], pages = [] } = answer;
+/** The service's answer as lines, boxes and words. Exported for its test. */
+export function readOf(answer: OcrAnswer): Extract<OcrRead, { ok: true }> {
+  const { text, boxes = [], outlines = [], words = [], pages = [], turns = [] } = answer;
   const lines = text === "" ? [] : text.split("\n");
   return {
     ok: true,
@@ -165,8 +176,11 @@ function readOf(answer: OcrAnswer): OcrRead {
         const at = lines[line]?.indexOf(w.t, from) ?? -1;
         const start = at < 0 ? from : at;
         from = start + w.t.length;
-        const xs = w.q.map((p) => p[0]);
-        const ys = w.q.map((p) => p[1]);
+        // The box as the text reads, for what is found by place (a line's words left to right). The corners stay on
+        // the page as it was sent, which is what the viewer shows and marks.
+        const upright = w.q.map((p) => turned(p, turns[line] ?? 0));
+        const xs = upright.map((p) => p[0]);
+        const ys = upright.map((p) => p[1]);
         return {
           text: w.t,
           page: pages[line] ?? 0,

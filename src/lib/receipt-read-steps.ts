@@ -28,6 +28,8 @@ export type ReadStep =
       words: number;
       sure: number | null;
     }
+  // The text lies on its side: read again, turned each way.
+  | { step: "ocrTurn"; page: number; of: number }
   | { step: "ocrPaper"; page: number; of: number; dropped: number }
   | { step: "ocrLines"; page: number; of: number; lines: number }
   | { step: "ocrDone"; lines: number; words: number }

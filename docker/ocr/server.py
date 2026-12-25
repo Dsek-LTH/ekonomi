@@ -3,14 +3,16 @@
 
     POST /read     an image or a PDF -> {"text": "...", "boxes": [[x0, y0, x1, y1], ...], "outlines": [{"top": [[x, y],
                    ...], "bottom": [...]}, ...], "words": [[{"t": "...", "s": 0.99, "q": [[x, y] x4]}, ...], ...],
-                   "pages": [0, ...]}: the OCR's text, one printed line per line, top to
+                   "pages": [0, ...], "turns": [0, ...]}: the OCR's text, one printed line per line, top to
                    bottom and page by page, where each line is on its page (the box around it), its outline (the top
                    and bottom edges of its words, left to right), its words (each with how sure the reader is and
-                   its four corners), all as shares of the page's width and height, and which page it is on (from 0). A PDF is a scanned one, with no text of its own: each page is drawn
+                   its four corners), all as shares of the page's width and height, which page it is on (from 0), and how far
+                   that page was turned clockwise to be read (0, 90 or 270: text lying on its side). The places are
+                   always on the page as it was sent, not as turned. A PDF is a scanned one, with no text of its own: each page is drawn
                    as an image (pypdfium2, PDFium) and read as a photo is.
     POST /read?progress=1
                    the same, as lines of JSON while it works: {"stage": ...} for each step ("queued", "render",
-                   "read", "found", "paper", "lines", with the page and counts where they apply), then
+                   "read", "found", "turn", "paper", "lines", with the page and counts where they apply), then
                    {"result": <the answer above>}, or {"error": "..."}. For ekonomi to show the reader what is
                    happening (api/receipt-rows).
     GET  /healthz  200 once the OCR is loaded
@@ -22,6 +24,7 @@ receipts as PaddleOCR's medium ones in 1.6 s instead of 29 on the cluster (docs/
 in memory only: never written to disk and never logged.
 """
 import json
+import math
 import os
 import threading
 import time
@@ -50,7 +53,8 @@ ocr_lock = threading.Lock()
 def load():
     """RapidOCR with the small PP-OCRv6 models, downloaded into its package the first time (at build, in the image).
     Every result kept, however unsure (text_score 0): a line read wrong does not add up and is flagged in ekonomi, a
-    line dropped is just missing. No text line orientation: ekonomi has already turned the photo upright."""
+    line dropped is just missing. No text line orientation: ekonomi has already turned the photo by its rotation tag,
+    and a page whose text still lies on its side is turned whole (`upright`)."""
     global ocr
     import onnxruntime
     from rapidocr import LangDet, LangRec, ModelType, OCRVersion, RapidOCR
@@ -191,6 +195,55 @@ def on_paper(texts, quads, extras):
     return [t for t, _, _ in kept], [q for _, q, _ in kept], [x for _, _, x in kept]
 
 
+def on_side(quads):
+    """Whether the text lies on its side: more of the boxes are clearly taller than wide than the other way. A box of
+    a character or two is about square and says nothing."""
+    tall = wide = 0
+    for (x0, y0), (x1, y1), (x2, y2), (x3, y3) in quads:
+        width = (math.hypot(x1 - x0, y1 - y0) + math.hypot(x2 - x3, y2 - y3)) / 2
+        height = (math.hypot(x3 - x0, y3 - y0) + math.hypot(x2 - x1, y2 - y1)) / 2
+        if height > 1.5 * width:
+            tall += 1
+        elif width > 1.5 * height:
+            wide += 1
+    return tall >= 3 and tall > wide
+
+
+def sureness(res):
+    """How much a reading gave: its characters, each counted by how sure the reader was of its line."""
+    if res.boxes is None:
+        return 0.0
+    return sum(float(s) * len(t) for t, s in zip(res.txts, res.scores))
+
+
+def upright(image, res, step):
+    """The image turned so its text can be read, its reading, and how far it was turned clockwise (0, 90 or 270). A
+    screenshot or a scan has no rotation tag, so one lying on its side comes here that way and reads as nonsense.
+    The boxes tell that it does, but not which way, so both are read and the surest reading of the three is kept. That
+    is two more reads, for such a page only."""
+    import cv2
+
+    if res.boxes is None or not on_side(res.boxes):
+        return image, res, 0
+    step()
+    best = (image, res, 0)
+    for turn, how in ((90, cv2.ROTATE_90_CLOCKWISE), (270, cv2.ROTATE_90_COUNTERCLOCKWISE)):
+        turned = cv2.rotate(image, how)
+        found = ocr(turned, return_word_box=True)
+        if sureness(found) > sureness(best[1]):
+            best = (turned, found, turn)
+    return best
+
+
+def turned_back(x, y, turn):
+    """A place on the turned page (shares of it) as the place on the page as it was sent."""
+    if turn == 90:
+        return y, 1 - x
+    if turn == 270:
+        return 1 - y, x
+    return x, y
+
+
 def quiet(**_):
     """No progress wanted."""
 
@@ -248,7 +301,8 @@ def read_pdf(data, step=quiet):
 
 
 def read_image(image, paper=True, step=quiet, page=1, of=1):
-    """An image's text lines, each with its box and outline as shares of the image. `paper`: a photo, which shows what
+    """An image's text lines, each with its box and outline as shares of the image as it was sent, and how far it was
+    turned to be read (`upright`). `paper`: a photo, which shows what
     the document lies on too (on_paper)."""
     if ocr_lock.locked():
         step(stage="queued", page=page, of=of)
@@ -257,6 +311,7 @@ def read_image(image, paper=True, step=quiet, page=1, of=1):
         # Each box's words with their own corners and scores too, so a value can be marked on its own and not with
         # its whole line (a levfaktura's due date, not the row of dates it is printed in).
         res = ocr(image, return_word_box=True)
+        image, res, turn = upright(image, res, lambda: step(stage="turn", page=page, of=of))
     if res.boxes is None:
         step(stage="found", page=page, of=of, boxes=0, words=0)
         return []
@@ -279,7 +334,12 @@ def read_image(image, paper=True, step=quiet, page=1, of=1):
         step(stage="paper", page=page, of=of, dropped=before - len(texts))
 
     def share(pts):
-        return [[round(x / width, 4), round(y / height, 4)] for x, y in pts]
+        back = [turned_back(x / width, y / height, turn) for x, y in pts]
+        return [[round(x, 4), round(y, 4)] for x, y in back]
+
+    def box_of(x0, y0, x1, y1):
+        (ax, ay), (bx, by) = share([(x0, y0), (x1, y1)])
+        return [min(ax, bx), min(ay, by), max(ax, bx), max(ay, by)]
 
     def words_of(box_extras):
         """The line's words, left to right: text, how sure the reader is, and the four corners as shares."""
@@ -296,21 +356,23 @@ def read_image(image, paper=True, step=quiet, page=1, of=1):
     return [
         (
             text,
-            [round(x0 / width, 4), round(y0 / height, 4), round(x1 / width, 4), round(y1 / height, 4)],
+            box_of(*box),
             {"top": share(top), "bottom": share(bottom)},
             words_of(ex),
+            turn,
         )
-        for text, (x0, y0, x1, y1), (top, bottom), ex in lined
+        for text, box, (top, bottom), ex in lined
     ]
 
 
 def answer(lines):
     return {
-        "text": "\n".join(t for t, _, _, _, _ in lines),
-        "boxes": [b for _, b, _, _, _ in lines],
-        "outlines": [o for _, _, o, _, _ in lines],
-        "words": [w for _, _, _, w, _ in lines],
-        "pages": [p for _, _, _, _, p in lines],
+        "text": "\n".join(t for t, _, _, _, _, _ in lines),
+        "boxes": [b for _, b, _, _, _, _ in lines],
+        "outlines": [o for _, _, o, _, _, _ in lines],
+        "words": [w for _, _, _, w, _, _ in lines],
+        "turns": [r for _, _, _, _, r, _ in lines],
+        "pages": [p for _, _, _, _, _, p in lines],
     }
 
 

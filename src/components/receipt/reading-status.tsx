@@ -116,6 +116,8 @@ export function ReadingStatus({
           t("ocrFound", { boxes: s.boxes, words: s.words }) +
           (s.sure == null ? "" : t("ocrSure", { percent: Math.round(s.sure * 100) }))
         );
+      case "ocrTurn":
+        return t("ocrTurn") + page;
       case "ocrPaper":
         return s.dropped ? t("ocrPaper", { count: s.dropped }) : t("ocrPaperNone");
       case "ocrLines":

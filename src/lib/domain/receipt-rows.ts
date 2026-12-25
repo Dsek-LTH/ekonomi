@@ -27,6 +27,10 @@ const AFTER_PRICE = /^(kr|sek|:-|[a-f]|\*|\d{1,2}%|\d{1,2},\d{2}%)$/i;
 const TOTAL =
   /^(summa|total|totalt|att betala|totalsumma|sum|belopp att betala|kortbelopp)\b|\b(totalbelopp|delsumma|subtotal|ordersumma|summa totalt|att betala)\b/;
 
+/** "Totalt" with nothing but figures after it, whatever stands before: a scrap of a receipt lying beside this one is
+ *  read onto its line ("KOPIA Totalt 650,00 2600,00 3250,00"). */
+const TOTAL_AFTER_SCRAP = /\btotalt:?( (kr|sek|-?\d[\d.,]*))+$/;
+
 /** Lines with a price that are no row: tax and what it is reckoned on ("Momspl. belopp", "Momsbelopp"), change, the card,
  *  rounding. */
 const NOT_A_ROW =
@@ -68,7 +72,7 @@ export function receiptRows(words: readonly DocWord[]): ReceiptRow[] {
 
     // A total, the moms table or the payment: no row, and no name for the line under it either (the moms table's
     // figures stand on the line under its heading).
-    if (TOTAL.test(folded) || NOT_A_ROW.test(folded)) {
+    if (TOTAL.test(folded) || TOTAL_AFTER_SCRAP.test(folded) || NOT_A_ROW.test(folded)) {
       previous = null;
       continue;
     }

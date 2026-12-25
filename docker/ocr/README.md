@@ -5,11 +5,12 @@ levfakturor (`src/lib/server/invoice-prefill.ts`). It runs on our own servers. N
 because receipts carry names and card digits and invoices carry account numbers. `docs/stock.md`, section 12,
 has the measurements behind the choices here.
 
-- `POST /read` takes an image or a PDF and answers `{"text": ..., "boxes": [...], "outlines": [...], "pages": [...]}`
+- `POST /read` takes an image or a PDF and answers `{"text": ..., "boxes": [...], "outlines": [...], "pages": [...], "turns": [...]}`
   with the OCR's text, where each of its lines is on its page (shares of its width and height, for marking it in the
   viewer) and which page that is: RapidOCR, which runs PaddleOCR's small PP-OCRv6 models on ONNX Runtime, in a second
   or two a page. A PDF is a scanned one: each page, at most five, is drawn as an image by pypdfium2 (PDFium) and read
-  as a photo is. ekonomi parses the text itself (`src/lib/stock/receipt.ts`, `src/lib/domain/invoice-text.ts`).
+  as a photo is. A page whose text lies on its side (a screenshot or scan with no rotation tag) is turned and read
+  again, and `turns` says how far. The places are still on the page as it was sent. ekonomi parses the text itself (`src/lib/stock/receipt.ts`, `src/lib/domain/invoice-text.ts`).
 - `GET /healthz`.
 
 ekonomi finds it at `OCR_URL`. Without that variable, only PDFs with a text layer can be read.
