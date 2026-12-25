@@ -4,8 +4,7 @@
 // Medlemmar tab. See lib/domain/member-score.ts for what it measures.
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { ButtonLink } from "@/components/ui/button";
-import { IconChevronRight, IconSend } from "@/components/ui/icons";
+import { IconChevronRight } from "@/components/ui/icons";
 import {
   MIN_COUNTED,
   SUB_SCORES,
@@ -113,8 +112,8 @@ export function ScoreStrip({ score }: { score: MemberScore }) {
   );
 }
 
-/** The whole of one member's score. `own` when it is the reader's, which gives what waits a button. */
-export function MemberScorePanel({ score, own }: { score: MemberScore; own: boolean }) {
+/** The whole of one member's score, for whoever may see everybody's. */
+export function MemberScorePanel({ score }: { score: MemberScore }) {
   const t = useTranslations("score");
   const { date } = useFormat();
   const scored = SUB_SCORES.filter((k) => score.parts[k].value !== null).length;
@@ -152,36 +151,18 @@ export function MemberScorePanel({ score, own }: { score: MemberScore; own: bool
       </dl>
 
       {/* Open: what can still be done, which is what moves the score. */}
-      {own && score.waiting.length === 0 && score.attestWaiting.length === 0 && (
-        <p className="text-sm text-muted">{t("nothingWaiting")}</p>
-      )}
-
       {score.waiting.length > 0 && (
         <section>
           <h3 className="text-sm font-semibold">{t("waitingTitle")}</h3>
-          <p className="mt-0.5 text-sm text-muted">{own ? t("waitingOwn") : t("waitingOther")}</p>
-          <ItemList
-            items={score.waiting}
-            action={
-              own
-                ? (i) => (
-                    <ButtonLink size="sm" variant="secondary" href={waitingHref(i)}>
-                      <IconSend className="size-4" />
-                      {i.kind === "draft" ? t("send") : t("redovisa")}
-                    </ButtonLink>
-                  )
-                : undefined
-            }
-          />
+          <p className="mt-0.5 text-sm text-muted">{t("waitingOther")}</p>
+          <ItemList items={score.waiting} />
         </section>
       )}
 
       {score.attestWaiting.length > 0 && (
         <section>
           <h3 className="text-sm font-semibold">{t("attestWaitingTitle")}</h3>
-          <p className="mt-0.5 text-sm text-muted">
-            {own ? t("attestWaitingOwn") : t("attestWaitingOther")}
-          </p>
+          <p className="mt-0.5 text-sm text-muted">{t("attestWaitingOther")}</p>
           <ItemList items={score.attestWaiting} />
         </section>
       )}
@@ -242,13 +223,7 @@ export function MemberScorePanel({ score, own }: { score: MemberScore; own: bool
 }
 
 /** A timed breakdown: what it was, when it started, how long, its points. */
-function ItemList({
-  items,
-  action,
-}: {
-  items: ScoreItem[];
-  action?: (i: ScoreItem) => React.ReactNode;
-}) {
+function ItemList({ items }: { items: ScoreItem[] }) {
   const t = useTranslations("score");
   const { date } = useFormat();
   return (
@@ -278,7 +253,6 @@ function ItemList({
               </p>
             </div>
             <ScoreNumber value={i.points} quiet />
-            {action?.(i)}
           </li>
         );
       })}
@@ -291,7 +265,3 @@ const kindKey = (i: ScoreItem) =>
 
 const recordHref = (record: "expense" | "invoice", id: string) =>
   record === "invoice" ? `/invoices/${id}` : `/expenses/${id}`;
-
-/** Where to go to send it: the draft's own form, or a new utlägg on the card purchase (as Bankhändelser's Redovisa). */
-const waitingHref = (i: ScoreItem) =>
-  i.kind === "cardPurchase" ? `/expenses/new?txn=${i.id}` : `/expenses/${i.id}/edit`;

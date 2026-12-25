@@ -120,3 +120,8 @@ export async function dropKeptFiles(key: string): Promise<void> {
   const range = IDBKeyRange.bound(rowKey(key, ""), rowKey(key, "￿"));
   await run("readwrite", (s) => s.delete(range));
 }
+
+/** Forget every kept file, for signing out. */
+export async function dropAllKeptFiles(): Promise<void> {
+  await run("readwrite", (s) => s.clear());
+}

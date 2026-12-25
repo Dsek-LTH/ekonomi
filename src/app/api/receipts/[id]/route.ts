@@ -4,7 +4,9 @@
 import { prisma } from "@/lib/server/db";
 import { deleteObject } from "@/lib/server/storage";
 import { fail, gate } from "@/lib/api/guard";
-import { canEditExpense, denyExpenseView } from "@/lib/api/expense-access";
+import { canEditExpense, denyExpenseView, holdAsRead } from "@/lib/api/expense-access";
+import { commit } from "@/lib/api/stale-write";
+import { orRefusal, Refusal } from "@/lib/server/tx";
 import { serveStored } from "@/lib/api/serve-stored";
 import { isEditable, isQuietDraftEdit, isRecallable } from "@/lib/domain/status";
 
@@ -54,27 +56,33 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
         });
   }
 
-  // Bytes first, and the row only if they are gone: a file outliving its row is invisible.
-  // Retrying after a failure finishes the job (deleting an absent object counts as success).
-  try {
-    await deleteObject(receipt.objectKey);
-  } catch (e) {
-    console.error(`[receipts] ${receipt.id}: could not delete object, keeping row`, e);
-    return fail(503, "receipt.deleteStorageFailed");
-  }
-
-  await prisma.$transaction(async (tx) => {
-    await tx.receipt.delete({ where: { id } });
-    // Quiet before the first submission; see isQuietDraftEdit.
-    if (!isQuietDraftEdit(receipt.expense, g.actor.id)) {
-      await tx.expenseEvent.create({
-        data: {
-          expenseId: receipt.expense.id,
-          type: "RECEIPT_REMOVED",
-          actorId: g.actor.id,
-        },
-      });
-    }
-  });
+  // The row and its file together: the file last, so a refusal has taken neither, and the row stays if the file would not go
+  // (a file outliving its row is invisible). Retrying finishes the job, since deleting an absent object counts as success.
+  const done = await commit(() =>
+    prisma.$transaction(
+      async (tx) => {
+        await holdAsRead(tx, receipt.expense);
+        await tx.receipt.delete({ where: { id } });
+        // Quiet before the first submission; see isQuietDraftEdit.
+        if (!isQuietDraftEdit(receipt.expense, g.actor.id)) {
+          await tx.expenseEvent.create({
+            data: {
+              expenseId: receipt.expense.id,
+              type: "RECEIPT_REMOVED",
+              actorId: g.actor.id,
+            },
+          });
+        }
+        try {
+          await deleteObject(receipt.objectKey);
+        } catch (e) {
+          console.error(`[receipts] ${receipt.id}: could not delete object, keeping row`, e);
+          throw new Refusal(fail(503, "receipt.deleteStorageFailed"));
+        }
+      },
+      { timeout: 30_000 },
+    ),
+  ).catch(orRefusal<Response>);
+  if (done instanceof Response) return done;
   return new Response(null, { status: 204 });
 }

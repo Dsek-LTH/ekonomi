@@ -165,7 +165,6 @@ export function OpenTab({
                 {mayRemove(w) && (
                   <Button
                     iconOnly={tb("remove")}
-                    size="sm"
                     variant="ghost"
                     loading={remove.pending === `remove:${w.id}`}
                     onClick={() => remove.run(w)}
@@ -345,12 +344,7 @@ function ClosedTabs({ closed, resend }: { closed: ClosedTabDto[]; resend?: Resen
       hidden: !resend,
       cell: (c) =>
         !c.documentNumber && (
-          <Button
-            iconOnly={t("resend")}
-            size="sm"
-            variant="secondary"
-            onClick={() => setResending(c)}
-          >
+          <Button iconOnly={t("resend")} variant="secondary" onClick={() => setResending(c)}>
             <IconSend className="size-4" />
           </Button>
         ),

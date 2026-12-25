@@ -172,7 +172,7 @@ export function InvoicesClient({
           // On the list's own toolbar, as Nytt utlägg is.
           action={
             canCreate && (
-              <ButtonLink href="/invoices/new" size="sm" phoneIcon={t("new.new")} compact>
+              <ButtonLink href="/invoices/new" phoneIcon={t("new.new")} compact>
                 <IconPlus className="size-4" />
               </ButtonLink>
             )

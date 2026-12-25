@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 
 import { fail, gate } from "@/lib/api/guard";
+import { commit } from "@/lib/api/stale-write";
 import { canBookkeep, canUnexport } from "@/lib/domain/permissions";
 import { deleteIncomeReport } from "@/lib/income/lifecycle";
 import { prisma } from "@/lib/server/db";
@@ -22,7 +23,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     if (!draft) return fail(403, "income.noUnexportAccess");
   }
 
-  const result = await deleteIncomeReport(id);
+  const result = await commit(() => deleteIncomeReport(id));
+  if (result instanceof NextResponse) return result;
   if (!result.ok) return lifecycleFailure(result);
 
   return NextResponse.json({ id, deleted: true });

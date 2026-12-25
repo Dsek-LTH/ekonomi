@@ -7,14 +7,14 @@
 // On a phone the three columns become one at a time, which keeps a row on one line.
 import { useStock } from "@/components/stock/stock-context";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { Card } from "@/components/ui/card";
 import { CardFooterBar } from "@/components/action-bar";
 import { EditableText } from "@/components/ui/editable-text";
-import { Combobox } from "@/components/ui/combobox";
+import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { EmptyNote } from "@/components/ui/empty-state";
 import { TableScroll } from "@/components/ui/table-scroll";
 import { IconButton } from "@/components/ui/icon-button";
@@ -70,16 +70,18 @@ export default function EventClient({
   event,
   products,
   changes,
+  costCenterOptions,
   canManage,
 }: {
   event: StockEventDetailDto;
   products: StockLevelDto[];
   changes: StockChangeDto[];
+  costCenterOptions: ComboOption[];
   canManage: boolean;
 }) {
   const t = useTranslations("stock");
   const { href, groups: stockGroups } = useStock();
-  const router = useRouter();
+  const router = useProgressRouter();
   const phone = usePhone();
   const { pending, mutate } = useMutation();
   const confirm = useConfirm();
@@ -687,10 +689,9 @@ export default function EventClient({
               label={t("event.actions")}
               iconOnly
               variant="ghost"
-              size="sm"
               icon={<IconDots className="size-4" />}
             >
-              <MenuItem onClick={remove} className="text-danger">
+              <MenuItem onClick={remove} danger>
                 <IconTrash className="size-4 shrink-0" />
                 {t("event.remove")}
               </MenuItem>
@@ -710,6 +711,22 @@ export default function EventClient({
         </Card>
       ) : (
         <>
+          {/* What the night's consumption is charged on. Empty, the stock's place or the stock itself decides. */}
+          <div className="mb-3 flex items-center gap-3 text-sm">
+            <span className="text-muted">{t("event.field.costCenter")}</span>
+            <Combobox
+              value={event.costCenterId ?? ""}
+              onChange={(id) =>
+                void patchEvent({ name: event.name, date: event.date, costCenterId: id || null })
+              }
+              options={costCenterOptions}
+              placeholder={t("event.field.costCenterDefault")}
+              aria-label={t("event.field.costCenter")}
+              disabled={!canManage || pending !== null}
+              allowClear
+              width="md"
+            />
+          </div>
           <Card ref={cardRef}>
             {/* Add and scan, pinned with the column head below so they are at hand down a
                 long sheet. Under whatever the shell pins (--sticky-top, app-shell.tsx). */}
@@ -730,7 +747,6 @@ export default function EventClient({
                     make it. A code the event already has, scanned, jumps to its row. */}
                   <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
                     <Combobox
-                      size="sm"
                       value=""
                       onChange={add}
                       options={products
@@ -848,7 +864,6 @@ export default function EventClient({
                                       <div className="min-w-0 flex-1">
                                         <Combobox
                                           autoFocus
-                                          size="sm"
                                           value=""
                                           onChange={(toId) => swap(productId, toId)}
                                           // Never one already on the sheet (unique index on a cell) or one counted differently (a spirit's rungs have nowhere to land on a can).
@@ -920,10 +935,7 @@ export default function EventClient({
                                         {t("event.sheet.swap")}
                                       </MenuItem>
                                       {/* Takes a product off the event entirely: removes its rows rather than zeroing them, since a wrong product is no movement. */}
-                                      <MenuItem
-                                        onClick={() => drop(productId)}
-                                        className="text-danger"
-                                      >
+                                      <MenuItem onClick={() => drop(productId)} danger>
                                         <IconTrash className="size-4 shrink-0" />
                                         {t("event.sheet.remove")}
                                       </MenuItem>

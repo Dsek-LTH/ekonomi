@@ -155,11 +155,10 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
           label={t("unitActions", { name: unit.resultUnit })}
           iconOnly
           variant="ghost"
-          size="sm"
           loading={pending === unit.id}
           icon={<IconDots className="size-4" />}
         >
-          <MenuItem onClick={remove} className="text-danger">
+          <MenuItem onClick={remove} danger>
             <IconTrash className="size-4 shrink-0" />
             {t("delete")}
           </MenuItem>
@@ -193,7 +192,6 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
                   <Button
                     phoneIcon={t("prefixAdd")}
                     variant="ghost"
-                    size="sm"
                     onClick={() => setPrefixDraft("")}
                   >
                     <IconPlus className="size-4" />
@@ -202,7 +200,6 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
                   <span className="inline-flex items-center gap-1.5">
                     <span className="w-24">
                       <Input
-                        size="sm"
                         autoFocus
                         value={prefixDraft}
                         onChange={(e) => setPrefixDraft(e.target.value.toUpperCase())}
@@ -216,7 +213,6 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
                       />
                     </span>
                     <Button
-                      size="sm"
                       loading={pending === `prefix-${unit.id}`}
                       disabled={!prefixDraft.trim()}
                       onClick={addPrefix}
@@ -249,7 +245,6 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
           <SettingsRows>
             <SettingRow label={t("ownerGroups")} wide>
               <MultiCombobox
-                size="sm"
                 options={groupOptions}
                 values={groups}
                 onChange={saveGroups}

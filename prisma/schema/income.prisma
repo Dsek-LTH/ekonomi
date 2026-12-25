@@ -254,6 +254,14 @@ model IncomeReport {
   documentKey      String?
   documentFilename String?
 
+  // The export lock, the same as an utlägg's and for the same reason: Fortnox
+  // has no delete for a voucher made through the API, so a day must never be
+  // sent twice. See lib/income/export-claim.ts.
+  exportClaimedBy   User?             @relation("IncomeReportExportClaim", fields: [exportClaimedById], references: [id], onDelete: SetNull)
+  exportClaimedById String?
+  exportClaimedAt   DateTime?
+  exportClaimState  ExportClaimState?
+
   lines        IncomeLine[]
   verification Verification?
 

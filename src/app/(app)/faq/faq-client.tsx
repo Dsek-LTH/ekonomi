@@ -245,7 +245,7 @@ function Block({ block }: { block: FaqBlock }) {
     case "action":
       return (
         <p>
-          <ButtonLink href={block.href} variant="secondary" size="sm">
+          <ButtonLink href={block.href} variant="secondary">
             {block.v}
           </ButtonLink>
         </p>

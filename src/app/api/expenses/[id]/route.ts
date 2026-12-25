@@ -15,6 +15,7 @@ import { exportLock } from "@/lib/domain/export-claim";
 import { expenseLabel } from "@/lib/domain/reference";
 import { fail, gate } from "@/lib/api/guard";
 import { denyOutsideFiscalYear } from "@/lib/api/fiscal-year";
+import { applied, StaleWrite } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { PatchExpense } from "@/lib/api/schemas/expense";
 import { valueForStorage } from "@/lib/mileage/store";
@@ -206,8 +207,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   try {
     await prisma.$transaction(async (tx) => {
-      await tx.expense.update({
-        where: { id: expense.id },
+      // On the status it was judged editable in: sent in or attested since, the edit is refused, not slipped under a signature.
+      const edited = await tx.expense.updateMany({
+        where: { id: expense.id, status: expense.status },
         data: {
           title,
           purchaseDate,
@@ -229,6 +231,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
             : {}),
         },
       });
+      applied(edited);
 
       // Its own event beside EDITED: the submitter should learn the dispens was lost.
       if (dropWaiver) {
@@ -290,6 +293,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       }
     });
   } catch (err) {
+    if (err instanceof StaleWrite) return fail(409, err.code);
     // The reason goes to the log: a Prisma message names columns and values. `error` carries a code the client translates (lib/api/guard.ts).
     console.error("[PATCH /api/expenses] transaction failed:", err);
     return fail(500, "database");

@@ -5,6 +5,10 @@ import "server-only";
 import type { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
 import { fail, type Actor } from "@/lib/api/guard";
+import { exportLock } from "@/lib/domain/export-claim";
+import { canReviewOwnBooking } from "@/lib/domain/permissions";
+import { bookedBy, reviewBlocker } from "@/lib/domain/review";
+import { CLEARED } from "@/lib/server/export-claim";
 import {
   invoiceFactsOf,
   invoiceScopeWhere,
@@ -117,6 +121,42 @@ export function refuseChange(invoice: { status: string }, stateAllows: boolean):
         values: { status: { key: `common.invoiceStatus.${invoice.status}` } },
       });
 }
+
+type Lockable = Pick<LoadedInvoice, "exportClaimState" | "exportClaimedAt">;
+
+/** Refusal while an export runs or has ended without a clear answer, or null when the invoice is free to change or send. */
+export function exportLockRefusal(invoice: Lockable): NextResponse | null {
+  const lock = exportLock(invoice.exportClaimState, invoice.exportClaimedAt, Date.now());
+  if (lock === "free") return null;
+  return fail(
+    409,
+    lock === "uncertain" ? "supplierInvoice.exportUncertain" : "supplierInvoice.exportInProgress",
+  );
+}
+
+/**
+ * The invoice as it was read, status and lock, as the condition of a write: an export that started since makes the
+ * write miss. Written together with `CLEARED`, so an abandoned export that wakes up finds its lock gone and stops.
+ */
+export const asRead = (invoice: Lockable & Pick<LoadedInvoice, "id" | "status">) => ({
+  id: invoice.id,
+  status: invoice.status,
+  exportClaimState: invoice.exportClaimState,
+  exportClaimedAt: invoice.exportClaimedAt,
+});
+
+/** The two-person rule (lib/domain/review.ts), as for an utlägg: whoever konterade it does not send it. */
+export async function ownBooking(actor: Actor, invoiceId: string): Promise<boolean> {
+  if (canReviewOwnBooking(actor.capabilities)) return false;
+  const events = await prisma.supplierInvoiceEvent.findMany({
+    where: { invoiceId, type: { in: ["BOOKED", "EDITED"] } },
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    select: { type: true, actorId: true },
+  });
+  return reviewBlocker({ exempt: false, viewerId: actor.id, bookedBy: bookedBy(events) }) !== null;
+}
+
+export { CLEARED };
 
 /** Every active resultatansvarig for a unit by name (what User.resultUnits holds): who an assigned invoice's mail goes to. */
 export async function unitOwnersOf(unitName: string): Promise<string[]> {

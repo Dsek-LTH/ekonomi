@@ -3,7 +3,7 @@
 // Logga: a table of the café products with a stepper each, and a link to what the reader owes. The sum and the button come up
 // from the foot once something is picked. What is picked is kept in the browser until it is saved.
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useTranslations } from "next-intl";
 
 import { PinnedBar } from "@/components/action-bar";
@@ -60,7 +60,7 @@ export default function WithdrawClient({
   today: string;
 }) {
   const t = useTranslations("board");
-  const router = useRouter();
+  const router = useProgressRouter();
   const notify = useNotify();
   const { pending, mutate } = useMutation();
   const ts = useTranslations("stock.stepper");
@@ -207,7 +207,6 @@ export default function WithdrawClient({
                   <span className="text-muted">{t("withdraw.for")}</span>
                   <div className="w-56 min-w-0">
                     <Combobox
-                      size="sm"
                       value={member}
                       onChange={(next) => setDraft((d) => ({ ...d, member: next }))}
                       options={members.map((m) => ({ value: m.id, label: m.name }))}
@@ -219,7 +218,7 @@ export default function WithdrawClient({
                 </div>
               )}
               {tab && (
-                <ButtonLink href={tab.href} variant="secondary" size="sm" className="ml-auto">
+                <ButtonLink href={tab.href} variant="secondary" className="ml-auto">
                   <IconReceipt className="size-4" />
                   {tab.owedOre > 0 ? (
                     <span>
@@ -287,7 +286,6 @@ export default function WithdrawClient({
                       <Button
                         iconOnly={t("remove")}
                         variant="ghost"
-                        size="sm"
                         loading={remove.pending === `remove:${w.id}`}
                         onClick={() => remove.run(w)}
                       >
@@ -310,7 +308,6 @@ export default function WithdrawClient({
               // In a fixed box: the field is full width by default, and in this row it took the button's room.
               <div className="w-40 shrink-0">
                 <DateInput
-                  size="sm"
                   value={day}
                   max={today}
                   onChange={(e) => setDay(e.target.value)}

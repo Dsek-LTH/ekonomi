@@ -1,13 +1,13 @@
 // Settle a stock voucher whose request to Fortnox came back with no clear answer: look for it there. Found, it
-// takes that number. Not found, it is dropped and its day is due again.
+// takes that number. Not found, it is dropped and its day is due again. EXPORT_UNDO, as for an utlägg.
 
 import { NextResponse } from "next/server";
 import { fail, gate } from "@/lib/api/guard";
-import { canBookkeep } from "@/lib/domain/permissions";
+import { canUnexport } from "@/lib/domain/permissions";
 import { resolveStockVoucher } from "@/lib/server/stock-posting";
 
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
-  const g = await gate(canBookkeep, "auth.bookkeeperExport");
+  const g = await gate(canUnexport, "expense.noExportResolveAccess");
   if (!g.ok) return g.res;
   const { id } = await ctx.params;
 

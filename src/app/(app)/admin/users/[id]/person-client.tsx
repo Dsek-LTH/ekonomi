@@ -240,12 +240,7 @@ function GrantsCard({
       action={
         canGrant &&
         !adding && (
-          <Button
-            phoneIcon={t("grantAdd")}
-            size="sm"
-            variant="secondary"
-            onClick={() => setAdding(true)}
-          >
+          <Button phoneIcon={t("grantAdd")} variant="secondary" onClick={() => setAdding(true)}>
             <IconPlus className="size-4" />
           </Button>
         )
@@ -305,7 +300,6 @@ function GrantsCard({
           </FieldGroup>
           <FieldGroup label={kind === "role" ? t("grantKindRole") : t("grantKindCapability")}>
             <Combobox
-              size="sm"
               className="w-full"
               value={what}
               onChange={setWhat}
@@ -316,16 +310,15 @@ function GrantsCard({
           </FieldGroup>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={t("grantFromLabel")} hint={t("grantFromHint")}>
-              <DateInput size="sm" value={from} onChange={(e) => setFrom(e.target.value)} />
+              <DateInput value={from} onChange={(e) => setFrom(e.target.value)} />
             </Field>
             <Field label={t("grantUntilLabel")} hint={t("grantUntilHint")}>
-              <DateInput size="sm" value={until} onChange={(e) => setUntil(e.target.value)} />
+              <DateInput value={until} onChange={(e) => setUntil(e.target.value)} />
             </Field>
           </div>
           <div className="flex justify-end gap-2">
             <CancelButton onClick={reset} />
             <Button
-              size="sm"
               loading={pending === "grant-new"}
               disabled={
                 !what ||

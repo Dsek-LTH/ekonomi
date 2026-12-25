@@ -104,7 +104,7 @@ export function SheetMenu({
             {t("clone")}
           </MenuItem>
           <MenuSeparator />
-          <MenuItem onClick={remove} className="text-danger">
+          <MenuItem onClick={remove} danger>
             <IconTrash className="size-4 shrink-0" />
             {t("removeFromBudget")}
           </MenuItem>

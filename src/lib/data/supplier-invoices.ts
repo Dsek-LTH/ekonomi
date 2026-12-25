@@ -14,7 +14,10 @@ import {
   resultUnitNameForCode,
   type PrefixRow,
 } from "@/lib/server/result-units";
+import { exportLock, type ExportLock } from "@/lib/domain/export-claim";
+import { bookedBy, reviewBlocker } from "@/lib/domain/review";
 import {
+  canReviewOwnBooking,
   canViewBookkeeping,
   canAttestAllocation,
   canSeeInvoices,
@@ -28,12 +31,7 @@ import {
   type InvoiceViewer,
 } from "@/lib/domain/supplier-invoice";
 import { oreToSEK as ore } from "@/lib/domain/money";
-import type {
-  ExportClaimState,
-  SupplierInvoiceEventType,
-  SupplierInvoiceStatus,
-  Viewer,
-} from "@/lib/domain/types";
+import type { SupplierInvoiceEventType, SupplierInvoiceStatus, Viewer } from "@/lib/domain/types";
 import type { AutoRule } from "@/lib/domain/inbound-mail";
 import { gmailConfig } from "@/lib/server/gmail";
 import { getRoleHolders } from "./users";
@@ -385,9 +383,11 @@ export interface SupplierInvoiceView {
   fortnoxSupplierNumber: string | null;
   fortnoxGivenNumber: string | null;
   exportedAt: string | null;
-  /** Set while an export holds the lock. UNCERTAIN is the one to act on: the
-   *  treasurer has to look in Fortnox and say whether it was made. */
-  exportState: ExportClaimState | null;
+  /** An export holding the invoice now (lib/domain/export-claim.ts). "uncertain" is the one to act on: somebody has to
+   *  look in Fortnox and say whether it was made. */
+  exportLock: ExportLock;
+  /** Konterade by the viewer, so somebody else has to send it (lib/domain/review.ts). */
+  ownBooking: boolean;
   /** The picked Fortnox supplier as the app's copy of the register has it,
    *  for the giro check on the record before it is sent. */
   register: { name: string; bankgiro: string | null; plusgiro: string | null } | null;
@@ -606,7 +606,13 @@ export async function getInvoice(
       fortnoxSupplierNumber: inv.fortnoxSupplierNumber,
       fortnoxGivenNumber: inv.fortnoxGivenNumber,
       exportedAt: inv.exportedAt?.toISOString() ?? null,
-      exportState: inv.exportClaimState,
+      exportLock: exportLock(inv.exportClaimState, inv.exportClaimedAt, Date.now()),
+      ownBooking:
+        reviewBlocker({
+          exempt: canReviewOwnBooking(viewer.capabilities),
+          viewerId: viewer.id,
+          bookedBy: bookedBy(inv.events),
+        }) !== null,
       suggestedAccounts,
       register,
       resultUnitId: inv.resultUnitId,

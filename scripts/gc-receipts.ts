@@ -1,5 +1,6 @@
-// Reconciles the receipt bucket against the database: the only objects that
-// belong in storage are the ones some Receipt row points at.
+// Reconciles the bucket against the database: the only objects that belong in
+// storage are the ones some row points at (receipts, levfaktura documents,
+// rendered utläggsräkningar and intäktsräkningar, profile pictures).
 //
 // The delete routes remove the object before the row and refuse to drop the
 // row if that fails, so a live server does not create orphans and on a healthy
@@ -16,7 +17,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "../src/lib/generated/prisma/client";
 import { bucket, deleteKeys, listObjects } from "./storage-admin";
-import { expenseLabel } from "../src/lib/domain/reference";
+import { sweep } from "../src/lib/storage-sweep";
 
 // Standalone run: load .env ourselves, as seed.ts does.
 import { loadEnvFile } from "./load-env";
@@ -27,109 +28,79 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
 });
 
-// An upload writes its bytes before its row, so for a moment a perfectly good
-// object has nothing pointing at it. Anything younger than this is assumed to
-// be an upload in flight rather than an orphan.
-const GRACE_MS = 60 * 60 * 1000; // 1 hour
-
 const mb = (bytes: number) => `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 
-// Receipts an utlägg has stopped using. One utlägg has one receipt, the newest,
-// so anything behind it is a receipt that was replaced before the upload
-// route learned to clear up after itself, and no page in the app can reach it.
-// These have rows, so the orphan pass below cannot see them; they need finding
-// by shape instead. New ones cannot appear, but the old ones are still here.
-async function supersededReceipts() {
-  const grouped = await prisma.expense.findMany({
-    where: { receipts: { some: {} } },
-    select: {
-      id: true,
-      reference: true,
-      receipts: {
-        orderBy: [{ createdAt: "desc" }, { id: "desc" }], // same order the app reads
-        select: { id: true, filename: true, objectKey: true },
-      },
-    },
-  });
-  return grouped.flatMap((e) =>
-    e.receipts.slice(1).map((r) => ({ ...r, expense: expenseLabel(e) })),
-  );
+// Every column that names a stored file. A new one has to be added here, and its prefix to OWNED_PREFIXES.
+async function storedFiles(): Promise<{ what: string; key: string }[]> {
+  const [receipts, invoiceDocuments, expenses, incomeReports, users] = await Promise.all([
+    prisma.receipt.findMany({ select: { id: true, objectKey: true } }),
+    prisma.supplierInvoiceDocument.findMany({ select: { id: true, objectKey: true } }),
+    prisma.expense.findMany({
+      where: { documentKey: { not: null } },
+      select: { id: true, documentKey: true },
+    }),
+    prisma.incomeReport.findMany({
+      where: { documentKey: { not: null } },
+      select: { id: true, documentKey: true },
+    }),
+    prisma.user.findMany({
+      where: { avatarKey: { not: null } },
+      select: { id: true, avatarKey: true },
+    }),
+  ]);
+  return [
+    ...receipts.map((r) => ({ what: `kvitto ${r.id}`, key: r.objectKey })),
+    ...invoiceDocuments.map((d) => ({ what: `fakturadokument ${d.id}`, key: d.objectKey })),
+    ...expenses.map((e) => ({ what: `utläggsräkning ${e.id}`, key: e.documentKey! })),
+    ...incomeReports.map((r) => ({ what: `intäktsräkning ${r.id}`, key: r.documentKey! })),
+    ...users.map((u) => ({ what: `profilbild ${u.id}`, key: u.avatarKey! })),
+  ];
 }
 
 async function main() {
   const shouldDelete = process.argv.includes("--delete");
 
-  const superseded = await supersededReceipts();
-
-  const rows = await prisma.receipt.findMany({
-    select: { id: true, objectKey: true },
-  });
-  const referenced = new Set(rows.map((r) => r.objectKey));
-
+  // Files before rows: a file whose row is written in between is then seen as referenced.
   const objects = await listObjects();
-  const present = new Set(objects.map((o) => o.key));
-  const now = Date.now();
+  const rows = await storedFiles();
+  const { orphans, recent, unknown, missing } = sweep(objects, rows, Date.now());
 
-  const unreferenced = objects.filter((o) => !referenced.has(o.key));
-  const orphans = unreferenced.filter((o) => now - o.lastModified.getTime() >= GRACE_MS);
-  const recent = unreferenced.length - orphans.length;
+  console.log(`Bucket ${bucket()}: ${objects.length} objekt, ${rows.length} filer i databasen.`);
 
   // The opposite failure, which this script cannot repair but should not stay
   // quiet about: a row whose bytes are gone is a verifikat nobody can produce.
-  const missing = rows.filter((r) => !present.has(r.objectKey));
-
-  console.log(
-    `Bucket ${bucket()}: ${objects.length} objekt, ${referenced.size} refererade av ${rows.length} kvitton.`,
-  );
-
   if (missing.length > 0) {
-    console.warn(`\n⚠  ${missing.length} kvitto(n) saknar sin fil i storage:`);
-    for (const r of missing) console.warn(`   receipt ${r.id} → ${r.objectKey}`);
+    console.warn(`\n⚠  ${missing.length} fil(er) saknas i storage:`);
+    for (const r of missing) console.warn(`   ${r.what} → ${r.key}`);
   }
 
-  if (recent > 0) {
+  if (recent.length > 0) {
     console.log(
-      `\n${recent} orefererade objekt yngre än 1 h, hoppas över (pågående uppladdning?).`,
+      `\n${recent.length} orefererade objekt yngre än 1 h, hoppas över (pågående uppladdning?).`,
     );
   }
 
-  const sizeOf = (key: string) => objects.find((o) => o.key === key)?.size ?? 0;
-
-  if (superseded.length > 0) {
-    const bytes = superseded.reduce((sum, r) => sum + sizeOf(r.objectKey), 0);
-    console.log(`\n${superseded.length} ersatta kvitton som inget utlägg visar (${mb(bytes)}):`);
-    for (const r of superseded) console.log(`   ${r.expense}: ${r.filename}  (${r.id})`);
-
-    if (shouldDelete) {
-      // Files before rows, as everywhere else: a row kept beside a deleted file
-      // is recoverable, the reverse is invisible.
-      const keys = superseded.map((r) => r.objectKey);
-      const failures = await deleteKeys(keys);
-      for (const f of failures) console.error(`   kunde inte ta bort ${f.key}: ${f.message}`);
-      const stuck = new Set(failures.map((f) => f.key));
-      const clear = superseded.filter((r) => !stuck.has(r.objectKey));
-      await prisma.receipt.deleteMany({ where: { id: { in: clear.map((r) => r.id) } } });
-      console.log(`Tog bort ${clear.length} ersatta kvitton (${mb(bytes)}).`);
-    }
+  if (unknown.length > 0) {
+    console.warn(`\n⚠  ${unknown.length} objekt av okänt slag, tas aldrig bort härifrån:`);
+    for (const o of unknown) console.warn(`   ${o.key}  (${mb(o.size)})`);
   }
 
-  if (orphans.length > 0) {
-    const total = orphans.reduce((sum, o) => sum + o.size, 0);
-    console.log(`\n${orphans.length} föräldralösa objekt (${mb(total)}):`);
-    for (const o of orphans) console.log(`   ${o.key}  (${mb(o.size)})`);
-
-    if (shouldDelete) {
-      const failures = await deleteKeys(orphans.map((o) => o.key));
-      for (const f of failures) console.error(`   kunde inte ta bort ${f.key}: ${f.message}`);
-      console.log(`Tog bort ${orphans.length - failures.length} objekt (${mb(total)}).`);
-    }
-  }
-
-  if (orphans.length === 0 && superseded.length === 0) {
+  if (orphans.length === 0) {
     console.log("\nInget att rensa.");
-  } else if (!shouldDelete) {
-    console.log("\nTorrkörning. Kör med --delete för att ta bort det ovanstående.");
+    return;
   }
+
+  const total = orphans.reduce((sum, o) => sum + o.size, 0);
+  console.log(`\n${orphans.length} föräldralösa objekt (${mb(total)}):`);
+  for (const o of orphans) console.log(`   ${o.key}  (${mb(o.size)})`);
+
+  if (!shouldDelete) {
+    console.log("\nTorrkörning. Kör med --delete för att ta bort det ovanstående.");
+    return;
+  }
+  const failures = await deleteKeys(orphans.map((o) => o.key));
+  for (const f of failures) console.error(`   kunde inte ta bort ${f.key}: ${f.message}`);
+  console.log(`Tog bort ${orphans.length - failures.length} av ${orphans.length} objekt.`);
 }
 
 main()

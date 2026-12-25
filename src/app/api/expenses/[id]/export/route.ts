@@ -104,7 +104,7 @@ async function exportHolding(
   // A cover that cannot be drawn stops the export, unlike the document route: filing a voucher without the attest trail is what
   // the page exists to prevent, and the bookkeeper can press again.
   let fileId: string | null = null;
-  let coverWarning: string | null = null;
+  let receiptsMissing = 0;
   {
     // The failed step is carried as a code the client words.
     let step = "renderCover";
@@ -126,20 +126,20 @@ async function exportHolding(
       );
 
       // A receipt that will not merge must not stop the booking: it is left out and the bookkeeper told, to attach by hand
-      // (like `attachWarning`). The rest of the underlag and the cover still go up.
+      // (`receiptsMissing`). The rest of the underlag and the cover still go up.
       let bytes: Uint8Array;
       try {
         const merged = await mergeCoverAndReceipts(cover, underlag);
         bytes = merged.bytes;
         if (merged.failed > 0) {
-          coverWarning = `${merged.failed} of ${underlag.length} underlag could not be attached`;
+          receiptsMissing = merged.failed;
           console.error(
             `[fortnox] ${id}: exporting without ${merged.failed} of ${underlag.length} underlag`,
           );
         }
       } catch (e) {
         if (!(e instanceof PdfMergeError)) throw e;
-        coverWarning = e.message;
+        receiptsMissing = underlag.length;
         console.error(`[fortnox] ${id}: exporting the cover without its underlag`, e);
         bytes = cover;
       }
@@ -229,7 +229,7 @@ async function exportHolding(
     voucher: created,
     label,
     attachWarning,
-    // The cover is on the voucher but its underlag is not, worded like `attachWarning`.
-    coverWarning,
+    // How many receipts are not in the PDF on the voucher. Worded by the client, like `attachWarning`.
+    receiptsMissing,
   });
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { evaluate } from "@/lib/domain/arithmetic";
-import { isExpression, isQuantityInput, quantity } from "./quantity";
+import { countOf, isExpression, isQuantityInput, quantity } from "./quantity";
 
 describe("evaluate", () => {
   it("reads a plain number", () => {
@@ -115,5 +115,17 @@ describe("isExpression", () => {
 
   it("counts a signed number as one, because it is", () => {
     expect(isExpression("-5")).toBe(true);
+  });
+});
+
+describe("countOf", () => {
+  it("reads a figure or a sum, and zero as zero", () => {
+    expect(countOf("12")).toBe(12);
+    expect(countOf("24*2+3")).toBe(51);
+    expect(countOf("0")).toBe(0);
+  });
+
+  it("does not take an empty, half-typed or negative box for zero", () => {
+    for (const text of [undefined, "", "  ", "12+", "(3", "-4"]) expect(countOf(text)).toBeNull();
   });
 });

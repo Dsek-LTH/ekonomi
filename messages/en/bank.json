@@ -33,7 +33,7 @@
   "csvHelp": {
     "label": "About the CSV file",
     "title": "Transaction report from the bank",
-    "source": "Export a Transaktionsrapport as CSV from the section's business account in Swedbank/Sparbanken.",
+    "source": "Export a Transaktionsrapport as CSV from the section's business account (1931) in Swedbank/Sparbanken.",
     "format": "Upload the file exactly as it comes. Columns are read by position (Radnr … Belopp), so a file reordered or re-saved in Excel is read wrongly.",
     "cards": "A card purchase is tied to its card by a trailing K#### in Referens. Card numbers not seen before are added under Sektionskort automatically.",
     "duplicates": "Rows already imported are skipped. Upload the same file again and you get no duplicates.",

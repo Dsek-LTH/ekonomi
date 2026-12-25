@@ -142,36 +142,36 @@ the `StockEvent` doc comment sits above `StockChange`.
 
 One row per stock. Two rows to start with: `alcohol` and `cafe`.
 
-| Field | Meaning |
-|---|---|
-| `slug`, `name` | `alcohol` / `cafe`, used in paths |
-| `usesEvents` | The bar's checkout and return sheet. Alcohol only |
-| `usesOpenLevels` | The 80/60/40/20 ladder. Alcohol only |
-| `filesRestaurangrapport` | Requires `category` on its products |
-| `allowsBoardWithdrawals` | Café only |
-| `purchaseMode` | `CAPITALISED` (purchases already debit the stock account in Fortnox) or `EXPENSED` (purchases were booked as a cost) |
-| `consumptionCostCenterId` | The cost centre goods that left for sale are charged on, when the event names none. The account is on the group |
-| `purchaseOffsetAccount`, `purchaseCostCenterId` | `EXPENSED` only: credited when a delivery is taken into stock |
-| `lossCostCenterId` | Cost centre for spoilage in storage. The account is on the group |
-| `countDiffCostCenterId` | Cost centre for stocktake differences and reconciliation. The account is on the group |
-| `boardCostAccount`, `boardCostCenterId` | Cost of what the board took |
-| `boardSalesAccount`, `boardSalesCostCenterId` | Revenue on the board's invoices |
-| `voucherSeries` | Chosen per stock and required; there is no shared default |
-| `postingStartsOn` | First day that produces a voucher. Null means posting is off |
-| `expiryLeadDays` | Moves here from `StockSettings`, which is dropped |
+| Field                                           | Meaning                                                                                                              |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `slug`, `name`                                  | `alcohol` / `cafe`, used in paths                                                                                    |
+| `usesEvents`                                    | The bar's checkout and return sheet. Alcohol only                                                                    |
+| `usesOpenLevels`                                | The 80/60/40/20 ladder. Alcohol only                                                                                 |
+| `filesRestaurangrapport`                        | Requires `category` on its products                                                                                  |
+| `allowsBoardWithdrawals`                        | Café only                                                                                                            |
+| `purchaseMode`                                  | `CAPITALISED` (purchases already debit the stock account in Fortnox) or `EXPENSED` (purchases were booked as a cost) |
+| `consumptionCostCenterId`                       | The cost centre goods that left for sale are charged on, when the event names none. The account is on the group      |
+| `purchaseOffsetAccount`, `purchaseCostCenterId` | `EXPENSED` only: credited when a delivery is taken into stock                                                        |
+| `lossCostCenterId`                              | Cost centre for spoilage in storage. The account is on the group                                                     |
+| `countDiffCostCenterId`                         | Cost centre for stocktake differences and reconciliation. The account is on the group                                |
+| `boardCostAccount`, `boardCostCenterId`         | Cost of what the board took                                                                                          |
+| `boardSalesAccount`, `boardSalesCostCenterId`   | Revenue on the board's invoices                                                                                      |
+| `voucherSeries`                                 | Chosen per stock and required; there is no shared default                                                            |
+| `postingStartsOn`                               | First day that produces a voucher. Null means posting is off                                                         |
+| `expiryLeadDays`                                | Moves here from `StockSettings`, which is dropped                                                                    |
 
 ### New: `StockGroup`
 
 The product type, and the thing a stock account hangs on. A stock has several.
 
-| Field | Meaning |
-|---|---|
-| `stockId`, `name` | "Öl", "Cider", "Vin", "Sprit", "Alkoholdrycksliknande" in alcohol. "Dryck" in the café |
-| `stockAccount` | The balance account this type's value lives on |
-| `consumptionAccount` | The cost account this type is charged on when it leaves for sale |
-| `lossAccount` | Optional. Where this type's spoilage is charged. Null means `consumptionAccount`, so spoiled wine lands on the wine account |
-| `countDiffAccount` | Optional. Where this type's stocktake difference is charged. Null means `consumptionAccount` |
-| `sortOrder` | |
+| Field                | Meaning                                                                                                                     |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `stockId`, `name`    | "Öl", "Cider", "Vin", "Sprit", "Alkoholdrycksliknande" in alcohol. "Dryck" in the café                                      |
+| `stockAccount`       | The balance account this type's value lives on                                                                              |
+| `consumptionAccount` | The cost account this type is charged on when it leaves for sale                                                            |
+| `lossAccount`        | Optional. Where this type's spoilage is charged. Null means `consumptionAccount`, so spoiled wine lands on the wine account |
+| `countDiffAccount`   | Optional. Where this type's stocktake difference is charged. Null means `consumptionAccount`                                |
+| `sortOrder`          |                                                                                                                             |
 
 It is a table and not a column on `DrinkCategory` because the café needs types
 too and has no drink category.
@@ -278,14 +278,14 @@ Unchanged: a stock's value is the sum of `valueDeltaOre` over its products'
 entries, and a day's change is that sum over rows with `occurredAt` on the
 day. Each row falls in one class:
 
-| Class | Entry kinds | Posted when |
-|---|---|---|
-| `PURCHASE` | `PURCHASE` | only if `purchaseMode = EXPENSED` |
-| `CONSUMPTION` | `CHECKOUT`, `RETURN`, `ISSUE` | always |
-| `BOARD` | `WITHDRAWAL` | always |
-| `LOSS` | `SPOILAGE` | always |
-| `COUNT` | `COUNT`, `CORRECTION` | always |
-| (none) | `WASTE` | never. It carries no value, the checkout already took it |
+| Class         | Entry kinds                   | Posted when                                              |
+| ------------- | ----------------------------- | -------------------------------------------------------- |
+| `PURCHASE`    | `PURCHASE`                    | only if `purchaseMode = EXPENSED`                        |
+| `CONSUMPTION` | `CHECKOUT`, `RETURN`, `ISSUE` | always                                                   |
+| `BOARD`       | `WITHDRAWAL`                  | always                                                   |
+| `LOSS`        | `SPOILAGE`                    | always                                                   |
+| `COUNT`       | `COUNT`, `CORRECTION`         | always                                                   |
+| (none)        | `WASTE`                       | never. It carries no value, the checkout already took it |
 
 `expected(day, class, group, costCentre)` is the sum of `valueDeltaOre` for
 that bucket. The group is the product's. The cost centre is the event's for
@@ -310,11 +310,11 @@ accounts of the group each product is in.
 **Alcohol** (`CAPITALISED`). A pub night takes out 4 000 kr and brings back
 1 500 kr the next day, and a crate worth 300 kr is found broken:
 
-| Day | Debit | Credit |
-|---|---|---|
-| Fri | consumptionAccount 4 000 (event's cost centre) | stockAccount 4 000 |
-| Sat | stockAccount 1 500 | consumptionAccount 1 500 |
-| Sat | the type's loss account 300 | stockAccount 300 |
+| Day | Debit                                          | Credit                   |
+| --- | ---------------------------------------------- | ------------------------ |
+| Fri | consumptionAccount 4 000 (event's cost centre) | stockAccount 4 000       |
+| Sat | stockAccount 1 500                             | consumptionAccount 1 500 |
+| Sat | the type's loss account 300                    | stockAccount 300         |
 
 A delivery produces nothing, because the utlägg or leverantörsfaktura already
 debited the stock account. That is how purchases are not double counted.
@@ -322,11 +322,11 @@ debited the stock account. That is how purchases are not double counted.
 **Café** (`EXPENSED`). A delivery worth 2 400 kr arrives, the fridges are
 filled with 900 kr of drinks, and the board takes 60 kr:
 
-| Debit | Credit |
-|---|---|
-| stockAccount 2 400 | purchaseOffsetAccount 2 400 |
-| consumptionAccount 900 | stockAccount 900 |
-| boardCostAccount 60 | stockAccount 60 |
+| Debit                  | Credit                      |
+| ---------------------- | --------------------------- |
+| stockAccount 2 400     | purchaseOffsetAccount 2 400 |
+| consumptionAccount 900 | stockAccount 900            |
+| boardCostAccount 60    | stockAccount 60             |
 
 The purchase was already a cost in Fortnox, so taking it into stock credits
 that cost back, and it becomes a cost again on the day it leaves storage. If
@@ -502,28 +502,28 @@ Existing routes stay under `/api/stock` and take the stock from the product
 or event they touch. List routes take `?stock=`. "View" and "manage" below
 mean the capability of that stock.
 
-| Method and path | Does | Who |
-|---|---|---|
-| `GET /api/stock/stocks` | The stocks the caller can see, with flags | view of any |
-| `PATCH /api/stock/stocks/[slug]` | Accounts, cost centres, series, start date | `SETTINGS` |
-| `POST /api/stock/groups`, `PATCH, DELETE /api/stock/groups/[id]` | The product types and their accounts. A group with products cannot be deleted | `SETTINGS` |
-| `POST /api/stock/products`, `PATCH /api/stock/products/[id]` | As today, with `stockId` | manage |
-| `POST /api/stock/entries`, `PATCH, DELETE /api/stock/entries/[id]` | As today. Refuses `WITHDRAWAL` rows, which have their own route | manage |
-| `POST /api/stock/refills` | `{ stock, batchId, occurredAt, lines[{ productId, units }] }`, writes `ISSUE` rows in one transaction, replays the products | `CAFE_STOCK_REFILL` or manage |
-| `DELETE /api/stock/refills/[batchId]` | Undo a batch, audited | its author the same day, else manage |
-| `GET /api/board/withdrawals?scope=&tab=` | The caller's, or everyone's | `BOARD_TAB` or own rows / `BOOKKEEPING` |
-| `POST /api/board/withdrawals` | `{ batchId, lines[{ productId, qty }], memberId? }`. Writes the `WITHDRAWAL` entry and the `BoardWithdrawal` with the cost price as it stands. `memberId` only for the treasurer | `BOARD_TAB` / `BOOKKEEPING` |
-| `PATCH, DELETE /api/board/withdrawals/[id]` | Change quantity or remove, until invoiced | the member the same day, else `BOOKKEEPING` |
-| `GET /api/stock-vouchers?stock=&tab=` | Days waiting (computed) and vouchers posted | `BOOKKEEPING_VIEW` |
-| `GET /api/stock-vouchers/[stock]/[date]` | The lines and the movements behind them, with a fingerprint | `BOOKKEEPING_VIEW` |
-| `POST /api/stock-vouchers/[stock]/[date]/export` | Freeze and send one day. Body carries the fingerprint the caller saw | `BOOKKEEPING` + Fortnox login |
-| `POST /api/stock-vouchers/[stock]/export` | Every waiting day, oldest first, stopping at the first failure | same |
-| `POST /api/stock-vouchers/[stock]/[date]/resolve` | For an uncertain export: look in Fortnox, adopt the voucher or release the day | `BOOKKEEPING` |
-| `POST /api/stock-vouchers/[stock]/[date]/unexport` | The voucher was voided in Fortnox by hand. Drops the posting lines so the day is computed again | `EXPORT_UNDO` |
-| `GET /api/stock-vouchers/[stock]/reconciliation` | App value, Fortnox balance, and the alcohol purchase matching | `BOOKKEEPING_VIEW` |
-| `POST /api/stock-vouchers/[stock]/opening`, `.../reconcile` | The `OPENING` and `RECONCILIATION` vouchers | `BOOKKEEPING` + Fortnox login |
-| `POST /api/board/invoices` | `{ memberId, customer }`. Creates one person's invoice and sends it to Fortnox | `BOOKKEEPING` + Fortnox login |
-| `POST /api/board/invoices/[id]/send` | Retry one that failed | same |
+| Method and path                                                    | Does                                                                                                                                                                             | Who                                         |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `GET /api/stock/stocks`                                            | The stocks the caller can see, with flags                                                                                                                                        | view of any                                 |
+| `PATCH /api/stock/stocks/[slug]`                                   | Accounts, cost centres, series, start date                                                                                                                                       | `SETTINGS`                                  |
+| `POST /api/stock/groups`, `PATCH, DELETE /api/stock/groups/[id]`   | The product types and their accounts. A group with products cannot be deleted                                                                                                    | `SETTINGS`                                  |
+| `POST /api/stock/products`, `PATCH /api/stock/products/[id]`       | As today, with `stockId`                                                                                                                                                         | manage                                      |
+| `POST /api/stock/entries`, `PATCH, DELETE /api/stock/entries/[id]` | As today. Refuses `WITHDRAWAL` rows, which have their own route                                                                                                                  | manage                                      |
+| `POST /api/stock/refills`                                          | `{ stock, batchId, occurredAt, lines[{ productId, units }] }`, writes `ISSUE` rows in one transaction, replays the products                                                      | `CAFE_STOCK_REFILL` or manage               |
+| `DELETE /api/stock/refills/[batchId]`                              | Undo a batch, audited                                                                                                                                                            | its author the same day, else manage        |
+| `GET /api/board/withdrawals?scope=&tab=`                           | The caller's, or everyone's                                                                                                                                                      | `BOARD_TAB` or own rows / `BOOKKEEPING`     |
+| `POST /api/board/withdrawals`                                      | `{ batchId, lines[{ productId, qty }], memberId? }`. Writes the `WITHDRAWAL` entry and the `BoardWithdrawal` with the cost price as it stands. `memberId` only for the treasurer | `BOARD_TAB` / `BOOKKEEPING`                 |
+| `PATCH, DELETE /api/board/withdrawals/[id]`                        | Change quantity or remove, until invoiced                                                                                                                                        | the member the same day, else `BOOKKEEPING` |
+| `GET /api/stock-vouchers?stock=&tab=`                              | Days waiting (computed) and vouchers posted                                                                                                                                      | `BOOKKEEPING_VIEW`                          |
+| `GET /api/stock-vouchers/[stock]/[date]`                           | The lines and the movements behind them, with a fingerprint                                                                                                                      | `BOOKKEEPING_VIEW`                          |
+| `POST /api/stock-vouchers/[stock]/[date]/export`                   | Freeze and send one day. Body carries the fingerprint the caller saw                                                                                                             | `BOOKKEEPING` + Fortnox login               |
+| `POST /api/stock-vouchers/[stock]/export`                          | Every waiting day, oldest first, stopping at the first failure                                                                                                                   | same                                        |
+| `POST /api/stock-vouchers/[stock]/[date]/resolve`                  | For an uncertain export: look in Fortnox, adopt the voucher or release the day                                                                                                   | `BOOKKEEPING`                               |
+| `POST /api/stock-vouchers/[stock]/[date]/unexport`                 | The voucher was voided in Fortnox by hand. Drops the posting lines so the day is computed again                                                                                  | `EXPORT_UNDO`                               |
+| `GET /api/stock-vouchers/[stock]/reconciliation`                   | App value, Fortnox balance, and the alcohol purchase matching                                                                                                                    | `BOOKKEEPING_VIEW`                          |
+| `POST /api/stock-vouchers/[stock]/opening`, `.../reconcile`        | The `OPENING` and `RECONCILIATION` vouchers                                                                                                                                      | `BOOKKEEPING` + Fortnox login               |
+| `POST /api/board/invoices`                                         | `{ memberId, customer }`. Creates one person's invoice and sends it to Fortnox                                                                                                   | `BOOKKEEPING` + Fortnox login               |
+| `POST /api/board/invoices/[id]/send`                               | Retry one that failed                                                                                                                                                            | same                                        |
 
 No cron route is needed for posting, since a waiting day is computed on read.
 
@@ -608,14 +608,14 @@ second invoice (`sequence` 2) the next time the button is pressed.
 
 ## 7. Permissions and audit
 
-| Who | Role | Capabilities |
-|---|---|---|
-| Bar staff | `STOCKARE` | `ALCOHOL_STOCK_VIEW`, `ALCOHOL_STOCK_MANAGE` |
-| Café workers | `ORDINARIE` in a café group | `CAFE_STOCK_REFILL` |
-| Café leads | `CAFE_STOCKARE` | `CAFE_STOCK_VIEW`, `CAFE_STOCK_REFILL`, `CAFE_STOCK_MANAGE` |
-| Board members | `STYRELSE` | `BOARD_TAB` |
-| Treasury | existing | both views, `BOOKKEEPING` for posting and invoicing, `FORTNOX_LOGIN` to send |
-| Revisorer | `REVISOR` | every view, `BOOKKEEPING_VIEW` |
+| Who           | Role                        | Capabilities                                                                 |
+| ------------- | --------------------------- | ---------------------------------------------------------------------------- |
+| Bar staff     | `STOCKARE`                  | `ALCOHOL_STOCK_VIEW`, `ALCOHOL_STOCK_MANAGE`                                 |
+| Café workers  | `ORDINARIE` in a café group | `CAFE_STOCK_REFILL`                                                          |
+| Café leads    | `CAFE_STOCKARE`             | `CAFE_STOCK_VIEW`, `CAFE_STOCK_REFILL`, `CAFE_STOCK_MANAGE`                  |
+| Board members | `STYRELSE`                  | `BOARD_TAB`                                                                  |
+| Treasury      | existing                    | both views, `BOOKKEEPING` for posting and invoicing, `FORTNOX_LOGIN` to send |
+| Revisorer     | `REVISOR`                   | every view, `BOOKKEEPING_VIEW`                                               |
 
 Keeping the stock and posting it stay with different people, as today:
 "lagerbokföring is not bookkeeping". That separation is the two-person rule
@@ -795,11 +795,11 @@ Decided with the user:
 
 No new entry kinds. A move writes, per product, in one batch:
 
-| From | To | Rows |
-|---|---|---|
-| storage | place | `ISSUE` to the place |
-| place | storage | `RETURN` from the place |
-| place | place | `RETURN` from the first, then `ISSUE` to the second |
+| From    | To      | Rows                                                |
+| ------- | ------- | --------------------------------------------------- |
+| storage | place   | `ISSUE` to the place                                |
+| place   | storage | `RETURN` from the place                             |
+| place   | place   | `RETURN` from the first, then `ISSUE` to the second |
 
 Both are valued at the moving average, as every other removal and return is.
 A move between places leaves storage and the stock account where they were,
@@ -849,7 +849,7 @@ below zero, or if a place has since returned what the move gave it.
   can only be archived, since the history and sent vouchers name it.
 - `POST /api/stock/moves` `{ stock, from, to, batchId, occurredAt, lines }`,
   `from` and `to` a place id or null for storage. `DELETE
-  /api/stock/moves/[batchId]` undoes, its author the same day or the keeper.
+/api/stock/moves/[batchId]` undoes, its author the same day or the keeper.
 - `POST /api/stock/places`, `PATCH` and `DELETE /api/stock/places/[id]`:
   settings only. `DELETE` is refused for a place with movements.
 
@@ -890,7 +890,7 @@ Checked on 28 real receipts (13 PDFs, 15 photos and screenshots).
 
 ### Photos
 
-A bake-off on the 15 photos (`docker/ocr-bench`, scored without a key: lines that add up, receipts that meet their
+A bake-off on the 15 photos (scripts since removed, scored without a key: lines that add up, receipts that meet their
 total), on an M2 with 8 GB and no GPU:
 
 | Engine                          | Lines that add up | Whole receipts | Per receipt                      |
@@ -902,14 +902,14 @@ total), on an M2 with 8 GB and no GPU:
 
 PaddleOCR read no line wrongly. Its misses were skewed or blurred photos.
 
-The same on the cluster (`okd/ekonomi/ocr-bench` in dumbo-m, Ollama with 32 cores, PaddleOCR with 16), with each
+The same on the cluster (Ollama with 32 cores, PaddleOCR with 16), with each
 vision model's lines also checked against PaddleOCR's by article number:
 
-| Engine | Agree with PaddleOCR | Disagree | Whole receipts | Per receipt |
-|---|---|---|---|---|
-| PaddleOCR (oneDNN off, it fails on these CPUs) | | | 6 | about 24 s |
-| Qwen3-VL 4B instruct | 7 | 4 | 4 | 61 s |
-| Qwen3-VL 8B instruct | 17 | 4 | 6 | 73 s |
+| Engine                                         | Agree with PaddleOCR | Disagree | Whole receipts | Per receipt |
+| ---------------------------------------------- | -------------------- | -------- | -------------- | ----------- |
+| PaddleOCR (oneDNN off, it fails on these CPUs) |                      |          | 6              | about 24 s  |
+| Qwen3-VL 4B instruct                           | 7                    | 4        | 4              | 61 s        |
+| Qwen3-VL 8B instruct                           | 17                   | 4        | 6              | 73 s        |
 
 - The thinking variants (`qwen3-vl:4b`, `:8b`) spent every token thinking, despite `think: false`, and answered nothing.
 - A vision model invents figures: on one receipt both read the article numbers and names right and gave 4 x 170 where
@@ -944,24 +944,24 @@ total, and always checked by a person.
 On the node the service runs on (2 x Xeon Gold 5218, 32 physical cores with hyperthreading), PaddleOCR on six
 photos, then the chosen settings on all 15:
 
-| PaddleOCR                         | Per receipt | Whole |
-| --------------------------------- | ----------- | ----- |
-| 4 / 8 / 16 / 32 threads           | 35 / 32 / 31 / 31 s | 4 of 6 each |
-| 8 threads, detection at 1280 px   | 24 s        | 4 of 6 |
-| 8 threads, detection at 960 px    | 22 s        | 3 of 6 |
-| orientation classifier off        | 32 s        | 4 of 6 |
-| mobile detector (PP-OCRv5)        | 21 s        | 3 of 6 |
-| oneDNN                            | fails on these CPUs, PIR off or not |  |
-| all 15: 8 threads at 1280 / 32 threads, no limit | 29 / 37 s | the same 6 of 15 |
+| PaddleOCR                                        | Per receipt                         | Whole            |
+| ------------------------------------------------ | ----------------------------------- | ---------------- |
+| 4 / 8 / 16 / 32 threads                          | 35 / 32 / 31 / 31 s                 | 4 of 6 each      |
+| 8 threads, detection at 1280 px                  | 24 s                                | 4 of 6           |
+| 8 threads, detection at 960 px                   | 22 s                                | 3 of 6           |
+| orientation classifier off                       | 32 s                                | 4 of 6           |
+| mobile detector (PP-OCRv5)                       | 21 s                                | 3 of 6           |
+| oneDNN                                           | fails on these CPUs, PIR off or not |                  |
+| all 15: 8 threads at 1280 / 32 threads, no limit | 29 / 37 s                           | the same 6 of 15 |
 
 Qwen3-VL 8B on two photos PaddleOCR cannot settle, then on all 15:
 
-| Vision model                | Per receipt (two photos) | Whole |
-| --------------------------- | ------------------------ | ----- |
-| 48 / 32 / 16 threads        | 54 / 56 / 78 s           | both, each |
-| 32 threads, photo at 1280 px | 34 s (half the tokens)  | both |
-| 32 threads, photo at 960 px | 33 s (the same tokens)   | both |
-| all 15 at 1280 px           | 6 of 15 whole, 8 of 15 with PaddleOCR | |
+| Vision model                 | Per receipt (two photos)              | Whole      |
+| ---------------------------- | ------------------------------------- | ---------- |
+| 48 / 32 / 16 threads         | 54 / 56 / 78 s                        | both, each |
+| 32 threads, photo at 1280 px | 34 s (half the tokens)                | both       |
+| 32 threads, photo at 960 px  | 33 s (the same tokens)                | both       |
+| all 15 at 1280 px            | 6 of 15 whole, 8 of 15 with PaddleOCR |            |
 
 - Threads past 8 do little for PaddleOCR. The vision model wants one thread per physical core and nothing from
   hyperthreads.
@@ -977,10 +977,10 @@ Apple's Live Text reads a photo at once, which said ours (half a minute) was far
 RapidOCR runs PaddleOCR's own PP-OCRv6 models on ONNX Runtime, without PaddlePaddle, and scales with its threads where
 PaddlePaddle did not. On the cluster, 8 threads, all 15 photos:
 
-| OCR                                    | Per receipt | Whole receipts |
-| -------------------------------------- | ----------- | -------------- |
-| PaddleOCR, PP-OCRv6 medium (until now) | 29 s        | 6              |
-| RapidOCR, PP-OCRv6 medium              | 22 s        | 6 (on the Mac) |
+| OCR                                    | Per receipt | Whole receipts   |
+| -------------------------------------- | ----------- | ---------------- |
+| PaddleOCR, PP-OCRv6 medium (until now) | 29 s        | 6                |
+| RapidOCR, PP-OCRv6 medium              | 22 s        | 6 (on the Mac)   |
 | RapidOCR, PP-OCRv6 small               | 1.6 s       | 6, the same ones |
 
 - Through the built service (amd64, read-only, an arbitrary user): 7 of 15 whole, 56 of 58 lines adding up.

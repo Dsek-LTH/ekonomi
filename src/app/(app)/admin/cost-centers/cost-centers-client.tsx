@@ -261,7 +261,6 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
             label={t("rowActions", { code: c.code })}
             iconOnly
             variant="ghost"
-            size="sm"
             loading={pending === `active-${c.id}` || pending === `delete-${c.id}`}
             icon={<IconDots className="size-4" />}
           >
@@ -269,7 +268,7 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
               <IconLock className="size-4 shrink-0 text-muted" />
               {t(c.active ? "deactivate" : "activate")}
             </MenuItem>
-            <MenuItem onClick={() => remove(c)} className="text-danger">
+            <MenuItem onClick={() => remove(c)} danger>
               <IconTrash className="size-4 shrink-0" />
               {t("delete")}
             </MenuItem>
@@ -303,7 +302,6 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
               <div className="flex flex-wrap items-center gap-2">
                 <div className="w-40">
                   <Input
-                    size="sm"
                     autoFocus
                     value={draft.code}
                     onChange={(e) =>
@@ -322,7 +320,6 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
                 </div>
                 <div className="min-w-48 flex-1">
                   <Input
-                    size="sm"
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                     onKeyDown={(e) => {
@@ -333,7 +330,6 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
                   />
                 </div>
                 <Button
-                  size="sm"
                   loading={pending === "new"}
                   disabled={!draft.code.trim() || !draft.name.trim()}
                   onClick={add}
@@ -352,7 +348,6 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
               {suggestable > 0 && (
                 <ButtonLink
                   variant="secondary"
-                  size="sm"
                   href="/admin/cost-centers/short-names"
                   onClick={toShortNames}
                 >
@@ -361,7 +356,7 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
                   <span className="tabular-nums text-muted">{suggestable}</span>
                 </ButtonLink>
               )}
-              <Button phoneIcon={t("newLocal")} size="sm" onClick={() => setAdding(true)}>
+              <Button phoneIcon={t("newLocal")} onClick={() => setAdding(true)}>
                 <IconPlus className="size-4" />
               </Button>
             </div>

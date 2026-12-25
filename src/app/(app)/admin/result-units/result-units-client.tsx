@@ -140,7 +140,7 @@ export function ResultUnitsClient({
           empty={resultUnits.length === 0 ? t("emptyNone") : t("emptyNoMatch")}
           action={
             !adding && (
-              <Button phoneIcon={t("new")} size="sm" onClick={() => setAdding(true)}>
+              <Button phoneIcon={t("new")} onClick={() => setAdding(true)}>
                 <IconPlus className="size-4" />
               </Button>
             )
@@ -151,7 +151,6 @@ export function ResultUnitsClient({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="min-w-48 flex-1 sm:max-w-sm">
                   <Input
-                    size="sm"
                     autoFocus
                     value={newName}
                     onChange={(e) => setNewName(e.target.value)}
@@ -164,7 +163,6 @@ export function ResultUnitsClient({
                   />
                 </div>
                 <Button
-                  size="sm"
                   loading={pending === "new-resultUnit"}
                   disabled={!newName.trim()}
                   onClick={createResultUnit}

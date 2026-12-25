@@ -32,15 +32,15 @@
         {
           "t": "ul",
           "v": [
-            "Pending approval: your committee head is reviewing it. If something needs correcting it comes back as Needs changes, with a comment saying what.",
-            "Approved: cleared, and queued for the books.",
+            "Awaiting attest: whoever may attest the purchase is reviewing it. If something needs correcting it comes back as Changes requested, with a comment saying what.",
+            "Attested: approved, and queued for the books.",
             "Booked: the treasury has entered it.",
             "Exported: it is in Fortnox, and the money is paid out."
           ]
         },
         {
           "t": "p",
-          "v": "If you paid out of your own pocket, the money comes back after the claim is booked. If a long time passes with nothing happening, ask your committee head first: that is usually where the queue is."
+          "v": "If you paid out of your own pocket, the money comes back after the claim is exported. If a long time passes with nothing happening, ask the person responsible for your result unit (resultatansvarig) first, since that is usually where the queue is."
         },
         {
           "t": "action",

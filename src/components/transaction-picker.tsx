@@ -217,7 +217,7 @@ function CandidateRow({
           </Tag>
         )}
         {c.fixable && onUseAmount && (
-          <Button size="sm" variant="secondary" disabled={busy} onClick={() => onUseAmount(txn)}>
+          <Button variant="secondary" disabled={busy} onClick={() => onUseAmount(txn)}>
             {t("useAmount", { amount: formatSEK(Math.abs(txn.amount)) })}
           </Button>
         )}

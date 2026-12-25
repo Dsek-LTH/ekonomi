@@ -3,7 +3,8 @@ import { cn } from "@/lib/ui/utils";
 import { Spinner } from "./spinner";
 
 type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerOutline" | "link";
-type Size = "xs" | "sm" | "md";
+/** The one size, and xs for inside a table row. */
+type Size = "xs" | "md";
 
 /**
  * The pink hue: the third of the three looks a button may have (the grey pill with a pink icon, the plain grey, this). The sidebar's current
@@ -29,12 +30,11 @@ const VARIANTS: Record<Variant, string> = {
 };
 
 // One height for every control that can sit beside another: 36px on a phone, 32px from sm up, the same as a field
-// (CONTROL_SIZES in ui/field.tsx), a menu button and the collection switch. The ends are 14px, as a pill's curve takes
+// (CONTROL_BOX in ui/field.tsx), a menu button and the collection switch. The ends are 14px, as a pill's curve takes
 // room. A button never comes out shorter than the input next to it. xs is the exception: an action inside a table row,
 // where nothing sits beside it and the row's height is the point. Still 32px on a phone, for the thumb.
 const SIZES: Record<Size, string> = {
   xs: "h-8 gap-1.5 px-2.5 text-xs sm:h-6",
-  sm: "h-9 px-3.5 text-sm sm:h-8",
   md: "h-9 px-3.5 text-sm sm:h-8",
 };
 
@@ -60,14 +60,12 @@ const DIMMED = "disabled:opacity-40";
 // The icon alone: a circle as tall as the button would be with its word.
 const ROUND: Record<Size, string> = {
   xs: "size-8 sm:size-6",
-  sm: "size-9 sm:size-8",
   md: "size-9 sm:size-8",
 };
 
 // The circle on a phone, the pill with its word from sm.
 const ROUND_ON_PHONE: Record<Size, string> = {
   xs: "size-8 gap-1.5 text-xs sm:h-6 sm:w-auto sm:px-2.5",
-  sm: "size-9 text-sm sm:h-8 sm:w-auto sm:px-3.5",
   md: "size-9 text-sm sm:h-8 sm:w-auto sm:px-3.5",
 };
 

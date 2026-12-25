@@ -6,9 +6,7 @@
   "basedOn": "{count, plural, one {Utifrån # delbetyg det senaste året.} other {Medel av # delbetyg det senaste året.}}",
   "basedOnShort": "{count, plural, one {Utifrån # delbetyg} other {Medel av # delbetyg}}",
   "waitingTitle": "Väntar på att skickas in",
-  "waitingOwn": "Betyget stiger när de här skickas in.",
   "waitingOther": "Köp som inte är redovisade ännu.",
-  "nothingWaiting": "Inget väntar på dig. Det du redovisar och attesterar framöver räknas in här.",
   "waitedDays": "{days, plural, one {Väntat # dag} other {Väntat # dagar}}",
   "tookDays": "{days, plural, =0 {Samma dag} one {# dag} other {# dagar}}",
   "kind": {
@@ -17,8 +15,6 @@
     "expense": "Utlägg",
     "invoice": "Leverantörsfaktura"
   },
-  "send": "Skicka in",
-  "redovisa": "Redovisa",
   "slowestTitle": "Långsammast först",
   "nothingCounted": "Inget köp räknas ännu.",
   "howTitle": "Så räknas betyget",
@@ -44,7 +40,6 @@
     "notEnough": "Räknas från {min}"
   },
   "attestWaitingTitle": "Väntar på din attest",
-  "attestWaitingOwn": "Betyget stiger när de här är attesterade.",
   "attestWaitingOther": "Det som väntar på attest av medlemmen.",
   "returnedTitle": "Skickade tillbaka eller rättade efter attest",
   "returnedLead": "Attesterade, men skattmästeriet hittade något som behövde rättas.",

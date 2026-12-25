@@ -6,6 +6,7 @@ import type { Prisma } from "@/lib/generated/prisma/client";
 import { prisma } from "@/lib/server/db";
 import { idsMatching } from "@/lib/server/search";
 import type { IncomeLineKind, IncomeReportStatus, IncomeSource } from "@/lib/domain/types";
+import { exportLock, type ExportLockView } from "@/lib/domain/export-claim";
 import { isoDay } from "@/lib/domain/date";
 import { isLegacyReport } from "@/lib/income/legacy";
 import { sourcesOf, type IncomeSourceSlug } from "@/lib/income/source-slug";
@@ -65,6 +66,8 @@ export interface IncomeReportRow {
   bookedBy: string[];
   reviewedByName: string | null;
   reviewedAt: string | null;
+  /** An export of it that is running, or ended without an answer from Fortnox (lib/domain/export-claim.ts). */
+  exportLock: ExportLockView | null;
   lines: IncomeLineRow[];
   /** A hand-written kontering, or null when the day books the rows its lines give (lib/income/manual-voucher.ts). */
   manual: {
@@ -83,6 +86,7 @@ const REPORT_INCLUDE = {
   costCenter: { select: { code: true } },
   reviewedBy: { select: { name: true } },
   manualVoucherBy: { select: { name: true } },
+  exportClaimedBy: { select: { id: true, name: true } },
   lines: {
     orderBy: { sortOrder: "asc" },
     include: { resultUnit: UNIT_NAME, costCenter: { select: { code: true } } },
@@ -106,6 +110,11 @@ const label = (v: { fortnoxSeries: string | null; fortnoxNumber: number | null }
 
 const distinct = (xs: (string | null)[]) =>
   [...new Set(xs.filter((x): x is string => Boolean(x)))].sort((a, b) => a.localeCompare(b, "sv"));
+
+function lockView(r: LoadedReport): ExportLockView | null {
+  const lock = exportLock(r.exportClaimState, r.exportClaimedAt, Date.now());
+  return lock === "free" ? null : { lock, by: r.exportClaimedBy };
+}
 
 function reportRow(r: LoadedReport): IncomeReportRow {
   const legacy = isLegacyReport(r);
@@ -138,6 +147,7 @@ function reportRow(r: LoadedReport): IncomeReportRow {
     reviewedByName: r.reviewedBy?.name ?? null,
     reviewedAt: r.reviewedAt?.toISOString() ?? null,
     updatedAt: r.updatedAt.toISOString(),
+    exportLock: lockView(r),
     // A day booked before the per-day voucher keeps its verksamhet on the report and its fees in a
     // report of their own; read onto the lines so old days draw like new ones.
     lines: r.lines.map((l) => ({

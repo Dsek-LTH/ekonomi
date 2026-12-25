@@ -124,7 +124,6 @@ function IncomeSettings({
   function accountPicker(key: AccountKey, label: string) {
     return (
       <Combobox
-        size="sm"
         options={accountOptions}
         value={d[key]}
         onChange={(v) => v && draft.set(key, v)}
@@ -158,7 +157,6 @@ function IncomeSettings({
               <ul className="border-b border-border">
                 <SettingRow label={t("fallback.unit")} hint={t("fallback.unitHint")}>
                   <Combobox
-                    size="sm"
                     options={sellingOptions}
                     value={d.incomeFallbackIncomeId}
                     onChange={(v) => draft.set("incomeFallbackIncomeId", v)}
@@ -218,7 +216,6 @@ function IncomeSettings({
             </SettingRow>
             <SettingRow label={t("accounts.feeCostCenter")} hint={t("accounts.feeCostCenterHint")}>
               <Combobox
-                size="sm"
                 options={ccOptions}
                 value={d.zettleFeeCostCenterId}
                 onChange={(v) => draft.set("zettleFeeCostCenterId", v)}
@@ -234,7 +231,6 @@ function IncomeSettings({
               missing={needed(d.incomeVoucherSeries)}
             >
               <Input
-                size="sm"
                 className="min-w-0 font-mono uppercase"
                 value={d.incomeVoucherSeries}
                 onChange={(e) => draft.set("incomeVoucherSeries", e.target.value.toUpperCase())}
@@ -282,7 +278,6 @@ function IncomeSettings({
                 value={newFallback.amount}
                 onChange={(amount) => setNewFallback({ ...newFallback, amount })}
                 placeholder={t("fallbacks.amountPlaceholder")}
-                size="sm"
                 aria-label={t("fallbacks.amount")}
               />
             </div>
@@ -294,13 +289,11 @@ function IncomeSettings({
                   if (e.key === "Enter") addFallback();
                 }}
                 placeholder={t("fallbacks.messagePlaceholder")}
-                size="sm"
                 aria-label={t("fallbacks.message")}
               />
             </div>
             <Button
               phoneIcon={t("fallbacks.add")}
-              size="sm"
               variant="secondary"
               onClick={addFallback}
               loading={pending === "addFallback"}

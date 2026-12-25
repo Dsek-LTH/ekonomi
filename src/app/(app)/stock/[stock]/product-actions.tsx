@@ -12,7 +12,8 @@ import { useMutation } from "@/components/shell/use-mutation";
 import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import { LEVELS, bottlesAt, type Level, type OpenBottles } from "@/lib/stock/levels";
+import { LEVELS, bottlesAt, type Level } from "@/lib/stock/levels";
+import { countOf } from "@/lib/stock/quantity";
 import { formatOreKr } from "@/lib/ui/format";
 import { today } from "@/lib/domain/date";
 import { IconCheck } from "@/components/ui/icons";
@@ -227,14 +228,18 @@ export function StocktakeDialog({
   const t = useTranslations("stock");
   const { pending, mutate } = useMutation();
   const [sealed, setSealed] = useState("");
-  const [open, setOpen] = useState<OpenBottles>({});
+  const [open, setOpen] = useState<Partial<Record<Level, string>>>({});
   const [occurredAt, setOccurredAt] = useState(today());
   const [note, setNote] = useState("");
 
   const isVolume = product.kind === "VOLUME";
-  const countedSealed = int(sealed);
+  // An empty or half-typed box is not a zero: every box is filled in before anything can be saved.
+  const complete =
+    countOf(sealed) !== null && (!isVolume || LEVELS.every((l) => countOf(open[l]) !== null));
+  const countedSealed = countOf(sealed) ?? 0;
+  const countedOpen = (level: Level) => countOf(open[level]) ?? 0;
   const diffSealed = countedSealed - product.onHand.units;
-  const diffOpen = LEVELS.map((l) => bottlesAt(open, l) - bottlesAt(product.onHand.open, l));
+  const diffOpen = LEVELS.map((l) => countedOpen(l) - bottlesAt(product.onHand.open, l));
   const anyDifference = diffSealed !== 0 || diffOpen.some((n) => n !== 0);
 
   async function save() {
@@ -245,7 +250,7 @@ export function StocktakeDialog({
       counted: {
         sealed: countedSealed,
         open: isVolume
-          ? Object.fromEntries(LEVELS.map((l) => [String(l), bottlesAt(open, l)]))
+          ? Object.fromEntries(LEVELS.map((l) => [String(l), countedOpen(l)]))
           : undefined,
       },
       note: note.trim() || undefined,
@@ -290,8 +295,8 @@ export function StocktakeDialog({
             >
               <Input
                 inputMode="numeric"
-                value={open[level]?.toString() ?? ""}
-                onChange={(e) => setOpen((prev) => ({ ...prev, [level]: int(e.target.value) }))}
+                value={open[level] ?? ""}
+                onChange={(e) => setOpen((prev) => ({ ...prev, [level]: e.target.value }))}
                 placeholder="0"
               />
             </Field>
@@ -302,20 +307,22 @@ export function StocktakeDialog({
         </Field>
 
         {/* A count that agrees with the log writes no movement, so say so rather than let the button look broken. */}
-        <Notice tone={anyDifference ? "warning" : "info"}>
-          {anyDifference
-            ? t("stocktake.difference", {
-                sealed: diffSealed > 0 ? `+${diffSealed}` : String(diffSealed),
-              })
-            : t("stocktake.agrees")}
-        </Notice>
+        {complete && (
+          <Notice tone={anyDifference ? "warning" : "info"}>
+            {anyDifference
+              ? t("stocktake.difference", {
+                  sealed: diffSealed > 0 ? `+${diffSealed}` : String(diffSealed),
+                })
+              : t("stocktake.agrees")}
+          </Notice>
+        )}
 
         {/* More sealed than the log: a stocktake "finding" a delivery books it at the shelf's average and leaves it out of the restaurangrapport's bought-in volume. */}
         {diffSealed > 0 && onPurchaseInstead && (
           <Notice>
             <p>{t("stocktake.wasBought", { count: diffSealed })}</p>
             <div className="mt-2">
-              <Button size="sm" variant="secondary" onClick={() => onPurchaseInstead(diffSealed)}>
+              <Button variant="secondary" onClick={() => onPurchaseInstead(diffSealed)}>
                 {t("stocktake.purchaseInstead")}
               </Button>
             </div>
@@ -326,11 +333,11 @@ export function StocktakeDialog({
           <Input value={note} onChange={(e) => setNote(e.target.value)} />
         </Field>
       </ModalBody>
-      {/* No `blocker`: the notice above already says why there is nothing to save. */}
-      <ModalFooter>
+      {/* A count that agrees needs no `blocker`: the notice above already says why there is nothing to save. */}
+      <ModalFooter blocker={complete ? null : t("fault.countEveryBox")}>
         <div className="ml-auto flex items-center gap-2">
           <CancelButton onClick={onClose} />
-          <Button onClick={save} disabled={!anyDifference} loading={pending !== null}>
+          <Button onClick={save} disabled={!complete || !anyDifference} loading={pending !== null}>
             <IconCheck className="size-4" />
             {t("save")}
           </Button>

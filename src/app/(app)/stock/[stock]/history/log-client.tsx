@@ -6,7 +6,8 @@
 import type { StockTraits } from "@/lib/stock/stocks";
 import { useStock } from "@/components/stock/stock-context";
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
@@ -77,7 +78,7 @@ export default function StockLogClient({
 }) {
   const t = useTranslations("stock");
   const { href, traits } = useStock();
-  const router = useRouter();
+  const router = useProgressRouter();
   const params = useSearchParams();
   const controls = useTableControls();
   // Opens every night's breakdown at once, for reconciling a night by hand.
@@ -271,7 +272,6 @@ export default function StockLogClient({
               {/* Several at a time, so "everything except stocktakes" is one pass. */}
               <div className="col-span-2 min-w-0 sm:min-w-48">
                 <MultiCombobox
-                  size="sm"
                   values={filter.productIds}
                   onChange={(v) => setMany("product", v)}
                   options={products.map((p) => ({ value: p.id, label: p.name }))}
@@ -283,7 +283,6 @@ export default function StockLogClient({
               </div>
               <div className={cn("min-w-0 sm:min-w-36", places.length === 0 && "col-span-2")}>
                 <MultiCombobox
-                  size="sm"
                   values={filter.kinds}
                   onChange={(v) => setMany("kind", v)}
                   options={kindsOf(traits).map((k) => ({
@@ -298,7 +297,6 @@ export default function StockLogClient({
               {places.length > 0 && (
                 <div className="min-w-0 sm:min-w-36">
                   <MultiCombobox
-                    size="sm"
                     values={filter.placeIds}
                     onChange={(v) => setMany("place", v)}
                     options={places.map((p) => ({ value: p.id, label: p.name }))}
@@ -355,7 +353,6 @@ function DateFilter({
     // 10rem, as the table's own date filter (components/ui/data-table.tsx). At 8rem the field ran into the next one.
     <span className="min-w-0 flex-1 sm:w-40 sm:flex-none sm:shrink-0">
       <DateInput
-        size="sm"
         value={typed}
         placeholder={label}
         aria-label={label}

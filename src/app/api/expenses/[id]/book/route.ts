@@ -387,6 +387,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         where: { id: expense.id, status: "BOOKED", updatedAt: expected },
         data: {
           updatedAt: new Date(),
+          // A cover kept by an export that Fortnox refused says what the voucher said then. The next export draws a new one.
+          documentKey: null,
+          documentFilename: null,
           ...CLEARED,
           ...(dated.setDate && { purchaseDate: date }),
         },

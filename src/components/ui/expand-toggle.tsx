@@ -17,7 +17,7 @@ export function ExpandToggle({
   children: React.ReactNode;
 }) {
   return (
-    <Button variant="ghost" size="sm" aria-expanded={open} onClick={onToggle} className={className}>
+    <Button variant="ghost" aria-expanded={open} onClick={onToggle} className={className}>
       {children}
       <IconChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
     </Button>

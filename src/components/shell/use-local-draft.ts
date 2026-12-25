@@ -4,7 +4,7 @@
 // a reload or a closed tab all come back to the same screen as it was left. That is why these screens never ask
 // "Lämna utan att spara?". Kept in localStorage per user, and only for the version of the record it was typed on:
 // once somebody saves the record an old draft would put stale numbers back, so it is dropped instead. A draft left a
-// week is dropped too, and signing out drops them all (clearLocalDrafts), since a computer may be shared.
+// week is dropped too, and signing out drops them all (lib/ui/leave-computer.ts), since a computer may be shared.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRole } from "@/components/shell/role-context";
 
@@ -40,13 +40,6 @@ function sweep(store: Storage) {
       store.removeItem(key);
     }
   }
-}
-
-/** Every draft on this computer, for signing out. */
-export function clearLocalDrafts() {
-  const store = storage();
-  if (!store) return;
-  for (const key of Object.keys(store)) if (key.startsWith(PREFIX)) store.removeItem(key);
 }
 
 /**

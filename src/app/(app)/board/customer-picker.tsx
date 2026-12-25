@@ -59,7 +59,6 @@ export function CustomerPicker({
   return (
     <div>
       <Combobox
-        size="sm"
         options={options}
         value={value}
         onChange={onChange}

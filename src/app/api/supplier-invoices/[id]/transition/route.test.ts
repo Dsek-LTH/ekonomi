@@ -67,6 +67,8 @@ vi.mock("@/lib/server/db", () => ({
         dueDate: null,
         prefilled: [],
         rounding: null,
+        exportClaimState: null,
+        exportClaimedAt: null,
         lines: h.lines,
         _count: { documents: 1 },
         ...h.invoice,
@@ -120,6 +122,10 @@ vi.mock("@/lib/server/notify", () => ({
 }));
 
 const { POST } = await import("./route");
+
+// Every move restates the export lock it was read with, and leaves none behind.
+const FREE = { exportClaimState: null, exportClaimedAt: null };
+const CLEARED = { ...FREE, exportClaimedById: null };
 
 const call = (body: object) =>
   POST(
@@ -183,7 +189,7 @@ describe("assign, to another unit", () => {
     const res = await call({ action: "assign", resultUnitId: "unit-sex" });
     expect(res.status).toBe(200);
     expect(h.invoiceUpdate).toHaveBeenCalledWith({
-      where: { id: "inv1", status: "ASSIGNED" },
+      where: { id: "inv1", status: "ASSIGNED", ...FREE },
       data: expect.objectContaining({
         status: "ASSIGNED",
         resultUnitId: "unit-sex",
@@ -240,8 +246,9 @@ describe("attest, as the fördelning", () => {
       approvedById: "actor",
     });
     expect(h.invoiceUpdate).toHaveBeenCalledWith({
-      where: { id: "inv1", status: "ASSIGNED" },
+      where: { id: "inv1", status: "ASSIGNED", ...FREE },
       data: {
+        ...CLEARED,
         status: "APPROVED",
         amount: 125000,
         rounding: null,
@@ -315,8 +322,9 @@ describe("attest, as the fördelning", () => {
     const res = await call({ action: "attest", rows, ...read });
     expect(res.status).toBe(200);
     expect(h.invoiceUpdate).toHaveBeenCalledWith({
-      where: { id: "inv1", status: "ASSIGNED" },
+      where: { id: "inv1", status: "ASSIGNED", ...FREE },
       data: {
+        ...CLEARED,
         status: "APPROVED",
         amount: 125000,
         rounding: null,
@@ -351,8 +359,9 @@ describe("attest, as the fördelning", () => {
     });
     expect(res.status).toBe(200);
     expect(h.invoiceUpdate).toHaveBeenCalledWith({
-      where: { id: "inv1", status: "ASSIGNED" },
+      where: { id: "inv1", status: "ASSIGNED", ...FREE },
       data: {
+        ...CLEARED,
         status: "APPROVED",
         amount: 125000,
         rounding: null,
@@ -446,8 +455,8 @@ describe("book, the treasury's kontering", () => {
     const res = await call({ action: "book" });
     expect((await res.json()).status).toBe("BOOKED");
     expect(h.invoiceUpdate).toHaveBeenCalledWith({
-      where: { id: "inv1", status: "APPROVED" },
-      data: { status: "BOOKED" },
+      where: { id: "inv1", status: "APPROVED", ...FREE },
+      data: { ...CLEARED, status: "BOOKED" },
     });
     expect(h.event.mock.calls.map((c) => c[0].data.type)).toEqual(["BOOKED"]);
   });
@@ -532,5 +541,31 @@ describe("redistribute", () => {
     h.allocations = split();
     expect((await call({ action: "redistribute" })).status).toBe(403);
     expect(h.allocationUpdate).not.toHaveBeenCalled();
+  });
+});
+
+describe("while an export holds the invoice", () => {
+  const book = () => call({ action: "request_changes", comment: "Fel konto" });
+
+  beforeEach(() => {
+    h.capabilities = ["BOOKKEEPING"];
+  });
+
+  it("refuses every move while it runs or its outcome is unknown", async () => {
+    h.invoice = { status: "BOOKED", exportClaimState: "SENT", exportClaimedAt: new Date() };
+    expect((await (await book()).json()).error).toBe("supplierInvoice.exportInProgress");
+    h.invoice = { status: "BOOKED", exportClaimState: "UNCERTAIN", exportClaimedAt: new Date() };
+    expect((await (await book()).json()).error).toBe("supplierInvoice.exportUncertain");
+    expect(h.invoiceUpdate).not.toHaveBeenCalled();
+  });
+
+  it("takes the lock off when it was abandoned before anything was sent", async () => {
+    const exportClaimedAt = new Date(Date.now() - 6 * 60_000);
+    h.invoice = { status: "BOOKED", exportClaimState: "CLAIMED", exportClaimedAt };
+    expect((await book()).status).toBe(200);
+    expect(h.invoiceUpdate).toHaveBeenCalledWith({
+      where: { id: "inv1", status: "BOOKED", exportClaimState: "CLAIMED", exportClaimedAt },
+      data: { ...CLEARED, status: "CHANGES_REQUESTED" },
+    });
   });
 });

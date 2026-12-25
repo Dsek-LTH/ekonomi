@@ -127,7 +127,6 @@ function HeadInput({
     return (
       // Full: the head's fields line up in columns against the document beside them.
       <AmountInput
-        size="sm"
         width="full"
         suffix="kr"
         value={value}
@@ -140,7 +139,6 @@ function HeadInput({
   if (type === "date") {
     return (
       <DateInput
-        size="sm"
         width="full"
         value={value}
         onChange={(e) => {
@@ -154,7 +152,6 @@ function HeadInput({
   }
   return (
     <Input
-      size="sm"
       value={value}
       readOnly={readOnly}
       aria-invalid={invalid || undefined}
@@ -489,7 +486,7 @@ export function BookPanel({
         <Notice tone="info">
           <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
             {tDraft("restored")}
-            <Button size="sm" variant="secondary" onClick={startOver}>
+            <Button variant="secondary" onClick={startOver}>
               <IconUndo className="size-4" />
               {tDraft("discard")}
             </Button>
@@ -504,7 +501,6 @@ export function BookPanel({
             <div {...at("supplierOrgNo", "col-span-2 @4xl:col-span-4")}>
               <FieldGroup label={t("supplier")} requirement="required">
                 <Combobox
-                  size="sm"
                   options={supplierOptions}
                   value={supplierNo}
                   onChange={(v) => setPicked((p) => ({ ...p, supplier: v }))}
@@ -680,8 +676,14 @@ export function BookPanel({
   );
 }
 
-/** An export with unknown outcome: only a look in Fortnox settles it. */
-export function UncertainExport({ invoice }: { invoice: SupplierInvoiceView }) {
+/** An export with unknown outcome: only a look in Fortnox settles it. Without `mayResolve` it is said and not settled. */
+export function UncertainExport({
+  invoice,
+  mayResolve,
+}: {
+  invoice: SupplierInvoiceView;
+  mayResolve: boolean;
+}) {
   const t = useTranslations("invoices.workspace");
   const m = useMutation();
   const [number, setNumber] = useState("");
@@ -693,44 +695,45 @@ export function UncertainExport({ invoice }: { invoice: SupplierInvoiceView }) {
           <p className="font-medium">{t("uncertainTitle")}</p>
           <p>{t("uncertainBody", { number: invoice.invoiceNumber ?? "-" })}</p>
         </Notice>
-        <div className="flex flex-wrap items-end gap-2">
-          <Button
-            variant="secondary"
-            loading={m.pending === "not_created"}
-            onClick={() =>
-              void m.mutate(url, {
-                key: "not_created",
-                body: { outcome: "not_created" },
-              })
-            }
-          >
-            <IconSync className="size-4" />
-            {t("uncertainNotCreated")}
-          </Button>
-          <div className="flex items-end gap-2">
-            <Field label={t("uncertainGivenNumber")}>
-              <Input
-                size="sm"
-                inputMode="numeric"
-                value={number}
-                onChange={(e) => setNumber(e.target.value)}
-              />
-            </Field>
+        {mayResolve && (
+          <div className="flex flex-wrap items-end gap-2">
             <Button
-              disabled={!/^\d+$/.test(number)}
-              loading={m.pending === "created"}
+              variant="secondary"
+              loading={m.pending === "not_created"}
               onClick={() =>
                 void m.mutate(url, {
-                  key: "created",
-                  body: { outcome: "created", givenNumber: number },
+                  key: "not_created",
+                  body: { outcome: "not_created" },
                 })
               }
             >
-              <IconCheck className="size-4" />
-              {t("uncertainCreated")}
+              <IconSync className="size-4" />
+              {t("uncertainNotCreated")}
             </Button>
+            <div className="flex items-end gap-2">
+              <Field label={t("uncertainGivenNumber")}>
+                <Input
+                  inputMode="numeric"
+                  value={number}
+                  onChange={(e) => setNumber(e.target.value)}
+                />
+              </Field>
+              <Button
+                disabled={!/^\d+$/.test(number)}
+                loading={m.pending === "created"}
+                onClick={() =>
+                  void m.mutate(url, {
+                    key: "created",
+                    body: { outcome: "created", givenNumber: number },
+                  })
+                }
+              >
+                <IconCheck className="size-4" />
+                {t("uncertainCreated")}
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </CardBody>
     </Card>
   );

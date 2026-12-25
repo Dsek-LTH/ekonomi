@@ -21,14 +21,14 @@
     "comment": "Comment",
     "reason": "How do you know it does not exist?",
     "reasonPlaceholder": "E.g. searched by amount and date in series A",
-    "noneWarning": "The expense can then be exported again. If the voucher does exist after all, it will be in Fortnox twice, and it cannot be deleted there.",
+    "noneWarning": "The {record, select, income {day} other {expense}} can then be exported again. If the voucher does exist after all, it will be in Fortnox twice, and it cannot be deleted there.",
     "voucherRequired": "Enter the voucher's series and number.",
     "reasonRequired": "Write how you know the voucher does not exist.",
     "markExported": "Mark as exported",
     "release": "Release the lock",
     "failed": "Could not resolve the export",
-    "markedExported": "The expense is marked as exported.",
-    "released": "The lock is released. The expense can be exported again."
+    "markedExported": "The {record, select, income {day} other {expense}} is marked as exported.",
+    "released": "The lock is released. The {record, select, income {day} other {expense}} can be exported again."
   },
   "review": {
     "open": "Review",

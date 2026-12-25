@@ -894,7 +894,7 @@ summary {
    to take away to save ourselves a stylesheet rule.
 
    Only below sm, where the controls already stand taller for a finger (see
-   CONTROL_SIZES in ui/field.tsx). From sm up the type goes back to the density
+   CONTROL_BOX in ui/field.tsx). From sm up the type goes back to the density
    the app is drawn at, exactly as the heights do.
 
    OUTSIDE Tailwind's layers, like the focus ring below, so it beats the
@@ -971,7 +971,7 @@ summary {
 /* The active field is tinted, with no line: darker than under the pointer, as the tint alone says where the keyboard is.
    Muted text (the placeholder) is lifted a step, to stay readable on it. Where a tint is not enough, in a system's
    high-contrast mode or with more contrast asked for, the line is back, on the field's edge.
-   `.field-ring` is on every field from CONTROL_SIZES in ui/field.tsx. */
+   `.field-ring` is on every field from CONTROL_BOX in ui/field.tsx. */
 .field-ring:focus-visible,
 .focus-ring-within:has(:is(input, textarea):focus-visible),
 .field-ring[data-search-open] {

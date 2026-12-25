@@ -6,6 +6,8 @@ import { isAdmin } from "@/lib/domain/permissions";
 import { isSigned } from "@/lib/domain/status";
 import type { ExpenseStatus } from "@/lib/domain/types";
 import { fail, type Actor } from "@/lib/api/guard";
+import { applied } from "@/lib/api/stale-write";
+import type { TxClient } from "@/lib/server/tx";
 
 /** Whether `actor` may see this expense at all, see `ExpenseScope`. */
 async function canViewExpense(
@@ -26,6 +28,22 @@ export async function denyExpenseView(
 /** Whether `actor` may change this expense's fields: the submitter or an admin (also limited by status, see `isEditable`). */
 export const canEditExpense = (actor: Actor, expense: { submitterId: string }) =>
   expense.submitterId === actor.id || isAdmin(actor.capabilities);
+
+/**
+ * First in the transaction of a write that goes beside the utlägg's own row (its receipts): holds the row, and stops the
+ * write when the utlägg has been sent in or attested since `expense` was read. Run inside `commit`.
+ */
+export async function holdAsRead(
+  tx: TxClient,
+  expense: { id: string; status: ExpenseStatus },
+): Promise<void> {
+  applied(
+    await tx.expense.updateMany({
+      where: { id: expense.id, status: expense.status },
+      data: { updatedAt: new Date() },
+    }),
+  );
+}
 
 /** Whether `actor` may delete this expense and its receipts: an admin any, the submitter their own until signed. */
 export function denyExpenseDelete(

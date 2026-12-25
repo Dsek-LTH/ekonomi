@@ -33,11 +33,11 @@
   "csvHelp": {
     "label": "Om CSV-filen",
     "title": "Transaktionsrapport från banken",
-    "source": "Exportera en Transaktionsrapport som CSV från 1931 i Swedbank/Sparbanken.",
+    "source": "Exportera en Transaktionsrapport som CSV från sektionens företagskonto (1931) i Swedbank/Sparbanken.",
     "format": "Ladda upp filen precis som den är. Kolumnerna läses efter position (Radnr … Belopp), så en fil som sorterats om eller sparats om i Excel läses fel.",
     "cards": "Kortköp knyts till rätt kort via ett avslutande K#### i Referens. Nya kortnummer läggs upp automatiskt under Sektionskort.",
     "duplicates": "Rader som redan importerats hoppas över. Ladda upp samma fil igen och det blir inga dubbletter.",
-    "limits": "Max 5 MB."
+    "limits": "Max 5 MB. Teckenkodningen (Windows-1252) sköts åt dig."
   },
   "scopeLabel": "Omfattning",
   "scope": {

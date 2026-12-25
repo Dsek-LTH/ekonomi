@@ -77,7 +77,6 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange, co
 
   const picker = (row: AllocationRow) => (
     <Combobox
-      size="sm"
       autoFocus={row.id === focusRowId}
       options={options}
       value={row.costCenterCode}
@@ -90,7 +89,6 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange, co
   );
   const comment = (row: AllocationRow) => (
     <Input
-      size="sm"
       placeholder={t("commentPlaceholder")}
       aria-label={t("comment")}
       value={row.comment}
@@ -153,7 +151,6 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange, co
             <div className="order-3 col-span-2 grid grid-cols-[minmax(0,1fr)_9rem] gap-2 @xl:contents">
               {comment(row)}
               <AmountInput
-                size="sm"
                 width="full"
                 value={row.amount}
                 onChange={(amount) => update(row.id, { amount })}
@@ -171,7 +168,6 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange, co
                 <Button
                   iconOnly={t("removeRow")}
                   variant="ghost"
-                  size="sm"
                   onClick={() => onChange(value.filter((r) => r.id !== row.id))}
                 >
                   <IconX className="size-4" />

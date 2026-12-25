@@ -140,7 +140,7 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
         )}
         <div className="flex items-center gap-1">
           {!adding && (
-            <Button phoneIcon={t("new")} size="sm" onClick={() => setAdding(true)}>
+            <Button phoneIcon={t("new")} onClick={() => setAdding(true)}>
               <IconPlus className="size-4" />
             </Button>
           )}
@@ -160,14 +160,13 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
       {adding && (
         <div className="grid gap-3 border-t border-border bg-surface px-inset py-4 sm:grid-cols-[minmax(0,10rem)_minmax(0,10rem)_minmax(0,1fr)] sm:items-start">
           <Field label={t("validFrom")} requirement="required">
-            <DateInput size="sm" value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
+            <DateInput value={validFrom} onChange={(e) => setValidFrom(e.target.value)} />
           </Field>
           <Field label={t("rate")} hint={t("rateHint")} requirement="required">
-            <AmountInput size="sm" value={krPerMil} onChange={setKrPerMil} />
+            <AmountInput value={krPerMil} onChange={setKrPerMil} />
           </Field>
           <Field label={t("note")} requirement="optional">
             <Input
-              size="sm"
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder={t("notePlaceholder")}
@@ -175,7 +174,6 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
           </Field>
           <div className="flex gap-2 sm:col-span-3">
             <Button
-              size="sm"
               onClick={add}
               loading={pending === "new-rate"}
               disabled={!validFrom || !(parseSEK(krPerMil) > 0)}

@@ -4,10 +4,12 @@ import { Fragment, useState } from "react";
 import { useTranslations } from "next-intl";
 
 import { useConfirm } from "@/components/confirm-dialog";
+import { ExportResolveDialog } from "@/components/export-resolve-dialog";
 import { PageShell } from "@/components/page-shell";
 import { ReceiptPanelSource } from "@/components/receipt/receipt-panel";
 import { InspectorSection, StripCell, VoucherTable } from "@/components/record-card";
 import { useProgressRouter } from "@/components/shell/route-progress";
+import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { Button } from "@/components/ui/button";
 import { Card, CardBody } from "@/components/ui/card";
@@ -72,6 +74,10 @@ export default function DayClient({
   const slug = slugOf(report.source);
   const draft = report.status === "DRAFT";
   const editable = draft && canBook && !report.legacy;
+  const notify = useNotify();
+  const [resolving, setResolving] = useState(false);
+  const lock = report.exportLock;
+  const lockText = lock && t(`lock.${lock.lock}`, { name: lock.by?.name ?? "-" });
   const voucher = dayVoucher({ report, settings, accounts, costCenters, projects });
   const findings = lineFindings(report, costCenters);
   const back = (status = report.status) => router.push(incomeListHref(slug, tabOf(status)));
@@ -88,14 +94,21 @@ export default function DayClient({
   }
 
   async function bokfor() {
-    const done = await mutate(`/api/income/reports/${report.id}/export`, {
-      key: "export",
-      body: {},
-      error: t("exportFailed"),
-      success: t("exportDone"),
-      refresh: false,
-    });
-    if (done) back("BOOKED");
+    const done = await mutate<{ attachWarning: string | null }>(
+      `/api/income/reports/${report.id}/export`,
+      {
+        key: "export",
+        body: {},
+        error: t("exportFailed"),
+        refresh: false,
+      },
+    );
+    if (!done) return;
+    // The voucher is made either way. Its document has to be attached by hand when Fortnox would not take it.
+    if (done.attachWarning) {
+      notify.info(`${t("exportDone")}. ${t("attachWarning", { detail: done.attachWarning })}`);
+    } else notify.success(t("exportDone"));
+    back("BOOKED");
   }
 
   async function undo(action: "unexport" | "reopen") {
@@ -192,19 +205,26 @@ export default function DayClient({
             ? t(`blocker.${voucher.blocker}`, { account: voucher.clearing })
             : null,
         }
-      : canBook && report.status === "BOOKED"
+      : lock?.lock === "uncertain" && canManage
         ? {
-            key: "export",
-            label: t("actions.review"),
-            icon: <IconCheck className="size-4" />,
-            onClick: () => void bokfor(),
-            disabledReason: ownBooking ? t("list.ownBookingHint") : null,
+            key: "resolve",
+            label: t("lock.check"),
+            onClick: () => setResolving(true),
           }
-        : null;
+        : canBook && report.status === "BOOKED"
+          ? {
+              key: "export",
+              label: t("actions.review"),
+              icon: <IconCheck className="size-4" />,
+              onClick: () => void bokfor(),
+              disabledReason: lockText ?? (ownBooking ? t("list.ownBookingHint") : null),
+            }
+          : null;
   const menu = (
     [
       canManage &&
         report.status === "BOOKED" &&
+        !lock &&
         !report.legacy && {
           key: "reopen",
           label: t("undo.reopen"),
@@ -216,7 +236,7 @@ export default function DayClient({
           label: t("undo.unexport"),
           onClick: () => void undo("unexport"),
         },
-      ((draft && canBook) || (canManage && report.status === "BOOKED")) && {
+      ((draft && canBook) || (canManage && report.status === "BOOKED" && !lock)) && {
         key: "delete",
         label: t("undo.delete"),
         onClick: () => void remove(),
@@ -286,6 +306,7 @@ export default function DayClient({
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
               <Tag tone={TONE[report.status]}>{t(`status.${report.status}`)}</Tag>
               {report.legacy && <span className="text-xs text-muted">{t("day.legacy")}</span>}
+              {lockText && <span className="text-xs text-warning">{lockText}</span>}
             </div>
             <div className="flex w-full items-center gap-2.5 sm:w-auto">
               {lead &&
@@ -324,10 +345,7 @@ export default function DayClient({
                   {menu.map((a, i) => (
                     <Fragment key={a.key}>
                       {a.danger && i > 0 && <MenuSeparator />}
-                      <MenuItem
-                        onClick={a.onClick}
-                        className={a.danger ? "text-danger" : undefined}
-                      >
+                      <MenuItem onClick={a.onClick} danger={a.danger}>
                         {a.label}
                       </MenuItem>
                     </Fragment>
@@ -400,6 +418,20 @@ export default function DayClient({
           />
         )}
       </div>
+
+      {resolving && (
+        <ExportResolveDialog
+          record="income"
+          id={report.id}
+          label={`${t(`source.${report.source}`)} ${formatDate(report.date)}`}
+          by={lock?.by?.name ?? null}
+          onClose={() => setResolving(false)}
+          onResolved={() => {
+            setResolving(false);
+            router.refresh();
+          }}
+        />
+      )}
 
       {assigning && (
         <MoveLinesDialog

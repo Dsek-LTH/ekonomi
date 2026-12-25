@@ -222,14 +222,13 @@ export function VoucherCard({
         action={
           <div className="flex items-center gap-2">
             {report.manual && (
-              <Button size="sm" variant="ghost" onClick={onReset} loading={saving}>
+              <Button variant="ghost" onClick={onReset} loading={saving}>
                 <IconUndo className="size-4" />
                 {t("manual.reset")}
               </Button>
             )}
             <Button
               iconOnly={t("manual.edit")}
-              size="sm"
               variant="secondary"
               onClick={startEditing}
               disabled={saving}

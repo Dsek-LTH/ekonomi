@@ -6,9 +6,7 @@
   "basedOn": "{count, plural, one {Based on # part score over the last year.} other {Average of # part scores over the last year.}}",
   "basedOnShort": "{count, plural, one {From # part score} other {Average of # part scores}}",
   "waitingTitle": "Waiting to be submitted",
-  "waitingOwn": "The score goes up when these are submitted.",
   "waitingOther": "Purchases not filed yet.",
-  "nothingWaiting": "Nothing is waiting on you. What you submit and attest from now on counts here.",
   "waitedDays": "{days, plural, one {Waited # day} other {Waited # days}}",
   "tookDays": "{days, plural, =0 {Same day} one {# day} other {# days}}",
   "kind": {
@@ -17,8 +15,6 @@
     "expense": "Expense",
     "invoice": "Supplier invoice"
   },
-  "send": "Submit",
-  "redovisa": "File",
   "slowestTitle": "Slowest first",
   "nothingCounted": "No purchase counts yet.",
   "howTitle": "How the score works",
@@ -44,7 +40,6 @@
     "notEnough": "Counts from {min}"
   },
   "attestWaitingTitle": "Waiting on your attest",
-  "attestWaitingOwn": "The score goes up when these are attested.",
   "attestWaitingOther": "What is waiting on this member's attest.",
   "returnedTitle": "Sent back or corrected after attest",
   "returnedLead": "Attested, but the treasury found something that needed fixing.",

@@ -5,7 +5,7 @@
 // Nothing is sent unless somebody presses Bokför.
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useTranslations } from "next-intl";
 
 import { useConfirm } from "@/components/confirm-dialog";
@@ -81,7 +81,7 @@ export default function BookkeepingClient({
   const confirm = useConfirm();
   const notify = useNotify();
   const { pending, mutate } = useMutation();
-  const router = useRouter();
+  const router = useProgressRouter();
   const waiting = days.length + (corrections ? 1 : 0);
   const [tab, setTab] = useState<Tab>(waiting > 0 || sent.length === 0 ? "due" : "sent");
   const [reconDate, setReconDate] = useState(today);
@@ -177,14 +177,13 @@ export default function BookkeepingClient({
           <Notice key={v.id} tone="warning">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span>
-                {t(v.state === "UNCERTAIN" ? "uncertain" : "inProgress", {
+                {t(v.state === "uncertain" ? "uncertain" : "inProgress", {
                   date: v.date,
                   name: v.by ?? "-",
                 })}
               </span>
-              {canExport && v.state !== "CLAIMED" && (
+              {canUndo && v.state === "uncertain" && (
                 <Button
-                  size="sm"
                   variant="secondary"
                   loading={pending === `resolve:${v.id}`}
                   onClick={() => resolve(v)}
@@ -303,14 +302,12 @@ export default function BookkeepingClient({
             <div className="flex flex-wrap items-center justify-end gap-2 px-inset py-3">
               <span className="text-xs text-muted">{t("recon.dateLabel")}</span>
               <DateInput
-                size="sm"
                 value={reconDate}
                 max={today}
                 onChange={(e) => setReconDate(e.target.value)}
                 aria-label={t("recon.dateLabel")}
               />
               <Button
-                size="sm"
                 variant="secondary"
                 disabled={reconciliation.stale || inFlight.length > 0 || !reconDate}
                 loading={pending === "reconcile"}
@@ -353,7 +350,6 @@ export default function BookkeepingClient({
                         <span className="mb-1 block text-xs text-muted">{t("through.date")}</span>
                         <div className="w-40">
                           <DateInput
-                            size="sm"
                             value={through}
                             min={days[0].date}
                             max={today}
@@ -369,7 +365,6 @@ export default function BookkeepingClient({
                       )}
                       {canExport && (
                         <Button
-                          size="sm"
                           className="ml-auto"
                           disabled={blocked || !voucher?.lines}
                           loading={pending === "through"}
@@ -417,7 +412,6 @@ export default function BookkeepingClient({
                       action={
                         canExport ? (
                           <Button
-                            size="sm"
                             variant="secondary"
                             disabled={blocked || !corrections.lines}
                             loading={pending === "corrections"}
@@ -457,7 +451,6 @@ export default function BookkeepingClient({
                     {canUndo && (
                       <Button
                         iconOnly={t("undo")}
-                        size="sm"
                         variant="ghost"
                         loading={pending === `undo:${v.id}`}
                         onClick={() => undo(v)}
@@ -496,7 +489,6 @@ export default function BookkeepingClient({
                           {canUndo && (
                             <Button
                               iconOnly={t("undo")}
-                              size="sm"
                               variant="ghost"
                               loading={pending === `undo:${v.id}`}
                               onClick={() => undo(v)}

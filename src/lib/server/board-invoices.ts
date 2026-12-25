@@ -12,6 +12,8 @@ import "server-only";
 import { getBoardWithdrawals, BOARD_STOCK } from "@/lib/data/board";
 import { getStockSettings } from "@/lib/data/stock-settings";
 import { isoDay, today } from "@/lib/domain/date";
+import { exportLock } from "@/lib/domain/export-claim";
+import type { ExportClaimState } from "@/lib/domain/types";
 import { oreToSEK } from "@/lib/domain/money";
 import { sendableCostCenter } from "@/lib/domain/cost-center-tag";
 import {
@@ -218,7 +220,8 @@ async function draftInvoice(
 
 /**
  * Send one written-down invoice to Fortnox, to the customer picked for it, or find that it is already there.
- * Safe to run again. One that may already be in Fortnox stays with the customer it was sent to.
+ * Safe to run again: the lock (lib/domain/export-claim.ts) lets one run at a time ask Fortnox, and one that may already
+ * be there stays with the customer it was sent to.
  */
 async function sendInvoice(
   invoiceId: string,
@@ -232,8 +235,10 @@ async function sendInvoice(
   });
   if (invoice.fortnoxDocumentNumber) return invoice.fortnoxDocumentNumber;
 
+  refuseWhileSending(invoice);
+
   const customerNumber =
-    invoice.exportClaimState === "UNCERTAIN" && invoice.fortnoxCustomerNumber
+    invoice.exportClaimState && invoice.fortnoxCustomerNumber
       ? invoice.fortnoxCustomerNumber
       : pickedCustomer;
   const record = async (documentNumber: string) => {
@@ -262,14 +267,21 @@ async function sendInvoice(
     return existing;
   }
 
-  await prisma.customerInvoice.update({
-    where: { id: invoice.id },
+  // On the condition that nobody has sent it since it was read, so a second press at the same moment stops here.
+  const claimed = await prisma.customerInvoice.updateMany({
+    where: {
+      id: invoice.id,
+      fortnoxDocumentNumber: null,
+      exportClaimState: invoice.exportClaimState,
+      exportClaimedAt: invoice.exportClaimedAt,
+    },
     data: {
       exportClaimedAt: new Date(),
       exportClaimState: "SENT",
       fortnoxCustomerNumber: customerNumber,
     },
   });
+  if (claimed.count === 0) throw new BoardInvoiceError("board.sendInProgress");
   let documentNumber;
   try {
     documentNumber = await createCustomerInvoice(userToken, {
@@ -297,8 +309,27 @@ async function sendInvoice(
     });
     throw e;
   }
-  await record(documentNumber);
+  try {
+    await record(documentNumber);
+  } catch (e) {
+    // It is in Fortnox and not written down here. Flagged, so the next try looks for it.
+    await prisma.customerInvoice.updateMany({
+      where: { id: invoice.id, fortnoxDocumentNumber: null },
+      data: { exportClaimState: "UNCERTAIN" },
+    });
+    throw e;
+  }
   return documentNumber;
+}
+
+/** Stop while somebody else is sending the invoice. */
+function refuseWhileSending(invoice: {
+  exportClaimState: ExportClaimState | null;
+  exportClaimedAt: Date | null;
+}): void {
+  if (exportLock(invoice.exportClaimState, invoice.exportClaimedAt, Date.now()) === "exporting") {
+    throw new BoardInvoiceError("board.sendInProgress");
+  }
 }
 
 /** What may be changed on an invoice before it is sent again: whatever made Fortnox refuse it. */
@@ -326,10 +357,14 @@ export async function resendBoardInvoice(
       id: true,
       fortnoxDocumentNumber: true,
       fortnoxCustomerNumber: true,
+      exportClaimState: true,
+      exportClaimedAt: true,
       customer: { select: { fortnoxCustomerNumber: true } },
     },
   });
   if (!found) return null;
+  // Before the changes, which an export under way must not see.
+  if (!found.fortnoxDocumentNumber) refuseWhileSending(found);
   const customerNumber =
     changes.customerNumber ?? found.fortnoxCustomerNumber ?? found.customer.fortnoxCustomerNumber;
   if (!customerNumber) throw new BoardInvoiceError("board.customerMissing");
@@ -409,6 +444,10 @@ export async function invoiceBoardMember(
     }
   } catch (e) {
     console.error(`[board] invoice for ${memberId} failed`, e);
+    if (e instanceof BoardInvoiceError) {
+      await releaseInvoices(pending);
+      return { error: e.code };
+    }
     result.failed.push({
       memberName: member.memberName,
       error: e instanceof Error ? e.message : String(e),

@@ -173,7 +173,6 @@ function Tasks({
                     accessibleName={t("moreFor", { title: task.title })}
                     icon={<IconDots className="size-4" />}
                     iconOnly
-                    size="sm"
                     variant="ghost"
                     narrow
                   >

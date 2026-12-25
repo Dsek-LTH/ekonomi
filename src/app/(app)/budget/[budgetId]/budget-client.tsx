@@ -572,7 +572,6 @@ export default function BudgetClient({
             label={t("budgetActions")}
             iconOnly
             variant="ghost"
-            size="sm"
             loading={locking}
             icon={<IconDots className="size-4" />}
           >
@@ -595,7 +594,6 @@ export default function BudgetClient({
         }
         aside={
           <Combobox
-            size="sm"
             options={[
               { value: "", label: t("noComparison") },
               ...compareOptions.map((o) => ({ value: o.value, label: o.label })),
@@ -766,7 +764,6 @@ export default function BudgetClient({
                     aria-label={tAlloc("add")}
                   />
                   <Button
-                    size="sm"
                     variant="secondary"
                     iconOnly={tAlloc("add")}
                     loading={addingCc}

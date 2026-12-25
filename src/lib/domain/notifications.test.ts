@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AUDIENCE, SWITCHABLE_KINDS, isOnByDefault, wants } from "./notifications";
+import { ALL_KINDS, AUDIENCE, SWITCHABLE_KINDS, isOnByDefault, wants } from "./notifications";
 import type { NotificationKind } from "./types";
 
 const none = new Map<NotificationKind, boolean>();
@@ -25,6 +25,10 @@ describe("wants", () => {
   it("never lets a saved row silence a reminder", () => {
     expect(wants("EXPENSE_REMINDER", new Map([["EXPENSE_REMINDER", false]]))).toBe(true);
   });
+});
+
+it("a test mail can be sent as every kind", () => {
+  expect([...ALL_KINDS].sort()).toEqual(Object.keys(AUDIENCE).sort());
 });
 
 describe("the switchable kinds", () => {

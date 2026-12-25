@@ -6,6 +6,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const h = vi.hoisted(() => ({
   invoice: {} as Record<string, unknown>,
   claimCount: 1,
+  capabilities: [] as string[],
+  trail: [] as { type: string; actorId: string }[],
+  merge: vi.fn(),
+  recordFails: false,
   updates: [] as { where: unknown; data: Record<string, unknown> }[],
   events: [] as unknown[],
   create: vi.fn(),
@@ -29,7 +33,7 @@ vi.mock("@/lib/server/current-user", () => ({
     email: "m@dsek.se",
     studentId: "ma1234ho-s",
     roles: ["SKATTMASTARE"],
-    capabilities: ["BOOKKEEPING", "INVOICE_TRIAGE", "FORTNOX_LOGIN"],
+    capabilities: ["BOOKKEEPING", "INVOICE_TRIAGE", "FORTNOX_LOGIN", ...h.capabilities],
   }),
 }));
 
@@ -60,6 +64,7 @@ vi.mock("@/lib/server/db", () => {
           description: "Släp till nollningen",
           exportClaimState: null,
           exportClaimedAt: null,
+          updatedAt: new Date("2026-10-28T10:00:00Z"),
           _count: { documents: 1 },
           allocations: [
             {
@@ -88,6 +93,7 @@ vi.mock("@/lib/server/db", () => {
         }),
         updateMany,
       },
+      supplierInvoiceEvent: { findMany: async () => h.trail },
       supplierInvoiceDocument: {
         findMany: async () => [{ objectKey: "k", mimeType: "application/pdf" }],
       },
@@ -107,7 +113,12 @@ vi.mock("@/lib/server/db", () => {
             deleteMany: async () => h.lineWrites.push("delete"),
             createMany: async (a: unknown) => h.lineWrites.push(a),
           },
-          supplierInvoiceEvent: { create: async (a: unknown) => h.events.push(a) },
+          supplierInvoiceEvent: {
+            create: async (a: unknown) => {
+              if (h.recordFails) throw new Error("database gone");
+              h.events.push(a);
+            },
+          },
         }),
     },
   };
@@ -127,7 +138,8 @@ vi.mock("@/lib/server/storage", () => ({
   }),
 }));
 vi.mock("@/lib/server/pdf-merge", () => ({
-  mergeCoverAndReceipts: async () => ({ bytes: new Uint8Array([1, 2, 3]), failed: 0 }),
+  mergeCoverAndReceipts: h.merge,
+  PdfMergeError: class extends Error {},
 }));
 vi.mock("@/lib/server/invoice-cover", () => ({
   invoiceCoverFacts: async () => ({}),
@@ -193,6 +205,10 @@ const states = () =>
 beforeEach(() => {
   h.invoice = {};
   h.claimCount = 1;
+  h.capabilities = [];
+  h.trail = [{ type: "BOOKED", actorId: "klara" }];
+  h.recordFails = false;
+  h.merge.mockReset().mockResolvedValue({ bytes: new Uint8Array([1, 2, 3]), failed: 0 });
   h.updates = [];
   h.events = [];
   h.existing = null;
@@ -350,5 +366,54 @@ describe("export", () => {
     const res = await call();
     expect(res.status).toBe(422);
     expect((await res.json()).error).toBe("supplierInvoice.noInvoiceNumber");
+  });
+
+  it("refuses whoever konterade it, unless exempt", async () => {
+    h.trail = [
+      { type: "BOOKED", actorId: "klara" },
+      { type: "EDITED", actorId: "maja" },
+    ];
+    const res = await call();
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toBe("supplierInvoice.ownBooking");
+    expect(h.updates).toEqual([]);
+    h.capabilities = ["REVIEW_OWN_BOOKING"];
+    expect((await call()).status).toBe(200);
+  });
+
+  it("takes over an export that died before asking Fortnox, only as it was read", async () => {
+    const claimedAt = new Date(Date.now() - 6 * 60_000);
+    h.invoice = { exportClaimState: "CLAIMED", exportClaimedAt: claimedAt };
+    expect((await call()).status).toBe(200);
+    expect(h.updates[0].where).toEqual({
+      id: "inv1",
+      status: "BOOKED",
+      exportClaimState: "CLAIMED",
+      exportClaimedAt: claimedAt,
+      updatedAt: new Date("2026-10-28T10:00:00Z"),
+    });
+  });
+
+  it("calls one sent long ago without an answer uncertain", async () => {
+    h.invoice = { exportClaimState: "SENT", exportClaimedAt: new Date(Date.now() - 11 * 60_000) };
+    const res = await call();
+    expect((await res.json()).error).toBe("supplierInvoice.exportUncertain");
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it("keeps the lock, uncertain, when the invoice was made and could not be recorded", async () => {
+    h.recordFails = true;
+    const res = await call();
+    expect(res.status).toBe(500);
+    expect(await res.json()).toMatchObject({
+      error: "supplierInvoice.exportUnrecorded",
+      errorValues: { number: "4711" },
+    });
+    expect(states().at(-1)).toBe("UNCERTAIN");
+  });
+
+  it("says when a document could not be put in the PDF", async () => {
+    h.merge.mockResolvedValue({ bytes: new Uint8Array([1]), failed: 1 });
+    expect(await (await call()).json()).toMatchObject({ status: "EXPORTED", documentsMissing: 1 });
   });
 });

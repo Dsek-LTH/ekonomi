@@ -6,9 +6,10 @@ import { cn } from "@/lib/ui/utils";
  * in --color-edge in dark), which sits outside the box, so a full-width band in a card (a list's group heading, a
  * selected row) meets the edge. A border in the box, even a transparent one, left a 1px strip between the two.
  * Paper has no shadow, so a printed card takes a real border. For something that floats above the page (a menu, a
- * popover) use --shadow-pop and a border instead.
+ * popover) use --shadow-pop and a border instead. Written as var(), since `shadow-card` bakes in the light value.
  */
-export const SURFACE = "rounded-panel bg-background shadow-card print:border print:border-edge";
+export const SURFACE =
+  "rounded-panel bg-background shadow-[var(--shadow-card)] print:border print:border-edge";
 
 export function Card({ className, children, ...rest }: React.ComponentProps<"div">) {
   return (

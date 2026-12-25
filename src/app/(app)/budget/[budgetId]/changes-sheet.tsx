@@ -197,7 +197,7 @@ export function ChangesSheet({
           }
           action={
             canChange && !open ? (
-              <Button phoneIcon={t("new")} size="sm" onClick={() => setOpen(true)}>
+              <Button phoneIcon={t("new")} onClick={() => setOpen(true)}>
                 <IconPlus className="size-4" />
               </Button>
             ) : undefined
@@ -222,7 +222,6 @@ export function ChangesSheet({
               </FieldGroup>
               <Field label={t("reason")} requirement="required" className="md:flex-1">
                 <Input
-                  size="sm"
                   value={reason}
                   onChange={(e) => setReason(e.target.value)}
                   placeholder={t("reasonPlaceholder")}
@@ -246,7 +245,6 @@ export function ChangesSheet({
                       className="grid grid-cols-2 items-start gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)_13rem]"
                     >
                       <Combobox
-                        size="sm"
                         options={sheetOptions}
                         value={row.costCenterId}
                         // The account code belongs to its sheet, so changing the sheet clears it.
@@ -259,7 +257,6 @@ export function ChangesSheet({
 
                       <div className="min-w-0">
                         <Combobox
-                          size="sm"
                           options={accountOptions(sheet, chart, t("notOnSheet"))}
                           value={row.accountCode}
                           onChange={(v) => setRow(row.key, { accountCode: v })}
@@ -279,7 +276,6 @@ export function ChangesSheet({
                       <div className="col-span-2 flex min-w-0 items-start gap-1 md:col-span-1">
                         <div className="min-w-0 flex-1">
                           <Input
-                            size="sm"
                             value={row.amount}
                             onChange={(e) => setRow(row.key, { amount: e.target.value })}
                             placeholder={t("amountPlaceholder")}
@@ -317,7 +313,6 @@ export function ChangesSheet({
               </div>
               <Button
                 phoneIcon={t("addEntry")}
-                size="sm"
                 variant="ghost"
                 className="mt-2"
                 onClick={() =>
@@ -444,7 +439,7 @@ function ChangeCard({
             </span>
           </span>
           {canRevoke && (
-            <Button size="sm" variant="dangerOutline" onClick={onRevoke}>
+            <Button variant="dangerOutline" onClick={onRevoke}>
               <IconUndo className="size-4" />
               {t("revoke")}
             </Button>

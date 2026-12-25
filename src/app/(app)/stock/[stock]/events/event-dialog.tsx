@@ -4,7 +4,7 @@
 import { useStock } from "@/components/stock/stock-context";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { Button } from "@/components/ui/button";
 import { DateInput, Field, Input } from "@/components/ui/field";
 import { Modal, ModalBody, ModalFooter, ModalHeader } from "@/components/ui/modal";
@@ -22,7 +22,7 @@ export function EventDialog({
 }) {
   const t = useTranslations("stock");
   const { href, stock } = useStock();
-  const router = useRouter();
+  const router = useProgressRouter();
   const { pending, mutate } = useMutation();
   const [name, setName] = useState("");
   const [date, setDate] = useState(initialDate);

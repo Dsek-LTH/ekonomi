@@ -181,7 +181,6 @@ export function AllocationSection({
       <span className="min-w-0 truncate">{status}</span>
       <Button
         variant="secondary"
-        size="sm"
         loading={r?.pending === a.id}
         disabled={r?.busy}
         onClick={onClick}
@@ -271,7 +270,6 @@ export function VerificationSection({
             iconOnly={t("amend")}
             href={`/expenses/${expenseId}/book`}
             variant="secondary"
-            size="sm"
           >
             <IconPencil className="size-4" />
           </ButtonLink>

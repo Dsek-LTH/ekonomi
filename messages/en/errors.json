@@ -197,7 +197,7 @@
   },
   "fortnox": {
     "notConnected": "Fortnox is not connected.",
-    "notConnectedBookkeeping": "Fortnox is not connected. Connect it under Bookkeeping.",
+    "notConnectedBookkeeping": "Fortnox is not connected. Connect it under Settings → Fortnox.",
     "noFinancialYears": "Fortnox has no financial years to fetch a chart of accounts for.",
     "unconfigured": "Fortnox is not configured on the server (missing client id / secret).",
     "loginRequired": "You need to sign in to Fortnox to book.",
@@ -272,6 +272,13 @@
     "documentMissing": "The rendered report is missing from storage.",
     "storageUnavailable": "Storage is unavailable.",
     "documentStepFailed": "{step} failed: {detail}",
+    "changedMeanwhile": "Someone else changed the day in the meantime. Reload the page and try again.",
+    "exportInProgress": "{name} is already exporting this day to Fortnox. Wait until it is done.",
+    "exportUncertain": "It is unclear whether the export created a voucher in Fortnox. The day is locked until someone has checked in Fortnox.",
+    "exportUnrecorded": "Voucher {label} was created in Fortnox but could not be saved here. The day is locked. Mark it as exported with {label}.",
+    "nothingToResolve": "This day has no unclear export to resolve.",
+    "duplicateCheckFailed": "Could not check in Fortnox whether the day is already booked. Nothing was sent. Try again.",
+    "alreadyInFortnox": "Fortnox already has voucher {voucher} for the day, so it is not exported again.",
     "exportFailed": "The export to Fortnox failed.",
     "exportStep": {
       "readDocument": "Reading the report",
@@ -371,12 +378,14 @@
     "moreThanTaken": "{place} has only taken {have} of {name} this year, not {want}.",
     "moveReturnedSince": "Some of what was moved has been brought back since. Undo the return first.",
     "placeNameTaken": "The stock already has a place with that name.",
+    "withdrawalsOpen": "{count, plural, one {# board withdrawal of the product is} other {# board withdrawals of the product are}} not invoiced. Invoice first, then the product can be deleted.",
     "placeInUse": "Stock has been moved to or from the place, so the history names it. Archive it instead.",
     "supplierReturnSealed": "A return to the supplier is sealed.",
     "alcoholFree": "Alcohol-free drinks (2.25 % or less) are not stocked and cannot be added to the alcohol stock.",
     "reportFailed": "Could not make the report."
   },
   "mileage": {
+    "noRoute": "The mileage claim has no route. Enter at least two places.",
     "noReadings": "The mileage claim is missing an odometer reading before or after the journey.",
     "notForward": "The reading after the journey must be higher than the one before.",
     "noRate": "No rate per kilometre has been set for the day of the journey.",
@@ -433,6 +442,9 @@
     "exportInProgress": "The invoice is already being exported.",
     "coverRenderFailed": "The attest page could not be drawn. The invoice itself is still in the panel.",
     "exportUncertain": "Fortnox did not answer for certain. Check in Fortnox whether the supplier invoice was made before trying again.",
+    "exportUnrecorded": "Supplier invoice {number} was created in Fortnox but could not be saved here. The invoice is locked. Mark it as being in Fortnox with number {number}.",
+    "noReleaseAccess": "Only someone who may undo exports can settle an uncertain export.",
+    "ownBooking": "You konterade the invoice yourself, so somebody else needs to review and send it.",
     "nothingToRelease": "There is no uncertain export to settle.",
     "documentOnInvoice": "The document is already on an invoice.",
     "badRounding": "The rounding may be at most 0.99 kr either way."
@@ -440,9 +452,9 @@
   "settings": {
     "bankAccountUnset": "No card account is chosen. Choose it under Settings → Expenses.",
     "memberDebtAccountUnset": "No account is chosen for debts to members. Choose it under Settings → Expenses.",
-    "zettleClearingAccountUnset": "No account is chosen for Zettle sales. Choose it under Settings → Income.",
-    "swishClearingAccountUnset": "No account is chosen for Swish sales. Choose it under Settings → Income.",
-    "zettleFeeAccountUnset": "No account is chosen for Zettle's fees. Choose it under Settings → Income.",
+    "zettleClearingAccountUnset": "No account is chosen for Zettle sales. Choose it under Settings → Sales.",
+    "swishClearingAccountUnset": "No account is chosen for Swish sales. Choose it under Settings → Sales.",
+    "zettleFeeAccountUnset": "No account is chosen for Zettle's fees. Choose it under Settings → Sales.",
     "expenseSeriesUnset": "No voucher series is chosen for expenses. Choose it under Settings → Expenses.",
     "incomeSeriesUnset": "No voucher series is chosen for income. Choose it under Settings → Sales.",
     "stockSeriesUnset": "No voucher series is chosen for the stock. Choose it under Settings → Stock."
@@ -490,6 +502,7 @@
     "noFiscalYear": "No financial year has been fetched from Fortnox yet.",
     "costCenterNotFound": "The cost centre was not found.",
     "customerMissing": "Choose a Fortnox customer for every member. If the customer is missing, add it in Fortnox first.",
+    "sendInProgress": "Somebody else is already sending the invoice. Wait a moment and reload the page.",
     "invoiceNotFound": "The invoice was not found."
   },
   "grant": {

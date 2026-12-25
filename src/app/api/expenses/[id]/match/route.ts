@@ -2,6 +2,7 @@
 import { prisma } from "@/lib/server/db";
 import { isQuietDraftEdit, isSubmittable } from "@/lib/domain/status";
 import { fail, gate } from "@/lib/api/guard";
+import { applied, commit } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { MatchExpense } from "@/lib/api/schemas/expense";
 import { canEditExpense, denyExpenseView } from "@/lib/api/expense-access";
@@ -77,18 +78,24 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
 
   const eventType = transactionId ? "MATCHED" : "UNMATCHED";
 
-  await prisma.$transaction(async (tx) => {
-    await tx.expense.update({
-      where: { id: expense.id },
-      data: { matchedTransactionId: transactionId },
-    });
-    // Quiet before the first submission; see isQuietDraftEdit.
-    if (!isQuietDraftEdit(expense, g.actor.id)) {
-      await tx.expenseEvent.create({
-        data: { expenseId: expense.id, type: eventType, actorId: g.actor.id },
-      });
-    }
-  });
+  const done = await commit(() =>
+    prisma.$transaction(async (tx) => {
+      // Not one sent in since it was read.
+      applied(
+        await tx.expense.updateMany({
+          where: { id: expense.id, status: expense.status },
+          data: { matchedTransactionId: transactionId },
+        }),
+      );
+      // Quiet before the first submission; see isQuietDraftEdit.
+      if (!isQuietDraftEdit(expense, g.actor.id)) {
+        await tx.expenseEvent.create({
+          data: { expenseId: expense.id, type: eventType, actorId: g.actor.id },
+        });
+      }
+    }),
+  );
+  if (done instanceof Response) return done;
 
   return new Response(null, { status: 204 });
 }

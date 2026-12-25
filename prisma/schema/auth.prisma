@@ -234,6 +234,7 @@ model User {
   reconciliations       AccountReconciliation[]   @relation("AccountReconciler")
   accountNotes          AccountNote[]             @relation("AccountNoteAuthor")
   exportClaims          Expense[]                 @relation("ExpenseExportClaim")
+  incomeExportClaims    IncomeReport[]            @relation("IncomeReportExportClaim")
 
   receivedSupplierInvoices   SupplierInvoice[]           @relation("SupplierInvoiceReceiver")
   assignedSupplierInvoices   SupplierInvoice[]           @relation("SupplierInvoiceAssigner")

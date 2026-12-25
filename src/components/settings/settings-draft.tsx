@@ -248,16 +248,10 @@ export function SettingsForm({ children }: { children: React.ReactNode }) {
   const bar = (
     <div className="flex h-14 items-center justify-end gap-2 border-t border-border bg-background px-4 sm:px-8">
       {dirty && <p className="mr-auto truncate text-sm text-muted">{t("unsaved")}</p>}
-      <Button
-        iconOnly={t("reset")}
-        variant="secondary"
-        size="sm"
-        disabled={!dirty || saving}
-        onClick={reset}
-      >
+      <Button iconOnly={t("reset")} variant="secondary" disabled={!dirty || saving} onClick={reset}>
         <IconUndo className="size-4" />
       </Button>
-      <Button size="sm" disabled={!dirty} loading={saving} onClick={save}>
+      <Button disabled={!dirty} loading={saving} onClick={save}>
         <IconCheck className="size-4" />
         {t("save")}
       </Button>

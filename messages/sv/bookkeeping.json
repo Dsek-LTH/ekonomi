@@ -21,14 +21,14 @@
     "comment": "Kommentar",
     "reason": "Hur vet du att den inte finns?",
     "reasonPlaceholder": "T.ex. sökte på belopp och datum i serie A",
-    "noneWarning": "Utlägget kan då bokföras igen. Finns verifikationen ändå blir den dubbel i Fortnox, och den går inte att ta bort därifrån.",
+    "noneWarning": "{record, select, income {Dagen} other {Utlägget}} kan då bokföras igen. Finns verifikationen ändå blir den dubbel i Fortnox, och den går inte att ta bort därifrån.",
     "voucherRequired": "Ange verifikationens serie och nummer.",
     "reasonRequired": "Skriv hur du vet att verifikationen inte finns.",
     "markExported": "Markera som bokförd",
     "release": "Släpp låset",
     "failed": "Det gick inte att reda ut bokföringen",
-    "markedExported": "Utlägget är markerat som bokfört.",
-    "released": "Låset är släppt. Utlägget kan bokföras igen."
+    "markedExported": "{record, select, income {Dagen är markerad som bokförd} other {Utlägget är markerat som bokfört}}.",
+    "released": "Låset är släppt. {record, select, income {Dagen} other {Utlägget}} kan bokföras igen."
   },
   "review": {
     "open": "Granska",

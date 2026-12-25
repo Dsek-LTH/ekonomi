@@ -95,7 +95,6 @@ export function EditableText({
     return (
       <DateInput
         id={autoId}
-        size="sm"
         value={draft}
         aria-label={label}
         placeholder={placeholder}

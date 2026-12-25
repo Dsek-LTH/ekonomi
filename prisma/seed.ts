@@ -11,7 +11,8 @@ import {
   DEFAULT_GROUP_ROLES,
   DEFAULT_ROLE_CAPABILITIES,
 } from "../src/lib/server/authority-defaults";
-import { bucket, deleteKeys, ensureBucket, listObjects } from "../scripts/storage-admin";
+import { bucket, deleteKeys, endpoint, ensureBucket, listObjects } from "../scripts/storage-admin";
+import { isLocalAddress } from "../src/lib/local-address";
 import {
   CARDS,
   CURRENT_USERS,
@@ -362,6 +363,14 @@ async function seedStock(actorId: string) {
 }
 
 async function main() {
+  // Everything below starts by deleting, so it runs against this computer's own database and bucket only.
+  if (!isLocalAddress(process.env.DATABASE_URL)) {
+    throw new Error("DATABASE_URL pekar inte på en lokal databas. Seeden raderar allt och vägrar.");
+  }
+  if (!isLocalAddress(endpoint())) {
+    throw new Error("S3_ENDPOINT pekar inte på lokal lagring. Seeden raderar filer och vägrar.");
+  }
+
   // Clear in FK-safe order (allocations cascade from expenses). The stock
   // first: its movements hold on to the people who wrote them.
   // Levfakturor first: an invoice points at units and users, and the mail it came in at a user.

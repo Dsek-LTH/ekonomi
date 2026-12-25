@@ -18,5 +18,8 @@ export function lifecycleFailure(failure: LifecycleFailure) {
       return fail(409, "income.reopenLegacy");
     case "deleteExportedFirst":
       return fail(409, "income.deleteExportedFirst");
+    case "exportInProgress":
+    case "exportUncertain":
+      return fail(409, `income.${failure.reason}`, { values: { name: failure.name } });
   }
 }

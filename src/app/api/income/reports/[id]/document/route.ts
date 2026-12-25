@@ -32,13 +32,14 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
 
   const report = await prisma.incomeReport.findUnique({
     where: { id },
-    select: { id: true, documentKey: true, documentFilename: true },
+    select: { id: true, status: true, documentKey: true, documentFilename: true },
   });
   if (!report) return fail(404, "income.reportNotFound");
 
   // ── Booked: the stored bytes, and only those ──
 
-  if (report.documentKey) {
+  // A draft may have one too, from a booking that failed. It is out of date once a line changes.
+  if (report.documentKey && report.status !== "DRAFT") {
     return serveStored(report.documentKey, report.documentFilename ?? "intaktsrakning.pdf", {
       log: `[income] ${id}`,
       missing: "income.documentMissing",

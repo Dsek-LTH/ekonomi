@@ -182,11 +182,11 @@ export default function StockProductClient({
       aside={
         canManage ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => setBuying({})}>
+            <Button onClick={() => setBuying({})}>
               <IconPlus className="size-4" />
               {t("products.purchase")}
             </Button>
-            <Button size="sm" variant="secondary" onClick={() => setCounting(true)}>
+            <Button variant="secondary" onClick={() => setCounting(true)}>
               <IconChecklist className="size-4" />
               {t("products.stocktake")}
             </Button>
@@ -194,7 +194,6 @@ export default function StockProductClient({
               label={t("products.actions", { name: product.name })}
               iconOnly
               variant="ghost"
-              size="sm"
               icon={<IconDots className="size-4" />}
             >
               {/* Beside the stocktake: a broken bottle recorded as a count difference cannot be explained later. */}
@@ -211,7 +210,7 @@ export default function StockProductClient({
                 <IconPencil className="size-4 shrink-0 text-muted" />
                 {t("products.edit")}
               </MenuItem>
-              <MenuItem onClick={remove} className="text-danger">
+              <MenuItem onClick={remove} danger>
                 <IconTrash className="size-4 shrink-0" />
                 {t("products.remove")}
               </MenuItem>
@@ -742,7 +741,6 @@ function CheckTable({
             {canManage && due && (
               <div className="flex shrink-0 gap-2">
                 <Button
-                  size="sm"
                   variant="secondary"
                   onClick={() => onCheck(check.entryId)}
                   loading={pending === `check:${check.entryId}`}
@@ -750,7 +748,7 @@ function CheckTable({
                   <IconCheck className="size-4" />
                   {t("expiry.checked")}
                 </Button>
-                <Button size="sm" variant="ghost" onClick={onWriteOff}>
+                <Button variant="ghost" onClick={onWriteOff}>
                   <IconTrash className="size-4" />
                   {t("products.spoilage")}
                 </Button>

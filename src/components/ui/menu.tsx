@@ -173,11 +173,14 @@ export function Menu({
 export function MenuItem({
   onClick,
   disabled,
+  danger,
   className,
   children,
 }: {
   onClick: () => void;
   disabled?: boolean;
+  /** Deletes something: red, also under the pointer. */
+  danger?: boolean;
   className?: string;
   children: React.ReactNode;
 }) {
@@ -191,7 +194,8 @@ export function MenuItem({
         onClick();
       }}
       className={cn(
-        "flex w-full items-center gap-2 rounded-nested px-2.5 py-2 text-left text-sm transition-colors hover:bg-hover disabled:pointer-events-none disabled:opacity-40",
+        "flex w-full items-center gap-2 rounded-nested px-2.5 py-2 text-left text-sm transition-colors disabled:pointer-events-none disabled:opacity-40",
+        danger ? "text-danger hover:bg-danger-soft" : "hover:bg-hover",
         className,
       )}
     >

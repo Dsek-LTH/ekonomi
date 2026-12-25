@@ -256,7 +256,6 @@ export default function BankClient({
                   }
                 >
                   <Button
-                    size="sm"
                     loading={importing}
                     onClick={() => fileRef.current?.click()}
                     phoneIcon={t("pickCsv")}
@@ -375,7 +374,6 @@ function CardCell({
 
   return (
     <Combobox
-      size="sm"
       className="md:w-40"
       // On a phone a word opposite the row's second line: a 44px control overlapped the rows.
       buttonClassName="md:h-6 md:rounded-control md:field-fill md:px-2"

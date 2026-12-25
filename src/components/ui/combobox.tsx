@@ -8,13 +8,7 @@ import { useEscape } from "@/lib/ui/escape";
 import { useDismissOnOutside } from "@/lib/ui/dismiss";
 import { placeAnchored, useAnchorRect } from "@/lib/ui/anchored-panel";
 import { usePhone } from "@/lib/ui/media";
-import {
-  CONTROL_CELL,
-  CONTROL_SIZES,
-  FIELD_WIDTH,
-  type ControlSize,
-  type FieldWidth,
-} from "./field";
+import { CONTROL_CELL, CONTROL_BOX, FIELD_WIDTH, type FieldWidth } from "./field";
 import { CheckMark } from "./checkbox";
 import { IconCheck, IconChevronDown } from "./icons";
 import { PlainButton } from "./button";
@@ -45,8 +39,6 @@ type SharedProps = {
   className?: string;
   /** How wide it is from sm, by what it holds (FIELD_WIDTH in ui/field.tsx). Full by default. */
   width?: FieldWidth;
-  /** Height from the shared control table. Filter bars and table toolbars pass "sm". */
-  size?: ControlSize;
   /** "cell" turns into a borderless table cell inside a 2xl container (CONTROL_CELL in ui/field.tsx). */
   variant?: "field" | "cell";
   buttonClassName?: string; // replaces the default field appearance when given
@@ -119,7 +111,6 @@ function ComboboxBase({
   clearLabel,
   disabled,
   align = "left",
-  size = "md",
   className,
   width = "full",
   variant = "field",
@@ -339,10 +330,10 @@ function ComboboxBase({
           align === "center" ? "justify-center text-center" : "justify-between gap-1.5 text-left",
           buttonClassName ??
             (variant === "cell"
-              ? cn(CONTROL_SIZES.sm, "field-fill", CONTROL_CELL)
+              ? cn(CONTROL_BOX, "field-fill", CONTROL_CELL)
               : pill
                 ? "field-ring h-9 rounded-full field-fill pl-3.5 pr-3 sm:h-8"
-                : cn(CONTROL_SIZES[size], "field-fill")),
+                : cn(CONTROL_BOX, "field-fill")),
         )}
       >
         <span

@@ -275,7 +275,6 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
           onChange={(v) => void saveGroup(g, v as Role[])}
           options={roleOptions}
           placeholder={t("noRoles")}
-          size="sm"
           aria-label={t("rolesFor", { group: g.group })}
           className="w-full sm:w-52"
         />
@@ -313,7 +312,7 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
         empty={groups.length === 0 ? t("noGroups") : t("noMatches")}
         action={
           !adding && (
-            <Button phoneIcon={t("addGroup")} size="sm" onClick={() => setAdding(true)}>
+            <Button phoneIcon={t("addGroup")} onClick={() => setAdding(true)}>
               <IconPlus className="size-4" />
             </Button>
           )
@@ -323,7 +322,6 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
           adding && (
             <div className="flex flex-wrap items-center gap-2">
               <Combobox
-                size="sm"
                 className="w-full sm:w-72"
                 options={
                   draft.group && !candidates.some((c) => c.value === draft.group)
@@ -350,12 +348,10 @@ function GroupsView({ groups }: Pick<AuthorityData, "groups">) {
                 onChange={(v) => setDraft({ ...draft, roles: v as Role[] })}
                 options={roleOptions}
                 placeholder={t("noRoles")}
-                size="sm"
                 aria-label={t("colRoles")}
                 className="w-full sm:w-48"
               />
               <Button
-                size="sm"
                 loading={pending === `group-${draft.group}`}
                 disabled={!draft.group || draft.roles.length === 0}
                 onClick={link}

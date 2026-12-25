@@ -44,7 +44,6 @@ export function PanelTools<T extends string>({
         icon={<IconDownload className="size-4" />}
         phoneIcon
         variant="secondary"
-        size="sm"
         align="start"
         loading={exporting}
       >
@@ -122,7 +121,6 @@ export function PeriodDate({
 
   return (
     <DateInput
-      size="sm"
       // Two of these share a row in a 20rem column (PeriodRow): the field sets the width, and the
       // box is just the date and the icon, or the pair runs over.
       width="full"
@@ -160,7 +158,6 @@ export function PeriodRow({
       {period && (
         <PanelField label={t("label")} className="w-full sm:w-56">
           <Combobox
-            size="sm"
             options={period.options}
             value={period.value}
             onChange={period.onPick}

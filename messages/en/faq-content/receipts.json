@@ -44,7 +44,7 @@
       "a": [
         {
           "t": "p",
-          "v": "No. A claim carries one receipt. Uploading a new one replaces the previous."
+          "v": "Only when they belong to the same purchase, such as the receipt and a list of participants. A claim can carry several documents, and they are sent along in the order you put them."
         },
         {
           "t": "p",
@@ -52,7 +52,7 @@
         },
         {
           "t": "p",
-          "v": "A receipt that ran to several pages is one event, though: merge the pages into one PDF and upload that."
+          "v": "A receipt that ran to several pages is one event, though: put all the pages on the same claim."
         }
       ]
     },

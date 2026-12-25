@@ -114,7 +114,6 @@ export function EmailLog({ recipient }: { recipient?: { id: string; name: string
           <Button
             iconOnly={t("loadMore")}
             variant="secondary"
-            size="sm"
             loading={loading}
             onClick={() => setTake(take + PAGE)}
           >

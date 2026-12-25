@@ -35,9 +35,11 @@ afterEach(() => {
 });
 
 describe("fortnoxFailure", () => {
-  it("logs a failure that is not Fortnox's own, which nobody would hear of otherwise", async () => {
+  it("logs a failure that is not Fortnox's own, and does not show its text", async () => {
     const e = new Error("database down");
-    expect(fortnoxFailure(e).status).toBe(502);
+    const res = fortnoxFailure(e);
+    expect(res.status).toBe(502);
+    await expect(res.json()).resolves.toEqual({ error: "fortnox.syncFailed" });
     expect(log).toHaveBeenCalledWith(expect.any(String), e);
   });
 

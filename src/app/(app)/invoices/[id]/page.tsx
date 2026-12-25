@@ -1,4 +1,5 @@
 import { requirePage } from "@/lib/server/current-user";
+import { canUnexport } from "@/lib/domain/permissions";
 import { canSeeInvoices } from "@/lib/domain/permissions";
 import { getFortnoxStatus } from "@/lib/data/fortnox";
 import { isTreasury, loadWorkspace } from "../load";
@@ -19,6 +20,7 @@ export default async function InvoicePage({ params }: { params: Promise<{ id: st
     <InvoiceRecordClient
       data={data}
       fortnox={fortnox}
+      mayResolve={canUnexport(user.capabilities)}
       backHref={invoicesHref(isTreasury(user) ? "all" : "unit")}
     />
   );

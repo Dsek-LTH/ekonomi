@@ -2,9 +2,10 @@
 import { prisma } from "@/lib/server/db";
 import { isEditable, isRecallable } from "@/lib/domain/status";
 import { fail, gate } from "@/lib/api/guard";
+import { commit } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { ReorderReceipts } from "@/lib/api/schemas/expense";
-import { canEditExpense, denyExpenseView } from "@/lib/api/expense-access";
+import { canEditExpense, denyExpenseView, holdAsRead } from "@/lib/api/expense-access";
 
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id: expenseId } = await ctx.params;
@@ -40,8 +41,14 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
     return fail(422, "receipt.orderMismatch");
   }
 
-  await prisma.$transaction(
-    ids.map((id, position) => prisma.receipt.update({ where: { id }, data: { position } })),
+  const done = await commit(() =>
+    prisma.$transaction(async (tx) => {
+      await holdAsRead(tx, expense);
+      for (const [position, id] of ids.entries()) {
+        await tx.receipt.update({ where: { id }, data: { position } });
+      }
+    }),
   );
+  if (done instanceof Response) return done;
   return new Response(null, { status: 204 });
 }

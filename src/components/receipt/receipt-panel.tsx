@@ -34,7 +34,6 @@ import {
   RECEIPT_MAX_FRACTION,
   RECEIPT_MIN_WIDTH,
   RECEIPT_WIDTH_COOKIE,
-  RECEIPT_WIDE_WIDTH_COOKIE,
 } from "@/lib/ui/receipt-panel-cookies";
 
 // The same number as --receipt-fold-ms in globals.css, which times the motion. Change both together.
@@ -72,8 +71,6 @@ type Source = {
   /** The page decides when the panel shows, by which documents it gives it (the Inkorg: the one picked). It opens when
    *  the documents change, and its close button calls this to clear them rather than folding it away, on any screen. */
   onClose?: () => void;
-  /** The document is the page's work (the Inkorg): the panel is wider, at a width of its own. */
-  wide?: boolean;
   /** Take the shown document away for good (the Inkorg deletes it): a button in the viewer's tools. */
   remove?: { label: string; busy: boolean; run: () => void };
 };
@@ -93,9 +90,6 @@ type Ctx = {
   /** A share of the frame, 0 to MAX_FRACTION. */
   width: number;
   setWidth: (w: number) => void;
-  /** The same, for a wide source (Source.wide). */
-  wideWidth: number;
-  setWideWidth: (w: number) => void;
   footerSlot: HTMLElement | null;
   setFooterSlot: (el: HTMLElement | null) => void;
   /** Bumped to ask the column to open, with its slide-in: the phone's receipt row lives in the page. */
@@ -148,18 +142,15 @@ const writeCookie = (name: string, value: string) => {
 export function ReceiptPanelProvider({
   defaultCollapsed,
   defaultWidth,
-  defaultWideWidth,
   children,
 }: {
   defaultCollapsed: boolean;
   defaultWidth: number;
-  defaultWideWidth: number;
   children: React.ReactNode;
 }) {
   const [source, setSource] = useState<Source | null>(null);
   const [collapsed, setCollapsedState] = useState(defaultCollapsed);
   const [width, setWidth] = useState(defaultWidth);
-  const [wideWidth, setWideWidth] = useState(defaultWideWidth);
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
   const [openRequests, setOpenRequests] = useState(0);
   const requestOpen = useCallback(() => setOpenRequests((n) => n + 1), []);
@@ -185,8 +176,6 @@ export function ReceiptPanelProvider({
       setCollapsed,
       width,
       setWidth,
-      wideWidth,
-      setWideWidth,
       footerSlot,
       setFooterSlot,
       openRequests,
@@ -199,7 +188,6 @@ export function ReceiptPanelProvider({
       collapsed,
       setCollapsed,
       width,
-      wideWidth,
       footerSlot,
       openRequests,
       requestOpen,
@@ -224,7 +212,6 @@ export function ReceiptPanelSource({
   emptyDescription,
   arrange,
   onClose,
-  wide = false,
   remove,
 }: {
   documents?: ViewerDocument[];
@@ -240,8 +227,6 @@ export function ReceiptPanelSource({
   arrange?: Arrange;
   /** See Source.onClose. */
   onClose?: () => void;
-  /** See Source.wide. */
-  wide?: boolean;
   /** See Source.remove. */
   remove?: { label: string; busy?: boolean; run: () => void };
 }) {
@@ -320,7 +305,6 @@ export function ReceiptPanelSource({
       empty: emptyTitle ? { title: emptyTitle, description: emptyDescription } : undefined,
       arrange: stableArrange,
       onClose: closable ? stableOnClose : undefined,
-      wide,
       remove: stableRemove,
     });
     return () => setSource(null);
@@ -336,7 +320,6 @@ export function ReceiptPanelSource({
     stableArrange,
     closable,
     stableOnClose,
-    wide,
     stableRemove,
     setSource,
   ]);
@@ -354,10 +337,8 @@ export function ReceiptPanelColumn() {
     source: liveSource,
     collapsed,
     setCollapsed,
-    width: narrowWidth,
-    setWidth: setNarrowWidth,
-    wideWidth,
-    setWideWidth,
+    width,
+    setWidth,
     setFooterSlot,
     openRequests,
     requestOpen,
@@ -369,11 +350,6 @@ export function ReceiptPanelColumn() {
   const [held, setHeld] = useState(liveSource);
   if (liveSource && liveSource !== held) setHeld(liveSource);
   const source = liveSource ?? held;
-  // A wide source (the Inkorg) has a width of its own, dragged and kept apart from every other page's.
-  const wide = Boolean(source?.wide);
-  const width = wide ? wideWidth : narrowWidth;
-  const setWidth = wide ? setWideWidth : setNarrowWidth;
-  const widthCookie = wide ? RECEIPT_WIDE_WIDTH_COOKIE : RECEIPT_WIDTH_COOKIE;
   const widthRef = useRef(width);
   useEffect(() => {
     widthRef.current = width;
@@ -551,7 +527,7 @@ export function ReceiptPanelColumn() {
       widthRef.current = final;
       setWidth(final);
       setDragging(false);
-      writeCookie(widthCookie, final.toFixed(3));
+      writeCookie(RECEIPT_WIDTH_COOKIE, final.toFixed(3));
     };
     pending.current = widthRef.current;
     window.addEventListener("pointermove", onMove);

@@ -20,6 +20,7 @@ import { S3_DEFAULTS, s3ClientOptions, type S3Var } from "../src/lib/s3-config";
 const env = (name: S3Var) => process.env[name] || S3_DEFAULTS[name];
 
 export const bucket = () => env("S3_BUCKET");
+export const endpoint = () => env("S3_ENDPOINT");
 
 // Built on first use, not at import. A script calls `process.loadEnvFile()` in
 // its module body, but static imports are hoisted and run first. A client

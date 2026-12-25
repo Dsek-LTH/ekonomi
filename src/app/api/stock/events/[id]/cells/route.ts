@@ -1,7 +1,7 @@
 // Writing an event sheet, a cell at a time. A cell is a row (unique per event, product, direction,
 // rung), so this makes each row say what the sheet says: created, changed or removed (zero means
 // no row). History goes to StockChange. Each cell carries the figure it was decided against, and a
-// mismatch is refused with the truth rather than merged. The log is replayed forward afterwards
+// mismatch is refused with the truth rather than merged. A refusal undoes the whole save. The log is replayed forward afterwards
 // (lib/server/stock-replay.ts).
 
 import { NextResponse } from "next/server";
@@ -13,7 +13,7 @@ import { WriteStockCells } from "@/lib/api/schemas/stock";
 import { entryFault } from "@/lib/stock/entry";
 import { heldOnHandMany, openColumns, openOf } from "@/lib/server/stock-state";
 import { replayProduct } from "@/lib/server/stock-replay";
-import { bulkTransaction } from "@/lib/server/tx";
+import { bulkTransaction, orRefusal, Refusal } from "@/lib/server/tx";
 import {
   cellFault,
   cellKey,
@@ -46,6 +46,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
   if (products.length !== productIds.length) return fail(404, "stock.productNotFound");
   const byId = new Map(products.map((p) => [p.id, p]));
+
+  type Conflict = { productId: string; kind: string; level: number; actual: number };
+  type Refused = { fault: string } | { conflicts: Conflict[] };
 
   const result = await bulkTransaction(async (tx) => {
     // What the event says now, and what the cellar holds.
@@ -90,7 +93,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       return { sealed: held.units, open: held.open };
     };
 
-    const conflicts: { productId: string; kind: string; level: number; actual: number }[] = [];
+    const conflicts: Conflict[] = [];
     const touched = new Set<string>();
     let written = 0;
 
@@ -109,12 +112,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
       const product = byId.get(cell.productId)!;
       const bad = cellFault(product, shelfOf(cell.productId), { sheet, booked }, ref, cell.qty);
-      if (bad) return { fault: bad } as const;
+      if (bad) throw new Refusal<Refused>({ fault: bad });
 
       const columns = entryColumns(ref, cell.qty);
       if (cell.qty > 0) {
         const wrong = entryFault({ kind: ref.kind, ...columns }, product);
-        if (wrong) return { fault: wrong } as const;
+        if (wrong) throw new Refusal<Refused>({ fault: wrong });
       }
 
       if (cell.qty === 0 && row) {
@@ -192,15 +195,15 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       written++;
     }
 
-    if (conflicts.length > 0) return { conflicts } as const;
+    if (conflicts.length > 0) throw new Refusal<Refused>({ conflicts });
 
     // Follow from the rows before them, so the log is read forward.
     for (const productId of touched) {
       await replayProduct(tx, productId);
     }
 
-    return { written } as const;
-  });
+    return { written };
+  }).catch(orRefusal<Refused>);
 
   if ("fault" in result) return fail(422, `stock.${result.fault}`);
   if ("conflicts" in result) {

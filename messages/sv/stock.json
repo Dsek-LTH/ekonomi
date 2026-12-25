@@ -64,6 +64,7 @@
     "purchaseArrivesSealed": "Ett inköp kommer oöppnat",
     "moreThanWentOut": "Fler flaskor än som togs ut. Kontrollera antalet",
     "spillMovesNoStock": "Ett spill flyttar inget lager",
+    "countEveryBox": "Fyll i varje ruta med ett antal, 0 om det inte finns någon",
     "nothingSpilled": "Ange hur mycket som gick sönder",
     "purchaseNothing": "Skriv hur många som kom in",
     "moreThanOnShelf": "Det finns bara {count} i lager",
@@ -356,6 +357,8 @@
     "field": {
       "name": "Namn",
       "nameHint": "Det du kallar kvällen. Namnet väljs sedan i listan, så stavningen behöver bara bestämmas en gång.",
+      "costCenter": "Kostnadsställe",
+      "costCenterDefault": "Lagrets vanliga",
       "nameRequired": "Tillfället behöver ett namn",
       "namePlaceholder": "Onsdagspub",
       "date": "Datum"
@@ -532,6 +535,7 @@
     "openFor": "Öppnade flaskor av {name} på {level} %",
     "agrees": "Stämmer",
     "openDiffers": "Öppnade skiljer",
+    "unreadable": "Går inte att läsa",
     "progress": "{counted} av {total} räknade",
     "differing": "{count, plural, =1 {1 produkt skiljer från loggen och justeras} other {# produkter skiljer från loggen och justeras}}",
     "save": "{count, plural, =0 {Bokför} other {Bokför # räkningar}}",

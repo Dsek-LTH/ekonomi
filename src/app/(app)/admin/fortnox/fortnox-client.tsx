@@ -205,22 +205,17 @@ export function FortnoxClient({
         title={t("connection")}
         action={
           connected && fortnox.refreshFailed ? (
-            <ButtonLink href={CONNECT_HREF} size="sm">
+            <ButtonLink href={CONNECT_HREF}>
               <IconSync className="size-4" />
               {t("reconnect")}
             </ButtonLink>
           ) : connected ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              loading={pending === "disconnect"}
-              onClick={disconnect}
-            >
+            <Button variant="secondary" loading={pending === "disconnect"} onClick={disconnect}>
               <IconX className="size-4" />
               {t("disconnect")}
             </Button>
           ) : fortnox.configured ? (
-            <ButtonLink href={CONNECT_HREF} size="sm">
+            <ButtonLink href={CONNECT_HREF}>
               <IconLink className="size-4" />
               {t("connect")}
             </ButtonLink>
@@ -260,7 +255,6 @@ export function FortnoxClient({
           <Button
             phoneIcon={t("syncAll")}
             variant="secondary"
-            size="sm"
             disabled={!connected || Boolean(lastSync.runningSince)}
             loading={pending === "all"}
             onClick={syncEverything}

@@ -40,7 +40,10 @@ import type { Comparison } from "./use-comparison";
 
 // Cell padding and the figure columns, shared by every table so they line up page to page.
 const CELL = "px-2 py-[3px]";
-const NUM = cn(CELL, "text-right tabular-nums whitespace-nowrap");
+const FIGURE = "text-right tabular-nums whitespace-nowrap";
+const NUM = cn(CELL, FIGURE);
+/** The cells of a total row, which stands a little taller. */
+const TOTAL_CELL = "px-2 py-1.5";
 const HEAD = "px-2 pb-1.5 text-[7pt] font-semibold tracking-wide text-muted uppercase";
 const FIG_COL = "w-26";
 
@@ -275,7 +278,7 @@ export function BudgetPrint({ budget, comparison }: { budget: Budget; comparison
         })}
         <tbody>
           <tr className="border-t-[1.5px] border-foreground bg-surface text-[9.5pt] font-semibold">
-            <td className={CELL}>{tRam("total")}</td>
+            <td className={TOTAL_CELL}>{tRam("total")}</td>
             {totalsCells(total)}
           </tr>
         </tbody>
@@ -444,7 +447,9 @@ function SheetPage({
           <tr key={li.key} className={cn(i === a.lines.length - 1 && "[&>td]:pb-1.5")}>
             <td />
             <td className={cn(CELL, "pl-4 text-muted")}>{li.description}</td>
-            <td className={cn(NUM, "text-muted")}>{fmt(li.values[0])}</td>
+            <td className={cn(NUM, li.values[0] === 0 ? "text-faint" : "text-muted")}>
+              {fmt(li.values[0])}
+            </td>
             {ctx.showCompare && (
               <>
                 <td className={cn(NUM, "border-l border-divider text-muted")}>
@@ -553,10 +558,10 @@ function SheetPage({
         <tbody>
           <tr className="h-4" />
           <tr className="border-t-[1.5px] border-foreground text-[10pt] font-semibold">
-            <td colSpan={2} className={CELL}>
+            <td colSpan={2} className={TOTAL_CELL}>
               {labels.result}
             </td>
-            <td className={NUM}>{fmtSigned(own.result)}</td>
+            <td className={cn(TOTAL_CELL, FIGURE)}>{fmtSigned(own.result)}</td>
             <CompareCells
               ctx={ctx}
               own={own.result}

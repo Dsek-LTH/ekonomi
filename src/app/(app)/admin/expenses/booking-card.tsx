@@ -57,7 +57,6 @@ export function BookingCard({
           missing={needed(d.expenseVoucherSeries)}
         >
           <Input
-            size="sm"
             value={d.expenseVoucherSeries}
             onChange={(e) =>
               draft.set("expenseVoucherSeries", e.target.value.toUpperCase().slice(0, 4))
@@ -73,7 +72,6 @@ export function BookingCard({
           missing={needed(d.bankAccount)}
         >
           <Combobox
-            size="sm"
             options={accountOptions}
             value={d.bankAccount}
             onChange={(v) => v && draft.set("bankAccount", v)}
@@ -89,7 +87,6 @@ export function BookingCard({
           missing={needed(d.memberDebtAccount)}
         >
           <Combobox
-            size="sm"
             options={accountOptions}
             value={d.memberDebtAccount}
             onChange={(v) => v && draft.set("memberDebtAccount", v)}

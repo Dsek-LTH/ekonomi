@@ -72,7 +72,7 @@ export function LeaderboardClient({
                 <p className="truncate text-sm text-muted">{selected.email}</p>
               </div>
             </div>
-            <MemberScorePanel score={selected.score} own={false} />
+            <MemberScorePanel score={selected.score} />
           </CardBody>
         </Card>
       </PageShell>

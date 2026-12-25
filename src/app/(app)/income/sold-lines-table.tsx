@@ -270,7 +270,6 @@ export function SoldLinesTable({
               <div className="flex flex-wrap items-center gap-2">
                 <div className="w-40">
                   <Combobox
-                    size="sm"
                     options={pickedLines[0] ? accountOptionsFor(pickedLines[0]) : []}
                     value=""
                     onChange={(v) => v && onAccount(picked, v)}
@@ -281,7 +280,6 @@ export function SoldLinesTable({
                 </div>
                 <div className="w-44">
                   <Combobox
-                    size="sm"
                     options={blockOptions(pickedLines[0]?.resultUnitId ?? null)}
                     value=""
                     onChange={(v) => v && onCostCenter(picked, v)}
@@ -290,7 +288,7 @@ export function SoldLinesTable({
                     aria-label={t("lines.setCostCenter")}
                   />
                 </div>
-                <Button size="sm" onClick={() => onAssign(picked)} disabled={busy}>
+                <Button onClick={() => onAssign(picked)} disabled={busy}>
                   <IconSwap className="size-4" />
                   {t("move.action")}
                 </Button>
@@ -343,7 +341,6 @@ function ValuePicker({
   if (open) {
     return (
       <Combobox
-        size="sm"
         options={options}
         value={value}
         openOnMount
@@ -509,7 +506,6 @@ function GroupRows({
                   </span>
                   {!readOnly && (
                     <Button
-                      size="sm"
                       variant="ghost"
                       className="h-6 px-2 text-xs"
                       onClick={() => onAssign(ids)}

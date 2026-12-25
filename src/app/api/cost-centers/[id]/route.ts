@@ -50,19 +50,13 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if (!local.ok) return local.res;
   const { cc } = local;
 
-  // Booked rows must keep resolving, so a cost centre in use is retired rather than deleted.
-  // Income's SetNull references count too, or deleting would leave later vouchers without a cost centre.
-  const counts = await Promise.all([
-    prisma.expenseCostAllocation.count({ where: { costCenterId: cc.id } }),
-    prisma.verificationLine.count({ where: { costCenterId: cc.id } }),
-    prisma.budgetCostCenter.count({ where: { costCenterId: cc.id } }),
-    prisma.resultUnitIncome.count({ where: { defaultCostCenterId: cc.id } }),
-    prisma.incomeProductPrefix.count({ where: { costCenterId: cc.id } }),
-    prisma.incomeLine.count({ where: { costCenterId: cc.id } }),
-    prisma.incomeReport.count({ where: { costCenterId: cc.id } }),
-    prisma.bookkeepingSettings.count({ where: { zettleFeeCostCenterId: cc.id } }),
-  ]);
-  const used = counts.reduce((a, b) => a + b, 0);
+  // Booked rows must keep resolving, so a cost centre in use is retired rather than deleted. Every reference counts,
+  // the optional ones too: deleting would leave a later voucher without a cost centre.
+  const { _count } = await prisma.costCenter.findUniqueOrThrow({
+    where: { id: cc.id },
+    select: { _count: true },
+  });
+  const used = Object.values(_count).reduce((a, b) => a + b, 0);
   if (used > 0) {
     if (!cc.active) {
       return fail(409, "costCenter.inUse", { values: { code: cc.code, count: used } });

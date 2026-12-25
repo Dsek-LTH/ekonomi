@@ -43,16 +43,11 @@ type Requirement = "required" | "optional";
 const CONTROL =
   "field-fill w-full text-sm text-foreground placeholder:text-muted transition-[color,background-color] duration-150 disabled:text-muted disabled:cursor-not-allowed";
 
-// "sm" and "md" are the same now. Exported so the combobox shares the same strings.
-export type ControlSize = "sm" | "md";
-// Each is two heights: 36 below sm (a thumb's target, 40 and 44 read as oversized on a phone), 32 from sm up.
-export const CONTROL_SIZES: Record<ControlSize, string> = {
-  // `field-ring` puts the focus ring on the field's own border (see globals.css).
-  sm: "field-ring h-9 rounded-control px-2.5 sm:h-8",
-  md: "field-ring h-9 rounded-control px-2.5 sm:h-8",
-};
+// Two heights: 36 below sm (a thumb's target, 40 and 44 read as oversized on a phone), 32 from sm up. `field-ring` puts
+// the focus ring on the field's own border (see globals.css). Exported so the combobox shares it.
+export const CONTROL_BOX = "field-ring h-9 rounded-control px-2.5 sm:h-8";
 
-/** A cell of a table from its container's xl (36rem) up: no box, the grid lines are the boxes. Overrides CONTROL_SIZES.sm only inside the container query. */
+/** A cell of a table from its container's xl (36rem) up: no box, the grid lines are the boxes. Overrides CONTROL_BOX only inside the container query. */
 export const CONTROL_CELL = "@xl:h-10 @xl:rounded-none @xl:border-0 @xl:bg-transparent focus-inset";
 
 /**
@@ -71,12 +66,11 @@ export const FIELD_WIDTH: Record<FieldWidth, string> = {
 
 // Sized by padding, not height, so a single line lands at 32px.
 const TEXTAREA = "field-ring rounded-control px-2.5 py-1.5";
-const control = (size: ControlSize, className?: string) =>
-  cn(CONTROL, CONTROL_SIZES[size], className);
+const control = (className?: string) => cn(CONTROL, CONTROL_BOX, className);
 
 /** The box for a control with something fastened inside: the ring goes round the pair (see `focus-ring-within` in globals.css). */
-const suffixBox = (size: ControlSize, className?: string) =>
-  cn("focus-ring-within flex items-center gap-1.5", control(size), className);
+const suffixBox = (className?: string) =>
+  cn("focus-ring-within flex items-center gap-1.5", control(), className);
 
 /** The text inside such a box. `w-0` with a floor, not `w-full`: a content-sized flex child would push the suffix out. The placeholder rule is restated here because it matches nothing on the box. */
 const SUFFIXED_TEXT = "w-0 min-w-[4ch] flex-1 bg-transparent placeholder:text-muted";
@@ -197,26 +191,21 @@ export function FieldGroup({
 
 export function Input({
   className,
-  size = "md",
   width = "full",
   id,
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "width"> & {
-  size?: ControlSize;
   width?: FieldWidth;
   // Declared so screens can move focus to it (React 19 passes ref as a prop).
   ref?: React.Ref<HTMLInputElement>;
 }) {
   const wiring = useFieldWiring(id);
-  return (
-    <input {...wiring} className={control(size, cn(FIELD_WIDTH[width], className))} {...props} />
-  );
+  return <input {...wiring} className={control(cn(FIELD_WIDTH[width], className))} {...props} />;
 }
 
 /** An input with something fastened to the end inside the same border (a unit, or a button). `className` dresses the box, `inputClassName` the text. No disabled styling yet: CONTROL's rules key off the input. */
 export function SuffixedInput({
   suffix,
-  size = "md",
   width = "full",
   className,
   inputClassName,
@@ -224,14 +213,13 @@ export function SuffixedInput({
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "width"> & {
   suffix: React.ReactNode;
-  size?: ControlSize;
   width?: FieldWidth;
   className?: string;
   inputClassName?: string;
   ref?: React.Ref<HTMLInputElement>;
 }) {
   return (
-    <div className={suffixBox(size, cn(FIELD_WIDTH[width], className))}>
+    <div className={suffixBox(cn(FIELD_WIDTH[width], className))}>
       <input {...useFieldWiring(id)} {...props} className={cn(SUFFIXED_TEXT, inputClassName)} />
       {suffix}
     </div>
@@ -289,7 +277,6 @@ export function Textarea({
 /** A date field: a mask to type into and a native calendar to pick from (the browser's, deliberately). */
 export function DateInput({
   className,
-  size = "md",
   width = "sm",
   value,
   onChange,
@@ -300,7 +287,6 @@ export function DateInput({
   tight = false,
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "size" | "width"> & {
-  size?: ControlSize;
   /** A date's own width by default. */
   width?: FieldWidth;
   /** Just the date and the icon, for two dates side by side in a narrow column: less padding, a smaller gap. */
@@ -333,7 +319,7 @@ export function DateInput({
               CONTROL,
               "field-ring h-9 rounded-control px-2 sm:h-8",
             )
-          : suffixBox(size),
+          : suffixBox(),
         "relative min-w-fit",
         FIELD_WIDTH[width],
         disabled && "cursor-not-allowed text-muted",

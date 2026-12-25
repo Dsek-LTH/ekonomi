@@ -37,7 +37,7 @@
       "EXPENSE_EXPORT_REVERTED": "Bokföring ångrad",
       "WEEKLY_DIGEST": "Veckosammanfattning",
       "EXPENSE_REMINDER": "Påminnelse",
-      "SUPPLIER_INVOICE_ASSIGNED": "Leverantörsfakturor att kontera",
+      "SUPPLIER_INVOICE_ASSIGNED": "Leverantörsfakturor att fördela",
       "SUPPLIER_INVOICE_SUBMITTED": "Leverantörsfakturor att attestera"
     },
     "hint": {

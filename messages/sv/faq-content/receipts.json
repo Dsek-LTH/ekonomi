@@ -44,7 +44,7 @@
       "a": [
         {
           "t": "p",
-          "v": "Nej. En redovisning bär ett kvitto. Laddar du upp ett nytt ersätter det det förra."
+          "v": "Bara när de hör till samma köp, till exempel kvittot och en deltagarlista. En redovisning kan bära flera underlag, och de följer med i den ordning du lägger dem."
         },
         {
           "t": "p",
@@ -52,7 +52,7 @@
         },
         {
           "t": "p",
-          "v": "Ett kvitto som gick över flera sidor är däremot en händelse: slå ihop sidorna till en PDF och ladda upp den."
+          "v": "Ett kvitto som gick över flera sidor är däremot en händelse: lägg alla sidor på samma redovisning."
         }
       ]
     },

@@ -84,10 +84,13 @@ export function InvoiceRecordClient({
   data,
   backHref,
   fortnox,
+  mayResolve,
 }: {
   data: WorkspaceData;
   backHref: string;
   fortnox: FortnoxStatus | null;
+  /** May say what became of an export with no clear answer (EXPORT_UNDO). */
+  mayResolve: boolean;
 }) {
   const { invoice, can } = data;
   const title = useInvoiceTitle();
@@ -103,7 +106,7 @@ export function InvoiceRecordClient({
   const goUp = useGoUp();
   const upload = useInvoiceUpload(invoice, can);
   const [moving, setMoving] = useState(false);
-  const uncertain = invoice.exportState === "UNCERTAIN" && can.canBook;
+  const uncertain = invoice.exportLock === "uncertain" && can.canBook;
   const documents = useInvoicePanelDocuments(invoice);
   const sendIssues = useSendIssues(invoice);
 
@@ -139,7 +142,7 @@ export function InvoiceRecordClient({
             {i.text}
           </Notice>
         ))}
-      {uncertain && <UncertainExport invoice={invoice} />}
+      {uncertain && <UncertainExport invoice={invoice} mayResolve={mayResolve} />}
 
       <Card>
         {moving && (
@@ -325,12 +328,22 @@ function RecordActions({
       tone: mismatch ? "danger" : "default",
     });
     if (!ok) return;
-    const res = await sender.mutate<{ givenNumber: string; linked?: boolean }>(
-      `/api/supplier-invoices/${invoice.id}/export`,
-      { body: { confirmGiro: Boolean(mismatch) } },
-    );
-    if (res)
-      notify.success(res.linked ? tWs("linked", { number: res.givenNumber }) : tWs("exported"));
+    const res = await sender.mutate<{
+      givenNumber: string;
+      linked?: boolean;
+      attachFailed: string | null;
+      documentsMissing: number;
+    }>(`/api/supplier-invoices/${invoice.id}/export`, { body: { confirmGiro: Boolean(mismatch) } });
+    if (!res) return;
+    const done = res.linked ? tWs("linked", { number: res.givenNumber }) : tWs("exported");
+    // It is in Fortnox but not all of its underlag is, so somebody has to attach the rest by hand.
+    const warning = res.attachFailed
+      ? tWs("attachFailed", { detail: res.attachFailed })
+      : res.documentsMissing > 0
+        ? tWs("documentsMissing", { count: res.documentsMissing })
+        : null;
+    if (warning) notify.info(`${done.replace(/\.$/, "")}. ${warning}`);
+    else notify.success(done);
   }
 
   const sendReason =
@@ -340,7 +353,9 @@ function RecordActions({
         ? t("fortnoxNotSignedIn")
         : sendBlocked
           ? t("sendUncertain")
-          : null;
+          : invoice.ownBooking
+            ? t("ownBooking")
+            : null;
 
   const actions = (
     [
@@ -487,7 +502,6 @@ function MoveSection({
     <section className="border-t border-border px-inset py-3 first:border-t-0">
       <div className="max-w-sm">
         <Combobox
-          size="sm"
           options={resultUnits
             .filter((u) => u.id !== invoice.resultUnitId)
             .map((u) => ({ value: u.id, label: u.name }))}
@@ -666,7 +680,6 @@ function BookingSection({ invoice, can }: WorkspaceProps) {
             iconOnly={t("rebook")}
             href={`/invoices/${invoice.id}/book`}
             variant="secondary"
-            size="sm"
           >
             <IconPencil className="size-4" />
           </ButtonLink>

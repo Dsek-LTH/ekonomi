@@ -30,8 +30,12 @@ const OPT_IN: readonly NotificationKind[] = [
 /** Every kind a member can switch, in profile order: defaults first, then opt-ins. WEEKLY_DIGEST and EXPENSE_REMINDER are absent so they cannot be switched off. */
 export const SWITCHABLE_KINDS: readonly NotificationKind[] = [...DEFAULT_ON, ...OPT_IN];
 
-/** What a test mail can be sent as: the switchable kinds and the digest, not a reminder. */
-export const ALL_KINDS: readonly NotificationKind[] = [...SWITCHABLE_KINDS, "WEEKLY_DIGEST"];
+/** What a test mail can be sent as: every kind. */
+export const ALL_KINDS: readonly NotificationKind[] = [
+  ...SWITCHABLE_KINDS,
+  "EXPENSE_REMINDER",
+  "WEEKLY_DIGEST",
+];
 
 const isSwitchable = (kind: NotificationKind): boolean => SWITCHABLE_KINDS.includes(kind);
 

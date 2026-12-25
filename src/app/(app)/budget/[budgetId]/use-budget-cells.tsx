@@ -403,7 +403,9 @@ export function useBudgetCells({
           }}
           onKeyDown={editKeys(id, field)}
           className={cn(
-            "w-full bg-transparent px-2 py-1 placeholder:text-muted",
+            "w-full px-2 py-1 placeholder:text-muted",
+            // A figure worked out by a formula is tinted, so a typed one is told apart.
+            !asFormula && isFormula ? "bg-accent-soft/30" : "bg-transparent",
             asFormula ? "font-mono text-xs" : "text-right tabular-nums",
             bad && !empty && "text-danger",
             // The overlay below draws the text; the input keeps it for copying and screen readers.

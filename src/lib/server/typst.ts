@@ -16,12 +16,6 @@ const WORKSPACE = process.cwd();
  */
 const FONT_DIR = path.join(WORKSPACE, "src/lib/expense/cover/fonts");
 
-/**
- * The faces the section's documents are set in (Domitian for text, TeX Gyre Heros for headings, as the
- * guild's LaTeX classes name them), vendored so a document looks the same on every machine.
- */
-const DSEK_FONT_DIR = path.join(WORKSPACE, "src/lib/server/fonts");
-
 export class TypstError extends Error {}
 
 /** One compiler for the process, built on first use (creating it takes about half a second). */
@@ -29,8 +23,8 @@ let compiler: NodeCompiler | null = null;
 const compilerFor = () =>
   (compiler ??= NodeCompiler.create({
     workspace: WORKSPACE,
-    // Vendored faces are added to the machine's, so the templates' Inter always resolves.
-    fontArgs: [{ fontPaths: [FONT_DIR, DSEK_FONT_DIR] }],
+    // The vendored face is added to the machine's, so the templates' Inter always resolves.
+    fontArgs: [{ fontPaths: [FONT_DIR] }],
   }));
 
 /**

@@ -7,7 +7,7 @@
 import { useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { signOut } from "next-auth/react";
-import { clearLocalDrafts } from "@/components/shell/use-local-draft";
+import { clearDrafts } from "@/lib/ui/leave-computer";
 import { useMutation } from "@/components/shell/use-mutation";
 import { PageShell } from "@/components/page-shell";
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
@@ -256,12 +256,10 @@ function IdentityColumn({
       <div className="border-t border-border px-inset py-4">
         <Button
           variant="dangerOutline"
-          size="sm"
           className="w-full justify-center"
           onClick={() => {
-            // Unsaved kontering stays on this computer otherwise, and it may be shared.
-            clearLocalDrafts();
-            void signOut({ callbackUrl: "/login" });
+            // Unsent work stays on this computer otherwise, and it may be shared.
+            void clearDrafts().finally(() => signOut({ callbackUrl: "/login" }));
           }}
         >
           <IconLogout className="size-4" />

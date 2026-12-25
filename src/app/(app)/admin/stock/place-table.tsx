@@ -158,7 +158,6 @@ export function PlaceTable({
                 <label className="block min-w-0">
                   <span className="mb-1 block text-xs text-muted">{t("costCenter")}</span>
                   <Combobox
-                    size="sm"
                     options={costCenterOptions}
                     value={place.costCenterId ?? ""}
                     onChange={(v) => edits.set(place.id, { costCenterId: v || null })}
@@ -171,7 +170,6 @@ export function PlaceTable({
                 <label className="block min-w-0">
                   <span className="mb-1 block text-xs text-muted">{t("groups")}</span>
                   <MultiCombobox
-                    size="sm"
                     options={groupOptions(place.groups)}
                     values={place.groups}
                     onChange={(groups) => edits.set(place.id, { groups })}
@@ -193,7 +191,6 @@ export function PlaceTable({
       </ul>
       <div className="flex gap-2 px-inset py-3">
         <Input
-          size="sm"
           className="min-w-0 max-w-xs"
           value={name}
           onChange={(e) => setName(e.target.value)}
@@ -206,7 +203,6 @@ export function PlaceTable({
         <Button
           phoneIcon={t("add")}
           variant="secondary"
-          size="sm"
           disabled={name.trim() === ""}
           loading={pending === `${stock}.addPlace`}
           onClick={add}

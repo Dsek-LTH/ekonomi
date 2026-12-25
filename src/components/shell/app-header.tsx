@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { clearLocalDrafts } from "@/components/shell/use-local-draft";
+import { clearDrafts } from "@/lib/ui/leave-computer";
 import { useTranslations } from "next-intl";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { UserAvatar } from "@/components/ui/avatar";
@@ -241,9 +241,8 @@ function AccountMenu({ user }: { user: CurrentUser }) {
       </MenuItem>
       <MenuItem
         onClick={() => {
-          // Unsaved kontering stays on this computer otherwise, and it may be shared.
-          clearLocalDrafts();
-          void signOut({ callbackUrl: "/login" });
+          // Unsent work stays on this computer otherwise, and it may be shared.
+          void clearDrafts().finally(() => signOut({ callbackUrl: "/login" }));
         }}
       >
         {t("signOut")}

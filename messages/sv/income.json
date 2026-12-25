@@ -24,6 +24,7 @@
   "bookDone": "Bokförd",
   "bookFailed": "Bokföringen misslyckades",
   "exportDone": "Exporterad till Fortnox",
+  "attachWarning": "Intäktsräkningen kunde inte kopplas till verifikationen, så bifoga den för hand i Fortnox: {detail}",
   "exportFailed": "Exporten misslyckades",
   "summary": {
     "imported": "{count} rapporter importerade",
@@ -92,6 +93,13 @@
     "stillOnOldAccount": "{count, plural, one {# rad ligger} other {# rader ligger}} kvar på samma konto som förut. Stämmer det?",
     "movingTotal": "Summa:",
     "confirm": "Ge {count, plural, one {# vara} other {# varor}}"
+  },
+  "lock": {
+    "exporting": "{name} bokför dagen just nu.",
+    "uncertain": "Bokföringen som {name} startade gav inget tydligt svar från Fortnox. Den behöver kontrolleras i Fortnox innan dagen kan bokföras igen.",
+    "check": "Kontrollera",
+    "exportingShort": "Bokförs just nu",
+    "uncertainShort": "Oklar bokföring"
   },
   "undo": {
     "unexport": "Avmarkera export",
@@ -217,6 +225,7 @@
     "book": "Kontera {count}",
     "export": "Bokför {count}",
     "bookDone": "{count} av {total} dagar konterade.",
+    "unattached": "Intäktsräkningen kunde inte bifogas i Fortnox för {days}. Bifoga den för hand.",
     "exportDone": "{count} av {total} dagar bokförda i Fortnox."
   },
   "day": {

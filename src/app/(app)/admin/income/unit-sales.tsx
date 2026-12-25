@@ -169,7 +169,6 @@ export function UnitSales({
         )}
         {!income ? (
           <Button
-            size="sm"
             variant="secondary"
             loading={pending === `income-new-${unit.id}`}
             onClick={enableIncome}
@@ -189,7 +188,6 @@ export function UnitSales({
           <div className="grid gap-3 sm:grid-cols-2">
             <FieldGroup label={tIncome("description")} hint={tIncome("descriptionHint")}>
               <Input
-                size="sm"
                 value={draft.value.description}
                 aria-label={tIncome("description")}
                 onChange={(e) => draft.set("description", e.target.value)}
@@ -200,7 +198,6 @@ export function UnitSales({
               hint={tIncome("defaultCostCenterHint")}
             >
               <Combobox
-                size="sm"
                 options={ccOptions}
                 value={draft.value.defaultCostCenterId}
                 onChange={(v) => draft.set("defaultCostCenterId", v)}
@@ -228,7 +225,6 @@ export function UnitSales({
                   {!p.accountName && <Tag tone="warning">{tIncome("unknownAccount")}</Tag>}
                   <span className="w-36 shrink-0">
                     <Combobox
-                      size="sm"
                       options={ccOptions}
                       value={p.costCenterId ?? ""}
                       onChange={(v) => prefixEdits.set(p.id, { costCenterId: v || null })}
@@ -251,7 +247,6 @@ export function UnitSales({
               <li className="flex flex-wrap items-center gap-2 bg-surface px-3 py-2">
                 <span className="w-20 shrink-0">
                   <Input
-                    size="sm"
                     value={productDraft?.code ?? ""}
                     onChange={(e) =>
                       setProductDraft({
@@ -266,7 +261,6 @@ export function UnitSales({
                 </span>
                 <span className="w-24">
                   <Input
-                    size="sm"
                     inputMode="numeric"
                     value={productDraft?.account ?? ""}
                     onChange={(e) =>
@@ -285,7 +279,6 @@ export function UnitSales({
                 </span>
                 <Button
                   phoneIcon={tCostCenters("add")}
-                  size="sm"
                   variant="secondary"
                   loading={pending === `addProduct-${unit.id}`}
                   disabled={!productDraft?.code.trim() || !productDraft.account.trim()}
@@ -300,7 +293,6 @@ export function UnitSales({
           <div className="flex justify-end">
             <Button
               variant="dangerOutline"
-              size="sm"
               loading={pending === `income-${income.id}`}
               onClick={removeIncome}
             >

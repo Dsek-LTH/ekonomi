@@ -24,6 +24,7 @@
   "bookDone": "Booked",
   "bookFailed": "Booking failed",
   "exportDone": "Exported to Fortnox",
+  "attachWarning": "The income report could not be attached to the voucher, so attach it by hand in Fortnox: {detail}",
   "exportFailed": "The export failed",
   "summary": {
     "imported": "{count} reports imported",
@@ -92,6 +93,13 @@
     "stillOnOldAccount": "{count, plural, one {# line stays} other {# lines stay}} on the same account as before. Is that right?",
     "movingTotal": "Total:",
     "confirm": "Give {count, plural, one {# item} other {# items}}"
+  },
+  "lock": {
+    "exporting": "{name} is exporting the day right now.",
+    "uncertain": "The export {name} started got no clear answer from Fortnox. It has to be checked in Fortnox before the day can be exported again.",
+    "check": "Check",
+    "exportingShort": "Being exported",
+    "uncertainShort": "Unclear export"
   },
   "undo": {
     "unexport": "Undo export",
@@ -217,6 +225,7 @@
     "book": "Kontera {count}",
     "export": "Book {count}",
     "bookDone": "{count} of {total} days konterade.",
+    "unattached": "The income report could not be attached in Fortnox for {days}. Attach it by hand.",
     "exportDone": "{count} of {total} days booked in Fortnox."
   },
   "day": {

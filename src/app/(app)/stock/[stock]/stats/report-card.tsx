@@ -175,7 +175,7 @@ export function ReportCard({
         action={
           <div className="flex items-center gap-2">
             {onClear && (
-              <Button iconOnly={t("clear")} variant="ghost" size="sm" onClick={onClear}>
+              <Button iconOnly={t("clear")} variant="ghost" onClick={onClear}>
                 <IconX className="size-4" />
               </Button>
             )}

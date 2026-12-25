@@ -115,7 +115,6 @@ function ShortNames({ suggestions }: { suggestions: Suggestion[] }) {
                       <span className="font-mono">{cc.code}</span> {cc.name}
                     </p>
                     <Input
-                      size="sm"
                       value={row.name}
                       disabled={!row.on}
                       maxLength={SHORT_NAME_MAX}

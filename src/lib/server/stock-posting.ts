@@ -6,7 +6,8 @@ import "server-only";
 
 import { Prisma } from "@/lib/generated/prisma/client";
 import { isoDay, today } from "@/lib/domain/date";
-import type { ExportClaimState, StockEntryKind, StockVoucherKind } from "@/lib/domain/types";
+import { CLAIM_ABANDONED_MS, exportLock, type ExportLockView } from "@/lib/domain/export-claim";
+import type { StockEntryKind, StockVoucherKind } from "@/lib/domain/types";
 import {
   createVoucher,
   financialYearsFor,
@@ -37,9 +38,6 @@ import { prisma } from "./db";
 import type { TxClient } from "./tx";
 
 type Db = TxClient | typeof prisma;
-
-/** How long a voucher may sit frozen and unsent before the next attempt takes it over. Nothing was asked of Fortnox. */
-const CLAIM_ABANDONED_MS = 2 * 60_000;
 
 const STOCK_NAME: Record<StockSlug, string> = { alcohol: "Alkohol", cafe: "Café" };
 
@@ -86,7 +84,7 @@ export interface PostingInFlight {
   id: string;
   kind: StockVoucherKind;
   date: string;
-  state: ExportClaimState;
+  state: ExportLockView["lock"];
   by: string | null;
 }
 
@@ -260,19 +258,20 @@ export async function loadPosting(
   });
   const now = Date.now();
   const inFlight: PostingInFlight[] = inFlightRows
-    // A voucher frozen and never sent is taken over by the next attempt, so after a while it blocks nothing.
-    .filter(
-      (v) =>
-        v.exportClaimState !== "CLAIMED" ||
-        now - (v.exportClaimedAt?.getTime() ?? 0) < CLAIM_ABANDONED_MS,
-    )
-    .map((v) => ({
-      id: v.id,
-      kind: v.kind,
-      date: isoDay(v.date),
-      state: v.exportClaimState!,
-      by: v.exportClaimedBy?.name ?? null,
-    }));
+    // One frozen and never sent is taken over by the next attempt, so after a while it blocks nothing.
+    .flatMap((v) => {
+      const state = exportLock(v.exportClaimState, v.exportClaimedAt, now);
+      if (state === "free") return [];
+      return [
+        {
+          id: v.id,
+          kind: v.kind,
+          date: isoDay(v.date),
+          state,
+          by: v.exportClaimedBy?.name ?? null,
+        },
+      ];
+    });
 
   const empty = { days: [], corrections: null, voucher: null, sentThrough: null };
   const base = { gaps: settings.gaps, startsOn, inFlight };
@@ -411,7 +410,7 @@ async function freeze(
         const held = view.inFlight[0];
         return refuse(
           409,
-          held.state === "UNCERTAIN" ? "stockVoucher.uncertainFirst" : "stockVoucher.inProgress",
+          held.state === "uncertain" ? "stockVoucher.uncertainFirst" : "stockVoucher.inProgress",
           { date: held.date, name: held.by ?? "-" },
         );
       }
@@ -507,8 +506,8 @@ async function freeze(
   );
 }
 
-/** A voucher in Fortnox with exactly this series, date and text, read with the service token. Throws when Fortnox cannot be asked. */
-async function findInFortnox(series: string, date: string, text: string) {
+/** A voucher in Fortnox with exactly this date and text, in this series or in any when it is null, read with the service token. Throws when Fortnox cannot be asked. */
+async function findInFortnox(series: string | null, date: string, text: string) {
   const token = await getServiceToken();
   const years = financialYearsFor(await listFinancialYears(token), date, date);
   const queries =
@@ -517,19 +516,24 @@ async function findInFortnox(series: string, date: string, text: string) {
       : [{ from: date, to: date }];
   for (const query of queries) {
     for (const v of await listVouchers(token, query)) {
-      if (v.series === series && v.date === date && v.description.trim() === text) return v;
+      if (
+        (series === null || v.series === series) &&
+        v.date === date &&
+        v.description.trim() === text
+      )
+        return v;
     }
   }
   return null;
 }
 
-/** Write the Fortnox number on the voucher and let go of the lock, in one transaction. */
+/** Write the Fortnox number on the voucher and let go of the lock, in one transaction. The voucher exists, so if this fails it is left to be looked for. */
 async function recordSent(
   voucherId: string,
   verificationId: string,
   created: { series: string; number: number; year: number | null },
 ): Promise<void> {
-  await prisma.$transaction([
+  const write = prisma.$transaction([
     prisma.verification.update({
       where: { id: verificationId },
       data: {
@@ -544,6 +548,13 @@ async function recordSent(
       data: { exportClaimedById: null, exportClaimedAt: null, exportClaimState: null },
     }),
   ]);
+  await write.catch(async (e) => {
+    await prisma.stockVoucher.updateMany({
+      where: { id: voucherId, exportClaimState: "SENT" },
+      data: { exportClaimState: "UNCERTAIN" },
+    });
+    throw e;
+  });
 }
 
 /**
@@ -628,28 +639,30 @@ export async function exportStockVoucher(
 
 /**
  * Settle a voucher whose request left with no clear answer: look in Fortnox for it. Found, it takes that number.
- * Not found, it is dropped and the day is computed again.
+ * Not found, it is dropped and the day is computed again. One still being sent is left alone.
  */
 export async function resolveStockVoucher(
   voucherId: string,
 ): Promise<ExportOutcome | { ok: true; released: true; date: string }> {
   const voucher = await prisma.stockVoucher.findUnique({
     where: { id: voucherId },
-    include: { verification: true },
+    include: { verification: true, exportClaimedBy: { select: { name: true } } },
   });
   if (!voucher || !voucher.verification) return refuse(404, "stockVoucher.notFound");
   if (voucher.exportClaimState == null) return refuse(409, "stockVoucher.alreadySent");
 
-  const settings = await getStockSettings(voucher.stockId as StockSlug);
-  // The series it was sent in is the one in force when it was sent, which is what the setting still says
-  // unless somebody changed it in between. Both are looked in.
-  const series = stockVoucherSeries(settings);
-  if (!series) return refuse(409, "settings.stockSeriesUnset");
-
   const date = isoDay(voucher.date);
+  if (exportLock(voucher.exportClaimState, voucher.exportClaimedAt, Date.now()) === "exporting") {
+    return refuse(409, "stockVoucher.inProgress", {
+      date,
+      name: voucher.exportClaimedBy?.name ?? "-",
+    });
+  }
+
   let existing;
   try {
-    existing = await findInFortnox(series, date, voucher.verification.description);
+    // Any series: the one set now may not be the one it was sent in, and the text names the stock, the kind and the date.
+    existing = await findInFortnox(null, date, voucher.verification.description);
   } catch {
     return refuse(502, "stockVoucher.duplicateCheckFailed");
   }
@@ -657,7 +670,13 @@ export async function resolveStockVoucher(
     await recordSent(voucher.id, voucher.verification.id, existing);
     return { ok: true, voucherId, label: `${existing.series}-${existing.number}`, adopted: true };
   }
-  await prisma.stockVoucher.delete({ where: { id: voucher.id } });
+  await prisma.stockVoucher.deleteMany({
+    where: {
+      id: voucher.id,
+      exportClaimState: voucher.exportClaimState,
+      exportClaimedAt: voucher.exportClaimedAt,
+    },
+  });
   return { ok: true, released: true, date };
 }
 
@@ -753,21 +772,24 @@ export interface Reconciliation {
   stale: boolean;
 }
 
-export async function getReconciliation(stock: StockSlug): Promise<Reconciliation> {
+export async function getReconciliation(
+  stock: StockSlug,
+  db: Db = prisma,
+): Promise<Reconciliation> {
   const settings = await getStockSettings(stock);
   const day = today();
 
   const [values, year, lastSent] = await Promise.all([
-    prisma.$queryRaw<{ groupId: string; ore: bigint }[]>(Prisma.sql`
+    db.$queryRaw<{ groupId: string; ore: bigint }[]>(Prisma.sql`
       SELECT p."groupId", COALESCE(SUM(e."valueDeltaOre"), 0) AS "ore"
       FROM "StockProduct" p LEFT JOIN "StockEntry" e ON e."productId" = p."id"
       WHERE p."stockId" = ${stock}
       GROUP BY 1`),
-    prisma.fortnoxFinancialYear.findFirst({
+    db.fortnoxFinancialYear.findFirst({
       where: { fromDate: { lte: new Date(day) }, toDate: { gte: new Date(day) } },
       select: { id: true, lastSyncAt: true },
     }),
-    prisma.verification.aggregate({
+    db.verification.aggregate({
       where: { stockVoucher: { stockId: stock }, exportedAt: { not: null } },
       _max: { exportedAt: true },
     }),
@@ -777,8 +799,8 @@ export async function getReconciliation(stock: StockSlug): Promise<Reconciliatio
   const due = new Map<string, number>();
   if (settings.postingStartsOn && settings.postingStartsOn <= day) {
     const [expected, { posted }] = await Promise.all([
-      expectedBuckets(prisma, settings, settings.postingStartsOn, day),
-      postedBuckets(prisma, stock),
+      expectedBuckets(db, settings, settings.postingStartsOn, day),
+      postedBuckets(db, stock),
     ]);
     for (const b of outstanding(expected, posted)) {
       due.set(b.groupId, (due.get(b.groupId) ?? 0) + b.amountOre);
@@ -788,7 +810,7 @@ export async function getReconciliation(stock: StockSlug): Promise<Reconciliatio
   const accounts = settings.groups.flatMap((g) => (g.stockAccount ? [g.stockAccount] : []));
   const balances =
     year && accounts.length > 0
-      ? await prisma.ledgerAccountBalance.findMany({
+      ? await db.ledgerAccountBalance.findMany({
           // The row with no cost centre is the account's own total.
           where: { financialYear: year.id, account: { in: accounts }, costCenterCode: "" },
           select: { account: true, closing: true },
@@ -847,96 +869,105 @@ export async function exportReconciliation(
   const series = stockVoucherSeries(settings);
   if (!series) return refuse(409, "settings.stockSeriesUnset");
 
-  const recon = await getReconciliation(stock);
-  // The difference is read off the ledger mirror. After a voucher it is wrong until the mirror is read again.
-  if (recon.stale) return refuse(409, "stockVoucher.syncLedgerFirst");
-  const view = await loadPosting(stock);
-  if (view.inFlight.length > 0)
-    return refuse(409, "stockVoucher.uncertainFirst", { date: view.inFlight[0].date, name: "-" });
+  // Worked out with the stock's row held, so a second press reads what the first one wrote and is refused.
+  const frozen = await prisma.$transaction(
+    async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Stock" WHERE "id" = ${stock} FOR UPDATE`;
 
-  const groups = new Map(settings.groups.map((g) => [g.id, g]));
-  const net = new Map<string, { account: string; costCenterId: string | null; ore: number }>();
-  const add = (account: string, costCenterId: string | null, ore: number) => {
-    const key = `${account}|${costCenterId ?? ""}`;
-    const held = net.get(key);
-    if (held) held.ore += ore;
-    else net.set(key, { account, costCenterId, ore });
-  };
-  for (const row of recon.rows) {
-    if (!row.diffOre) continue;
-    const group = groups.get(row.groupId)!;
-    const other = group.countDiffAccount ?? group.consumptionAccount;
-    if (!row.stockAccount || !other) return refuse(409, "stockVoucher.notSetUp");
-    // Fortnox holds `diff` too much: credit the stock account, charge the difference.
-    add(row.stockAccount, null, -row.diffOre);
-    add(other, settings.countDiffCostCenterId, row.diffOre);
-  }
-  const rows = [...net.values()].filter((r) => r.ore !== 0);
-  if (rows.length === 0) return refuse(409, "stockVoucher.nothingToSend");
+      const recon = await getReconciliation(stock, tx);
+      // The difference is read off the ledger mirror. After a voucher it is wrong until the mirror is read again.
+      if (recon.stale) return refuse(409, "stockVoucher.syncLedgerFirst");
+      const view = await loadPosting(stock, tx);
+      if (view.inFlight.length > 0)
+        return refuse(409, "stockVoucher.uncertainFirst", {
+          date: view.inFlight[0].date,
+          name: "-",
+        });
 
-  const names = new Map(
-    (
-      await prisma.account.findMany({
-        where: { number: { in: rows.map((r) => r.account) } },
-        select: { number: true, name: true },
-      })
-    ).map((a) => [a.number, a.name]),
-  );
+      const groups = new Map(settings.groups.map((g) => [g.id, g]));
+      const net = new Map<string, { account: string; costCenterId: string | null; ore: number }>();
+      const add = (account: string, costCenterId: string | null, ore: number) => {
+        const key = `${account}|${costCenterId ?? ""}`;
+        const held = net.get(key);
+        if (held) held.ore += ore;
+        else net.set(key, { account, costCenterId, ore });
+      };
+      for (const row of recon.rows) {
+        if (!row.diffOre) continue;
+        const group = groups.get(row.groupId)!;
+        const other = group.countDiffAccount ?? group.consumptionAccount;
+        if (!row.stockAccount || !other) return refuse(409, "stockVoucher.notSetUp");
+        // Fortnox holds `diff` too much: credit the stock account, charge the difference.
+        add(row.stockAccount, null, -row.diffOre);
+        add(other, settings.countDiffCostCenterId, row.diffOre);
+      }
+      const rows = [...net.values()].filter((r) => r.ore !== 0);
+      if (rows.length === 0) return refuse(409, "stockVoucher.nothingToSend");
 
-  const frozen = await prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "Stock" WHERE "id" = ${stock} FOR UPDATE`;
-    const last = await tx.stockVoucher.aggregate({
-      where: { stockId: stock, date: new Date(date), kind: "RECONCILIATION" },
-      _max: { sequence: true },
-    });
-    const sequence = last._max.sequence == null ? 0 : last._max.sequence + 1;
-    const value = await tx.stockEntry.aggregate({
-      where: { product: { stockId: stock }, occurredAt: { lte: new Date(date) } },
-      _sum: { valueDeltaOre: true },
-    });
-    const text = stockVoucherText(stock, "RECONCILIATION", date, sequence);
-    const claim = new Date();
-    const voucher = await tx.stockVoucher.create({
-      data: {
-        stockId: stock,
-        date: new Date(date),
-        kind: "RECONCILIATION",
-        sequence,
-        valueAfterOre: value._sum.valueDeltaOre ?? 0,
-        createdById: actorId,
-        exportClaimedById: actorId,
-        exportClaimedAt: claim,
-        exportClaimState: "SENT",
-        verification: {
-          create: {
-            date: new Date(date),
-            description: text,
-            createdById: actorId,
-            lines: {
-              create: rows.map((r, i) => ({
-                account: r.account,
-                accountName: names.get(r.account) ?? "",
-                costCenterId: r.costCenterId,
-                debit: r.ore > 0 ? r.ore : 0,
-                credit: r.ore < 0 ? -r.ore : 0,
-                sortOrder: i,
-              })),
+      const names = new Map(
+        (
+          await tx.account.findMany({
+            where: { number: { in: rows.map((r) => r.account) } },
+            select: { number: true, name: true },
+          })
+        ).map((a) => [a.number, a.name]),
+      );
+
+      const last = await tx.stockVoucher.aggregate({
+        where: { stockId: stock, date: new Date(date), kind: "RECONCILIATION" },
+        _max: { sequence: true },
+      });
+      const sequence = last._max.sequence == null ? 0 : last._max.sequence + 1;
+      const value = await tx.stockEntry.aggregate({
+        where: { product: { stockId: stock }, occurredAt: { lte: new Date(date) } },
+        _sum: { valueDeltaOre: true },
+      });
+      const text = stockVoucherText(stock, "RECONCILIATION", date, sequence);
+      const claim = new Date();
+      const voucher = await tx.stockVoucher.create({
+        data: {
+          stockId: stock,
+          date: new Date(date),
+          kind: "RECONCILIATION",
+          sequence,
+          valueAfterOre: value._sum.valueDeltaOre ?? 0,
+          createdById: actorId,
+          exportClaimedById: actorId,
+          exportClaimedAt: claim,
+          exportClaimState: "SENT",
+          verification: {
+            create: {
+              date: new Date(date),
+              description: text,
+              createdById: actorId,
+              lines: {
+                create: rows.map((r, i) => ({
+                  account: r.account,
+                  accountName: names.get(r.account) ?? "",
+                  costCenterId: r.costCenterId,
+                  debit: r.ore > 0 ? r.ore : 0,
+                  credit: r.ore < 0 ? -r.ore : 0,
+                  sortOrder: i,
+                })),
+              },
             },
           },
         },
-      },
-      select: {
-        id: true,
-        verification: {
-          select: {
-            id: true,
-            lines: { orderBy: { sortOrder: "asc" }, include: { costCenter: true } },
+        select: {
+          id: true,
+          verification: {
+            select: {
+              id: true,
+              lines: { orderBy: { sortOrder: "asc" }, include: { costCenter: true } },
+            },
           },
         },
-      },
-    });
-    return { voucher, text, claim };
-  });
+      });
+      return { ok: true as const, voucher, text, claim };
+    },
+    { timeout: 30_000, maxWait: 10_000 },
+  );
+  if (!frozen.ok) return frozen;
 
   const { voucher, text, claim } = frozen;
   let created;

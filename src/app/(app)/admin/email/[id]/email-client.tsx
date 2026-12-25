@@ -60,7 +60,7 @@ export function EmailClient({
         <>
           <Tag tone={STATUS_TONE[row.status]}>{t(`status.${row.status}`)}</Tag>
           {row.status !== "SENT" && (
-            <Button size="sm" variant="secondary" loading={pending === "retry"} onClick={retry}>
+            <Button variant="secondary" loading={pending === "retry"} onClick={retry}>
               <IconSync className="size-4" />
               {t("retry")}
             </Button>

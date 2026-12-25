@@ -165,7 +165,8 @@ export function DocumentStrip({
                 className={cn(
                   "focus-line flex h-16 w-12 touch-none select-none items-center justify-center overflow-hidden rounded-control border bg-surface",
                   i === current ? "border-accent ring-1 ring-accent" : "border-border",
-                  held && moving && "shadow-[var(--shadow-card)]",
+                  // Important, since globals.css gives every button the pointing hand.
+                  held && moving && "cursor-grabbing! shadow-[var(--shadow-card)]",
                 )}
               >
                 <Thumb item={item} />

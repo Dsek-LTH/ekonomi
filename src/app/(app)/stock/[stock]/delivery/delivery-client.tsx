@@ -11,7 +11,7 @@
 // receipt attached and the deliveries pointing at it (docs/stock.md, section 12).
 import { useStock } from "@/components/stock/stock-context";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
@@ -196,7 +196,7 @@ export default function DeliveryClient({
   const tErr = useTranslations("errors");
   const tPay = useTranslations("common.payment");
   const { href, stock } = useStock();
-  const router = useRouter();
+  const router = useProgressRouter();
   const notify = useNotify();
   const confirm = useConfirm();
   const pickReceipt = usePickReceipt();
@@ -976,7 +976,6 @@ export default function DeliveryClient({
                     <td className="truncate px-2 py-1.5 align-middle">{label}</td>
                     <td className="p-0 align-middle">
                       <Combobox
-                        size="sm"
                         variant="cell"
                         options={ccOptions}
                         value={g.code}
@@ -1210,7 +1209,6 @@ export default function DeliveryClient({
                   <div className="flex items-center gap-2">
                     <div className="min-w-0 flex-1">
                       <Combobox
-                        size="sm"
                         value=""
                         onChange={(v) => choose(i, v)}
                         // Not a product another line is on already: one line per product.
@@ -1231,7 +1229,6 @@ export default function DeliveryClient({
                     <Button
                       iconOnly={t("receipt.createFor", { name: line.name })}
                       variant="secondary"
-                      size="sm"
                       onClick={() => createFor(i)}
                     >
                       <IconPlus className="size-4" />
@@ -1281,8 +1278,8 @@ export default function DeliveryClient({
                     if (file) void readReceipt(file);
                   }}
                   className={cn(
-                    "flex flex-col items-center rounded-control border border-dashed border-border px-6 py-6 text-center transition-colors",
-                    dropping && "bg-accent-soft/40",
+                    "flex flex-col items-center rounded-control border border-dashed px-6 py-6 text-center transition-colors",
+                    dropping ? "border-action-from/50 bg-accent-soft/40" : "border-border",
                   )}
                 >
                   <p className="text-sm font-medium">
@@ -1291,7 +1288,6 @@ export default function DeliveryClient({
                   <p className="mt-1 text-xs text-muted">{t("receipt.emptyHint")}</p>
                   <Button
                     variant="secondary"
-                    size="sm"
                     className="mt-3"
                     loading={reading}
                     onClick={pickReceipt}
@@ -1434,7 +1430,6 @@ export default function DeliveryClient({
                   requirement="optional"
                 >
                   <Input
-                    size="sm"
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     placeholder={t("delivery.forPlaceholder")}
@@ -1447,11 +1442,7 @@ export default function DeliveryClient({
                   style={lit(DATE_KEY, dateBox && DATE_COLOUR)}
                 >
                   <Field label={t("field.date")} requirement="required">
-                    <DateInput
-                      size="sm"
-                      value={occurredAt}
-                      onChange={(e) => setOccurredAt(e.target.value)}
-                    />
+                    <DateInput value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
                   </Field>
                 </div>
               </div>

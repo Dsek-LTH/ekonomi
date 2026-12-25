@@ -108,17 +108,22 @@ export function useExpenseMutations(expenseId: string) {
   /** Bokföring: the voucher sent to Fortnox from the utlägg's own page. The confirmation is built from the answer
    * (Fortnox names the voucher), and a receipt that would not attach is said with it. */
   async function exportToFortnox(label: string): Promise<boolean> {
-    const data = await action.mutate<{ label: string; attachWarning: string | null }>(
-      url("/export"),
-      {
-        error: tBookkeeping("exportFailed", { id: label }),
-      },
-    );
+    const data = await action.mutate<{
+      label: string;
+      attachWarning: string | null;
+      receiptsMissing: number;
+    }>(url("/export"), {
+      error: tBookkeeping("exportFailed", { id: label }),
+    });
     if (!data) return false;
     const done = tBookkeeping("exportDone", { id: label, label: data.label });
-    if (data.attachWarning) {
-      notify.info(`${done}. ${t("export.attachWarning", { detail: data.attachWarning })}`);
-    } else notify.success(`${done}.`);
+    const warning = data.attachWarning
+      ? t("export.attachWarning", { detail: data.attachWarning })
+      : data.receiptsMissing > 0
+        ? t("export.receiptsMissing", { count: data.receiptsMissing })
+        : null;
+    if (warning) notify.info(`${done}. ${warning}`);
+    else notify.success(`${done}.`);
     return true;
   }
 

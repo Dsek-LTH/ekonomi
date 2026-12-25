@@ -143,7 +143,7 @@
     "INVOICE_TRIAGE": "Sortera levfakturor",
     "INVOICE_TRIAGE_hint": "Se inkorgen för leverantörsfakturor, lägga in en faktura för hand, ge den till en resultatenhet eller ta bort den. Ger inte rätt att attestera.",
     "MEMBER_SCORE_VIEW": "Redovisningsbetyg",
-    "MEMBER_SCORE_VIEW_hint": "Se alla medlemmars redovisningsbetyg, stjärnorna för hur snabbt de redovisar. Var och en ser alltid sitt eget."
+    "MEMBER_SCORE_VIEW_hint": "Se alla medlemmars redovisningsbetyg, en siffra från 0 till 100 för hur väl de redovisar. Var och en ser alltid sitt eget."
   },
   "invoiceStatus": {
     "ASSIGNED": "Att fördela",

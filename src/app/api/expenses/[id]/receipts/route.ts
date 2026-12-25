@@ -6,8 +6,9 @@ import { deleteObjectBestEffort, putObject } from "@/lib/server/storage";
 import { receiptKey } from "@/lib/storage-keys";
 import { readDocumentUpload } from "@/lib/server/document-upload";
 import { isEditable, isQuietDraftEdit, isRecallable } from "@/lib/domain/status";
+import { StaleWrite } from "@/lib/api/stale-write";
 import { fail, gate } from "@/lib/api/guard";
-import { canEditExpense, denyExpenseView } from "@/lib/api/expense-access";
+import { canEditExpense, denyExpenseView, holdAsRead } from "@/lib/api/expense-access";
 
 // POST /api/expenses/:id/receipts: multipart form-data, field "file".
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
@@ -46,6 +47,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     await putObject(objectKey, body, mimeType);
 
     const receipt = await prisma.$transaction(async (tx) => {
+      await holdAsRead(tx, expense);
       const last = await tx.receipt.aggregate({
         where: { expenseId: expense.id },
         _max: { position: true },
@@ -78,6 +80,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   } catch (err) {
     // Roll back whatever reached the bucket. Deleting a key never written is a no-op.
     await deleteObjectBestEffort(objectKey);
+    if (err instanceof StaleWrite) return fail(409, err.code);
     throw err;
   }
 }

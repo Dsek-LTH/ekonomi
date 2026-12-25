@@ -202,7 +202,6 @@ export function BudgetListClient({
           label={t("actionsMenu")}
           iconOnly
           variant="ghost"
-          size="sm"
           icon={<IconDots className="size-4" />}
           loading={pending === b.id || pending === `copy-${b.id}`}
         >
@@ -326,7 +325,6 @@ export function BudgetListClient({
             {/* With some ticked, those. With none, the compare view opens on the budget in force, and more are added there. */}
             <ButtonLink
               variant="secondary"
-              size="sm"
               href={
                 picked.length > 0
                   ? `/budget/compare?b=${picked.join(",")}`
@@ -494,7 +492,6 @@ function AdoptedDate({
   return (
     <span className="relative z-10 inline-flex w-40">
       <DateInput
-        size="sm"
         width="full"
         autoFocus
         value={draft}

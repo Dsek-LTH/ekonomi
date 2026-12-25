@@ -45,19 +45,10 @@ export type SelectFilter = {
 };
 
 /** One dropdown over the part of `picks` that belongs to it; a change replaces only those. */
-function FilterPicker({
-  filter,
-  controls,
-  size,
-}: {
-  filter: SelectFilter;
-  controls: TableControlState;
-  size?: "sm" | "md";
-}) {
+function FilterPicker({ filter, controls }: { filter: SelectFilter; controls: TableControlState }) {
   const own = new Set(filter.options.map((o) => o.value));
   return (
     <MultiCombobox
-      size={size}
       options={filter.options}
       values={controls.picks.filter((v) => own.has(v))}
       onChange={(next) =>
@@ -79,7 +70,6 @@ function FilterFields({
   controls,
   hasDate,
   amountRange,
-  size,
   className,
   end,
 }: {
@@ -87,7 +77,6 @@ function FilterFields({
   controls: TableControlState;
   hasDate: boolean;
   amountRange: boolean;
-  size?: "sm" | "md";
   /** The grid's columns. */
   className: string;
   /** After the last field, in its own cell (the panel's Rensa). */
@@ -108,7 +97,7 @@ function FilterFields({
   const pickers = (fs: SelectFilter[]) =>
     fs.map((f) => (
       <FieldGroup key={f.label} label={f.label}>
-        <FilterPicker filter={f} controls={controls} size={size} />
+        <FilterPicker filter={f} controls={controls} />
       </FieldGroup>
     ));
 
@@ -126,7 +115,6 @@ function FilterFields({
               <FieldGroup label={t("dateRange")}>
                 <div className="flex items-center gap-2">
                   <DateInput
-                    size={size}
                     width="full"
                     tight
                     className="flex-1"
@@ -137,7 +125,6 @@ function FilterFields({
                   />
                   <span className="text-xs text-muted">-</span>
                   <DateInput
-                    size={size}
                     width="full"
                     tight
                     className="flex-1"
@@ -153,7 +140,6 @@ function FilterFields({
               <FieldGroup label={t("amountRange")}>
                 <div className="flex items-center gap-2">
                   <AmountInput
-                    size={size}
                     width="full"
                     className="min-w-0 flex-1"
                     value={controls.amountMin}
@@ -164,7 +150,6 @@ function FilterFields({
                   />
                   <span className="text-xs text-muted">-</span>
                   <AmountInput
-                    size={size}
                     width="full"
                     className="min-w-0 flex-1"
                     value={controls.amountMax}
@@ -576,14 +561,12 @@ export function DataTable<T>({
                 controls={controls}
                 hasDate={hasDate}
                 amountRange={amountRange}
-                size="sm"
                 className="grid-cols-2 lg:grid-cols-4"
                 end={
                   activeFilters > 0 ? (
                     <Button
                       iconOnly={t("clearFilters")}
                       variant="ghost"
-                      size="sm"
                       onClick={controls.clearFilters}
                     >
                       <IconX className="size-4" />

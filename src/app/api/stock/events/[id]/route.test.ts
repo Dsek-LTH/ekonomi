@@ -36,7 +36,12 @@ const tx = {
 };
 
 vi.mock("@/lib/server/db", () => ({
-  prisma: { stockEvent: { findUnique: async () => h.event } },
+  prisma: {
+    stockEvent: { findUnique: async () => h.event },
+    costCenter: {
+      count: async ({ where }: { where: { id: string } }) => (where.id === "pub" ? 1 : 0),
+    },
+  },
 }));
 vi.mock("@/lib/server/tx", () => ({
   bulkTransaction: async (fn: (t: unknown) => Promise<unknown>) => fn(tx),
@@ -102,6 +107,20 @@ describe("PATCH /api/stock/events/[id]", () => {
     const res = await patch({ name: "Fredagspub", date: "2026-03-14" });
 
     expect(res.status).toBe(422);
+  });
+
+  it("keeps the cost centre when it is not mentioned, sets it, and clears it with null", async () => {
+    const event = { name: "Fredagspub", date: "2026-03-14" };
+    await patch(event);
+    await patch({ ...event, costCenterId: "pub" });
+    await patch({ ...event, costCenterId: null });
+    expect(h.update.mock.calls.map(([a]) => a.data.costCenterId)).toEqual([undefined, "pub", null]);
+  });
+
+  it("refuses a cost centre that does not exist", async () => {
+    const res = await patch({ name: "Fredagspub", date: "2026-03-14", costCenterId: "gone" });
+    expect(res.status).toBe(404);
+    expect(h.update).not.toHaveBeenCalled();
   });
 
   it("answers 404 for a night that does not exist", async () => {

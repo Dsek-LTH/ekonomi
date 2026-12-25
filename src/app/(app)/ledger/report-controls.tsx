@@ -62,7 +62,6 @@ function PeriodRows({
       <PanelRow>
         <PanelField label={tAlloc("costCenter")} className="w-full sm:w-72">
           <MultiCombobox
-            size="sm"
             options={ccOptions}
             values={query.costCenters.map((c) => c || CC_NONE)}
             onChange={(vs) => onQuery({ costCenters: vs.map((v) => (v === CC_NONE ? NO_CC : v)) })}
@@ -95,7 +94,6 @@ function BudgetPicker({
   return (
     <PanelField label={t("budget")} className="w-full sm:w-64">
       <Combobox
-        size="sm"
         // Date (or year) first, then budgetLabel (shared with the compare pickers), so same-named budgets of
         // different years are told apart and typing "2024" narrows to that year.
         options={budgets.map((b) => ({ value: b.id, label: budgetLabel(b) }))}

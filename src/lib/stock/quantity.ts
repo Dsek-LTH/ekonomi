@@ -28,3 +28,9 @@ export function quantity(text: string, max = Number.MAX_SAFE_INTEGER): Quantity 
   const held = Math.min(Math.max(0, whole), Math.max(0, max));
   return { value: held, ok: true, capped: whole > max };
 }
+
+/** A counted box as it may be booked: a whole number from zero up, or null when it is empty, half typed or negative. */
+export function countOf(text: string | undefined): number | null {
+  const raw = evaluate(text ?? "");
+  return raw === null || raw < 0 ? null : Math.round(raw);
+}

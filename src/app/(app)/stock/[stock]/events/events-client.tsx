@@ -161,7 +161,6 @@ export default function EventsClient({
         {/* Kept on this month too, only hidden: it is taller than the arrows, so coming and going it moved the header.
             No transition while hidden, or the button's own `transition-all` holds it on screen until it has run. */}
         <Button
-          size="sm"
           variant="ghost"
           onClick={() => setMonth(todayIso.slice(0, 7))}
           className={cn(month === todayIso.slice(0, 7) && "invisible transition-none!")}

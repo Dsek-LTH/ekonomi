@@ -37,7 +37,7 @@
       "EXPENSE_EXPORT_REVERTED": "Export undone",
       "WEEKLY_DIGEST": "Weekly summary",
       "EXPENSE_REMINDER": "Reminder",
-      "SUPPLIER_INVOICE_ASSIGNED": "Supplier invoices to code",
+      "SUPPLIER_INVOICE_ASSIGNED": "Supplier invoices to allocate",
       "SUPPLIER_INVOICE_SUBMITTED": "Supplier invoices to attest"
     },
     "hint": {

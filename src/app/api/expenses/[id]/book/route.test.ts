@@ -251,6 +251,14 @@ describe("PATCH /api/expenses/[id]/book", () => {
     expect(data.updatedAt).toBeInstanceOf(Date);
   });
 
+  it("drops a cover kept by an export that failed, so the next one is drawn from the new voucher", async () => {
+    await send(PATCH, body());
+    expect(h.updateMany.mock.calls[0][0].data).toMatchObject({
+      documentKey: null,
+      documentFilename: null,
+    });
+  });
+
   it("refuses to amend a voucher an export is sending", async () => {
     // The export reads these rows to send them. An amend in between would file
     // the old voucher in Fortnox and record the new one here.

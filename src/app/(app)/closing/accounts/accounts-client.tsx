@@ -216,7 +216,7 @@ function AccountPanel({
         <Textarea value={note} onChange={(e) => setNote(e.target.value)} />
       </Field>
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" loading={pending === "mark"} onClick={mark}>
+        <Button loading={pending === "mark"} onClick={mark}>
           <IconCheck className="size-4" />
           {account.reconciled ? t("markAgain") : t("mark")}
         </Button>
@@ -224,7 +224,6 @@ function AccountPanel({
           <>
             <Button
               iconOnly={t("unmark")}
-              size="sm"
               variant="secondary"
               loading={pending === "unmark"}
               onClick={unmark}

@@ -143,7 +143,7 @@
     "INVOICE_TRIAGE": "Sort supplier invoices",
     "INVOICE_TRIAGE_hint": "See the supplier invoice inbox, add an invoice by hand, give it to a result unit, or delete it. Does not grant approval.",
     "MEMBER_SCORE_VIEW": "Filing scores",
-    "MEMBER_SCORE_VIEW_hint": "See every member's filing score, the stars for how promptly they file expenses. Everyone always sees their own."
+    "MEMBER_SCORE_VIEW_hint": "See every member's filing score, a figure from 0 to 100 for how well they file expenses. Everyone always sees their own."
   },
   "invoiceStatus": {
     "ASSIGNED": "To allocate",

@@ -13,11 +13,11 @@ Conventions and what to run before pushing are in
 
 ## Prerequisites
 
-| Tool | Version | Notes |
-| --- | --- | --- |
-| Node.js | 22 (`.nvmrc`) | 20.19 is the minimum (Prisma 7). |
-| pnpm | pinned in `package.json` | Run `corepack enable` rather than installing pnpm globally. |
-| Docker | any recent | Runs Postgres, MinIO and the receipt OCR. On Windows, use WSL 2. |
+| Tool    | Version                  | Notes                                                            |
+| ------- | ------------------------ | ---------------------------------------------------------------- |
+| Node.js | 22 (`.nvmrc`)            | 20.19 is the minimum (Prisma 7).                                 |
+| pnpm    | pinned in `package.json` | Run `corepack enable` rather than installing pnpm globally.      |
+| Docker  | any recent               | Runs Postgres, MinIO and the receipt OCR. On Windows, use WSL 2. |
 
 No Authentik credentials, Fortnox account or local Postgres are needed to
 develop.
@@ -57,31 +57,30 @@ under Inställningar → Roller. The logic is in
 Outside production the login page also has a **dev login** with the seeded
 users:
 
-| Student id | Role | Sees |
-| --- | --- | --- |
-| `el1234li-s` | Ordinarie | Their own expenses |
+| Student id   | Role             | Sees                                     |
+| ------------ | ---------------- | ---------------------------------------- |
+| `el1234li-s` | Ordinarie        | Their own expenses                       |
 | `os5678be-s` | Resultatansvarig | The approval queue for their result unit |
-| `lu9012ge-s` | Skattförman | Bookkeeping and the ledger |
-| `ma3456ho-s` | Skattmästare | Everything, including Inställningar |
-| `re7890vi-s` | Revisor | Everything, read-only |
+| `lu9012ge-s` | Skattförman      | Bookkeeping and the ledger               |
+| `ma3456ho-s` | Skattmästare     | Everything, including Inställningar      |
+| `re7890vi-s` | Revisor          | Everything, read-only                    |
 
 ## Commands
 
-| Command | What it does |
-| --- | --- |
-| `pnpm dev` | Development server (`dev:phone` to reach it from a phone) |
-| `pnpm build` / `pnpm start` | Production build and server |
-| `pnpm test` / `test:watch` | Unit tests (Vitest) |
-| `pnpm typecheck` / `pnpm lint` | `tsc --noEmit` / ESLint |
-| `pnpm db:up` / `db:down` | Postgres, MinIO and the receipt OCR |
-| `pnpm app:up` / `app:down` / `app:logs` | The whole stack in Docker, app included |
-| `pnpm db:generate` / `db:migrate` / `db:reset` / `db:seed` | Prisma client, migrations, seed |
-| `pnpm db:studio` | Browse the database |
-| `pnpm fortnox:sync` | Sync accounts, cost centres and the general ledger from Fortnox |
-| `pnpm db:parse-budget` / `db:import-budget` / `budget:to-csv` | Budget spreadsheet import |
-| `pnpm db:import-income-config` | Load the income routing config |
-| `pnpm receipts:gc` | Report stored files nothing points at |
-| `pnpm stock:revalue` | Replay the stock ledger and report changed valuations (`--write` saves them) |
+| Command                                                       | What it does                                                                 |
+| ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `pnpm dev`                                                    | Development server (`dev:phone` to reach it from a phone)                    |
+| `pnpm build` / `pnpm start`                                   | Production build and server                                                  |
+| `pnpm test` / `test:watch`                                    | Unit tests (Vitest)                                                          |
+| `pnpm typecheck` / `pnpm lint`                                | `tsc --noEmit` / ESLint                                                      |
+| `pnpm db:up` / `db:down`                                      | Postgres, MinIO and the receipt OCR                                          |
+| `pnpm app:up` / `app:down` / `app:logs`                       | The whole stack in Docker, app included                                      |
+| `pnpm db:generate` / `db:migrate` / `db:reset` / `db:seed`    | Prisma client, migrations, seed                                              |
+| `pnpm db:studio`                                              | Browse the database                                                          |
+| `pnpm fortnox:sync`                                           | Sync accounts, cost centres and the general ledger from Fortnox              |
+| `pnpm db:parse-budget` / `db:import-budget` / `budget:to-csv` | Budget spreadsheet import                                                    |
+| `pnpm receipts:gc`                                            | Report stored files nothing points at                                        |
+| `pnpm stock:revalue`                                          | Replay the stock ledger and report changed valuations (`--write` saves them) |
 
 ## Project structure
 
@@ -128,8 +127,7 @@ of failing.
 - **Scheduled jobs** (`CRON_SECRET`): `POST /api/cron/weekly-digest`,
   `/api/cron/deliver-mail`, with Fortnox, `/api/cron/fortnox-sync` daily at
   04:00, and, with the Gmail inkorg, hourly `/api/cron/gmail-sync`, called
-  with `Authorization: Bearer <CRON_SECRET>`. Without the secret they answer
-  404. The Fortnox sync runs on the service connection, so it needs nobody
+  with `Authorization: Bearer <CRON_SECRET>`. Without the secret they answer 404. The Fortnox sync runs on the service connection, so it needs nobody
   logged in. It answers 502, with which step failed in the body, when any
   step did.
 
@@ -151,16 +149,16 @@ is missing.
 
 ## Troubleshooting
 
-| Symptom | Fix |
-| --- | --- |
-| `ENOENT ... '.env'` | `cp .env.example .env` |
-| `P1001: Can't reach database server` | `pnpm db:up`, then wait for Postgres's healthcheck (`docker compose ps`). |
-| `Cannot find module '@/lib/generated/prisma'` | `pnpm db:generate` |
-| `P3005` or migration drift | `pnpm db:reset` (destroys local data) |
-| Port 5432 already in use | Stop your other Postgres, or change the port in `docker-compose.yml` and `DATABASE_URL`. |
-| Dev login says the user doesn't exist | `pnpm db:seed` |
-| Receipt upload fails | MinIO isn't running: `pnpm db:up`. |
-| `SignatureDoesNotMatch` in the Docker stack | The S3 keys changed after MinIO's volume was created: `docker compose down && pnpm app:up`. |
+| Symptom                                       | Fix                                                                                         |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `ENOENT ... '.env'`                           | `cp .env.example .env`                                                                      |
+| `P1001: Can't reach database server`          | `pnpm db:up`, then wait for Postgres's healthcheck (`docker compose ps`).                   |
+| `Cannot find module '@/lib/generated/prisma'` | `pnpm db:generate`                                                                          |
+| `P3005` or migration drift                    | `pnpm db:reset` (destroys local data)                                                       |
+| Port 5432 already in use                      | Stop your other Postgres, or change the port in `docker-compose.yml` and `DATABASE_URL`.    |
+| Dev login says the user doesn't exist         | `pnpm db:seed`                                                                              |
+| Receipt upload fails                          | MinIO isn't running: `pnpm db:up`.                                                          |
+| `SignatureDoesNotMatch` in the Docker stack   | The S3 keys changed after MinIO's volume was created: `docker compose down && pnpm app:up`. |
 
 ## Production
 

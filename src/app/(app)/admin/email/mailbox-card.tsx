@@ -75,19 +75,13 @@ export function MailboxCard({ health }: { health: InboxHealth }) {
         health.enabled && (
           <div className="flex gap-2">
             {health.connected && (
-              <Button
-                variant="secondary"
-                size="sm"
-                loading={disconnector.busy}
-                onClick={disconnect}
-              >
+              <Button variant="secondary" loading={disconnector.busy} onClick={disconnect}>
                 <IconX className="size-4" />
                 {t("disconnect")}
               </Button>
             )}
             <ButtonLink
               href="/api/gmail/connect"
-              size="sm"
               variant={health.connected ? "secondary" : "primary"}
             >
               <IconLink className="size-4" />

@@ -75,14 +75,14 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
 
   const missingComment = Boolean(pending?.comment?.required) && comment.trim() === "";
 
-  // Enter confirms, except while a comment is being written (⌘/Ctrl+Enter then). Escape, focus trap and
-  // scroll lock are `DialogLayer`'s.
+  // Enter confirms, except while a comment is being written (⌘/Ctrl+Enter then). With a button in focus the browser
+  // presses that one, Avbryt included. Escape, focus trap and scroll lock are `DialogLayer`'s.
   useEffect(() => {
     if (!pending) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Enter") return;
       if (pending.comment && !(e.metaKey || e.ctrlKey)) return;
-      if (missingComment) return;
+      if (missingComment || e.target instanceof HTMLButtonElement) return;
       settle(true);
     };
     window.addEventListener("keydown", onKey);
@@ -144,19 +144,13 @@ export function ConfirmProvider({ children }: { children: React.ReactNode }) {
               </div>
             )}
             <div className="mt-5 flex justify-end gap-2.5">
-              <Button
-                iconOnly={t("cancel")}
-                variant="secondary"
-                size="sm"
-                onClick={() => settle(false)}
-              >
+              <Button iconOnly={t("cancel")} variant="secondary" onClick={() => settle(false)}>
                 <IconX className="size-4" />
               </Button>
               <Button
                 // Focus belongs in the comment box when there is one.
                 autoFocus={!pending.comment}
                 variant={pending.tone === "danger" ? "danger" : "primary"}
-                size="sm"
                 disabled={missingComment}
                 onClick={() => settle(true)}
               >

@@ -6,7 +6,7 @@
 import { IconChart, IconViewTable } from "@/components/ui/icons";
 import { useStock } from "@/components/stock/stock-context";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useLocale, useTranslations } from "next-intl";
 
 import { useNotify } from "@/components/shell/notifications";
@@ -57,7 +57,7 @@ export default function StockStatsClient({
   const t = useTranslations("stock");
   const { href, stock } = useStock();
   const statsPath = href("/stats");
-  const router = useRouter();
+  const router = useProgressRouter();
 
   const locale = useLocale();
   const tPeriod = useTranslations("common.period");
@@ -194,7 +194,6 @@ export default function StockStatsClient({
             <PanelRow>
               <PanelField label={t("filterCategory")}>
                 <MultiCombobox
-                  size="sm"
                   options={series.map((s) => ({ value: s.id, label: s.name }))}
                   values={groups}
                   onChange={(picked) => ask({ groups: picked })}
@@ -204,7 +203,6 @@ export default function StockStatsClient({
               </PanelField>
               <PanelField label={t("filterTag")}>
                 <MultiCombobox
-                  size="sm"
                   options={stats.tags.map((tag) => ({ value: tag, label: tag }))}
                   values={tags}
                   onChange={(next) => ask({ tags: next })}
@@ -218,7 +216,6 @@ export default function StockStatsClient({
               <PanelRow>
                 <PanelField label={t("log.filter.place")}>
                   <MultiCombobox
-                    size="sm"
                     options={stats.places.map((p) => ({ value: p.id, label: p.name }))}
                     values={places}
                     onChange={(next) => ask({ places: next })}
@@ -307,8 +304,8 @@ function PlacesCard({
                 aria-pressed={on}
                 onClick={() => onPick(p.id)}
                 className={cn(
-                  "flex w-full items-center gap-3 px-inset py-2.5 text-left text-sm hover:bg-hover",
-                  on && "bg-accent-soft",
+                  "flex w-full items-center gap-3 px-inset py-2.5 text-left text-sm",
+                  on ? "bg-accent-soft" : "hover:bg-hover",
                 )}
               >
                 <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>

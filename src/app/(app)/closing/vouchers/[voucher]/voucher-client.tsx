@@ -162,7 +162,6 @@ export default function ClosingVoucherClient({
                 {REVIEW_STATUSES.map((status) => (
                   <Button
                     key={status}
-                    size="sm"
                     variant={status === "OK" ? "primary" : "secondary"}
                     loading={pending === `review-${status}`}
                     disabled={pending !== null}
@@ -213,7 +212,7 @@ export default function ClosingVoucherClient({
                   <span className="font-medium">{e.title}</span>
                   <span className="text-muted"> {t("receipts", { count: e.receipts })}</span>
                 </p>
-                <ButtonLink href={`/expenses/${e.id}`} size="sm" variant="secondary">
+                <ButtonLink href={`/expenses/${e.id}`} variant="secondary">
                   <IconReceipt className="size-4" />
                   {t("openExpense")}
                 </ButtonLink>
@@ -222,11 +221,7 @@ export default function ClosingVoucherClient({
             {e.kind === "income" && (
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm">{t("incomeDay", { date: date(e.date) })}</p>
-                <ButtonLink
-                  href={`/api/income/reports/${e.id}/document`}
-                  size="sm"
-                  variant="secondary"
-                >
+                <ButtonLink href={`/api/income/reports/${e.id}/document`} variant="secondary">
                   <IconIncome className="size-4" />
                   {t("openIncome")}
                 </ButtonLink>
@@ -285,7 +280,6 @@ export default function ClosingVoucherClient({
                 <Button
                   iconOnly={t("commentSend")}
                   type="submit"
-                  size="sm"
                   variant="secondary"
                   loading={pending === "comment"}
                   disabled={!draft.trim()}

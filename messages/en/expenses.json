@@ -101,7 +101,7 @@
     "noMatch": "No match.",
     "more": "More",
     "book": "Book",
-    "fortnoxNotConnected": "Fortnox is not connected. Connect it under Bookkeeping first.",
+    "fortnoxNotConnected": "Fortnox is not connected. Connect it under Settings → Fortnox first.",
     "fortnoxNotSignedIn": "You are not signed in to Fortnox. Sign in from your profile and you can export.",
     "submit": "Submit",
     "approve": "Approve",
@@ -174,6 +174,7 @@
       "confirm": "Withdraw"
     },
     "export": {
+      "receiptsMissing": "{count, plural, one {One receipt} other {# receipts}} could not be put in the PDF on the voucher. Attach by hand in Fortnox.",
       "attachWarning": "The receipt was uploaded but could not be attached to the voucher: {detail}"
     },
     "match": {
@@ -191,7 +192,7 @@
     "recall": {
       "title": "Withdraw the expense?",
       "message": "It goes back to a draft and leaves the attest queue. You can then change it (from an out-of-pocket purchase to the section card, say) and send it in again. It keeps its reference number.",
-      "messageAttested": "It goes back to a draft and leaves the attest queue. {count, plural, =1 {One approval is} other {# approvals are}} removed, because they were given for the expense as it stood. You can then change it and send it in again; it keeps its reference number.",
+      "messageAttested": "It goes back to a draft and leaves the attest queue. {count, plural, =1 {One approval is} other {# approvals are}} removed, because they were given for the expense as it stood. You can then change it and send it in again. It keeps its reference number.",
       "confirm": "Withdraw"
     }
   },

@@ -29,7 +29,10 @@ import { TransitionSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
 import { planAllocation } from "@/lib/server/invoice-allocation";
 import { findInvoiceDuplicates } from "@/lib/server/supplier-invoice-duplicates";
 import {
+  asRead,
+  CLEARED,
   exportFactsOf,
+  exportLockRefusal,
   loadInvoiceFor,
   refuseChange,
   unitOwnersOf,
@@ -38,7 +41,7 @@ import {
 
 const STALE = "supplierInvoice.changedMeanwhile";
 
-/** Move the invoice from the status it was read in, or fail as stale. */
+/** Move the invoice from the status and export lock it was read with, or fail as stale. */
 async function move(
   tx: TxClient,
   invoice: LoadedInvoice,
@@ -47,8 +50,8 @@ async function move(
 ) {
   applied(
     await tx.supplierInvoice.updateMany({
-      where: { id: invoice.id, status: invoice.status },
-      data: { status: to, ...extra },
+      where: asRead(invoice),
+      data: { status: to, ...CLEARED, ...extra },
     }),
     STALE,
   );
@@ -89,6 +92,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const access = await loadInvoiceFor(actor, id);
   if (!access.ok) return access.res;
   const { invoice, can, mayAttest, viewer } = access;
+
+  const locked = exportLockRefusal(invoice);
+  if (locked) return locked;
 
   const event = (
     type: SupplierInvoiceEventType,

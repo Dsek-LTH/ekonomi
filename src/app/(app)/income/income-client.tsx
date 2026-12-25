@@ -5,6 +5,7 @@ import { useTranslations } from "next-intl";
 
 import { useConfirm } from "@/components/confirm-dialog";
 import { PageShell } from "@/components/page-shell";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useNotify } from "@/components/shell/notifications";
 import { Amount } from "@/components/ui/amount";
@@ -68,6 +69,7 @@ export default function IncomeClient({
   const { date: formatDate } = useFormat();
   const notify = useNotify();
   const confirm = useConfirm();
+  const router = useProgressRouter();
   const { pending, mutate } = useMutation();
   // The list's state lives in the URL, because the query behind it runs on the server.
   const controls = useUrlTableControls(page.total, defaultTab);
@@ -84,22 +86,34 @@ export default function IncomeClient({
     const f = lineFindings(r, costCenters);
     return voucherOf(r).canBook && f.unplaced === 0 && !r.existingVoucher;
   });
-  const reviewable = backlog.filter((r) => r.status === "BOOKED" && !own(r));
+  const reviewable = backlog.filter((r) => r.status === "BOOKED" && !r.exportLock && !own(r));
 
   /** Many days one at a time, in date order, stopping at the first that fails, so a failure halfway reads as "these went, that stopped it". */
   async function runAll(days: IncomeReportRow[], step: "book" | "export", key: string) {
     let done = 0;
+    const unattached: string[] = [];
     for (const r of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
-      const ok = await mutate(`/api/income/reports/${r.id}/${step}`, {
-        key,
-        body: {},
-        error: t(step === "book" ? "bookFailed" : "exportFailed"),
-        refresh: false,
-      });
+      const ok = await mutate<{ attachWarning?: string | null }>(
+        `/api/income/reports/${r.id}/${step}`,
+        {
+          key,
+          body: {},
+          error: t(step === "book" ? "bookFailed" : "exportFailed"),
+          refresh: false,
+        },
+      );
       if (!ok) break;
       done++;
+      if (ok.attachWarning) unattached.push(formatDate(r.date));
     }
-    notify.success(t(`bulk.${step}Done`, { count: done, total: days.length }));
+    const summary = t(`bulk.${step}Done`, { count: done, total: days.length });
+    if (unattached.length > 0) {
+      // Not reloaded, or the days to attach by hand would be gone before anybody had read them.
+      notify.info(`${summary} ${t("bulk.unattached", { days: unattached.join(", ") })}`);
+      router.refresh();
+      return;
+    }
+    notify.success(summary);
     window.location.reload();
   }
 
@@ -153,6 +167,13 @@ export default function IncomeClient({
   function needs(r: IncomeReportRow) {
     if (r.status === "EXPORTED") {
       return r.voucherLabel ? <span className="tabular-nums">{r.voucherLabel}</span> : "-";
+    }
+    if (r.exportLock) {
+      return (
+        <Tag tone="warning">
+          {t(r.exportLock.lock === "exporting" ? "lock.exportingShort" : "lock.uncertainShort")}
+        </Tag>
+      );
     }
     if (r.status === "BOOKED") {
       return (
@@ -257,16 +278,16 @@ export default function IncomeClient({
       align: "right",
       mobile: "actions",
       cell: (r) => {
-        const canDelete = r.status === "DRAFT" ? canBook : canManage && r.status === "BOOKED";
+        const canDelete =
+          r.status === "DRAFT" ? canBook : canManage && r.status === "BOOKED" && !r.exportLock;
         const canUnexport = canManage && r.status === "EXPORTED";
-        const canReopen = canManage && r.status === "BOOKED" && !r.legacy;
+        const canReopen = canManage && r.status === "BOOKED" && !r.legacy && !r.exportLock;
         if (!canDelete && !canUnexport && !canReopen) return null;
         return (
           <Menu
             label={t("actions.more")}
             iconOnly
             variant="ghost"
-            size="sm"
             icon={<IconDots className="size-4" />}
             disabled={pending != null && pending.endsWith(r.id)}
           >
@@ -274,7 +295,7 @@ export default function IncomeClient({
             {canReopen && <MenuItem onClick={() => reopen(r)}>{t("undo.reopen")}</MenuItem>}
             {canReopen && canDelete && <MenuSeparator />}
             {canDelete && (
-              <MenuItem onClick={() => remove(r)} className="text-danger">
+              <MenuItem onClick={() => remove(r)} danger>
                 {t("undo.delete")}
               </MenuItem>
             )}
@@ -305,7 +326,6 @@ export default function IncomeClient({
                 <>
                   {controls.tab === "book" && clean.length > 0 && (
                     <Button
-                      size="sm"
                       variant="secondary"
                       onClick={() => runAll(clean, "book", "bookAll")}
                       loading={pending === "bookAll"}
@@ -316,7 +336,6 @@ export default function IncomeClient({
                   )}
                   {controls.tab === "export" && reviewable.length > 0 && (
                     <Button
-                      size="sm"
                       variant="secondary"
                       onClick={() => runAll(reviewable, "export", "exportAll")}
                       loading={pending === "exportAll"}
@@ -325,11 +344,7 @@ export default function IncomeClient({
                       {t("bulk.export", { count: reviewable.length })}
                     </Button>
                   )}
-                  <Button
-                    phoneIcon={t(fetchTitleKey(source))}
-                    size="sm"
-                    onClick={() => setFetchOpen(true)}
-                  >
+                  <Button phoneIcon={t(fetchTitleKey(source))} onClick={() => setFetchOpen(true)}>
                     <FetchIcon className="size-4" />
                   </Button>
                 </>

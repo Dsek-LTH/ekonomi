@@ -4,17 +4,18 @@
 //   { outcome: "not_created" }                      let the lock go, to try again
 //   { outcome: "created", givenNumber: "123" }      record it as exported
 //
-// Only for an export marked UNCERTAIN. One still CLAIMED or SENT is an export
-// that is running, and is not anybody's to settle.
+// Only for an uncertain export (lib/domain/export-claim.ts), which one sent long ago without an answer has become.
+// One still running is not anybody's to settle. EXPORT_UNDO, as for an utlägg.
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/server/db";
-import { canBookkeep } from "@/lib/domain/permissions";
+import { canUnexport } from "@/lib/domain/permissions";
+import { exportLock } from "@/lib/domain/export-claim";
 import { fail, gate } from "@/lib/api/guard";
 import { applied, commit } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { Trimmed } from "@/lib/api/schemas/common";
-import { loadInvoiceFor } from "@/lib/api/supplier-invoice-access";
+import { asRead, CLEARED, loadInvoiceFor } from "@/lib/api/supplier-invoice-access";
 
 const ReleaseBody = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("not_created") }),
@@ -23,7 +24,7 @@ const ReleaseBody = z.discriminatedUnion("outcome", [
 
 export async function POST(req: Request, ctx: { params: Promise<{ id: string }> }) {
   const { id } = await ctx.params;
-  const g = await gate(canBookkeep, "auth.bookkeeperExport");
+  const g = await gate(canUnexport, "supplierInvoice.noReleaseAccess");
   if (!g.ok) return g.res;
 
   const parsed = await parseBody(req, ReleaseBody);
@@ -33,21 +34,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   const access = await loadInvoiceFor(g.actor, id);
   if (!access.ok) return access.res;
   const { invoice } = access;
-  if (invoice.exportClaimState !== "UNCERTAIN")
-    return fail(409, "supplierInvoice.nothingToRelease");
+  const lock = exportLock(invoice.exportClaimState, invoice.exportClaimedAt, Date.now());
+  if (lock === "exporting") return fail(409, "supplierInvoice.exportInProgress");
+  if (lock === "free") return fail(409, "supplierInvoice.nothingToRelease");
 
-  const where = {
-    id: invoice.id,
-    exportClaimState: "UNCERTAIN" as const,
-    exportClaimedAt: invoice.exportClaimedAt,
-  };
-  const cleared = { exportClaimedAt: null, exportClaimedById: null, exportClaimState: null };
+  const where = asRead(invoice);
 
   const result = await commit(() =>
     prisma.$transaction(async (tx) => {
       if (body.outcome === "not_created") {
         applied(
-          await tx.supplierInvoice.updateMany({ where, data: cleared }),
+          await tx.supplierInvoice.updateMany({ where, data: CLEARED }),
           "supplierInvoice.changedMeanwhile",
         );
         await tx.supplierInvoiceEvent.create({
@@ -59,7 +56,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         await tx.supplierInvoice.updateMany({
           where,
           data: {
-            ...cleared,
+            ...CLEARED,
             status: "EXPORTED",
             fortnoxGivenNumber: body.givenNumber,
             exportedAt: new Date(),

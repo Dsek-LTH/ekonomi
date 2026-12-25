@@ -412,7 +412,7 @@ export default function BookExpenseClient({
           <Notice tone="info">
             <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
               {tDraft("restored")}
-              <Button size="sm" variant="secondary" onClick={startOver}>
+              <Button variant="secondary" onClick={startOver}>
                 <IconUndo className="size-4" />
                 {tDraft("discard")}
               </Button>
@@ -445,7 +445,6 @@ export default function BookExpenseClient({
                   max={fiscalYear?.toDate}
                   autoFocus
                   onFocus={selectOnce}
-                  size="sm"
                   width="full"
                   value={date}
                   onChange={(e) => setDate(e.target.value)}
@@ -479,7 +478,6 @@ export default function BookExpenseClient({
             <CardBody className="border-t border-divider">
               <Field label={t("correction.reason")} requirement="required">
                 <Input
-                  size="sm"
                   value={correctionReason}
                   onChange={(e) => setCorrectionReason(e.target.value)}
                   placeholder={t("correction.placeholder")}

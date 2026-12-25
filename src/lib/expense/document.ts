@@ -219,7 +219,7 @@ export async function renderExpenseDocument(expenseId: string): Promise<RenderRe
 }
 
 /** Draw the cover and keep it, at export. Idempotent by necessity: re-rendering would differ
- * from the one already exported to Fortnox. Only an unexport clears it. */
+ * from the one already exported to Fortnox. An unexport clears it, and so does amending the voucher. */
 export async function storeExpenseDocument(expenseId: string): Promise<StoreResult> {
   const existing = await prisma.expense.findUnique({
     where: { id: expenseId },

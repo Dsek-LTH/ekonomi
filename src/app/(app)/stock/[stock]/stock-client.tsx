@@ -5,7 +5,7 @@
 import { useStock } from "@/components/stock/stock-context";
 import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { PageShell } from "@/components/page-shell";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
@@ -57,7 +57,7 @@ export default function StockClient({
 }) {
   const t = useTranslations("stock");
   const { href, stock, groups, traits } = useStock();
-  const router = useRouter();
+  const router = useProgressRouter();
   const controls = useTableControls();
   const confirm = useConfirm();
   const notify = useNotify();
@@ -366,7 +366,6 @@ export default function StockClient({
           <div className="w-40">
             <DateInput
               id="stock-as-of"
-              size="sm"
               value={asOf ?? today}
               onChange={(e) => setDate(e.target.value)}
             />

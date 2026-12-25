@@ -14,16 +14,19 @@ import { IconCheck } from "@/components/ui/icons";
 
 type Outcome = ResolveExport["outcome"];
 
-/** Asks whether the voucher exists in Fortnox. "It is not there" makes the utlägg exportable again,
+/** Asks whether the voucher exists in Fortnox. "It is not there" makes it exportable again,
  * which files it twice if wrong, so it asks how they know. */
 export function ExportResolveDialog({
-  expenseId,
+  record,
+  id,
   label,
   by,
   onClose,
   onResolved,
 }: {
-  expenseId: string;
+  /** What was being exported. Both have the route `export/resolve`. */
+  record: "expense" | "income";
+  id: string;
   label: string;
   /** Whose export it was. Null if they have since been removed. */
   by: string | null;
@@ -57,11 +60,14 @@ export function ExportResolveDialog({
             comment: comment.trim() || undefined,
           }
         : { outcome, comment: comment.trim() };
-    const done = await mutate(`/api/expenses/${expenseId}/export/resolve`, {
-      body,
-      error: t("failed"),
-      success: outcome === "exists" ? t("markedExported") : t("released"),
-    });
+    const done = await mutate(
+      `/api/${record === "expense" ? "expenses" : "income/reports"}/${id}/export/resolve`,
+      {
+        body,
+        error: t("failed"),
+        success: outcome === "exists" ? t("markedExported", { record }) : t("released", { record }),
+      },
+    );
     if (done) onResolved();
   }
 
@@ -101,7 +107,7 @@ export function ExportResolveDialog({
           <>
             {/* About the choice just made, right under it. */}
             <Issue tone="danger" className="-mt-1">
-              {t("noneWarning")}
+              {t("noneWarning", { record })}
             </Issue>
             <Field label={t("reason")} requirement="required">
               <Textarea
@@ -119,7 +125,6 @@ export function ExportResolveDialog({
         <div className="flex gap-2.5">
           <CancelButton onClick={onClose} />
           <Button
-            size="sm"
             variant={outcome === "none" ? "danger" : "primary"}
             loading={busy}
             disabled={blocker !== null}

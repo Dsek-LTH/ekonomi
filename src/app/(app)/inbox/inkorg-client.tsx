@@ -156,7 +156,7 @@ function UploadButton({ onFile, busy }: { onFile: (file: File) => void; busy: bo
   const input = useRef<HTMLInputElement>(null);
   return (
     <div>
-      <Button size="sm" loading={busy} onClick={() => input.current?.click()}>
+      <Button loading={busy} onClick={() => input.current?.click()}>
         <IconUpload className="size-4" />
         {t("pick")}
       </Button>

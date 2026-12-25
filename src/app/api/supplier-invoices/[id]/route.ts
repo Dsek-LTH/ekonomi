@@ -9,7 +9,13 @@ import { applied, commit } from "@/lib/api/stale-write";
 import { denyOutsideFiscalYear } from "@/lib/api/fiscal-year";
 import { parseBody } from "@/lib/api/parse";
 import { PatchSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
-import { loadInvoiceFor, refuseChange } from "@/lib/api/supplier-invoice-access";
+import {
+  asRead,
+  CLEARED,
+  exportLockRefusal,
+  loadInvoiceFor,
+  refuseChange,
+} from "@/lib/api/supplier-invoice-access";
 import { isInvoiceDeletable, isWithTreasury } from "@/lib/domain/supplier-invoice";
 import { isoDate } from "@/lib/data/shared";
 
@@ -44,6 +50,9 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   if (!access.ok) return access.res;
   const { invoice, can } = access;
   if (!can.canBook) return refuseChange(invoice, isWithTreasury(invoice.status));
+  // What Fortnox may already have been sent is not changed under it.
+  const locked = exportLockRefusal(invoice);
+  if (locked) return locked;
 
   // What changed, by field name, for the history (not the values).
   const changed: string[] = [];
@@ -121,12 +130,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
       applied(
         await tx.supplierInvoice.updateMany({
           where: {
-            id: invoice.id,
-            status: invoice.status,
+            ...asRead(invoice),
             ...(body.expectedUpdatedAt && { updatedAt: new Date(body.expectedUpdatedAt) }),
           },
           // Stamped even when only the lines changed, so the version moves with every save.
-          data: { ...data, updatedAt: new Date() },
+          data: { ...data, ...CLEARED, updatedAt: new Date() },
         }),
         "supplierInvoice.changedMeanwhile",
       );
@@ -185,7 +193,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   if (!access.ok) return access.res;
   const { invoice, can } = access;
   if (!can.canDelete) return refuseChange(invoice, isInvoiceDeletable(invoice.status));
-  if (invoice.exportClaimState) return fail(409, "supplierInvoice.exportInProgress");
+  const locked = exportLockRefusal(invoice);
+  if (locked) return locked;
 
   const result = await commit(() =>
     prisma.$transaction(async (tx) => {
@@ -198,7 +207,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
       // documents, as the whole transaction is undone).
       applied(
         await tx.supplierInvoice.deleteMany({
-          where: { id: invoice.id, status: invoice.status, exportClaimState: null },
+          where: asRead(invoice),
         }),
         "supplierInvoice.changedMeanwhile",
       );

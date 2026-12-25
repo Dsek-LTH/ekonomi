@@ -149,7 +149,6 @@ RUN --mount=type=bind,from=builder,source=/app,target=/b \
     set -e; \
     cd /b; \
     mkdir -p /out/app/.next/static /out/app/public /out/app/src/lib/expense/cover \
-             /out/app/src/lib/server/fonts \
              /out/app/src/lib/server/invoice-cover /out/app/src/lib/income/typst \
              /out/app/src/lib/stock/typst \
              /out/migrator/node_modules /out/migrator/scripts; \
@@ -157,7 +156,6 @@ RUN --mount=type=bind,from=builder,source=/app,target=/b \
     cp -a .next/static/. /out/app/.next/static/; \
     cp -a public/. /out/app/public/; \
     cp -a src/lib/expense/cover/. /out/app/src/lib/expense/cover/; \
-    cp -a src/lib/server/fonts/. /out/app/src/lib/server/fonts/; \
     cp -a src/lib/server/invoice-cover/. /out/app/src/lib/server/invoice-cover/; \
     cp -a src/lib/income/typst/. /out/app/src/lib/income/typst/; \
     cp -a src/lib/stock/typst/. /out/app/src/lib/stock/typst/; \
@@ -190,19 +188,15 @@ ENV NODE_ENV=production \
 # that is what lib/server/typst.ts resolves against process.cwd(), which is also
 # the compile root; the section's mark they draw is already in public/.
 #
-# Five directories, and each is load-bearing:
+# Four directories, and each is load-bearing:
 #
 #   expense/cover         the utläggsräkning's template, and Inter
-#   server/fonts          Domitian and TeX Gyre Heros, the guild's own faces
 #   server/invoice-cover  the levfaktura's attest page template
 #   income/typst          the intäktsräkning's template
 #   stock/typst           the stock report's template
 #
-# The fonts are not optional dressing. Typst embeds no proportional sans at all
-# and neither of the guild's faces, so without them the utläggsräkning comes out
-# in a serif and the uthyrningsavtal in something that is not the house style,
-# here and nowhere else. That is the worst kind of difference: the contract a
-# renter signs would not match the one drawn on the laptop it was checked on.
+# The font is not optional dressing. Typst embeds no proportional sans at all,
+# so without Inter every document comes out in a serif, here and nowhere else.
 # See the note in lib/server/typst.ts.
 #
 # There is no typesetter to install beside them: Typst comes in as an npm

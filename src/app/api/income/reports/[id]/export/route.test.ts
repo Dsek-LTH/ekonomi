@@ -9,13 +9,25 @@ const h = vi.hoisted(() => ({
   legacy: false,
   /** Vouchers Fortnox already has: date, description, label. */
   existing: [] as { date: string; description: string; label: string }[],
+  /** Whether the look in Fortnox could be made. */
+  checked: true,
   calls: [] as string[],
   createVoucher: vi.fn(),
   uploadInboxFile: vi.fn(),
   connectFile: vi.fn(),
   verificationUpdate: vi.fn(),
   reportUpdate: vi.fn(),
+  claim: { exportClaimState: null, exportClaimedAt: null } as {
+    exportClaimState: string | null;
+    exportClaimedAt: Date | null;
+  },
 }));
+
+const READ_AT = new Date("2026-03-02T10:00:00Z");
+const CLEARED = { exportClaimedById: null, exportClaimedAt: null, exportClaimState: null };
+/** What was written to the day, in order: the lock's steps and the status. */
+const written = () =>
+  h.reportUpdate.mock.calls.map(([{ data }]) => data.status ?? data.exportClaimState ?? "released");
 
 vi.mock("@/lib/server/current-user", () => ({
   resolveUserId: async () => "bookkeeper",
@@ -37,6 +49,9 @@ vi.mock("@/lib/server/db", () => ({
         resultUnitId: h.legacy ? "kallaren" : null,
         status: h.status,
         documentKey: h.documentKey,
+        updatedAt: READ_AT,
+        ...h.claim,
+        exportClaimedBy: h.claim.exportClaimState ? { name: "Bokföraren" } : null,
         documentFilename: "intaktsrakning.pdf",
         verification: {
           id: "v1",
@@ -53,6 +68,7 @@ vi.mock("@/lib/server/db", () => ({
           ],
         },
       }),
+      updateMany: h.reportUpdate,
     },
     bookkeepingSettings: {
       findUnique: async () => ({ incomeVoucherSeries: h.incomeVoucherSeries }),
@@ -60,7 +76,7 @@ vi.mock("@/lib/server/db", () => ({
     $transaction: async (fn: (tx: unknown) => Promise<unknown>) =>
       fn({
         verification: { update: h.verificationUpdate },
-        incomeReport: { update: h.reportUpdate },
+        incomeReport: { updateMany: h.reportUpdate },
       }),
   },
 }));
@@ -90,6 +106,8 @@ vi.mock("@/lib/fortnox", () => ({
   },
   FortnoxAuthRequiredError: class extends Error {},
   FortnoxError,
+  refusedByFortnox: (e: unknown) =>
+    e instanceof FortnoxError && e.status !== undefined && e.status >= 400 && e.status < 500,
 }));
 
 vi.mock("@/lib/income/duplicate", async () => {
@@ -98,6 +116,7 @@ vi.mock("@/lib/income/duplicate", async () => {
     fortnoxIncomeVouchers: async () => {
       h.calls.push("fortnoxIncomeVouchers");
       return {
+        checked: h.checked,
         forDay: (date: string, source: "ZETTLE" | "SWISH") =>
           h.existing.find((v) => v.date === date && incomeVoucherCoversDay(source, v.description))
             ?.label ?? null,
@@ -130,11 +149,13 @@ beforeEach(() => {
   h.incomeVoucherSeries = "A";
   h.legacy = false;
   h.existing = [];
+  h.checked = true;
   h.uploadInboxFile.mockResolvedValue("file-1");
   h.createVoucher.mockResolvedValue({ series: "B", number: 7, year: 10 });
   h.connectFile.mockResolvedValue(undefined);
   h.verificationUpdate.mockResolvedValue({});
-  h.reportUpdate.mockResolvedValue({});
+  h.reportUpdate.mockResolvedValue({ count: 1 });
+  h.claim = { exportClaimState: null, exportClaimedAt: null };
 });
 
 describe("POST /api/income/reports/[id]/export", () => {
@@ -192,7 +213,15 @@ describe("POST /api/income/reports/[id]/export", () => {
     await expect(res.json()).resolves.toMatchObject({ error: "income.alreadyInFortnox" });
     // Nothing uploaded, nothing created, nothing flipped.
     expect(h.calls).toEqual(["fortnoxIncomeVouchers"]);
-    expect(h.reportUpdate).not.toHaveBeenCalled();
+    expect(written()).toEqual(["CLAIMED", "released"]);
+  });
+
+  it("stops when it could not look for a duplicate", async () => {
+    h.checked = false;
+    const res = await exportIt();
+    expect(res.status).toBe(502);
+    await expect(res.json()).resolves.toMatchObject({ error: "income.duplicateCheckFailed" });
+    expect(h.calls).toEqual(["fortnoxIncomeVouchers"]);
   });
 
   it("refuses a whole day when Fortnox has any older voucher for some of it", async () => {
@@ -226,9 +255,11 @@ describe("POST /api/income/reports/[id]/export", () => {
       where: { id: "v1" },
       data: expect.objectContaining({ fortnoxSeries: "B", fortnoxNumber: 7 }),
     });
-    expect(h.reportUpdate).toHaveBeenCalledWith({
-      where: { id: "r1" },
-      data: { status: "EXPORTED" },
+    expect(written()).toEqual(["CLAIMED", "SENT", "EXPORTED"]);
+    const token = h.reportUpdate.mock.calls[0][0].data.exportClaimedAt;
+    expect(h.reportUpdate).toHaveBeenLastCalledWith({
+      where: { id: "r1", status: "BOOKED", exportClaimedAt: token },
+      data: { status: "EXPORTED", ...CLEARED },
     });
   });
 
@@ -243,6 +274,77 @@ describe("POST /api/income/reports/[id]/export", () => {
     h.createVoucher.mockRejectedValue(new FortnoxError("Serien är låst", 400));
     const res = await exportIt();
     expect(res.status).toBe(400);
-    expect(h.reportUpdate).not.toHaveBeenCalled();
+    expect(written()).toEqual(["CLAIMED", "SENT", "released"]);
+    expect(h.verificationUpdate).not.toHaveBeenCalled();
+  });
+
+  it("takes the lock on the day as it was read", async () => {
+    await exportIt();
+    expect(h.reportUpdate.mock.calls[0][0].where).toEqual({
+      id: "r1",
+      status: "BOOKED",
+      updatedAt: READ_AT,
+      exportClaimState: null,
+      exportClaimedAt: null,
+    });
+  });
+
+  it("asks Fortnox nothing when another export got there first", async () => {
+    h.reportUpdate.mockResolvedValue({ count: 0 });
+    const res = await exportIt();
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toMatchObject({ error: "income.changedMeanwhile" });
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each([
+    ["exportInProgress", "SENT", 0],
+    ["exportUncertain", "UNCERTAIN", 0],
+    ["exportUncertain", "SENT", 11],
+  ])("answers %s for a %s lock %i minutes old", async (error, state, minutes) => {
+    h.claim = {
+      exportClaimState: state,
+      exportClaimedAt: new Date(Date.now() - minutes * 60_000),
+    };
+    const res = await exportIt();
+    expect(res.status).toBe(409);
+    await expect(res.json()).resolves.toMatchObject({
+      error: `income.${error}`,
+      errorValues: { name: "Bokföraren" },
+    });
+    expect(h.calls).toEqual([]);
+  });
+
+  it("sends nothing once its lock has been taken over", async () => {
+    h.reportUpdate.mockResolvedValueOnce({ count: 1 }).mockResolvedValueOnce({ count: 0 });
+    expect((await exportIt()).status).toBe(409);
+    expect(h.createVoucher).not.toHaveBeenCalled();
+  });
+
+  it("keeps the lock as uncertain when Fortnox gives no clear answer", async () => {
+    h.createVoucher.mockRejectedValue(new Error("timeout"));
+    const res = await exportIt();
+    expect(res.status).toBe(502);
+    await expect(res.json()).resolves.toMatchObject({ error: "income.exportUncertain" });
+    expect(written()).toEqual(["CLAIMED", "SENT", "UNCERTAIN"]);
+  });
+
+  it("names the voucher and stays locked when it was made but not recorded", async () => {
+    h.verificationUpdate.mockRejectedValue(new Error("database down"));
+    const res = await exportIt();
+    expect(res.status).toBe(500);
+    await expect(res.json()).resolves.toMatchObject({
+      error: "income.exportUnrecorded",
+      errorValues: { label: "B-7" },
+    });
+    expect(written()).toEqual(["CLAIMED", "SENT", "UNCERTAIN"]);
+  });
+
+  it("says so when the document could not be attached, with the day exported all the same", async () => {
+    h.connectFile.mockRejectedValue(new Error("no such file"));
+    const res = await exportIt();
+    expect(res.status).toBe(200);
+    await expect(res.json()).resolves.toMatchObject({ attachWarning: "no such file" });
+    expect(written().at(-1)).toBe("EXPORTED");
   });
 });

@@ -324,7 +324,7 @@ export function VoucherEditor({
       />
 
       <div className="flex justify-end px-inset py-1.5 md:hidden">
-        <Button variant="ghost" size="sm" onClick={() => setAllColumns((on) => !on)}>
+        <Button variant="ghost" onClick={() => setAllColumns((on) => !on)}>
           {allColumns ? t("fewerColumns") : t("allColumns")}
         </Button>
       </div>
@@ -642,7 +642,6 @@ export function VoucherCostCenterPicker({
 
   return (
     <Combobox
-      size="sm"
       options={costCenters.map((c) => ({
         value: c.code,
         label: `${c.code} - ${c.name}`,

@@ -152,7 +152,8 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 /**
  * Delete a product and everything the log holds about it. The shelf's value changes retroactively
  * and purchased volumes behind a filed restaurangrapport stop reproducing, so a reported product
- * should be corrected rather than deleted. The order is the foreign key order (all `Restrict` in
+ * should be corrected rather than deleted. A product with board withdrawals still to invoice is refused:
+ * they go with their entries, and they are money owed. The order is the foreign key order (all `Restrict` in
  * the schema, so this stays the only route that can delete):
  *   1. `correctsId` cleared first (Postgres checks RESTRICT immediately, not at statement end).
  *   2. The entries. 3. The change trail. 4. The product (its edits cascade).
@@ -162,9 +163,13 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const g = await gateProduct(id, "manage");
   if (!g.ok) return g.res;
 
-  const gone = await orNotFound(
+  const gone = await orNotFound<{ owed: number } | { entries: number }>(
     () =>
       prisma.$transaction(async (tx) => {
+        const owed = await tx.boardWithdrawal.count({
+          where: { entry: { productId: id }, invoiceLineId: null },
+        });
+        if (owed > 0) return { owed };
         await tx.stockEntry.updateMany({
           where: { productId: id, correctsId: { not: null } },
           data: { correctsId: null },
@@ -177,5 +182,8 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
     "stock.productNotFound",
   );
   if (gone instanceof NextResponse) return gone;
+  if ("owed" in gone) {
+    return fail(409, "stock.withdrawalsOpen", { values: { count: gone.owed } });
+  }
   return NextResponse.json(gone);
 }

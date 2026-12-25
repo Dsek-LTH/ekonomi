@@ -65,7 +65,7 @@ export default function MemberClient({
             canManage &&
             preview &&
             yearLabel && (
-              <Button size="sm" onClick={() => setInvoicing(true)}>
+              <Button onClick={() => setInvoicing(true)}>
                 <IconInvoice className="size-4" />
                 {t("invoice.now")}
               </Button>

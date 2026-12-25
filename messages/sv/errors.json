@@ -197,7 +197,7 @@
   },
   "fortnox": {
     "notConnected": "Fortnox är inte anslutet.",
-    "notConnectedBookkeeping": "Fortnox är inte anslutet. Anslut under Bokföring.",
+    "notConnectedBookkeeping": "Fortnox är inte anslutet. Anslut under Inställningar → Fortnox.",
     "noFinancialYears": "Fortnox har inga räkenskapsår att hämta kontoplan för.",
     "unconfigured": "Fortnox är inte konfigurerat på servern (saknar klient-id/secret).",
     "loginRequired": "Du behöver logga in mot Fortnox för att bokföra.",
@@ -272,6 +272,13 @@
     "documentMissing": "Intäktsräkningen saknas i lagringen.",
     "storageUnavailable": "Lagringen är inte tillgänglig.",
     "documentStepFailed": "{step} misslyckades: {detail}",
+    "changedMeanwhile": "Dagen ändrades av någon annan under tiden. Ladda om sidan och försök igen.",
+    "exportInProgress": "{name} bokför redan dagen i Fortnox. Vänta tills det är klart.",
+    "exportUncertain": "Det är oklart om bokföringen skapade en verifikation i Fortnox. Dagen är låst tills någon har kontrollerat i Fortnox.",
+    "exportUnrecorded": "Verifikationen {label} skapades i Fortnox men kunde inte sparas här. Dagen är låst. Markera den som bokförd med {label}.",
+    "nothingToResolve": "Dagen har ingen oklar bokföring att reda ut.",
+    "duplicateCheckFailed": "Kunde inte kontrollera i Fortnox om dagen redan är bokförd. Inget skickades. Försök igen.",
+    "alreadyInFortnox": "Fortnox har redan verifikation {voucher} för dagen, så den exporteras inte igen.",
     "exportFailed": "Exporten till Fortnox misslyckades.",
     "exportStep": {
       "readDocument": "Läsa intäktsräkningen",
@@ -371,12 +378,14 @@
     "moreThanTaken": "{place} har bara tagit {have} st {name} i år, inte {want}.",
     "moveReturnedSince": "En del av det som flyttades har lämnats tillbaka sedan dess. Ångra återlämningen först.",
     "placeNameTaken": "Lagret har redan en plats med det namnet.",
+    "withdrawalsOpen": "{count, plural, one {# styrelseuttag av produkten är inte fakturerat} other {# styrelseuttag av produkten är inte fakturerade}}. Fakturera först, sedan går produkten att ta bort.",
     "placeInUse": "Det har flyttats till eller från platsen, så den finns kvar i historiken. Arkivera den i stället.",
     "supplierReturnSealed": "En retur till leverantören är oöppnad.",
     "alcoholFree": "Alkoholfria drycker (högst 2,25 %) lagerförs inte och kan inte läggas upp i alkohollagret.",
     "reportFailed": "Kunde inte skapa rapporten."
   },
   "mileage": {
+    "noRoute": "Milersättningen saknar resväg. Ange minst två platser.",
     "noReadings": "Milersättningen saknar mätarställning före eller efter resan.",
     "notForward": "Mätarställningen efter resan måste vara högre än före.",
     "noRate": "Det finns ingen fastställd ersättning per kilometer för resdagen.",
@@ -433,6 +442,9 @@
     "exportInProgress": "Fakturan exporteras redan.",
     "coverRenderFailed": "Attestsidan kunde inte skapas. Fakturan själv finns kvar i panelen.",
     "exportUncertain": "Fortnox svarade inte säkert. Kontrollera i Fortnox om leverantörsfakturan skapades innan du försöker igen.",
+    "exportUnrecorded": "Leverantörsfakturan {number} skapades i Fortnox men kunde inte sparas här. Fakturan är låst. Markera att den finns i Fortnox med nummer {number}.",
+    "noReleaseAccess": "Bara den som får ångra bokföringar kan reda ut en osäker export.",
+    "ownBooking": "Du har konterat fakturan själv, så någon annan behöver granska och skicka den.",
     "nothingToRelease": "Det finns ingen osäker export att reda ut.",
     "documentOnInvoice": "Dokumentet ligger redan på en faktura.",
     "badRounding": "Öresutjämningen får vara högst 0,99 kr åt något håll."
@@ -440,9 +452,9 @@
   "settings": {
     "bankAccountUnset": "Inget kortkonto är valt. Välj det under Inställningar → Utlägg.",
     "memberDebtAccountUnset": "Inget konto är valt för skuld till medlem. Välj det under Inställningar → Utlägg.",
-    "zettleClearingAccountUnset": "Inget konto är valt för Zettle-försäljning. Välj det under Inställningar → Intäkter.",
-    "swishClearingAccountUnset": "Inget konto är valt för Swish-försäljning. Välj det under Inställningar → Intäkter.",
-    "zettleFeeAccountUnset": "Inget konto är valt för Zettles avgifter. Välj det under Inställningar → Intäkter.",
+    "zettleClearingAccountUnset": "Inget konto är valt för Zettle-försäljning. Välj det under Inställningar → Försäljning.",
+    "swishClearingAccountUnset": "Inget konto är valt för Swish-försäljning. Välj det under Inställningar → Försäljning.",
+    "zettleFeeAccountUnset": "Inget konto är valt för Zettles avgifter. Välj det under Inställningar → Försäljning.",
     "expenseSeriesUnset": "Ingen verifikationsserie är vald för utlägg. Välj den under Inställningar → Utlägg.",
     "incomeSeriesUnset": "Ingen verifikationsserie är vald för intäkter. Välj den under Inställningar → Försäljning.",
     "stockSeriesUnset": "Ingen verifikationsserie är vald för lagret. Välj den under Inställningar → Lager."
@@ -490,6 +502,7 @@
     "noFiscalYear": "Inget räkenskapsår är hämtat från Fortnox ännu.",
     "costCenterNotFound": "Kostnadsstället hittades inte.",
     "customerMissing": "Välj en kund i Fortnox för varje ledamot. Finns kunden inte, lägg upp den i Fortnox först.",
+    "sendInProgress": "Någon annan skickar redan fakturan. Vänta en stund och ladda om sidan.",
     "invoiceNotFound": "Fakturan hittades inte."
   },
   "grant": {

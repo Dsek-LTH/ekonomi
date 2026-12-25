@@ -44,7 +44,7 @@ export function fortnoxFailure(
     }
     return fail(e.status ?? 502, e.message);
   }
-  // Not Fortnox's answer but a fault here (the database, a bug), which is not logged anywhere else.
+  // Not Fortnox's answer but a fault here (the database, a bug). The reason goes to the log, not to the reader.
   console.error("[fortnox] failed outside Fortnox", e);
-  return fail(502, e instanceof Error ? e.message : "fortnox.syncFailed");
+  return fail(502, "fortnox.syncFailed");
 }

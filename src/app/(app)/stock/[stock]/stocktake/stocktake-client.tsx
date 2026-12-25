@@ -7,7 +7,7 @@
 import { addToDeliveryDraft } from "../delivery/delivery-client";
 import { useStock } from "@/components/stock/stock-context";
 import { useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { ActionBar } from "@/components/action-bar";
@@ -25,7 +25,7 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useLocalDraft } from "@/lib/ui/use-local-draft";
 import { useProductScan } from "@/components/stock/use-product-scan";
 import { tagsInUse } from "@/lib/stock/tags";
-import { isQuantityInput, quantity } from "@/lib/stock/quantity";
+import { countOf, isQuantityInput } from "@/lib/stock/quantity";
 import { LEVELS, bottlesAt, type Level } from "@/lib/stock/levels";
 import type { StockLevelDto } from "@/lib/data/stock";
 import type { CreateStockEntry } from "@/lib/api/schemas/stock";
@@ -45,12 +45,10 @@ type Draft = {
 
 const draftKey = (stock: string) => `stock:stocktake:draft:${stock}`;
 
-/** A box's figure: what was typed, worked out, or 0 for nothing. */
-const figure = (text: string | undefined): number => {
-  if (!text || text.trim() === "") return 0;
-  const q = quantity(text);
-  return q.ok ? q.value : 0;
-};
+const isEmpty = (text: string | undefined): boolean => (text ?? "").trim() === "";
+
+/** A box's figure: what was typed, worked out, or 0 for nothing. An unreadable box is 0 too, and `unreadable` stops the save. */
+const figure = (text: string | undefined): number => countOf(text) ?? 0;
 
 export default function StocktakeClient({
   products,
@@ -61,7 +59,7 @@ export default function StocktakeClient({
 }) {
   const t = useTranslations("stock");
   const { href, stock } = useStock();
-  const router = useRouter();
+  const router = useProgressRouter();
   const notify = useNotify();
   const confirm = useConfirm();
   const { mutate } = useMutation();
@@ -77,7 +75,14 @@ export default function StocktakeClient({
   });
 
   // Counted once its first box has something in it; a spirit's open bottles are optional and none when empty.
-  const counted = (id: string) => (draft.sealed[id] ?? "").trim() !== "";
+  const counted = (id: string) => !isEmpty(draft.sealed[id]);
+  /** A counted product with a half-typed or negative figure in one of its boxes. */
+  const unreadable = (p: StockLevelDto) =>
+    counted(p.id) &&
+    [
+      draft.sealed[p.id],
+      ...(p.kind === "VOLUME" ? LEVELS.map((l) => draft.open[p.id]?.[l]) : []),
+    ].some((text) => !isEmpty(text) && countOf(text) === null);
 
   const differences = (p: StockLevelDto) => {
     const sealed = figure(draft.sealed[p.id]) - p.onHand.units;
@@ -90,11 +95,12 @@ export default function StocktakeClient({
   };
 
   const countedProducts = products.filter((p) => counted(p.id));
+  const unreadableProducts = countedProducts.filter(unreadable);
   const differing = countedProducts.filter((p) => differences(p).any);
   // More sealed than the log is often a delivery booked in the wrong place, which would enter at the shelf's average and miss the restaurangrapport.
   const increases = countedProducts
     .map((p) => ({ p, n: differences(p).sealed }))
-    .filter((x) => x.n > 0);
+    .filter((x) => x.n > 0 && !unreadable(x.p));
 
   /** Hand the increases to the delivery sheet as a delivery of that many each (`addToDeliveryDraft`), and go there to book it. */
   function increasesToDelivery() {
@@ -126,7 +132,7 @@ export default function StocktakeClient({
     p: StockLevelDto,
     { className, title }: { className?: string; title?: string } = {},
   ) => {
-    if (!counted(p.id)) return null;
+    if (!counted(p.id) || unreadable(p)) return null;
     const diff = differences(p);
     return diff.any ? (
       <Tag tone="warning" size="sm" className={cn(className, "tabular-nums")} title={title}>
@@ -181,7 +187,7 @@ export default function StocktakeClient({
 
   /** Book every counted product as one COUNT each through the dialog's route, one at a time (each write replays that product's log). Refused ones stay on the sheet, booked ones are cleared. */
   async function save() {
-    if (countedProducts.length === 0 || saving) return;
+    if (countedProducts.length === 0 || unreadableProducts.length > 0 || saving) return;
     setSaving(true);
     const written: string[] = [];
     try {
@@ -265,7 +271,7 @@ export default function StocktakeClient({
               onChange={(e) => setQuery(e.target.value)}
             />
           </div>
-          <Button phoneIcon={t("scan.action")} variant="secondary" size="sm" onClick={scan}>
+          <Button phoneIcon={t("scan.action")} variant="secondary" onClick={scan}>
             <IconScan className="size-4" />
           </Button>
           <Checkbox
@@ -479,8 +485,8 @@ export default function StocktakeClient({
             })}
           </span>
         }
-        missing={[]}
-        missingLabel=""
+        missing={unreadableProducts.map((p) => ({ label: p.name, go: () => jumpTo(p.id) }))}
+        missingLabel={t("stocktakeSheet.unreadable")}
         note={
           increases.length > 0 ? (
             // One line from md, as ActionBar keeps it: the sentence truncates, the button does not.
@@ -505,7 +511,7 @@ export default function StocktakeClient({
         submit={{
           label: t("stocktakeSheet.save", { count: countedProducts.length }),
           onClick: save,
-          disabled: countedProducts.length === 0,
+          disabled: countedProducts.length === 0 || unreadableProducts.length > 0,
           loading: saving,
         }}
       />

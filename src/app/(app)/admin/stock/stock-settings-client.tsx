@@ -150,7 +150,6 @@ function StockSection({
 
   const account = (key: "purchaseOffsetAccount" | "boardCostAccount" | "boardSalesAccount") => (
     <Combobox
-      size="sm"
       options={accountOptions}
       value={s[key]}
       onChange={(v) => draft.set(key, v)}
@@ -170,7 +169,6 @@ function StockSection({
       | "boardSalesCostCenterId",
   ) => (
     <Combobox
-      size="sm"
       options={costCenterOptions}
       value={s[key]}
       onChange={(v) => draft.set(key, v)}
@@ -281,7 +279,6 @@ function StockSection({
             missing={needed(s.voucherSeries)}
           >
             <Input
-              size="sm"
               className="min-w-0 font-mono uppercase"
               value={s.voucherSeries}
               onChange={(e) => draft.set("voucherSeries", e.target.value.toUpperCase())}
@@ -296,7 +293,6 @@ function StockSection({
             missing={needed(s.postingStartsOn)}
           >
             <DateInput
-              size="sm"
               value={s.postingStartsOn}
               onChange={(e) => draft.set("postingStartsOn", e.target.value)}
               aria-label={t("field.postingStartsOn")}
@@ -309,7 +305,6 @@ function StockSection({
         <ul>
           <SettingRow label={t("expiry.leadDays")} hint={t("expiry.leadDaysHint")}>
             <Input
-              size="sm"
               value={s.expiryLeadDays}
               onChange={(e) => draft.set("expiryLeadDays", e.target.value)}
               inputMode="numeric"
@@ -442,7 +437,6 @@ function GroupTable({
                     error={required && !group[key] ? t("needed") : undefined}
                   >
                     <Combobox
-                      size="sm"
                       options={accountOptions}
                       value={group[key] ?? ""}
                       onChange={(v) => edits.set(group.id, { [key]: v || null })}
@@ -466,7 +460,6 @@ function GroupTable({
       {!byCategory && (
         <div className="flex gap-2 px-inset py-3">
           <Input
-            size="sm"
             className="min-w-0 max-w-xs"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -476,7 +469,6 @@ function GroupTable({
           <Button
             phoneIcon={t("groups.add")}
             variant="secondary"
-            size="sm"
             disabled={name.trim() === ""}
             loading={pending === `${stock}.addGroup`}
             onClick={add}

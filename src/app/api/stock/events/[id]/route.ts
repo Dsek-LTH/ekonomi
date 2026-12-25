@@ -24,6 +24,11 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
   const parsed = await parseBody(req, PatchStockEvent);
   if (!parsed.ok) return parsed.res;
 
+  if (parsed.data.costCenterId) {
+    const found = await prisma.costCenter.count({ where: { id: parsed.data.costCenterId } });
+    if (!found) return fail(404, "costCenter.notFound");
+  }
+
   const day = new Date(parsed.data.date);
 
   const saved = await bulkTransaction(async (tx) => {

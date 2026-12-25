@@ -6,7 +6,7 @@
 // Takes a sum too ("200+300", "1250*0,25"), worked out on blur or Enter. A bad sum stays as typed, in red.
 // Not type="number": it drops a lone "-", refuses "1 234,50" and blanks half-typed input.
 import { isAmountInput, isSum, isSumInput, settleAmount } from "@/lib/domain/money";
-import { Input, SuffixedInput, type ControlSize, type FieldWidth } from "@/components/ui/field";
+import { Input, SuffixedInput, type FieldWidth } from "@/components/ui/field";
 import { cn } from "@/lib/ui/utils";
 
 export function amountFieldProps({
@@ -44,7 +44,6 @@ export function AmountInput({
   value,
   onChange,
   suffix,
-  size = "md",
   width = "sm",
   className,
   inputClassName,
@@ -56,7 +55,6 @@ export function AmountInput({
   value: string;
   onChange: (value: string) => void;
   suffix?: React.ReactNode;
-  size?: ControlSize;
   /** An amount's own width by default (FIELD_WIDTH in components/ui/field.tsx). */
   width?: FieldWidth;
   className?: string;
@@ -77,7 +75,6 @@ export function AmountInput({
       if (!e.defaultPrevented) onKeyDown?.(e);
     },
     "aria-invalid": field["aria-invalid"] ?? props["aria-invalid"],
-    size,
     width,
   };
 

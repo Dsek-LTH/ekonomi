@@ -463,13 +463,12 @@ export function ProductDialog({
                 <div>
                   <Issue>{t("barcode.confirm")}</Issue>
                   <div className="mt-2 flex flex-wrap gap-2">
-                    <Button size="sm" onClick={() => answerNoBarcode(true)}>
+                    <Button onClick={() => answerNoBarcode(true)}>
                       <IconCheck className="size-4" />
                       {t("barcode.confirmYes")}
                     </Button>
                     <Button
                       iconOnly={t("barcode.confirmNo")}
-                      size="sm"
                       variant="secondary"
                       onClick={() => answerNoBarcode(false)}
                     >

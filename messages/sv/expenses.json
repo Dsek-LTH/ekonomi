@@ -101,7 +101,7 @@
     "noMatch": "Ingen matchning.",
     "more": "Mer",
     "book": "Kontera",
-    "fortnoxNotConnected": "Fortnox är inte anslutet. Anslut det under Bokföring först.",
+    "fortnoxNotConnected": "Fortnox är inte anslutet. Anslut det under Inställningar → Fortnox först.",
     "fortnoxNotSignedIn": "Du är inte inloggad mot Fortnox. Logga in via din profil, så går det att bokföra.",
     "submit": "Skicka in",
     "approve": "Attestera",
@@ -174,6 +174,7 @@
       "confirm": "Dra tillbaka"
     },
     "export": {
+      "receiptsMissing": "{count, plural, one {Ett kvitto} other {# kvitton}} kunde inte läggas i PDF:en på verifikationen. Bifoga för hand i Fortnox.",
       "attachWarning": "Kvittot laddades upp men kunde inte kopplas till verifikationen: {detail}"
     },
     "match": {
@@ -191,7 +192,7 @@
     "recall": {
       "title": "Dra tillbaka utlägget?",
       "message": "Utlägget går tillbaka till utkast och försvinner ur attestkön. Du kan sedan ändra det (till exempel från eget utlägg till sektionskort) och skicka in det igen. Referensnumret behålls.",
-      "messageAttested": "Utlägget går tillbaka till utkast och försvinner ur attestkön. {count, plural, =1 {En attest} other {# attester}} tas bort, eftersom de gäller utlägget så som det såg ut. Du kan sedan ändra det och skicka in det igen; referensnumret behålls.",
+      "messageAttested": "Utlägget går tillbaka till utkast och försvinner ur attestkön. {count, plural, =1 {En attest} other {# attester}} tas bort, eftersom de gäller utlägget så som det såg ut. Du kan sedan ändra det och skicka in det igen. Referensnumret behålls.",
       "confirm": "Dra tillbaka"
     }
   },

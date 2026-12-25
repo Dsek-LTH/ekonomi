@@ -89,8 +89,8 @@ export async function getBoardWithdrawals(filter: {
         },
       },
     },
+    // No limit: the invoices are added up from these rows.
     orderBy: [{ entry: { occurredAt: "desc" } }, { createdAt: "desc" }],
-    take: 1000,
     select: {
       id: true,
       qty: true,

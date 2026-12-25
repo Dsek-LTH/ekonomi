@@ -25,7 +25,7 @@ export function SearchInput({
       <input
         id={id ?? autoId}
         type="search"
-        // The field's own sizes (CONTROL_SIZES.sm) but its corner: two radius classes would be settled by stylesheet
+        // The field's own sizes (CONTROL_BOX) but its corner: two radius classes would be settled by stylesheet
         // order, not by which came last. Wider ends than a field's, as a pill's curve takes room.
         className={cn(
           "field-ring h-9 w-full rounded-full field-fill pl-9 pr-3.5 text-sm text-foreground placeholder:text-muted sm:h-8",

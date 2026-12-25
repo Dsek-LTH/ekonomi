@@ -57,7 +57,7 @@ export function UpdatedElsewhere({
       <Notice tone="danger">
         <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {t("staleBanner")}
-          <Button phoneIcon={t("reload")} size="sm" variant="secondary" onClick={reload}>
+          <Button phoneIcon={t("reload")} variant="secondary" onClick={reload}>
             <IconSync className="size-4" />
           </Button>
         </span>
@@ -71,15 +71,10 @@ export function UpdatedElsewhere({
           <ModalFooter>
             <span />
             <div className="flex gap-2.5">
-              <Button
-                iconOnly={t("close")}
-                variant="secondary"
-                size="sm"
-                onClick={() => setOpen(false)}
-              >
+              <Button iconOnly={t("close")} variant="secondary" onClick={() => setOpen(false)}>
                 <IconX className="size-4" />
               </Button>
-              <Button autoFocus size="sm" onClick={reload}>
+              <Button autoFocus onClick={reload}>
                 <IconSync className="size-4" />
                 {t("reload")}
               </Button>

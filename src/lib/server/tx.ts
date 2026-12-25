@@ -34,6 +34,22 @@ export async function serializable<T>(fn: (tx: TxClient) => Promise<T>): Promise
   }
 }
 
+/**
+ * Thrown inside a transaction to undo it and still answer with something. A plain `return` commits what was already
+ * written. The caller reads `outcome` back with `orRefusal`.
+ */
+export class Refusal<T> extends Error {
+  constructor(readonly outcome: T) {
+    super("The transaction was refused.");
+  }
+}
+
+/** The outcome of a `Refusal`, or the error again if it is anything else. */
+export function orRefusal<T>(err: unknown): T {
+  if (err instanceof Refusal) return err.outcome as T;
+  throw err;
+}
+
 /** A transaction that writes a lot, with room to finish (Prisma's 5s default is too short). Ordinary isolation. */
 export function bulkTransaction<T>(fn: (tx: TxClient) => Promise<T>): Promise<T> {
   return prisma.$transaction(fn, { timeout: 30_000, maxWait: 10_000 });

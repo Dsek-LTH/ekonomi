@@ -7,7 +7,13 @@ import { prisma } from "@/lib/server/db";
 import { attestersOf, holdersOf } from "@/lib/server/notify";
 import { digestFor } from "@/lib/server/weekly-digest";
 import { renderHtml, renderText, type Email } from "@/lib/email/render";
-import { cardTransactionsEmail, emailT, expenseNotice, invoiceNotice } from "@/lib/email/content";
+import {
+  cardTransactionsEmail,
+  emailT,
+  expenseNotice,
+  invoiceNotice,
+  reminderEmail,
+} from "@/lib/email/content";
 import { loadUser } from "@/lib/server/current-user";
 import { invoiceScopeWhere, invoiceViewerOf } from "@/lib/data/supplier-invoices";
 import { REIMBURSEMENT_DEADLINE_DAYS } from "@/lib/domain/status";
@@ -39,6 +45,7 @@ const EXPENSE_SELECT = {
   grossAmount: true,
   purchaseDate: true,
   paymentType: true,
+  status: true,
   submitterId: true,
   submitter: { select: { name: true } },
   allocations: { select: { costCenter: { select: { code: true, name: true } } } },
@@ -176,6 +183,17 @@ export async function sendTestEmail(
   } else if (kind === "SUPPLIER_INVOICE_ASSIGNED" || kind === "SUPPLIER_INVOICE_SUBMITTED") {
     email = await invoiceEmail(kind, recipient, sender);
     if (!email) return { ok: false, error: "noInvoice" };
+  } else if (kind === "EXPENSE_REMINDER") {
+    // One waiting for their attest when there is one, or else their own.
+    const e = await pickExpense("attester", recipient.id);
+    if (!e) return { ok: false, error: "noExpense" };
+    const state =
+      e.submitterId !== recipient.id
+        ? "attest"
+        : e.status === "CHANGES_REQUESTED"
+          ? "changes"
+          : "draft";
+    email = reminderEmail(sender.name, null, [{ expense: e, state, submitter: e.submitter.name }]);
   } else {
     email = await digestFor(recipient);
     if (!email) return { ok: false, error: "nothingWaiting" };

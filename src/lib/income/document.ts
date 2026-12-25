@@ -95,20 +95,14 @@ export async function renderIncomeDocument(
   }
 }
 
-/** The report's stored document, rendering and storing it if missing. Idempotent: the key derives from the report id. `attestation` is the booker. */
+/**
+ * Draw the document and store it, at booking. Always drawn anew: one left by a booking that failed may say what the lines
+ * said then. The key derives from the report id, so it replaces that one. `attestation` is the booker.
+ */
 export async function storeIncomeDocument(
   reportId: string,
   attestation: DocumentAttestation,
 ): Promise<StoreResult> {
-  const existing = await prisma.incomeReport.findUnique({
-    where: { id: reportId },
-    select: { documentKey: true, documentFilename: true },
-  });
-  if (!existing) return { ok: false, reason: "reportNotFound" };
-  if (existing.documentKey && existing.documentFilename) {
-    return { ok: true, key: existing.documentKey, filename: existing.documentFilename };
-  }
-
   const rendered = await renderIncomeDocument(reportId, attestation);
   if (!rendered.ok) return rendered;
 

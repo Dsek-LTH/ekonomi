@@ -7,6 +7,7 @@ import { randomUUID } from "node:crypto";
 import type { Prisma } from "@/lib/generated/prisma/client";
 import { lockForAppend, nextSortOrder } from "@/lib/server/sort-order";
 import { sheetName } from "@/lib/budget";
+import { oreToSEK } from "@/lib/domain/money";
 import { changeLabel, isActive, type ChangeKind } from "@/lib/budget/changes";
 
 type SourceAccount = {
@@ -57,8 +58,12 @@ const sourceAccountInclude = {
   },
 } as const;
 
+// Every reader of `@L<id>:<field>` takes letters and digits only, so a hyphen would make each reference unreadable.
+const newLineId = (): string => randomUUID().replaceAll("-", "");
+
+// Hyphens are read here: rows copied before `newLineId` have them in their ids.
 function repointRefs(text: string, idMap: Map<string, string>): string {
-  return text.replace(/@L([A-Za-z0-9]+)/g, (whole, id: string) => {
+  return text.replace(/@L([A-Za-z0-9-]+)(?=:)/g, (whole, id: string) => {
     const next = idMap.get(id);
     return next ? `@L${next}` : whole;
   });
@@ -83,7 +88,7 @@ function planAccounts(
     });
 
     for (const li of acct.lineItems) {
-      const id = randomUUID();
+      const id = newLineId();
       idMap.set(li.id, id);
       lineRows.push({
         id,
@@ -102,10 +107,11 @@ function planAccounts(
     for (const adj of acct.adjustments) {
       if (!isActive(adj.change)) continue;
       lineRows.push({
-        id: randomUUID(),
+        id: newLineId(),
         accountId,
         description: `${changeLabel(adj.change.kind, adj.change.seq)}: ${adj.change.reason}`,
-        expression: String(adj.amount),
+        // The amount is in öre, and a row is written in kronor.
+        expression: String(oreToSEK(adj.amount)),
         sortOrder: n++,
         quantity: null,
         unitPrice: null,

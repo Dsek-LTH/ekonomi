@@ -5,7 +5,7 @@
 // is put. One table, the usual products on top, a stepper each, and one button. Nothing is written until the button,
 // and what is typed is kept in the browser until it has been, so a dead spot between the shelves loses nothing.
 import { useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useProgressRouter } from "@/components/shell/route-progress";
 import { useTranslations } from "next-intl";
 
 import { PinnedBar } from "@/components/action-bar";
@@ -56,7 +56,7 @@ export default function MoveClient({
 }) {
   const t = useTranslations("stock.move");
   const { stock } = useStock();
-  const router = useRouter();
+  const router = useProgressRouter();
   const notify = useNotify();
   const { pending, mutate } = useMutation();
   const ts = useTranslations("stock.stepper");
@@ -294,7 +294,6 @@ export default function MoveClient({
                     <Button
                       iconOnly={t("undo")}
                       variant="secondary"
-                      size="sm"
                       loading={pending === `undo:${b.batchId}`}
                       onClick={() => undo(b)}
                     >
@@ -314,7 +313,6 @@ export default function MoveClient({
           {/* In a fixed box: the field is full width by default, and in this row it took the button's room. */}
           <div className="w-40 shrink-0">
             <DateInput
-              size="sm"
               value={day}
               max={today}
               onChange={(e) => setDay(e.target.value)}

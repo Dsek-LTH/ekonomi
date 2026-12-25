@@ -137,7 +137,6 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
       searchable: true,
       cell: (c) => (
         <Combobox
-          size="sm"
           className="w-full sm:w-64"
           options={userOptions}
           value={c.holderId ?? ""}
@@ -163,7 +162,6 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
       searchable: true,
       cell: (c) => (
         <Combobox
-          size="sm"
           className="w-full sm:w-56"
           options={unitOptions}
           value={c.resultUnitId ?? ""}
@@ -226,7 +224,7 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
         empty={cards.length === 0 ? t("empty") : t("noMatch")}
         action={
           !adding && (
-            <Button phoneIcon={t("new")} size="sm" onClick={() => setAdding(true)}>
+            <Button phoneIcon={t("new")} onClick={() => setAdding(true)}>
               <IconPlus className="size-4" />
             </Button>
           )
@@ -237,7 +235,6 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
             <div className="flex flex-wrap items-center gap-2">
               <div className="w-32">
                 <Input
-                  size="sm"
                   autoFocus
                   value={newLast4}
                   onChange={(e) => setNewLast4(e.target.value.replace(/\D/g, "").slice(0, 4))}
@@ -252,7 +249,6 @@ function CardsTable({ cards, users, resultUnits }: CardsProps) {
                 />
               </div>
               <Button
-                size="sm"
                 loading={pending === "new-card"}
                 disabled={newLast4.length !== 4}
                 onClick={addCard}

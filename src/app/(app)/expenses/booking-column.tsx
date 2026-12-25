@@ -15,7 +15,7 @@ import type { Expense } from "@/lib/domain/types";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
 import { useLiveBookkeeping } from "./use-live-bookkeeping";
-import { ExportResolveDialog } from "./export-resolve-dialog";
+import { ExportResolveDialog } from "@/components/export-resolve-dialog";
 
 /** Amber and pulsing while under way, red and still when stuck waiting on a person. */
 function CornerDot({ tone }: { tone: "warning" | "danger" }) {
@@ -152,7 +152,8 @@ export function useBookingColumn(
 
   const dialog = resolving && (
     <ExportResolveDialog
-      expenseId={resolving.id}
+      record="expense"
+      id={resolving.id}
       label={expenseLabel(resolving)}
       by={live.exporting[resolving.id]?.by?.name ?? null}
       onClose={() => setResolving(null)}
