@@ -337,30 +337,24 @@ function ClosedTabs({ closed, resend }: { closed: ClosedTabDto[]; resend?: Resen
       mobile: "trailing",
       cell: (c) => <Amount value={oreToSEK(c.totalOre)} />,
     },
-    ...(resend
-      ? [
-          {
-            key: "actions",
-            header: "",
-            align: "right",
-            mobile: "actions",
-            cell: (c) =>
-              !c.documentNumber && (
-                <Button
-                  iconOnly={t("resend")}
-                  size="sm"
-                  variant="secondary"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setResending(c);
-                  }}
-                >
-                  <IconSend className="size-4" />
-                </Button>
-              ),
-          } satisfies Column<ClosedTabDto>,
-        ]
-      : []),
+    {
+      key: "actions",
+      header: "",
+      align: "right",
+      mobile: "actions",
+      hidden: !resend,
+      cell: (c) =>
+        !c.documentNumber && (
+          <Button
+            iconOnly={t("resend")}
+            size="sm"
+            variant="secondary"
+            onClick={() => setResending(c)}
+          >
+            <IconSend className="size-4" />
+          </Button>
+        ),
+    },
   ];
 
   return (

@@ -8,7 +8,12 @@ import { fail, gate } from "@/lib/api/guard";
 import { documentText } from "@/lib/server/invoice-prefill";
 import { markOfWords, type DocumentMark } from "@/lib/document-marks";
 import { today } from "@/lib/domain/date";
-import { printedValues, receiptDate, receiptRows } from "@/lib/domain/receipt-rows";
+import {
+  printedValues,
+  receiptDate,
+  receiptRows,
+  type PrintedValue,
+} from "@/lib/domain/receipt-rows";
 import { extractReceipt } from "@/lib/domain/invoice-extract";
 import { withVat } from "@/lib/domain/invoice-vat";
 import type { ReadStep } from "@/lib/receipt-read-steps";
@@ -97,17 +102,17 @@ export async function POST(req: Request) {
         }
         step({ step: "values" });
         const printed = printedValues(text.words);
-        const marked = <T>(list: { words: number[]; value: string | number }[]) =>
+        const marked = <T extends string | number>(list: PrintedValue<T>[]) =>
           list.flatMap((p) => {
             const mark = markOfWords(p.words, text.words);
-            return mark ? [{ value: p.value as T, mark }] : [];
+            return mark ? [{ value: p.value, mark }] : [];
           });
         // The receipt model (receipt-model.json): a receipt's date and total, weighed as receipts print them.
         const read = extractReceipt(text.words, today()).fields;
         const result: ReadReceipt = {
           rows,
-          dates: marked<string>(printed.dates),
-          amounts: marked<number>(printed.amounts),
+          dates: marked(printed.dates),
+          amounts: marked(printed.amounts),
           // The rule as a fallback for a date the model leaves empty.
           date: read.invoiceDate ?? receiptDate(text.words, printed.dates, null, today()),
           amount: read.amount ?? null,

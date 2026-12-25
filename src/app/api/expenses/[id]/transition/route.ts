@@ -31,7 +31,7 @@ import { cancelsOut } from "@/lib/domain/matching";
 import { attestersOf, deliverSoon, holdersOf, notify } from "@/lib/server/notify";
 import { expenseNotice } from "@/lib/email/content";
 import { isFutureDate, isoDay } from "@/lib/domain/date";
-import type { ExpenseStatus } from "@/lib/generated/prisma/client";
+import type { ExpenseEventType, ExpenseStatus } from "@/lib/generated/prisma/client";
 
 type SimpleAction = "submit" | "request_changes";
 
@@ -39,7 +39,7 @@ type SimpleAction = "submit" | "request_changes";
 
 const SIMPLE_TRANSITIONS: Record<
   SimpleAction,
-  { from: ExpenseStatus[]; to: ExpenseStatus; event: string; requireComment?: boolean }
+  { from: ExpenseStatus[]; to: ExpenseStatus; event: ExpenseEventType; requireComment?: boolean }
 > = {
   submit: {
     from: SUBMITTABLE_STATUSES,
@@ -621,7 +621,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
         await tx.expenseEvent.create({
           data: {
             expenseId: expense.id,
-            type: rule.event as Parameters<typeof tx.expenseEvent.create>[0]["data"]["type"],
+            type: rule.event,
             actorId,
             comment: comment || null,
           },

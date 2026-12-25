@@ -134,7 +134,7 @@ function LogRow({ row, showRecipient }: { row: EmailLogRow; showRecipient: boole
   return (
     <Link
       href={`/admin/email/${row.id}`}
-      className="flex w-full items-start gap-3 px-4 py-3 text-left transition-colors hover:bg-hover"
+      className="flex items-start gap-3 px-4 py-3 transition-colors hover:bg-hover"
     >
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium">{row.subject}</span>

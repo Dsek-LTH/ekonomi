@@ -8,6 +8,7 @@
 // Refresh tokens rotate on every refresh, so each refresh persists the new pair.
 import { prisma } from "@/lib/server/db";
 import { decryptSecret, encryptSecret } from "@/lib/server/secrets";
+import { decodeCp437 } from "./sie";
 import { VOUCHER_DESCRIPTION_MAX } from "./voucher-text";
 import { ROW_TEXT_MAX } from "@/lib/domain/cost-center-tag";
 import { FORTNOX_WRITE_TIMEOUT_MS } from "@/lib/domain/export-claim";
@@ -240,14 +241,7 @@ export async function getServiceToken(): Promise<string> {
       } catch (e) {
         // Fortnox refused (no retry helps): returned out of the transaction so recording it
         // is not rolled back. Other errors (timeout, 5xx) are not recorded.
-        if (
-          e instanceof FortnoxError &&
-          e.status !== undefined &&
-          e.status >= 400 &&
-          e.status < 500
-        ) {
-          return { refused: e };
-        }
+        if (refusedByFortnox(e)) return { refused: e };
         throw e;
       }
       await tx.fortnoxConnection.update({
@@ -382,8 +376,6 @@ async function fortnoxPost<T>(path: string, token: string, body: unknown): Promi
   if (!res.ok) throw new FortnoxError(fortnoxErrorMessage(json, res.status), res.status);
   return json as T;
 }
-
-import { decodeCp437 } from "@/lib/fortnox/sie";
 
 // ── Read side: financial years + SIE ledger export ────────────────
 

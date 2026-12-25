@@ -88,12 +88,11 @@ export function wordsOfRow(text: string, box: PdfBox, line: number): DocWord[] {
     const per = (span.x1 - span.x0) / Math.max(1, span.end - span.start);
     const piece = text.slice(span.start, span.end);
     const prev = out[out.length - 1];
-    let first = true;
     for (const m of piece.matchAll(/\S+/g)) {
-      const start = span.start + m.index!;
+      const start = span.start + m.index;
       const x0 = span.x0 + per * (start - span.start);
       const x1 = span.x0 + per * (start - span.start + m[0].length);
-      if (first && prev && glued && m.index === 0 && x0 - prev.x1 < per / 3) {
+      if (prev && glued && m.index === 0 && x0 - prev.x1 < per / 3) {
         prev.text += m[0];
         prev.x1 = x1;
       } else {
@@ -109,7 +108,6 @@ export function wordsOfRow(text: string, box: PdfBox, line: number): DocWord[] {
           start,
         });
       }
-      first = false;
     }
     // The next piece may join this one's last word only if this piece ends in it.
     glued = /\S$/.test(piece);

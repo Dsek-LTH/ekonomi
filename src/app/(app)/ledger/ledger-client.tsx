@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
 import { useNotify } from "@/components/shell/notifications";
@@ -15,7 +15,6 @@ import { SkeletonSheet } from "@/components/ui/skeleton";
 
 import { budgetLabel } from "@/lib/budget/compare";
 import { ANY_CC, NO_CC } from "@/lib/ledger/cost-center-filter";
-import type { FortnoxStatus } from "@/lib/domain/types";
 import { ChartParameters, ReportParameters } from "./report-controls";
 import {
   ReportGroupCard,
@@ -34,7 +33,6 @@ import { PanelTools } from "@/components/report-panel";
 import { useFormat } from "@/lib/ui/use-format";
 import { cn } from "@/lib/ui/utils";
 import {
-  EMPTY_VIEW,
   needsPriorYear,
   type QueryState,
   type ResultColumn,
@@ -42,10 +40,9 @@ import {
   type ReportGroup,
   type ReportResponse,
   type RowView,
-  type ViewOptions,
 } from "./report-types";
 
-import { capitalize, monthName, periodOptions } from "@/lib/ui/period";
+import { periodOptions } from "@/lib/ui/period";
 
 const INITIAL: QueryState = {
   kind: "RESULT",
@@ -60,11 +57,9 @@ const INITIAL: QueryState = {
 };
 
 export default function LedgerClient({
-  fortnox,
   costCenters,
   fiscalYearId,
 }: {
-  fortnox: FortnoxStatus;
   costCenters: { code: string; name: string }[];
   /** The header's räkenskapsår. Changing it remounts this (page.tsx keys it by the year). Null before any year is synced. */
   fiscalYearId: number | null;
@@ -77,15 +72,6 @@ export default function LedgerClient({
   const notify = useNotify();
   const { date, dateTime } = useFormat();
   const locale = useLocale();
-  // Chart month labels: short and yearless on the axis, full in a readout.
-  const chartMonthLabel = useCallback(
-    (m: string, long = false) => {
-      const [y, mm] = m.split("-");
-      const name = capitalize(monthName(locale, Number(mm) - 1, long));
-      return long ? `${name} ${y}` : name;
-    },
-    [locale],
-  );
 
   const [data, setData] = useState<ReportResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -96,7 +82,8 @@ export default function LedgerClient({
   // State, so it is the same object for the life of the page (the year's, see fiscalYearId).
   const [initial] = useState<QueryState>(() => ({ ...INITIAL, year: fiscalYearId }));
   const [query, setQuery] = useState<QueryState>(initial);
-  const [view, setView] = useState<ViewOptions>(EMPTY_VIEW);
+  // Show the difference against the comparison column (off by default: it costs width). Applied in memory, no refetch.
+  const [diff, setDiff] = useState(false);
 
   /** Table or charts over the same report. The charts are their own fetch, made the first time somebody switches. */
   const [mode, setMode] = useState<"TABLE" | "CHART">("TABLE");
@@ -171,7 +158,7 @@ export default function LedgerClient({
    * The same period, cut for the charts (/api/ledger/trend). Declarative: the url is the state, fetched when the charts
    * are on screen and refetched when their parameters move. Null while the table shows or for a balansrapport.
    */
-  const trendUrl = useMemo(() => {
+  const trendUrl = (() => {
     if (mode !== "CHART" || query.kind !== "RESULT" || query.year == null) return null;
     const params = new URLSearchParams({ year: String(query.year), compare: query.compare });
     if (query.from) params.set("from", query.from);
@@ -179,7 +166,7 @@ export default function LedgerClient({
     for (const cc of query.costCenters) params.append("costCenter", cc);
     if (query.budget) params.set("budget", query.budget);
     return `/api/ledger/trend?${params.toString()}`;
-  }, [mode, query]);
+  })();
 
   const {
     data: trend,
@@ -322,7 +309,7 @@ export default function LedgerClient({
     isBalance,
     showComparison,
     comparisonLabel,
-    diff: view.diff,
+    diff,
     columns,
   };
 
@@ -357,7 +344,7 @@ export default function LedgerClient({
       specified: query.group === "SPECIFIED",
       showComparison,
       comparisonLabel: comparisonFull,
-      diff: view.diff,
+      diff,
       columns,
       t,
     });
@@ -378,7 +365,7 @@ export default function LedgerClient({
           "lg:-mb-14",
           // One or the other, never both: `cn` joins rather than merges.
           hasPanel
-            ? "lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-6"
+            ? "lg:grid lg:grid-cols-[20rem_minmax(0,1fr)] lg:grid-rows-1 lg:gap-6"
             : "lg:flex lg:flex-col",
           // `!` because the height is an inline style, and a printout must not stop at the window's edge.
           "print:block print:h-auto!",
@@ -435,8 +422,8 @@ export default function LedgerClient({
                   onQuery={update}
                   costCenters={costCenters}
                   budgets={data.budgets}
-                  diff={view.diff}
-                  onDiff={(diff) => setView((v) => ({ ...v, diff }))}
+                  diff={diff}
+                  onDiff={setDiff}
                   columns={columns}
                   onColumns={changeColumns}
                   synced={syncedNote}
@@ -460,7 +447,7 @@ export default function LedgerClient({
                 className="lg:flex lg:min-h-0 lg:flex-1 lg:flex-col"
                 style={reportSurfaceVars(reportColumns(shape))}
               >
-                <ReportScroller className="min-h-0 flex-1">
+                <ReportScroller>
                   <ReportSkeleton shape={shape} />
                 </ReportScroller>
               </div>
@@ -477,7 +464,7 @@ export default function LedgerClient({
                 <div className="hidden print:block">
                   <h2 className="text-lg font-semibold">
                     {t("charts.diagram")}
-                    {fortnox.companyName ? ` - ${fortnox.companyName}` : ""}
+                    {data.meta?.companyName ? ` - ${data.meta.companyName}` : ""}
                   </h2>
                   <p className="mt-0.5 text-sm text-muted">
                     {[
@@ -517,22 +504,18 @@ export default function LedgerClient({
                   // The table's skeleton, so switching views does not change what waiting looks like.
                   <SkeletonSheet rows={10} columns={4} />
                 ) : (
-                  <ReportCharts
-                    data={trend}
-                    monthLabel={chartMonthLabel}
-                    noCostCenterLabel={t("noCostCenter")}
-                  />
+                  <ReportCharts data={trend} />
                 )
               ) : (
                 <>
                   {report && report.groups.length > 0 && (
                     <ReportPrint
                       report={report}
-                      view={view}
+                      diff={diff}
                       columns={columns}
                       showComparison={showComparison}
                       comparison={data.comparison}
-                      companyName={data.meta?.companyName ?? fortnox.companyName ?? null}
+                      companyName={data.meta?.companyName ?? null}
                       orgNumber={data.meta?.orgNumber ?? null}
                       latestVouchers={data.meta?.latestVouchers ?? []}
                       financialYear={
@@ -554,7 +537,7 @@ export default function LedgerClient({
                   ) : (
                     <>
                       {/* Every group card in one scrollport, so columns line up structurally; from lg it is the page's only scroller. */}
-                      <ReportScroller className="min-h-0 flex-1 print:hidden">
+                      <ReportScroller className="print:hidden">
                         <div className="space-y-5">
                           {report.groups.map((g) => (
                             <ReportGroupCard

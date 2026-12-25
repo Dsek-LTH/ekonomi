@@ -19,12 +19,16 @@ fs.mkdirSync(OUT, { recursive: true });
 
 const W = 900,
   H = 1200;
+const BACKGROUND = "#e4e0d8";
 const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
 // ── A thermal till receipt, as a list of lines ──
 // Each line: ["c", text] centred, ["l", left, right] spread, ["-"] rule,
 // ["b", text] bold centred, [" "] blank.
-function thermal(lines, { width = 540, font = 21, lh = 31 } = {}) {
+function thermal(lines) {
+  const width = 540,
+    font = 21,
+    lh = 31;
   const x0 = (W - width) / 2,
     pad = 34;
   const height = lines.length * lh + 2 * pad + 20;
@@ -59,10 +63,10 @@ function thermal(lines, { width = 540, font = 21, lh = 31 } = {}) {
   };
 }
 
-function page(body, { bg = "#e4e0d8" } = {}) {
+function page(body) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}">
 <defs><filter id="sh" x="-10%" y="-10%" width="120%" height="120%"><feDropShadow dx="0" dy="6" stdDeviation="9" flood-opacity="0.18"/></filter></defs>
-<rect width="100%" height="100%" fill="${bg}"/>
+<rect width="100%" height="100%" fill="${BACKGROUND}"/>
 ${body}
 <g transform="translate(${W / 2} ${H / 2}) rotate(-28)"><text x="0" y="0" text-anchor="middle" font-family="Helvetica" font-weight="bold" font-size="150" fill="#c0392b" fill-opacity="0.13" letter-spacing="12">EXEMPEL</text></g>
 </svg>`;
@@ -112,14 +116,17 @@ function till(lines) {
   );
 }
 
+// ── The sheet the web-shop receipt and the e-mail are drawn on ──
+const x = 120,
+  w = 660;
+// A text from the sheet's left edge, and one that ends at its right.
+const t = (y, s, o = "") => `<text x="${x + 50}" y="${y}" ${o}>${esc(s)}</text>`;
+const r = (y, s, o = "") =>
+  `<text x="${x + w - 50}" y="${y}" text-anchor="end" ${o}>${esc(s)}</text>`;
+
 // ── A web-shop receipt, as an A4-ish page ──
 function webshop() {
-  const x = 120,
-    w = 660,
-    top = 90;
-  const t = (y, s, o = "") => `<text x="${x + 50}" y="${y}" ${o}>${esc(s)}</text>`;
-  const r = (y, s, o = "") =>
-    `<text x="${x + w - 50}" y="${y}" text-anchor="end" ${o}>${esc(s)}</text>`;
+  const top = 90;
   const rows = [
     ["Förlängningssladd 10 m", "1", "249,00"],
     ["Grenuttag 6-vägs", "2", "318,00"],
@@ -157,12 +164,7 @@ ${t(y + 150, "Betalt med kort 2026-10-03. Tack för din beställning.", 'fill="#
 
 // ── An order confirmation e-mail ──
 function orderConfirmation() {
-  const x = 120,
-    w = 660,
-    top = 110;
-  const t = (y, s, o = "") => `<text x="${x + 50}" y="${y}" ${o}>${esc(s)}</text>`;
-  const r = (y, s, o = "") =>
-    `<text x="${x + w - 50}" y="${y}" text-anchor="end" ${o}>${esc(s)}</text>`;
+  const top = 110;
   const body = `
 <rect x="${x}" y="${top}" width="${w}" height="900" rx="10" fill="#fff" filter="url(#sh)"/>
 <rect x="${x}" y="${top}" width="${w}" height="90" rx="10" fill="#3b5bdb"/><rect x="${x}" y="${top + 60}" width="${w}" height="30" fill="#3b5bdb"/>
@@ -213,26 +215,24 @@ async function write(name, svg, post) {
   console.log("wrote", name);
 }
 
-(async () => {
-  await write("valid-store", till(validLines));
-  await write("valid-webshop", webshop());
-  await write("invalid-order-confirmation", orderConfirmation());
-  // The same receipt, the seller's block gone.
-  await write(
-    "invalid-no-seller",
-    till([["b", "KVITTO"], [" "], ["-"], ...items, ...totals, ...footer]),
-  );
-  await write("invalid-no-vat", till(terminalLines));
-  // The valid receipt photographed badly: tilted, out of focus, the bottom
-  // (totals, VAT and receipt number) outside the frame.
-  await write("invalid-unreadable", till(validLines), async (img) => {
-    const buf = await img.png().toBuffer();
-    const tilted = await sharp(buf).rotate(7, { background: "#e4e0d8" }).blur(4.2).toBuffer();
-    const meta = await sharp(tilted).metadata();
-    const left = Math.round((meta.width - W) / 2);
-    // Shift the frame down so the top is in view and the bottom is cut off.
-    return sharp(tilted)
-      .extract({ left, top: Math.round(meta.height * 0.0), width: W, height: Math.round(H * 0.62) })
-      .resize(W, H, { fit: "cover", position: "top" });
-  });
-})();
+await write("valid-store", till(validLines));
+await write("valid-webshop", webshop());
+await write("invalid-order-confirmation", orderConfirmation());
+// The same receipt, the seller's block gone.
+await write(
+  "invalid-no-seller",
+  till([["b", "KVITTO"], [" "], ["-"], ...items, ...totals, ...footer]),
+);
+await write("invalid-no-vat", till(terminalLines));
+// The valid receipt photographed badly: tilted, out of focus, the bottom
+// (totals, VAT and receipt number) outside the frame.
+await write("invalid-unreadable", till(validLines), async (img) => {
+  const buf = await img.png().toBuffer();
+  const tilted = await sharp(buf).rotate(7, { background: BACKGROUND }).blur(4.2).toBuffer();
+  const meta = await sharp(tilted).metadata();
+  const left = Math.round((meta.width - W) / 2);
+  // Only the top 62 % is kept, so the bottom is cut off.
+  return sharp(tilted)
+    .extract({ left, top: 0, width: W, height: Math.round(H * 0.62) })
+    .resize(W, H, { fit: "cover", position: "top" });
+});

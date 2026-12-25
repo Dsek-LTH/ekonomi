@@ -45,13 +45,7 @@ import {
   withLineFields,
   withSheet,
 } from "./patch-budget";
-import {
-  CommentPanel,
-  commentsAt,
-  targetKey,
-  useCommentThreads,
-  type CommentTarget,
-} from "./sheet-comments";
+import { CommentPanel, commentsAt, useCommentThreads, type CommentTarget } from "./sheet-comments";
 import { useCellEdit, type RangeKeys } from "./use-cell-edit";
 import {
   amountForCopy,
@@ -176,14 +170,15 @@ export function CostCenterSheet(props: {
     x: number;
     y: number;
     anchor: HTMLElement;
-    items: { target: CommentTarget; label: string }[];
+    target: CommentTarget;
+    label: string;
   } | null>(null);
   const [newRow, setNewRow] = useState<Record<string, Draft>>({});
 
   const badLine = new Set(ev.badLineItems);
   const badAccount = new Set(ev.badAccounts);
   // Left margin: the row number, which is the row's handle as in a spreadsheet. A click
-  // selects the row (Shift: the rows to it), a press and drag moves it (`startLineDrag`).
+  // selects the row (Shift: the rows to it), a press and drag moves it (`pressRowNumber`).
   // `table-fixed` sizes from the colgroup, so a 0px column with padded cells overflows into its
   // neighbour; on a phone the cell is emptied instead.
   const gut = (
@@ -200,7 +195,7 @@ export function CostCenterSheet(props: {
     return (
       <td
         className={cn(
-          "relative select-none border-r border-border/60 p-0 align-middle",
+          "relative select-none border-r border-border p-0 align-middle",
           handle?.selected && SOFT_FILL,
         )}
       >
@@ -213,7 +208,7 @@ export function CostCenterSheet(props: {
             title={handle.label}
             onPointerDown={handle.onPointerDown}
             className={cn(
-              "flex h-7 w-full cursor-pointer items-center justify-center text-[11px] tabular-nums",
+              "flex h-7 w-full items-center justify-center text-[11px] tabular-nums",
               handle.selected ? "font-medium text-foreground" : "text-faint hover:text-muted",
             )}
           >
@@ -309,13 +304,12 @@ export function CostCenterSheet(props: {
     try {
       // The route returns the row it made, so no re-read of the budget is needed.
       const order = cc.accounts.find((a) => a.id === accountId)?.lineItems.map((l) => l.id) ?? [];
-      const ok = await api(
+      const ok = await api<LineItem>(
         `/api/budget-accounts/${accountId}/line-items`,
         "POST",
         body,
-        (b, data) => withLine(b, accountId, data as LineItem),
-        (data) => {
-          const lineId = (data as LineItem).id;
+        (b, line) => withLine(b, accountId, line),
+        ({ id: lineId }) => {
           record({
             kind: "line",
             created: true,
@@ -353,12 +347,12 @@ export function CostCenterSheet(props: {
   async function createAccount(kind: AccountKind, code: string) {
     if (!code.trim()) return;
     // The server resolves the name from the chart, so the new account comes from the response.
-    await api(
+    await api<Account>(
       `/api/budgets/${budgetId}/cost-centers/${cc.id}/accounts`,
       "POST",
       // The section, so the server can refuse a code that does not belong on it.
       { accountCode: code.trim(), kind },
-      (b, data) => withNewAccount(b, cc.id, data as Account),
+      (b, account) => withNewAccount(b, cc.id, account),
     );
   }
 
@@ -418,7 +412,7 @@ export function CostCenterSheet(props: {
     order: lineOrder,
     accountOf: (id) => accountOfLine.get(id)?.id,
     sheetRef,
-    isEditing: () => cellEdit.className.includes("is-editing"),
+    isEditing: () => cellEdit.editing,
   });
 
   /**
@@ -551,7 +545,7 @@ export function CostCenterSheet(props: {
   function onPasteCapture(e: React.ClipboardEvent) {
     const el = e.target as HTMLElement;
     if (!isAdmin || !(el instanceof HTMLInputElement) || el.dataset.cell === undefined) return;
-    if (cellEdit.className.includes("is-editing")) return; // typing: the caret takes it
+    if (cellEdit.editing) return; // typing: the caret takes it
     const cell = lineCellOf(el);
     if (!cell) return;
     const text = e.clipboardData.getData("text/plain").replace(/\r?\n$/, "");
@@ -626,19 +620,17 @@ export function CostCenterSheet(props: {
       Object.keys(fields).length ? [{ id, ...fields }] : [],
     );
     if (lines.length === 0 && create.length === 0) return;
-    const madeOf = (data: unknown) => (data as { created: LineItem[] }).created;
-    await api(
+    await api<{ created: LineItem[] }>(
       `/api/budgets/${budgetId}/cells`,
       "POST",
       { lines, create },
-      (b, data) =>
-        madeOf(data).reduce(
+      (b, { created }) =>
+        created.reduce(
           (acc, li) => withLine(acc, account.id, li),
           lines.reduce<Budget>((acc, { id, ...fields }) => withLineFields(acc, id, fields), b),
         ),
       // One ⌘Z for the whole paste: the cells written back and the lines made deleted.
-      (data) => {
-        const made = madeOf(data);
+      ({ created: made }) => {
         const order = [...own, ...made.map((m) => m.id)];
         const steps: UndoStep[] = [];
         if (lines.length)
@@ -676,17 +668,13 @@ export function CostCenterSheet(props: {
     const was = new Map(
       (cc.accounts.find((a) => a.id === accountId)?.lineItems ?? []).map((l) => [l.id, l]),
     );
-    return api(
+    return api<BudgetCC & { pasted: { overwritten: string[]; created: string[] } }>(
       `/api/budgets/${budgetId}/cost-centers/${cc.id}/paste`,
       "POST",
       { accountId, lineItemIds: ids, ...(lineId && { overwriteFrom: lineId }) },
       // Only this sheet's accounts are taken from the answer.
-      (b, data) =>
-        withSheet(b, cc.id, (sheet) => ({ ...sheet, accounts: (data as BudgetCC).accounts })),
-      (data) => {
-        const { accounts, pasted } = data as BudgetCC & {
-          pasted: { overwritten: string[]; created: string[] };
-        };
+      (b, { accounts }) => withSheet(b, cc.id, (sheet) => ({ ...sheet, accounts })),
+      ({ accounts, pasted }) => {
         const now = accounts.find((a) => a.id === accountId)?.lineItems ?? [];
         const after = new Map(now.map((l) => [l.id, l]));
         const order = now.map((l) => l.id);
@@ -827,7 +815,7 @@ export function CostCenterSheet(props: {
   useSheetClipboard({
     sheetRef,
     // Read when a key arrives: the document listener outlives any one render.
-    isEditing: () => cellEdit.className.includes("is-editing"),
+    isEditing: () => cellEdit.editing,
     copyRange,
     // ⌘C on the one selected cell (after a block and chosen rows).
     copyCell,
@@ -861,15 +849,11 @@ export function CostCenterSheet(props: {
         : c.kind === "rows"
           ? pasteRows(c.ids, accountId, lineId)
           : // Only this sheet's accounts are taken from the answer.
-            api(
+            api<BudgetCC>(
               `/api/budgets/${budgetId}/cost-centers/${cc.id}/paste`,
               "POST",
               { accountIds: c.ids, ...(c.lineIds && { accountLineIds: c.lineIds }) },
-              (b, data) =>
-                withSheet(b, cc.id, (sheet) => ({
-                  ...sheet,
-                  accounts: (data as BudgetCC).accounts,
-                })),
+              (b, { accounts }) => withSheet(b, cc.id, (sheet) => ({ ...sheet, accounts })),
             ),
     notify,
     t,
@@ -908,7 +892,6 @@ export function CostCenterSheet(props: {
     };
   });
 
-  const sheetProps = cellEdit;
   const chosen = rowsChosen();
   // Rows cut and waiting for a paste, drawn faded where they still are.
   const cutIds = new Set(clip?.kind === "rows" && clip.cut ? clip.ids : []);
@@ -948,25 +931,6 @@ export function CostCenterSheet(props: {
           })
       : [];
 
-  /** A press on a line's number: a click selects the row (Shift: the rows to it, ⌘: adds it), a drag moves it. */
-  function pressRowNumber(e: React.PointerEvent, li: LineItem) {
-    if (e.button !== 0) return;
-    // ⌘-click (Ctrl elsewhere): the row joins the selection, or leaves it, and nothing is dragged.
-    if (e.metaKey || e.ctrlKey) {
-      e.preventDefault();
-      range.toggleRow(li.id);
-      return;
-    }
-    const shift = e.shiftKey;
-    const select = () => range.selectRows(li.id, shift);
-    if (!isAdmin) {
-      e.preventDefault();
-      select();
-      return;
-    }
-    startLineDrag(e, li, select);
-  }
-
   /** A press on an account's own number: picks the account (Shift: the accounts to it), and a drag picks those it passes over. */
   function pressAccountNumber(e: React.PointerEvent, account: Account) {
     if (e.button !== 0) return;
@@ -1000,21 +964,16 @@ export function CostCenterSheet(props: {
     window.addEventListener("pointercancel", up);
   }
 
-  // What the drop below calls once a row has moved, kept current here since the drag's options are read when the
-  // drop comes: ends a copy (or cut) that holds the row.
-  const letGoOfCopy = useRef<(lineId: string, order: string[]) => void>(() => {});
-  useEffect(() => {
-    // `order` is the account's lines as the row now stands among them. A copy ends when one
-    // of its rows moves, or another row is slotted in between them: either way it is no longer
-    // the rows that were copied, as they sat together.
-    letGoOfCopy.current = (lineId, order) => {
-      const changes = (held: string[]) => held.includes(lineId) || landsInside(order, lineId, held);
-      if (clip?.kind === "rows" && changes(clip.ids)) onCopy(null);
-      if (heldCells && changes(heldCells.lines)) setHeldCells(null);
-      // A selected block is bounded by its corner rows, so a row slotted in would join it.
-      range.clear();
-    };
-  });
+  // `order` is the account's lines as the row now stands among them. A copy ends when one
+  // of its rows moves, or another row is slotted in between them: either way it is no longer
+  // the rows that were copied, as they sat together.
+  function letGoOfCopy(lineId: string, order: string[]) {
+    const changes = (held: string[]) => held.includes(lineId) || landsInside(order, lineId, held);
+    if (clip?.kind === "rows" && changes(clip.ids)) onCopy(null);
+    if (heldCells && changes(heldCells.lines)) setHeldCells(null);
+    // A selected block is bounded by its corner rows, so a row slotted in would join it.
+    range.clear();
+  }
 
   const lineDrag = useRowDrag<LineDrag>({
     begin: (id) => {
@@ -1050,7 +1009,7 @@ export function CostCenterSheet(props: {
       }
       // A copy is of rows where they stood: moving one of them ends it (and its frame), so a
       // copy never comes to span two accounts. The same for cells on the row moved.
-      letGoOfCopy.current(d.id, d.ids[to]);
+      letGoOfCopy(d.id, d.ids[to]);
       const ids = d.ids[to];
       api(`/api/budget-accounts/${to}/line-items/reorder`, "POST", { orderedIds: ids }, (b) =>
         withLineOrder(b, to, ids),
@@ -1070,10 +1029,23 @@ export function CostCenterSheet(props: {
   });
   const draggingLineId = lineDrag.draggingId;
 
-  /** `onClick`: what a press that never moved far enough to lift the row does instead. */
-  function startLineDrag(e: React.PointerEvent, li: LineItem, onClick?: () => void) {
-    if (!isAdmin) return;
-    lineDrag.start(e, li.id, onClick);
+  /** A press on a line's number: a click selects the row (Shift: the rows to it, ⌘: adds it), a drag moves it. */
+  function pressRowNumber(e: React.PointerEvent, li: LineItem) {
+    if (e.button !== 0) return;
+    // ⌘-click (Ctrl elsewhere): the row joins the selection, or leaves it, and nothing is dragged.
+    if (e.metaKey || e.ctrlKey) {
+      e.preventDefault();
+      range.toggleRow(li.id);
+      return;
+    }
+    const shift = e.shiftKey;
+    const select = () => range.selectRows(li.id, shift);
+    if (!isAdmin) {
+      e.preventDefault();
+      select();
+      return;
+    }
+    lineDrag.start(e, li.id, select);
   }
 
   // Drawn twice (phone strip, md tiles) from one place so they cannot disagree.
@@ -1110,14 +1082,18 @@ export function CostCenterSheet(props: {
   // Comments go on a locked budget too (the routes skip the write lock), so neither waits on isAdmin.
   async function postComment(target: CommentTarget, body: string) {
     if (target.kind === "account")
-      return api(`/api/budget-accounts/${target.accountId}/comments`, "POST", { body }, (b, data) =>
-        withComment(b, { accountId: target.accountId }, { ...(data as Comment), field: null }),
+      return api<Comment>(
+        `/api/budget-accounts/${target.accountId}/comments`,
+        "POST",
+        { body },
+        (b, comment) =>
+          withComment(b, { accountId: target.accountId }, { ...comment, field: null }),
       );
-    return api(
+    return api<Comment>(
       `/api/budget-line-items/${target.lineId}/comments`,
       "POST",
       { body, field: target.field },
-      (b, data) => withComment(b, { lineId: target.lineId }, data as Comment),
+      (b, comment) => withComment(b, { lineId: target.lineId }, comment),
     );
   }
   function deleteComment(id: string) {
@@ -1131,12 +1107,7 @@ export function CostCenterSheet(props: {
    */
   function onContextMenu(e: React.MouseEvent) {
     const el = e.target as HTMLElement;
-    if (
-      el.matches("input, textarea") &&
-      el === document.activeElement &&
-      cellEdit.className.includes("is-editing")
-    )
-      return;
+    if (el.matches("input, textarea") && el === document.activeElement && cellEdit.editing) return;
     const td = el.closest<HTMLElement>("td[data-comment-field]");
     const tr = td?.closest<HTMLElement>("tr[data-line], tr[data-account-row]");
     if (!td || !tr) return;
@@ -1151,7 +1122,8 @@ export function CostCenterSheet(props: {
       x: e.clientX,
       y: e.clientY,
       anchor: td,
-      items: [{ target, label: count ? t("cellComments", { count }) : t("commentCell") }],
+      target,
+      label: count ? t("cellComments", { count }) : t("commentCell"),
     });
   }
 
@@ -1217,7 +1189,7 @@ export function CostCenterSheet(props: {
     postComment,
     deleteComment,
     range,
-    editing: cellEdit.className.includes("is-editing"),
+    editing: cellEdit.editing,
     cutIds,
     heldRuns,
     heldAccounts,
@@ -1231,7 +1203,7 @@ export function CostCenterSheet(props: {
       {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
       <div
         ref={sheetRef}
-        {...sheetProps}
+        {...cellEdit.props}
         onContextMenu={onContextMenu}
         onPasteCapture={onPasteCapture}
         onMouseDown={(e) => {
@@ -1370,7 +1342,7 @@ export function CostCenterSheet(props: {
               <PasteKey label={t("paste")} />
               <Button
                 iconOnly={t("clearClipboard")}
-                variant="quiet"
+                variant="ghost"
                 onClick={() => setHeldCells(null)}
               >
                 <IconX className="size-4" />
@@ -1390,7 +1362,7 @@ export function CostCenterSheet(props: {
               }
             >
               <PasteKey label={t("paste")} />
-              <Button iconOnly={t("clearClipboard")} variant="quiet" onClick={() => onCopy(null)}>
+              <Button iconOnly={t("clearClipboard")} variant="ghost" onClick={() => onCopy(null)}>
                 <IconX className="size-4" />
               </Button>
             </SelectionBar>
@@ -1427,12 +1399,12 @@ export function CostCenterSheet(props: {
             where the pane scrolls on its own (budget-client.tsx). The grid hangs straight from
             it (SheetGrid), so no gap below (mb-0 over space-y-4). Above it an opaque strip keeps
             rows from showing between band and card, needless from lg, where nothing is above
-            the pane's top and the card then lines up with the sidebar. z-[15]: above a selected
+            the pane's top and the card then lines up with the sidebar. z-15: above a selected
             cell (z-index 10, `.budget-grid` in globals.css), below the band (z-20). Cells moved
             to are kept out from under it (`revealCell` in use-cell-edit.ts). */}
         <div
           data-sheet-head
-          className="sticky z-[15] -mt-2 mb-0 hidden bg-canvas pt-2 md:top-(--sticky-top) md:block lg:top-0 lg:mt-0 lg:pt-0"
+          className="sticky z-15 -mt-2 mb-0 hidden bg-canvas pt-2 md:top-(--sticky-top) md:block lg:top-0 lg:mt-0 lg:pt-0"
         >
           {/* The three totals as the sheet card's first row, one line each: what it is and its reference on the
               left, the figure on the right. Tiles of their own over the card took twice the height, and with the
@@ -1527,15 +1499,10 @@ export function CostCenterSheet(props: {
       <CommentPanel />
       {menu && (
         <ContextMenu x={menu.x} y={menu.y} label={t("comments")} onClose={() => setMenu(null)}>
-          {menu.items.map((it) => (
-            <MenuItem
-              key={targetKey(it.target)}
-              onClick={() => comments.open(it.target, menu.anchor)}
-            >
-              <IconComment className="size-4 text-muted" />
-              {it.label}
-            </MenuItem>
-          ))}
+          <MenuItem onClick={() => comments.open(menu.target, menu.anchor)}>
+            <IconComment className="size-4 text-muted" />
+            {menu.label}
+          </MenuItem>
         </ContextMenu>
       )}
     </SheetProvider>

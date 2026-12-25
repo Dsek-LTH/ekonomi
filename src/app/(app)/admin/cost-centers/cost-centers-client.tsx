@@ -269,7 +269,7 @@ function CostCentersTable({ costCenters }: { costCenters: CostCenter[] }) {
               <IconLock className="size-4 shrink-0 text-muted" />
               {t(c.active ? "deactivate" : "activate")}
             </MenuItem>
-            <MenuItem onClick={() => remove(c)} className="text-danger hover:bg-danger-soft">
+            <MenuItem onClick={() => remove(c)} className="text-danger">
               <IconTrash className="size-4 shrink-0" />
               {t("delete")}
             </MenuItem>

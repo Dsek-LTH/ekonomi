@@ -21,11 +21,6 @@ export const COLUMNS: ColumnDef[] = [
   { key: "expression", name: "expression", kind: "number" },
 ];
 
-// The legacy single-letter suffix (.C/.D/.E from before custom columns) maps here.
-function legacyField(s: string): string {
-  return s === "C" ? "quantity" : s === "D" ? "unitPrice" : s === "E" ? "expression" : s;
-}
-
 interface GridLineItem {
   id: string;
 }
@@ -146,7 +141,8 @@ function tokenToRef(token: string, currentSheet: string, grid: BudgetGrid): stri
   if (m) {
     const loc = grid.lineLoc.get(m[1]);
     // A token on another field (a retired column) has no row reference to show.
-    if (!loc || (m[2] !== "expression" && legacyField(m[2]) !== "expression")) return null;
+    // E is the suffix from before custom columns.
+    if (!loc || (m[2] !== "expression" && m[2] !== "E")) return null;
     return (loc.sheet === currentSheet ? "" : loc.sheet) + "#" + loc.row;
   }
   m = TOKEN_ACCT.exec(token);

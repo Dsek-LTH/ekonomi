@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useTranslations } from "next-intl";
 import { CardFooterBar } from "@/components/action-bar";
 import { PageShell } from "@/components/page-shell";
@@ -234,9 +234,7 @@ export function AllocateForm({
   const roundingOk = isValidRounding(roundingOre);
   const costOre = totalOre == null ? null : costTotal(totalOre, roundingOk ? roundingOre : 0);
 
-  const [rows, setRowsState] = useState<AllocationRow[]>(initialRows);
-  // Stable: the editor syncs a lone row's amount to the total in an effect.
-  const setRows = useCallback((next: AllocationRow[]) => setRowsState(next), []);
+  const [rows, setRows] = useState<AllocationRow[]>(initialRows);
   const split = rows.length > 1;
   // The invoice's rows, read once it is split: each given to a fördelning row, whose amount becomes their sum
   // (components/receipt/use-receipt-rows.ts).

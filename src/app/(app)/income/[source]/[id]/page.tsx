@@ -1,6 +1,6 @@
 import { notFound, redirect } from "next/navigation";
 
-import { getIncomeReport } from "@/lib/data/income";
+import { getIncomeMoveTargets, getIncomeReport } from "@/lib/data/income";
 import {
   canBookkeep,
   canReviewOwnBooking,
@@ -31,7 +31,11 @@ export default async function IncomeDayPage({
   // A day under the other source's path is an old link or a typo: send it to where the day lives.
   if (slugOf(report.source) !== source) redirect(`/income/${slugOf(report.source)}/${id}`);
 
-  const context = await loadReviewContext([report]);
+  // The move targets are the verksamheter still taking money in (lib/income/lines.ts).
+  const [context, moveTargets] = await Promise.all([
+    loadReviewContext([report]),
+    getIncomeMoveTargets(),
+  ]);
   const ownBooking = !canReviewOwnBooking(user.capabilities) && report.bookedBy.includes(user.id);
 
   return (
@@ -42,7 +46,7 @@ export default async function IncomeDayPage({
       costCenters={context.costCenters}
       accounts={context.accounts}
       projects={context.projects}
-      moveTargets={context.moveTargets}
+      moveTargets={moveTargets}
       canBook={canBookkeep(user.capabilities)}
       canManage={canUnexport(user.capabilities)}
       ownBooking={ownBooking}

@@ -6,7 +6,7 @@
 // Shift+arrow on a selected cell grows a block of cells instead, and Escape drops the block
 // (use-range-select.ts). A read-only sheet's cells are not inputs but still [data-cell]: there
 // the arrows move between them and nothing else does anything.
-// Spread the returned props onto the element wrapping the tables.
+// Spread the returned `props` onto the element wrapping the tables.
 import {
   useRef,
   useState,
@@ -103,7 +103,7 @@ export interface RangeKeys {
 export function useCellEdit(
   className?: string,
   range?: RefObject<RangeKeys | null>,
-): CellEditProps {
+): { editing: boolean; props: CellEditProps } {
   const [editing, setEditing] = useState(false);
   // How the edit began: typing over the cell lets the arrows leave it, as in Excel.
   const typedOver = useRef(false);
@@ -208,21 +208,24 @@ export function useCellEdit(
   }
 
   return {
-    className: cn(className, editing && "is-editing"),
-    onKeyDownCapture,
-    // Moving to another cell (click or keyboard) leaves edit mode: focus selects. The cell is
-    // then brought out from under the pinned card, once the browser's own scroll has run.
-    onFocusCapture: (e: FocusEvent) => {
-      setEditing(false);
-      const container = e.currentTarget as HTMLElement;
-      const target = e.target as HTMLElement;
-      if (target.closest("[data-sheet-head]")) return; // the formula bar is in the card
-      requestAnimationFrame(() => revealCell(container, target));
-    },
-    onDoubleClick: (e: MouseEvent) => {
-      const t = e.target as HTMLElement;
-      // Collapse the word-selection so a double-click leaves a caret.
-      if (t instanceof HTMLInputElement && t.dataset.cell) beginEdit(t, "here");
+    editing,
+    props: {
+      className: cn(className, editing && "is-editing"),
+      onKeyDownCapture,
+      // Moving to another cell (click or keyboard) leaves edit mode: focus selects. The cell is
+      // then brought out from under the pinned card, once the browser's own scroll has run.
+      onFocusCapture: (e: FocusEvent) => {
+        setEditing(false);
+        const container = e.currentTarget as HTMLElement;
+        const target = e.target as HTMLElement;
+        if (target.closest("[data-sheet-head]")) return; // the formula bar is in the card
+        requestAnimationFrame(() => revealCell(container, target));
+      },
+      onDoubleClick: (e: MouseEvent) => {
+        const t = e.target as HTMLElement;
+        // Collapse the word-selection so a double-click leaves a caret.
+        if (t instanceof HTMLInputElement && t.dataset.cell) beginEdit(t, "here");
+      },
     },
   };
 }

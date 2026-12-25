@@ -103,7 +103,7 @@ export async function getPlaceSettings(): Promise<{
   places: StockPlaceSettings[];
   knownGroups: string[];
 }> {
-  const [places, users] = await Promise.all([
+  const [places, users, knownGroups] = await Promise.all([
     prisma.stockPlace.findMany({
       orderBy: [{ archived: "asc" }, { sortOrder: "asc" }, { name: "asc" }],
       select: {
@@ -120,12 +120,12 @@ export async function getPlaceSettings(): Promise<{
       where: { active: true, stockPlaceIds: { isEmpty: false } },
       select: { stockPlaceIds: true },
     }),
+    getKnownGroups(),
   ]);
   const holders = new Map<string, number>();
   for (const u of users) {
     for (const id of u.stockPlaceIds) holders.set(id, (holders.get(id) ?? 0) + 1);
   }
-  const knownGroups = await getKnownGroups();
 
   return {
     places: places.flatMap((p) =>

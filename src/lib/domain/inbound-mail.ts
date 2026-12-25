@@ -23,10 +23,10 @@ interface AuthResult {
   props: Record<string, string>;
 }
 
-/** The Authentication-Results header Gmail itself added, or null. Only Gmail's and only the topmost (the API returns headers in mail order and Gmail prepends its own): a lower one could have been written by the sender. */
-function gmailAuthResults(headers: readonly string[]): AuthResult[] | null {
+/** The Authentication-Results header Gmail itself added, or none. Only Gmail's and only the topmost (the API returns headers in mail order and Gmail prepends its own): a lower one could have been written by the sender. */
+function gmailAuthResults(headers: readonly string[]): AuthResult[] {
   const ours = headers.find((h) => h.trim().toLowerCase().startsWith("mx.google.com"));
-  if (!ours) return null;
+  if (!ours) return [];
   return ours
     .split(";")
     .slice(1)
@@ -64,7 +64,7 @@ export function rejectReason(
   const d = domain.toLowerCase();
   if (!from.address.endsWith(`@${d}`)) return "foreignDomain";
 
-  const results = gmailAuthResults(authResultsHeaders) ?? [];
+  const results = gmailAuthResults(authResultsHeaders);
   const dmarc = results.some(
     (r) => r.method === "dmarc" && r.result === "pass" && r.props["header.from"] === d,
   );

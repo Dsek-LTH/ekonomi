@@ -4,7 +4,7 @@ import { requirePage } from "@/lib/server/current-user";
 import { canAccessSettings } from "@/lib/domain/permissions";
 import { getCards } from "@/lib/data/bank";
 import { getResultUnitOptions } from "@/lib/data/result-units";
-import { getUsers } from "@/lib/data/users";
+import { getUserOptions } from "@/lib/data/users";
 import { CardsClient } from "./cards-client";
 import { titled } from "@/lib/server/page-title";
 
@@ -16,7 +16,7 @@ export default async function AdminCardsPage() {
 
   const [cards, users, resultUnits] = await Promise.all([
     getCards(),
-    getUsers(),
+    getUserOptions(),
     getResultUnitOptions(),
   ]);
 

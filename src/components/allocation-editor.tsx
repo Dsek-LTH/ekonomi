@@ -102,7 +102,6 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange, co
     <Button
       variant="ghost"
       size="xs"
-      type="button"
       onClick={add}
       disabled={value.length >= costCenters.length}
       className="-ml-2.5 @xl:-ml-1.5"
@@ -173,7 +172,6 @@ export function AllocationEditor({ costCenters, grossAmount, value, onChange, co
                   iconOnly={t("removeRow")}
                   variant="ghost"
                   size="sm"
-                  type="button"
                   onClick={() => onChange(value.filter((r) => r.id !== row.id))}
                 >
                   <IconX className="size-4" />

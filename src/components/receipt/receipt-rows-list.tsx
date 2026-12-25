@@ -87,7 +87,6 @@ export function ReceiptRowsList({
             {allocations.map((a, ai) => (
               <PlainButton
                 key={a.id}
-                type="button"
                 onClick={() =>
                   onAssign(
                     open.map((r) => r.key),
@@ -159,7 +158,6 @@ export function ReceiptRowsList({
                     return (
                       <PlainButton
                         key={a.id}
-                        type="button"
                         aria-pressed={on}
                         aria-label={t("rowGive", { row: r.text, to: nameOf(a, ai) })}
                         onClick={() => onAssign([r.key], on ? null : a.id)}

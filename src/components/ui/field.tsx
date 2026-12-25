@@ -45,7 +45,6 @@ const CONTROL =
 
 // "sm" and "md" are the same now. Exported so the combobox shares the same strings.
 export type ControlSize = "sm" | "md";
-type Size = ControlSize;
 // Each is two heights: 36 below sm (a thumb's target, 40 and 44 read as oversized on a phone), 32 from sm up.
 export const CONTROL_SIZES: Record<ControlSize, string> = {
   // `field-ring` puts the focus ring on the field's own border (see globals.css).
@@ -72,11 +71,11 @@ export const FIELD_WIDTH: Record<FieldWidth, string> = {
 
 // Sized by padding, not height, so a single line lands at 32px.
 const TEXTAREA = "field-ring rounded-control px-2.5 py-1.5";
-const SIZES = CONTROL_SIZES;
-const control = (size: Size, className?: string) => cn(CONTROL, SIZES[size], className);
+const control = (size: ControlSize, className?: string) =>
+  cn(CONTROL, CONTROL_SIZES[size], className);
 
 /** The box for a control with something fastened inside: the ring goes round the pair (see `focus-ring-within` in globals.css). */
-const suffixBox = (size: Size, className?: string) =>
+const suffixBox = (size: ControlSize, className?: string) =>
   cn("focus-ring-within flex items-center gap-1.5", control(size), className);
 
 /** The text inside such a box. `w-0` with a floor, not `w-full`: a content-sized flex child would push the suffix out. The placeholder rule is restated here because it matches nothing on the box. */
@@ -203,7 +202,7 @@ export function Input({
   id,
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "width"> & {
-  size?: Size;
+  size?: ControlSize;
   width?: FieldWidth;
   // Declared so screens can move focus to it (React 19 passes ref as a prop).
   ref?: React.Ref<HTMLInputElement>;
@@ -225,7 +224,7 @@ export function SuffixedInput({
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "size" | "width"> & {
   suffix: React.ReactNode;
-  size?: Size;
+  size?: ControlSize;
   width?: FieldWidth;
   className?: string;
   inputClassName?: string;
@@ -301,7 +300,7 @@ export function DateInput({
   tight = false,
   ...props
 }: Omit<React.InputHTMLAttributes<HTMLInputElement>, "type" | "size" | "width"> & {
-  size?: Size;
+  size?: ControlSize;
   /** A date's own width by default. */
   width?: FieldWidth;
   /** Just the date and the icon, for two dates side by side in a narrow column: less padding, a smaller gap. */

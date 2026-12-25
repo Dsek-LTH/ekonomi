@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
@@ -102,7 +102,7 @@ function linesOf(rows: VoucherEditorRow[]): InvoiceLine[] {
   }));
 }
 
-/** A head field, controlled by BookPanel so the warnings and the attest page follow every keystroke. Saved with the kontering at Bokför. */
+/** A head field, controlled by BookPanel so the warnings and the attest page follow every keystroke. Saved with the kontering at Spara. */
 function HeadInput({
   value,
   onChange,
@@ -149,7 +149,6 @@ function HeadInput({
           if (isCompleteDate(e.target.value)) onLeave?.();
         }}
         onBlur={onLeave}
-        className="w-full"
       />
     );
   }
@@ -162,7 +161,6 @@ function HeadInput({
       onChange={(e) => onChange?.(e.target.value)}
       onBlur={onLeave}
       className={cn(
-        "w-full",
         invalid && "border-warning",
         align === "right" && "text-right tabular-nums",
         readOnly && "bg-surface text-muted",
@@ -249,7 +247,7 @@ export function BookPanel({
   }
   const url = `/api/supplier-invoices/${invoice.id}`;
 
-  // What is typed (draft) and what the server has (saved). Nothing is saved until Bokför, which sends the head and
+  // What is typed (draft) and what the server has (saved). Nothing is saved until Spara, which sends the head and
   // the rows together. Everything below is worked from the draft; a reload from elsewhere starts both over.
   const [draft, setDraft] = useState<Head>(() => headOf(invoice));
   const [saved, setSaved] = useState<Head>(() => headOf(invoice));
@@ -266,7 +264,7 @@ export function BookPanel({
   const [baseline, setBaseline] = useState(() =>
     JSON.stringify(linesOf(initialRows(invoice, isLocal))),
   );
-  // The version this kontering is typed on. A save moves it, so a Bokför whose transition failed can save again.
+  // The version this kontering is typed on. A save moves it, so a Spara whose transition failed can save again.
   const [version, setVersion] = useState(invoice.updatedAt);
   if (seen !== invoice.updatedAt) {
     setSeen(invoice.updatedAt);
@@ -282,7 +280,7 @@ export function BookPanel({
   // Who else has the kontering open, and whether somebody saved it meanwhile (as on the utlägg's booking screen).
   const presence = useBookingPresence(`/api/supplier-invoices/${invoice.id}/presence`, version);
 
-  const list = useMemo(() => suppliers.data ?? [], [suppliers.data]);
+  const list = suppliers.data ?? [];
   const supplierNo =
     picked.supplier ?? invoice.fortnoxSupplierNumber ?? matchSupplier(invoice, list)?.number ?? "";
   const supplier = list.find((s) => s.number === supplierNo) ?? null;
@@ -597,7 +595,7 @@ export function BookPanel({
 
           {/* Rarely needed, so folded unless the invoice already uses one of them. */}
           <details open={moreOpen} className="group border-t border-border pt-2.5">
-            <summary className="flex cursor-pointer list-none items-center gap-1.5 text-sm font-medium text-muted hover:text-foreground">
+            <summary className="flex list-none items-center gap-1.5 text-sm font-medium text-muted hover:text-foreground">
               <IconChevronRight className="size-4 transition-transform group-open:rotate-90" />
               {tBook("more")}
             </summary>

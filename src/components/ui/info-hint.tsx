@@ -45,7 +45,6 @@ export function InfoHint({
     >
       <PlainButton
         ref={button}
-        type="button"
         aria-label={label}
         title={label}
         aria-expanded={open}
@@ -72,8 +71,8 @@ export function InfoHint({
               width: Math.min(288, window.innerWidth - 16),
               minHeight: 80,
             })}
-            // Over dialogs: shares <body> with the modals at z-[200].
-            className="z-[210] overflow-y-auto rounded-panel border border-border bg-background p-3 text-left text-xs leading-relaxed font-normal text-muted shadow-[var(--shadow-pop)]"
+            // Over dialogs: shares <body> with the modals at z-200.
+            className="z-210 overflow-y-auto rounded-panel border border-border bg-background p-3 text-left text-xs leading-relaxed font-normal text-muted shadow-[var(--shadow-pop)]"
           >
             {children}
           </span>,

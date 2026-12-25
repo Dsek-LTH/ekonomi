@@ -477,10 +477,10 @@ async function unitCosts(productIds: string[]): Promise<Map<string, number>> {
     _sum: { units: true, valueDeltaOre: true },
   });
   return new Map(
-    values.map((v) => [
-      v.productId,
-      (v._sum.units ?? 0) > 0 ? (v._sum.valueDeltaOre ?? 0) / (v._sum.units as number) : 0,
-    ]),
+    values.map((v) => {
+      const units = v._sum.units ?? 0;
+      return [v.productId, units > 0 ? (v._sum.valueDeltaOre ?? 0) / units : 0];
+    }),
   );
 }
 

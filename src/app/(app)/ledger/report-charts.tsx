@@ -4,7 +4,7 @@
 // The three series over time are SVG; the two ranked lists are HTML bars.
 import { Button } from "@/components/ui/button";
 import { useId, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 
 import { Card, CardBody, CardHeader } from "@/components/ui/card";
 import { EmptyNote } from "@/components/ui/empty-state";
@@ -19,6 +19,7 @@ import {
 } from "@/lib/ui/chart-geometry";
 import { ChartLegend, YGrid } from "@/components/ui/chart-axis";
 import { formatNumber, formatSEK } from "@/lib/ui/format";
+import { capitalize, monthName } from "@/lib/ui/period";
 import { cn } from "@/lib/ui/utils";
 import type { LedgerTrend, TrendCostCenter, TrendMonth } from "@/lib/ledger/trend";
 
@@ -433,7 +434,7 @@ function CostCenterRanking({
             key={c.code ?? "none"}
             className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-sm"
           >
-            <span className="min-w-[9rem] flex-[3] truncate">
+            <span className="min-w-36 flex-[3] truncate">
               {c.code ? (
                 <>
                   <span className="tabular-nums text-muted">{c.code}</span> {c.name ?? ""}
@@ -477,12 +478,7 @@ function CostCenterRanking({
       })}
 
       {costCenters.length > RANKING_HEAD && (
-        <Button
-          variant="link"
-          type="button"
-          onClick={() => setAll((v) => !v)}
-          className="pt-1 text-sm"
-        >
+        <Button variant="link" onClick={() => setAll((v) => !v)} className="pt-1 text-sm">
           {all ? t("ranking.showFewer") : t("ranking.showAll", { count: costCenters.length })}
         </Button>
       )}
@@ -692,7 +688,7 @@ function CostComposition({ sections }: { sections: LedgerTrend["sections"] }) {
               className="size-2.5 shrink-0 rounded-mark"
               style={{ background: r.color }}
             />
-            <span className="min-w-[8rem] flex-1 truncate">{tSection(r.key)}</span>
+            <span className="min-w-32 flex-1 truncate">{tSection(r.key)}</span>
             <span className="ml-auto flex shrink-0 items-baseline gap-3">
               <span className="w-28 text-right tabular-nums">{money(r.total)}</span>
               <span className="w-10 text-right text-xs tabular-nums text-muted">
@@ -718,17 +714,20 @@ function monthSpan(from: string, to: string): number {
   return (ty - fy) * 12 + (tm - fm) + 1;
 }
 
-export function ReportCharts({
-  data,
-  monthLabel,
-  noCostCenterLabel,
-}: {
-  data: TrendResponse;
-  /** A month key as a person reads it; `long` is the unabbreviated form used by readouts. */
-  monthLabel: (month: string, long?: boolean) => string;
-  noCostCenterLabel: string;
-}) {
+/** A month key as a person reads it: short and yearless on the axis, in full (`long`) in a readout. */
+function useMonthLabel() {
+  const locale = useLocale();
+  return (month: string, long = false) => {
+    const [y, mm] = month.split("-");
+    const name = capitalize(monthName(locale, Number(mm) - 1, long));
+    return long ? `${name} ${y}` : name;
+  };
+}
+
+export function ReportCharts({ data }: { data: TrendResponse }) {
   const t = useTranslations("ledger.charts");
+  const monthLabel = useMonthLabel();
+  const noCostCenterLabel = useTranslations("ledger")("noCostCenter");
   const trend = data.trend;
 
   const empty =
@@ -770,7 +769,7 @@ export function ReportCharts({
         </CardBody>
       </Card>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
         <Card>
           <CardHeader title={t("ranking.title")} />
           <CardBody>

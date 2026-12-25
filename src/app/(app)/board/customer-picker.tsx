@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { useTranslations } from "next-intl";
 
 import { useQuery } from "@/components/shell/use-query";
@@ -13,7 +12,7 @@ import { PlainButton } from "@/components/ui/button";
 export function useFortnoxCustomers() {
   const q = useQuery<FortnoxCustomer[]>("/api/fortnox/customers");
   useReloadOnRegisterChange(q.reload);
-  const list = useMemo(() => q.data ?? [], [q.data]);
+  const list = q.data ?? [];
   return { list, loading: q.loading, error: q.error, reload: q.reload };
 }
 
@@ -72,7 +71,7 @@ export function CustomerPicker({
       {!value && !customers.loading && (
         <p className="mt-1 text-xs text-muted">
           {t("missing")}{" "}
-          <PlainButton type="button" className="link" onClick={customers.reload}>
+          <PlainButton className="link" onClick={customers.reload}>
             {t("reload")}
           </PlainButton>
         </p>

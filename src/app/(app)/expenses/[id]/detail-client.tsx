@@ -118,7 +118,7 @@ function ExpenseDetail({
   // cost centre to tell apart. With one, the header's buttons are the same act.
   const perRow = expense.allocations.length > 1;
   const [rowBusy, setRowBusy] = useState<string | null>(null);
-  async function onRow(id: string, act: () => Promise<unknown>) {
+  async function onRow(id: string, act: () => Promise<void>) {
     setRowBusy(id);
     await act();
     setRowBusy(null);

@@ -52,20 +52,18 @@ export function InvoiceDialog({
       <ModalHeader title={title} subtitle={t("invoice.hint")} />
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-inset py-4">
         {result ? (
-          <div className="space-y-3 text-sm">
-            {result.sent.length > 0 && (
-              <div>
-                <p className="font-medium">{t("invoice.sent", { count: result.sent.length })}</p>
-                <ul className="mt-1 text-muted">
-                  {result.sent.map((s) => (
-                    <li key={s.documentNumber}>
-                      {s.memberName}: {s.documentNumber}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+          result.sent.length > 0 && (
+            <div className="text-sm">
+              <p className="font-medium">{t("invoice.sent", { count: result.sent.length })}</p>
+              <ul className="mt-1 text-muted">
+                {result.sent.map((s) => (
+                  <li key={s.documentNumber}>
+                    {s.memberName}: {s.documentNumber}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )
         ) : (
           <>
             {failed && (

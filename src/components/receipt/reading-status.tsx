@@ -177,7 +177,6 @@ export function ReadingStatus({
   return (
     <div className="text-sm">
       <PlainButton
-        type="button"
         onClick={() => setOpen(!open)}
         aria-expanded={open}
         className="flex max-w-full items-center gap-2 text-muted hover:text-foreground"

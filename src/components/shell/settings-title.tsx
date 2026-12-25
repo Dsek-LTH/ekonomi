@@ -24,7 +24,7 @@ export function PageTitle({ children }: { children: React.ReactNode }) {
     <TitleOrBar
       page={
         <h1
-          className={`${CLIP_LINE} text-xl font-semibold tracking-tight`}
+          className={`${CLIP_LINE} text-xl font-semibold`}
           title={typeof children === "string" ? children : undefined}
         >
           {children}

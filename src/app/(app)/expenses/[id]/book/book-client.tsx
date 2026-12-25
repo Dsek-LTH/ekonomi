@@ -407,147 +407,139 @@ export default function BookExpenseClient({
       {/* The receipt and, behind it, the cover naming who attested each cost centre: what this booking puts on the voucher in Fortnox (lib/expense/document-url.ts). */}
       <ReceiptPanelSource documents={documents} />
 
-      <div className="grid gap-6">
-        <div className="min-w-0 space-y-4">
-          {draftStore.restored && (
-            <Notice tone="info">
-              <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-                {tDraft("restored")}
-                <Button size="sm" variant="secondary" onClick={startOver}>
-                  <IconUndo className="size-4" />
-                  {tDraft("discard")}
-                </Button>
-              </span>
-            </Notice>
-          )}
-          {presence.stale ? (
-            <UpdatedElsewhere by={presence.stale.by} />
-          ) : (
-            <OthersBookingNotice others={presence.others} />
-          )}
-          <Card>
-            <CardBody className="@container">
-              {/* The card's own width, not the screen's: beside the document panel it is half the page. */}
-              <div className="grid gap-3 @md:grid-cols-2 @2xl:grid-cols-3">
-                <Field
-                  label={t("voucherDate")}
-                  requirement="required"
-                  error={
-                    dateOutsideYear
-                      ? tCommon("dateOutsideFiscalYear", {
-                          year: fiscalYearLabel(fiscalYear!),
-                        })
-                      : undefined
-                  }
-                >
-                  {/* Selected as well as focused: the mask takes eight digits, so typing into a full date would do nothing. Once, on arrival. */}
-                  <DateInput
-                    min={fiscalYear?.fromDate}
-                    max={fiscalYear?.toDate}
-                    autoFocus
-                    onFocus={selectOnce}
-                    size="sm"
-                    width="full"
-                    value={date}
-                    onChange={(e) => setDate(e.target.value)}
+      <div className="min-w-0 space-y-4">
+        {draftStore.restored && (
+          <Notice tone="info">
+            <span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              {tDraft("restored")}
+              <Button size="sm" variant="secondary" onClick={startOver}>
+                <IconUndo className="size-4" />
+                {tDraft("discard")}
+              </Button>
+            </span>
+          </Notice>
+        )}
+        {presence.stale ? (
+          <UpdatedElsewhere by={presence.stale.by} />
+        ) : (
+          <OthersBookingNotice others={presence.others} />
+        )}
+        <Card>
+          <CardBody className="@container">
+            {/* The card's own width, not the screen's: beside the document panel it is half the page. */}
+            <div className="grid gap-3 @md:grid-cols-2 @2xl:grid-cols-3">
+              <Field
+                label={t("voucherDate")}
+                requirement="required"
+                error={
+                  dateOutsideYear
+                    ? tCommon("dateOutsideFiscalYear", {
+                        year: fiscalYearLabel(fiscalYear!),
+                      })
+                    : undefined
+                }
+              >
+                {/* Selected as well as focused: the mask takes eight digits, so typing into a full date would do nothing. Once, on arrival. */}
+                <DateInput
+                  min={fiscalYear?.fromDate}
+                  max={fiscalYear?.toDate}
+                  autoFocus
+                  onFocus={selectOnce}
+                  size="sm"
+                  width="full"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
+                />
+              </Field>
+              <Field label={t("voucherText")} requirement="optional">
+                {/* Prefix and input are one field, so the ring goes round the pair (focus-ring-within, globals.css). */}
+                <div className="field-ring focus-ring-within flex h-9 w-full items-center rounded-control field-fill px-2.5 text-sm sm:h-8">
+                  {/* The prefix width is out of our hands: it truncates instead of widening the box. */}
+                  <span
+                    className="min-w-0 truncate font-medium text-muted"
+                    title={t("prefixLocked")}
+                  >
+                    {textPrefix}
+                  </span>
+                  <input
+                    value={textSuffix}
+                    onChange={(e) => setTextSuffix(e.target.value)}
+                    placeholder={t("voucherTextPlaceholder")}
+                    aria-label={t("voucherTextAria")}
+                    className="ml-1.5 w-0 min-w-[8ch] flex-1 bg-transparent placeholder:text-muted"
                   />
-                </Field>
-                <Field label={t("voucherText")} requirement="optional">
-                  {/* Prefix and input are one field, so the ring goes round the pair (focus-ring-within, globals.css). */}
-                  <div className="field-ring focus-ring-within flex h-9 w-full items-center rounded-control field-fill px-2.5 text-sm sm:h-8">
-                    {/* The prefix width is out of our hands: it truncates instead of widening the box. */}
-                    <span
-                      className="min-w-0 truncate font-medium text-muted"
-                      title={t("prefixLocked")}
-                    >
-                      {textPrefix}
-                    </span>
-                    <input
-                      value={textSuffix}
-                      onChange={(e) => setTextSuffix(e.target.value)}
-                      placeholder={t("voucherTextPlaceholder")}
-                      aria-label={t("voucherTextAria")}
-                      className="ml-1.5 w-0 min-w-[8ch] flex-1 bg-transparent placeholder:text-muted"
-                    />
-                  </div>
-                </Field>
-                <Field label={t("allCostCenter")} requirement="optional">
-                  <VoucherCostCenterPicker
-                    rows={rows}
-                    onChange={setRows}
-                    costCenters={costCenters}
-                  />
-                </Field>
-              </div>
+                </div>
+              </Field>
+              <Field label={t("allCostCenter")} requirement="optional">
+                <VoucherCostCenterPicker rows={rows} onChange={setRows} costCenters={costCenters} />
+              </Field>
+            </div>
+          </CardBody>
+          {correcting && (
+            <CardBody className="border-t border-divider">
+              <Field label={t("correction.reason")} requirement="required">
+                <Input
+                  size="sm"
+                  value={correctionReason}
+                  onChange={(e) => setCorrectionReason(e.target.value)}
+                  placeholder={t("correction.placeholder")}
+                />
+              </Field>
             </CardBody>
-            {correcting && (
-              <CardBody className="border-t border-divider">
-                <Field label={t("correction.reason")} requirement="required">
-                  <Input
-                    size="sm"
-                    value={correctionReason}
-                    onChange={(e) => setCorrectionReason(e.target.value)}
-                    placeholder={t("correction.placeholder")}
-                  />
-                </Field>
-              </CardBody>
-            )}
-          </Card>
+          )}
+        </Card>
 
-          <Card className="overflow-hidden">
-            <VoucherEditor
-              rows={rows}
-              onChange={setRows}
-              accounts={accounts}
-              costCenters={costCenters}
-              projects={projects}
-              // The payment row: the account follows from the payment type and the amount is the expense's, so nothing to choose and no ✕.
-              locked={{
-                account: paymentAccount,
-                accountName: accountName(paymentAccount),
-                debit: payment.debit,
-                credit: payment.credit,
-                hint: t("lockedRowHint"),
-                label: t("lockedRow"),
-              }}
-              totalDebit={totalDebit}
-              totalCredit={totalCredit}
-            />
+        <Card className="overflow-hidden">
+          <VoucherEditor
+            rows={rows}
+            onChange={setRows}
+            accounts={accounts}
+            costCenters={costCenters}
+            projects={projects}
+            // The payment row: the account follows from the payment type and the amount is the expense's, so nothing to choose and no ✕.
+            locked={{
+              account: paymentAccount,
+              accountName: accountName(paymentAccount),
+              debit: payment.debit,
+              credit: payment.credit,
+              hint: t("lockedRowHint"),
+              label: t("lockedRow"),
+            }}
+            totalDebit={totalDebit}
+            totalCredit={totalCredit}
+          />
 
-            {revenueAccounts.length > 0 && (
-              <div className="px-inset pb-3">
-                <Issue tone="danger">
-                  {t("revenueAccounts", { list: revenueAccounts.join(", ") })}
-                </Issue>
-              </div>
-            )}
+          {revenueAccounts.length > 0 && (
+            <div className="px-inset pb-3">
+              <Issue tone="danger">
+                {t("revenueAccounts", { list: revenueAccounts.join(", ") })}
+              </Issue>
+            </div>
+          )}
 
-            {!paymentAccountKnown && (
-              <div className="px-inset pb-3">
-                <Issue tone="danger">
-                  {paymentAccountSetting === null
-                    ? t(
-                        expense.paymentType === "CARD"
-                          ? "bankAccountUnset"
-                          : "memberDebtAccountUnset",
-                      )
-                    : t("unknownPaymentAccount", { account: paymentAccount })}
-                </Issue>
-              </div>
-            )}
+          {!paymentAccountKnown && (
+            <div className="px-inset pb-3">
+              <Issue tone="danger">
+                {paymentAccountSetting === null
+                  ? t(
+                      expense.paymentType === "CARD"
+                        ? "bankAccountUnset"
+                        : "memberDebtAccountUnset",
+                    )
+                  : t("unknownPaymentAccount", { account: paymentAccount })}
+              </Issue>
+            </div>
+          )}
 
-            <CardBody className="flex flex-wrap items-center justify-end gap-3 border-t border-divider">
-              <div className="flex items-center gap-2.5">
-                {/* Why the button is dead, so it does not quietly refuse. */}
-                <VoucherBlockerChip blocker={blocker} />
-                <Button onClick={save} loading={submitting} disabled={!canSubmit}>
-                  <IconCheck className="size-4" />
-                  {mode === "edit" ? t("saveChanges") : t("book")}
-                </Button>
-              </div>
-            </CardBody>
-          </Card>
-        </div>
+          <CardBody className="flex items-center justify-end gap-2.5 border-t border-divider">
+            {/* Why the button is dead, so it does not quietly refuse. */}
+            <VoucherBlockerChip blocker={blocker} />
+            <Button onClick={save} loading={submitting} disabled={!canSubmit}>
+              <IconCheck className="size-4" />
+              {mode === "edit" ? t("saveChanges") : t("book")}
+            </Button>
+          </CardBody>
+        </Card>
       </div>
     </PageShell>
   );

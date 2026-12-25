@@ -87,7 +87,9 @@ interface TokenResponse {
   error_description?: string;
 }
 
-async function tokenRequest(body: Record<string, string>): Promise<TokenResponse> {
+async function tokenRequest(
+  body: Record<string, string>,
+): Promise<TokenResponse & { access_token: string }> {
   const res = await fetch(TOKEN_URL, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -101,17 +103,17 @@ async function tokenRequest(body: Record<string, string>): Promise<TokenResponse
       json.error === "invalid_grant",
     );
   }
-  return json;
+  return { ...json, access_token: json.access_token };
 }
 
 // Access tokens by refresh token, renewed a minute before they run out. Keyed on the refresh token so a
 // reconnect never reuses the old login's token.
 const cache = new Map<string, { token: string; expiresAt: number }>();
 
-const remember = (refreshToken: string, json: TokenResponse) => {
+const remember = (refreshToken: string, json: TokenResponse & { access_token: string }) => {
   cache.clear();
   cache.set(refreshToken, {
-    token: json.access_token!,
+    token: json.access_token,
     expiresAt: Date.now() + (json.expires_in ?? 3600) * 1000,
   });
 };
@@ -145,7 +147,7 @@ async function accessToken(m: GmailMailbox): Promise<string> {
     client_secret: m.clientSecret,
   });
   remember(m.refreshToken, json);
-  return json.access_token!;
+  return json.access_token;
 }
 
 /** Withdraw the login at Google. Best effort: the token is forgotten here either way. */

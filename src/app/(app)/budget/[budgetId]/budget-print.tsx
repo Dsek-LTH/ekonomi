@@ -42,7 +42,7 @@ import type { Comparison } from "./use-comparison";
 const CELL = "px-2 py-[3px]";
 const NUM = cn(CELL, "text-right tabular-nums whitespace-nowrap");
 const HEAD = "px-2 pb-1.5 text-[7pt] font-semibold tracking-wide text-muted uppercase";
-const FIG_COL = "w-[6.5rem]";
+const FIG_COL = "w-26";
 
 function stamp(d: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -275,7 +275,7 @@ export function BudgetPrint({ budget, comparison }: { budget: Budget; comparison
         })}
         <tbody>
           <tr className="border-t-[1.5px] border-foreground bg-surface text-[9.5pt] font-semibold">
-            <td className={cn(CELL, "py-1.5")}>{tRam("total")}</td>
+            <td className={CELL}>{tRam("total")}</td>
             {totalsCells(total)}
           </tr>
         </tbody>
@@ -444,9 +444,7 @@ function SheetPage({
           <tr key={li.key} className={cn(i === a.lines.length - 1 && "[&>td]:pb-1.5")}>
             <td />
             <td className={cn(CELL, "pl-4 text-muted")}>{li.description}</td>
-            <td className={cn(NUM, "text-muted", li.values[0] === 0 && "text-faint")}>
-              {fmt(li.values[0])}
-            </td>
+            <td className={cn(NUM, "text-muted")}>{fmt(li.values[0])}</td>
             {ctx.showCompare && (
               <>
                 <td className={cn(NUM, "border-l border-divider text-muted")}>
@@ -530,7 +528,7 @@ function SheetPage({
 
       <table className="mt-5 w-full table-fixed border-collapse">
         <colgroup>
-          <col className="w-[3.5rem]" />
+          <col className="w-14" />
           <col />
           <col className={FIG_COL} />
           <CompareCols ctx={ctx} />
@@ -555,10 +553,10 @@ function SheetPage({
         <tbody>
           <tr className="h-4" />
           <tr className="border-t-[1.5px] border-foreground text-[10pt] font-semibold">
-            <td colSpan={2} className={cn(CELL, "py-1.5")}>
+            <td colSpan={2} className={CELL}>
               {labels.result}
             </td>
-            <td className={cn(NUM, "py-1.5")}>{fmtSigned(own.result)}</td>
+            <td className={NUM}>{fmtSigned(own.result)}</td>
             <CompareCells
               ctx={ctx}
               own={own.result}

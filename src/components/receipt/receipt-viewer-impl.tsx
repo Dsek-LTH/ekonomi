@@ -628,7 +628,7 @@ export default function ReceiptViewerImpl({
  *  scrolled under a sticky head shows. Over the document, never taking a click. */
 function Edges({ top, bottom }: { top: boolean; bottom: boolean }) {
   const shade =
-    "pointer-events-none absolute inset-x-0 z-20 h-4 from-black/12 to-transparent transition-opacity duration-200 ease-[var(--ease-out-quint)] dark:from-black/45";
+    "pointer-events-none absolute inset-x-0 z-20 h-4 from-black/12 to-transparent transition-opacity duration-200 ease-out-quint dark:from-black/45";
   return (
     <>
       <span

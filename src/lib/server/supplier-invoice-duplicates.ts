@@ -7,8 +7,6 @@ import { prisma } from "@/lib/server/db";
 import { findSupplierInvoice, getServiceToken } from "@/lib/fortnox";
 import type { InvoiceDuplicates } from "@/lib/domain/supplier-invoice";
 
-export { duplicateBlocker, type InvoiceDuplicates } from "@/lib/domain/supplier-invoice";
-
 export async function findInvoiceDuplicates(
   invoiceId: string,
   supplierNumber: string,

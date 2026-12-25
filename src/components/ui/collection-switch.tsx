@@ -104,7 +104,6 @@ export function CollectionSwitch({ label, value, options, href, onChange }: Coll
         <PlainButton
           key={o.value}
           ref={collect(i)}
-          type="button"
           role="tab"
           aria-selected={o.value === chosen}
           onClick={() => {

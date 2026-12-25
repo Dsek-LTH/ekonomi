@@ -9,7 +9,6 @@
 // Adding or deleting a row, connecting and syncing are not values, and still happen at once.
 import {
   createContext,
-  useCallback,
   useContext,
   useEffect,
   useId,
@@ -222,7 +221,7 @@ export function SettingsForm({ children }: { children: React.ReactNode }) {
     return () => reportDirty?.(false);
   }, [dirty, reportDirty]);
 
-  const save = useCallback(async () => {
+  const save = async () => {
     setSaving(true);
     try {
       const dirtyParts = [...parts.current.values()].filter((p) => p.dirty);
@@ -238,7 +237,7 @@ export function SettingsForm({ children }: { children: React.ReactNode }) {
     } finally {
       setSaving(false);
     }
-  }, [notify, router, t]);
+  };
 
   const reset = () => {
     for (const part of parts.current.values()) part.reset();

@@ -18,7 +18,7 @@ type Listener = () => void;
 interface State {
   subscribers: Map<string, Set<Listener>>;
   client: Client | null;
-  connecting: Promise<void> | null;
+  connecting: boolean;
   /** A connection has been up before, so a new one may have missed notifications. */
   wasUp: boolean;
 }
@@ -28,7 +28,7 @@ const g = globalThis as unknown as { budgetLive?: State };
 const state: State = (g.budgetLive ??= {
   subscribers: new Map(),
   client: null,
-  connecting: null,
+  connecting: false,
   wasUp: false,
 });
 
@@ -39,8 +39,8 @@ function tellAll() {
 // One LISTEN connection per process, opened with the first subscriber. When it drops, it
 // comes back while anybody is still listening, and everybody re-reads, since a notification
 // sent in between was lost.
-function connect(): Promise<void> {
-  if (state.client || state.connecting) return state.connecting ?? Promise.resolve();
+async function connect(): Promise<void> {
+  if (state.client || state.connecting) return;
   const client = new Client({ connectionString: serverEnv("DATABASE_URL") });
   const lost = () => {
     if (state.client !== client) return;
@@ -52,26 +52,24 @@ function connect(): Promise<void> {
   // Before connecting: an error with nobody listening is an uncaught exception. Until the client is in use `lost`
   // does nothing, and the catch below tries again.
   client.on("error", lost);
-  state.connecting = (async () => {
-    try {
-      await client.connect();
-      await client.query(`LISTEN ${CHANNEL}`);
-      client.on("notification", (msg) => {
-        if (msg.channel !== CHANNEL || !msg.payload) return;
-        for (const fn of state.subscribers.get(msg.payload) ?? []) fn();
-      });
-      client.on("end", lost);
-      state.client = client;
-      if (state.wasUp) tellAll();
-      state.wasUp = true;
-    } catch {
-      void client.end().catch(() => {});
-      if (state.subscribers.size > 0) setTimeout(() => void connect(), RETRY_MS);
-    } finally {
-      state.connecting = null;
-    }
-  })();
-  return state.connecting;
+  state.connecting = true;
+  try {
+    await client.connect();
+    await client.query(`LISTEN ${CHANNEL}`);
+    client.on("notification", (msg) => {
+      if (msg.channel !== CHANNEL || !msg.payload) return;
+      for (const fn of state.subscribers.get(msg.payload) ?? []) fn();
+    });
+    client.on("end", lost);
+    state.client = client;
+    if (state.wasUp) tellAll();
+    state.wasUp = true;
+  } catch {
+    void client.end().catch(() => {});
+    if (state.subscribers.size > 0) setTimeout(() => void connect(), RETRY_MS);
+  } finally {
+    state.connecting = false;
+  }
 }
 
 /** Calls `fn` whenever `budgetId` changes. Returns the unsubscribe. */

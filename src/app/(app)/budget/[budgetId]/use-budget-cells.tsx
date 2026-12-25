@@ -260,11 +260,7 @@ export function useBudgetCells({
           tabIndex={0}
           data-cell={`${id}:${field}`}
           title={actual || undefined}
-          className={cn(
-            "min-h-7 truncate px-2 py-1 outline-none",
-            mono && "font-mono text-xs",
-            className,
-          )}
+          className={cn("min-h-7 truncate px-2 py-1", mono && "font-mono text-xs", className)}
         >
           {actual || <span className="text-muted">{placeholder}</span>}
         </div>
@@ -284,11 +280,7 @@ export function useBudgetCells({
         }}
         onKeyDown={editKeys(id, field)}
         placeholder={placeholder}
-        className={cn(
-          "w-full bg-transparent px-2 py-1 outline-none",
-          mono && "font-mono text-xs",
-          className,
-        )}
+        className={cn("w-full bg-transparent px-2 py-1", mono && "font-mono text-xs", className)}
       />
     );
   };
@@ -360,7 +352,7 @@ export function useBudgetCells({
             setActive((a) => (a?.key === key ? null : a));
           }}
           className={cn(
-            "px-2 py-1 min-h-7 outline-none",
+            "px-2 py-1 min-h-7",
             display === "formula" ? "font-mono text-xs" : "text-right tabular-nums",
             split && "flex items-center justify-end",
             empty && "text-muted",
@@ -411,9 +403,8 @@ export function useBudgetCells({
           }}
           onKeyDown={editKeys(id, field)}
           className={cn(
-            "w-full bg-transparent px-2 py-1 outline-none placeholder:text-muted",
+            "w-full bg-transparent px-2 py-1 placeholder:text-muted",
             asFormula ? "font-mono text-xs" : "text-right tabular-nums",
-            !asFormula && isFormula && "bg-accent-soft/30",
             bad && !empty && "text-danger",
             // The overlay below draws the text; the input keeps it for copying and screen readers.
             split && "text-transparent",
@@ -474,7 +465,7 @@ export function useBudgetCells({
             const { id, field, raw, sheet, url, payload } = active;
             void commitFormula(id, field, raw, sheet, url, payload);
           }}
-          className="min-w-0 flex-1 bg-transparent px-2 py-1.5 font-mono text-xs outline-none placeholder:font-sans placeholder:text-muted"
+          className="min-w-0 flex-1 bg-transparent px-2 py-1.5 font-mono text-xs placeholder:font-sans placeholder:text-muted"
         />
       </div>
     );

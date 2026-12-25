@@ -39,10 +39,7 @@ export function scopeKey(sheet: {
 }
 
 export function scopeLabel(
-  sheet: {
-    costCenter?: { resultUnit?: string | null } | null;
-    label?: string | null;
-  },
+  sheet: { costCenter?: { resultUnit?: string | null } | null },
   fallback: string,
 ): string {
   return sheet.costCenter?.resultUnit?.trim() || fallback;

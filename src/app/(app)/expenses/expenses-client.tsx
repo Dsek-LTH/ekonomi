@@ -130,99 +130,92 @@ export function ExpensesClient({
 
   const filters = useListFilters(filterOptions);
 
-  const columns: Column<Expense>[] = useMemo(
-    () => [
-      picks.column,
-      // Löpnr, Typ and Attest show from xl. Below it the first two fold into the title's
-      // second line and Attest is on the utlägg's page, so a narrow laptop does not side scroll.
-      {
-        ...expenseReferenceColumn(t("col.reference")),
-        from: "xl",
-      },
-      expenseTitleColumn(t("col.title"), {
-        reference: "below-xl",
-        paymentType: "below-xl",
-        // Not on Mina, where the rows are the reader's own and the pink count already says which came back.
-        // A row they konterade themselves is held back from them (booking.isOwn), so it is not theirs to act on.
-        waiting: showOwnOnly
-          ? undefined
-          : {
-              label: t("attest.yours"),
-              show: (e) => Boolean(e.waitsOnViewer) && !booking.isOwn(e),
-            },
-      }),
-      expenseDateColumn(t("col.date"), date),
-      {
-        ...expensePaymentTypeColumn(t("col.type"), (type) => tPayment(`${type}.label`)),
-        from: "xl",
-      },
-      expenseSubmitterColumn(t("col.submitter"), showOwnOnly),
-      expenseStatusColumn(t("col.status")),
-      {
-        key: "attest",
-        header: t("col.attest"),
-        // Off the phone row: a line per allocation is a column on a table, not a clause in a summary. It is on the utlägg's page under Fördelning.
-        mobile: "hide",
-        from: "xl",
-        // One line, so a split utlägg is no taller than any other: who attested a single
-        // allocation, or how many of several are attested, each one listed on hover.
-        cell: (e) => {
-          if (e.allocations.length === 0) return <span className="text-muted">-</span>;
-          const line = (a: (typeof e.allocations)[number]) =>
-            a.approvedById
-              ? t("attest.attestedBy", {
-                  name: a.approvedByName ?? "-",
-                  date: a.approvedAt ? ` ${date(a.approvedAt)}` : "",
-                })
-              : a.asksViewer
-                ? t("attest.yours")
-                : t("attest.waitingResultUnit", {
-                    resultUnit: a.resultUnit ?? t("attest.noResultUnit"),
-                  });
-          const done = e.allocations.filter((a) => a.approvedById).length;
-          const single = e.allocations.length === 1 ? e.allocations[0] : null;
-          return (
-            <span
-              className="flex items-center gap-1.5 whitespace-nowrap text-xs"
-              title={e.allocations
-                .map((a) => (single ? line(a) : `${a.costCenterCode}: ${line(a)}`))
-                .join("\n")}
-            >
-              {/* The slot is kept when empty so a waiting line lines up with an attested one. */}
-              <span className="flex size-3.5 shrink-0 items-center justify-center">
-                {done === e.allocations.length && <IconCheck className="size-3.5 text-success" />}
-              </span>
-              {single ? (
-                <span
-                  className={
-                    single.approvedById || single.asksViewer ? "font-medium" : "text-muted"
-                  }
-                >
-                  {single.approvedById
-                    ? single.approvedByName
-                    : single.asksViewer
-                      ? t("attest.yours")
-                      : (single.resultUnit ?? t("attest.waiting"))}
-                </span>
-              ) : (
-                <span
-                  className={cn(
-                    "tabular-nums",
-                    done === e.allocations.length ? "font-medium" : "text-muted",
-                  )}
-                >
-                  {t("attest.attestedCount", { done, total: e.allocations.length })}
-                </span>
-              )}
+  const columns: Column<Expense>[] = [
+    picks.column,
+    // Löpnr, Typ and Attest show from xl. Below it the first two fold into the title's
+    // second line and Attest is on the utlägg's page, so a narrow laptop does not side scroll.
+    {
+      ...expenseReferenceColumn(t("col.reference")),
+      from: "xl",
+    },
+    expenseTitleColumn(t("col.title"), {
+      // Not on Mina, where the rows are the reader's own and the pink count already says which came back.
+      // A row they konterade themselves is held back from them (booking.isOwn), so it is not theirs to act on.
+      waiting: showOwnOnly
+        ? undefined
+        : {
+            label: t("attest.yours"),
+            show: (e) => Boolean(e.waitsOnViewer) && !booking.isOwn(e),
+          },
+    }),
+    expenseDateColumn(t("col.date"), date),
+    {
+      ...expensePaymentTypeColumn(t("col.type"), (type) => tPayment(`${type}.label`)),
+      from: "xl",
+    },
+    expenseSubmitterColumn(t("col.submitter"), showOwnOnly),
+    expenseStatusColumn(t("col.status")),
+    {
+      key: "attest",
+      header: t("col.attest"),
+      // Off the phone row: a line per allocation is a column on a table, not a clause in a summary. It is on the utlägg's page under Fördelning.
+      mobile: "hide",
+      from: "xl",
+      // One line, so a split utlägg is no taller than any other: who attested a single
+      // allocation, or how many of several are attested, each one listed on hover.
+      cell: (e) => {
+        if (e.allocations.length === 0) return <span className="text-muted">-</span>;
+        const line = (a: (typeof e.allocations)[number]) =>
+          a.approvedById
+            ? t("attest.attestedBy", {
+                name: a.approvedByName ?? "-",
+                date: a.approvedAt ? ` ${date(a.approvedAt)}` : "",
+              })
+            : a.asksViewer
+              ? t("attest.yours")
+              : t("attest.waitingResultUnit", {
+                  resultUnit: a.resultUnit ?? t("attest.noResultUnit"),
+                });
+        const done = e.allocations.filter((a) => a.approvedById).length;
+        const single = e.allocations.length === 1 ? e.allocations[0] : null;
+        return (
+          <span
+            className="flex items-center gap-1.5 whitespace-nowrap text-xs"
+            title={e.allocations
+              .map((a) => (single ? line(a) : `${a.costCenterCode}: ${line(a)}`))
+              .join("\n")}
+          >
+            {/* The slot is kept when empty so a waiting line lines up with an attested one. */}
+            <span className="flex size-3.5 shrink-0 items-center justify-center">
+              {done === e.allocations.length && <IconCheck className="size-3.5 text-success" />}
             </span>
-          );
-        },
+            {single ? (
+              <span
+                className={single.approvedById || single.asksViewer ? "font-medium" : "text-muted"}
+              >
+                {single.approvedById
+                  ? single.approvedByName
+                  : single.asksViewer
+                    ? t("attest.yours")
+                    : (single.resultUnit ?? t("attest.waiting"))}
+              </span>
+            ) : (
+              <span
+                className={cn(
+                  "tabular-nums",
+                  done === e.allocations.length ? "font-medium" : "text-muted",
+                )}
+              >
+                {t("attest.attestedCount", { done, total: e.allocations.length })}
+              </span>
+            )}
+          </span>
+        );
       },
-      expenseAmountColumn(t("col.amount")),
-      ...(booking.column ? [booking.column] : []),
-    ],
-    [t, tPayment, showOwnOnly, date, picks.column, booking],
-  );
+    },
+    expenseAmountColumn(t("col.amount")),
+    ...(booking.column ? [booking.column] : []),
+  ];
 
   return (
     <PageShell

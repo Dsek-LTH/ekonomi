@@ -75,19 +75,14 @@ const TODO_HREF: Record<TodoKind, (id: string) => string> = {
  * Utlägg to kontera are blue and to bokföra the accent, as their statuses. A card purchase wears the card's colour.
  * Red for invoices past their due date, the one queue where waiting costs money. The rest are not a stage, so grey.
  */
-const GROUP_MARK: Record<TodoGroupKind, { icon: typeof IconReceipt; mark: string; count: string }> =
-  {
-    sortInbox: { icon: IconMail, mark: "bg-surface text-muted", count: "text-muted" },
-    bookExpenses: { icon: IconReceipt, mark: "bg-blue-soft text-blue", count: "text-muted" }, // APPROVED
-    exportExpenses: { icon: IconReceipt, mark: "bg-accent-soft text-accent", count: "text-muted" }, // BOOKED
-    cardless: { icon: IconCard, mark: "bg-pay-card-soft text-pay-card", count: "text-muted" },
-    overdueElsewhere: {
-      icon: IconInvoice,
-      mark: "bg-danger-soft text-danger",
-      count: "text-danger",
-    },
-    membersBehind: { icon: IconUsers, mark: "bg-surface text-muted", count: "text-muted" },
-  };
+const GROUP_MARK: Record<TodoGroupKind, { icon: typeof IconReceipt; mark: string }> = {
+  sortInbox: { icon: IconMail, mark: "bg-surface text-muted" },
+  bookExpenses: { icon: IconReceipt, mark: "bg-blue-soft text-blue" }, // APPROVED
+  exportExpenses: { icon: IconReceipt, mark: "bg-accent-soft text-accent" }, // BOOKED
+  cardless: { icon: IconCard, mark: "bg-pay-card-soft text-pay-card" },
+  overdueElsewhere: { icon: IconInvoice, mark: "bg-danger-soft text-danger" },
+  membersBehind: { icon: IconUsers, mark: "bg-surface text-muted" },
+};
 
 const GROUP_HREF: Record<TodoGroupKind, string> = {
   sortInbox: "/inbox",
@@ -161,9 +156,7 @@ export function DashboardClient({
         <div className="flex flex-wrap items-center justify-between gap-3">
           {/* The score beside the greeting: it is about the reader, not about any one list. */}
           <div className="flex items-center gap-2">
-            <h2 className="text-xl font-semibold tracking-tight">
-              {t("greeting", { name: firstName })}
-            </h2>
+            <h2 className="text-xl font-semibold">{t("greeting", { name: firstName })}</h2>
             {/* Not before there is one: a lone "Ny" by the greeting read as a label on the page. */}
             {score !== null && (
               <Link href="/profile" title={t("todo.scoreTitle")} className="inline-flex">
@@ -182,7 +175,7 @@ export function DashboardClient({
         {groups.length > 0 && <QueueTiles groups={groups} />}
         {/* `minmax(0,1fr)` below lg, not the implicit `auto` track: that is never narrower than a card's min-content,
             and a truncated title's min-content is the whole title, so one long to-do pushed the page off a phone. */}
-        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-3">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-3">
           {/* Left, what waits on the reader: a card per band, most urgent first. Right, the reader's own utlägg with
               others and the calendar, each its own card. The shared queues are the strip of tiles above both. The budget is under both, the full width, so neither
               column runs on past the other. On a phone it all stacks in that order. */}
@@ -190,7 +183,7 @@ export function DashboardClient({
             id="att-gora"
             data-tour="todo"
             className={cn(
-              "grid scroll-mt-24 grid-cols-[minmax(0,1fr)] items-start gap-6",
+              "grid scroll-mt-24 grid-cols-1 items-start gap-6",
               // The whole width when the right column has nothing: else the bands sat beside an empty third.
               side ? "lg:col-span-2" : "lg:col-span-3",
             )}
@@ -198,7 +191,7 @@ export function DashboardClient({
             {fresh && empty ? <FirstRun /> : <TodoBands bands={bands} />}
           </div>
           {side && (
-            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6">
+            <div className="grid grid-cols-1 items-start gap-6">
               {waiting.length > 0 && <WaitingCard rows={waiting} />}
               {calendar.length > 0 && <CalendarCard items={calendar} />}
             </div>
@@ -241,7 +234,7 @@ function TodoBands({ bands }: { bands: { band: TodoBand; items: TodoItem[] }[] }
           ))}
           {more > 0 && (
             <li className="px-inset py-2.5">
-              <PlainButton type="button" onClick={() => setAllUpcoming(true)} className={LINK}>
+              <PlainButton onClick={() => setAllUpcoming(true)} className={LINK}>
                 {t("showMore", { count: more })}
               </PlainButton>
             </li>
@@ -280,7 +273,7 @@ function QueueTiles({ groups }: { groups: TodoGroup[] }) {
                 <span
                   className={cn(
                     "text-2xl font-semibold tabular-nums",
-                    GROUP_MARK[g.kind].count === "text-danger" && "text-danger",
+                    g.kind === "overdueElsewhere" && "text-danger",
                   )}
                 >
                   {g.count}
@@ -434,7 +427,7 @@ function CalendarCard({ items }: { items: UpcomingItem[] }) {
         })}
         {more > 0 && (
           <li className="px-inset py-2.5">
-            <PlainButton type="button" onClick={() => setAll(true)} className={LINK}>
+            <PlainButton onClick={() => setAll(true)} className={LINK}>
               {t("more", { count: more })}
             </PlainButton>
           </li>

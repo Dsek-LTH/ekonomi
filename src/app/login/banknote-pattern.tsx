@@ -150,7 +150,7 @@ export function BanknotePattern({ microprint }: { microprint: string }) {
         <svg
           viewBox={`0 0 ${2 * TILE} 900`}
           fill="none"
-          className="absolute top-1/2 left-0 max-w-none -translate-y-1/2 will-change-transform"
+          className="absolute top-1/2 left-0 -translate-y-1/2 will-change-transform"
           style={{
             width: "max(200cqw, 355.6cqh)",
             animation: "login-tint-slide 150s linear infinite",

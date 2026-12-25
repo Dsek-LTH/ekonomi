@@ -66,7 +66,6 @@ export function FilterTabs<T extends string>({
             <PlainButton
               key={opt.value}
               ref={collect(i)}
-              type="button"
               role="tab"
               aria-selected={active}
               onClick={() => {

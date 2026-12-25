@@ -147,7 +147,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
         last.actorId === g.actor.id &&
         Date.now() - last.createdAt.getTime() < EDIT_SITTING_MS
       ) {
-        const before = ((last.diff as { fields?: string[] } | null)?.fields ?? []) as string[];
+        const before = (last.diff as { fields?: string[] } | null)?.fields ?? [];
         await tx.supplierInvoiceEvent.update({
           where: { id: last.id },
           data: { diff: { fields: [...new Set([...before, ...changed])] } },
@@ -169,7 +169,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
     }),
   );
   if (result instanceof Response) return result;
-  // The new version, for a page that saves again before it reloads (a Bokför whose transition failed).
+  // The new version, for a page that saves again before it reloads (a Spara whose transition failed).
   return Response.json({ updatedAt: result.updatedAt.toISOString() });
 }
 

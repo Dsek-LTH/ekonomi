@@ -3,7 +3,7 @@
 // Tab belongs to the topmost overlay. `aria-modal` does not stop keyboard focus leaving a dialog, so layers form
 // a stack (as in lib/ui/escape.ts) served by one listener.
 
-import { useEffect, useRef } from "react";
+import { useEffect } from "react";
 
 /** Everything a browser will Tab to, before disabled and hidden are filtered out. */
 const CANDIDATES =
@@ -55,14 +55,9 @@ function onKey(e: KeyboardEvent) {
 
 /** Holds Tab inside `box` while this layer is the top one. `box` is read at keypress time. */
 export function useFocusTrap(active: boolean, box: React.RefObject<HTMLElement | null>): void {
-  const latest = useRef(box);
-  useEffect(() => {
-    latest.current = box;
-  });
-
   useEffect(() => {
     if (!active) return;
-    const layer: Layer = () => latest.current.current;
+    const layer: Layer = () => box.current;
     stack.push(layer);
     if (!listening) {
       // Capture, so the stack decides before anything in the tree reacts.
@@ -73,5 +68,5 @@ export function useFocusTrap(active: boolean, box: React.RefObject<HTMLElement |
       const at = stack.indexOf(layer);
       if (at >= 0) stack.splice(at, 1);
     };
-  }, [active]);
+  }, [active, box]);
 }

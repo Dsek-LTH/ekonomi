@@ -64,36 +64,6 @@ const LEAD_ICONS: Record<string, React.ReactNode> = {
 
 type Allocation = SupplierInvoiceView["allocations"][number];
 
-export function InvoiceRecordClient({
-  data,
-  backHref,
-  fortnox,
-}: {
-  data: WorkspaceData;
-  backHref: string;
-  fortnox: FortnoxStatus | null;
-}) {
-  const { invoice } = data;
-  const title = useInvoiceTitle();
-  const booked = invoice.status === "BOOKED" || invoice.status === "EXPORTED";
-  // The small line over the title, as on an utlägg: the reference and whose it is (the supplier once booked).
-  const eyebrow = [
-    invoice.description && invoice.reference,
-    booked ? invoice.supplierName : (invoice.mail?.fromName ?? invoice.receivedByName),
-  ]
-    .filter(Boolean)
-    .join(" - ");
-  return (
-    <InvoiceRecord
-      {...data}
-      title={title(invoice)}
-      eyebrow={eyebrow || undefined}
-      backHref={backHref}
-      fortnox={fortnox}
-    />
-  );
-}
-
 export function InvoiceMissing() {
   const t = useTranslations("invoices.detail");
   return (
@@ -110,17 +80,25 @@ export function InvoiceMissing() {
   );
 }
 
-function InvoiceRecord({
-  title,
-  eyebrow,
-  ...props
-}: WorkspaceProps & {
-  title: string;
-  eyebrow?: string;
+export function InvoiceRecordClient({
+  data,
+  backHref,
+  fortnox,
+}: {
+  data: WorkspaceData;
   backHref: string;
   fortnox: FortnoxStatus | null;
 }) {
-  const { invoice, can, backHref } = props;
+  const { invoice, can } = data;
+  const title = useInvoiceTitle();
+  const booked = invoice.status === "BOOKED" || invoice.status === "EXPORTED";
+  // The small line over the title, as on an utlägg: the reference and whose it is (the supplier once booked).
+  const eyebrow = [
+    invoice.description && invoice.reference,
+    booked ? invoice.supplierName : (invoice.mail?.fromName ?? invoice.receivedByName),
+  ]
+    .filter(Boolean)
+    .join(" - ");
   // The invoice is gone: back out to the list rather than leaving its record in the history.
   const goUp = useGoUp();
   const upload = useInvoiceUpload(invoice, can);
@@ -134,7 +112,8 @@ function InvoiceRecord({
   const actions = (
     <div className="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center">
       <RecordActions
-        {...props}
+        {...data}
+        fortnox={fortnox}
         sendBlocked={uncertain}
         onMove={() => setMoving(!moving)}
         onGone={() => goUp(backHref)}
@@ -143,7 +122,13 @@ function InvoiceRecord({
   );
 
   return (
-    <PageShell width="content" title={title} eyebrow={eyebrow} aside={actions} back={backHref}>
+    <PageShell
+      width="content"
+      title={title(invoice)}
+      eyebrow={eyebrow || undefined}
+      aside={actions}
+      back={backHref}
+    >
       <ReceiptPanelSource documents={documents} {...upload} />
 
       <ReturnedNotice invoice={invoice} />
@@ -160,7 +145,7 @@ function InvoiceRecord({
         {moving && (
           <MoveSection
             invoice={invoice}
-            resultUnits={props.resultUnits}
+            resultUnits={data.resultUnits}
             onDone={() => setMoving(false)}
           />
         )}
@@ -169,9 +154,7 @@ function InvoiceRecord({
 
         <SplitSection invoice={invoice} />
 
-        {(invoice.status === "BOOKED" || invoice.status === "EXPORTED") && (
-          <BookingSection {...props} />
-        )}
+        {booked && <BookingSection {...data} />}
 
         <Timeline invoice={invoice} />
       </Card>
@@ -285,14 +268,14 @@ function RecordActions({
     if (res) onGone();
   }
 
-  async function explained(action: "request_changes" | "withdraw_attest") {
+  async function withdrawAttest() {
     const ok = await confirm({
-      title: tAction(action),
-      message: tAction(`confirm.${action}`),
-      confirmLabel: tAction(action),
-      comment: { label: tAction("commentLabel"), required: action === "request_changes" },
+      title: tAction("withdraw_attest"),
+      message: tAction("confirm.withdraw_attest"),
+      confirmLabel: tAction("withdraw_attest"),
+      comment: { label: tAction("commentLabel") },
     });
-    if (ok) await tr.run({ action, comment: ok.comment || undefined });
+    if (ok) await tr.run({ action: "withdraw_attest", comment: ok.comment || undefined });
   }
 
   // Back to the unit that proposed the split, with every signature removed.
@@ -403,7 +386,7 @@ function RecordActions({
       can.canWithdrawAttest && {
         key: "withdraw",
         label: tAction("withdraw_attest"),
-        onClick: () => void explained("withdraw_attest"),
+        onClick: () => void withdrawAttest(),
       },
       can.canMove && { key: "move", label: t("move"), onClick: onMove },
       can.canReturnToInbox && {

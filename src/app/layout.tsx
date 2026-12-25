@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
 import { Inter } from "next/font/google";
 import { NextIntlClientProvider } from "next-intl";
-import { getLocale, getMessages, getTranslations } from "next-intl/server";
+import { getLocale, getTranslations } from "next-intl/server";
 import { serverEnv } from "@/lib/server/env";
 import { THEME_COOKIE, parseTheme } from "@/lib/ui/theme";
 import { cn } from "@/lib/ui/utils";
@@ -54,15 +54,12 @@ export default async function RootLayout({
   children: React.ReactNode;
 }>) {
   const locale = await getLocale();
-  const messages = await getMessages();
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
 
   return (
     <html lang={locale} className={cn("h-full", inter.variable, theme)} suppressHydrationWarning>
       <body className="min-h-full">
-        <NextIntlClientProvider locale={locale} messages={messages}>
-          {children}
-        </NextIntlClientProvider>
+        <NextIntlClientProvider>{children}</NextIntlClientProvider>
         <ServiceWorker />
       </body>
     </html>

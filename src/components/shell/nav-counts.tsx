@@ -52,15 +52,14 @@ export function useLiveNavCounts(seed: Record<string, number>): Record<string, n
   }, []);
 
   useEffect(() => {
-    const onStale = () => reload();
     const pending = timer;
     const onVisible = () => {
       if (document.visibilityState === "visible") reload();
     };
-    window.addEventListener(STALE, onStale);
+    window.addEventListener(STALE, reload);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      window.removeEventListener(STALE, onStale);
+      window.removeEventListener(STALE, reload);
       document.removeEventListener("visibilitychange", onVisible);
       if (pending.current) clearTimeout(pending.current);
     };

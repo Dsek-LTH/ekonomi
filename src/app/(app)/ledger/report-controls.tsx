@@ -146,7 +146,7 @@ export function ReportParameters({
   const t = useTranslations("ledger");
 
   return (
-    <Card className="print:hidden">
+    <Card>
       <PanelRow>
         <PanelField label={t("report")}>
           <SegmentedControl
@@ -254,7 +254,7 @@ export function ChartParameters({
   const pacing = query.compare === "BUDGET";
 
   return (
-    <Card className="print:hidden">
+    <Card>
       <PeriodRows query={query} onQuery={onQuery} costCenters={costCenters} period={period} />
 
       <PanelRow>

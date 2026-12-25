@@ -459,21 +459,17 @@ export function PdfStack({
   }, [coarse, engine]);
 
   // With a mouse the page is dragged to move it, as before, except where that selects text or presses a button.
-  const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
   const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || e.button !== 0) return;
     if (e.target instanceof Element && e.target.closest(`${TEXT_SELECTOR}, button`)) return;
     const sc = e.currentTarget;
-    drag.current = { x: e.clientX, y: e.clientY, left: sc.scrollLeft, top: sc.scrollTop };
+    const from = { x: e.clientX, y: e.clientY, left: sc.scrollLeft, top: sc.scrollTop };
     e.preventDefault();
     const move = (ev: PointerEvent) => {
-      const d = drag.current;
-      if (!d) return;
-      sc.scrollLeft = d.left - (ev.clientX - d.x);
-      sc.scrollTop = d.top - (ev.clientY - d.y);
+      sc.scrollLeft = from.left - (ev.clientX - from.x);
+      sc.scrollTop = from.top - (ev.clientY - from.y);
     };
     const stop = () => {
-      drag.current = null;
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", stop);
       window.removeEventListener("pointercancel", stop);

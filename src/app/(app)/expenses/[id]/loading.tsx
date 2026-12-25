@@ -6,8 +6,8 @@ export default function Loading() {
     <SkeletonPage width="content" back titleWidth="w-72">
       <Card>
         <div className="flex items-start justify-between gap-6 px-inset py-4">
-          <Skeleton className="mt-1.5 h-6 w-28 rounded-control" />
-          <Skeleton className="h-9 w-32 rounded-control" />
+          <Skeleton className="mt-1.5 h-6 w-28" />
+          <Skeleton className="h-9 w-32" />
         </div>
         <div className="grid grid-cols-2 border-t border-divider sm:grid-cols-3">
           {[0, 1, 2].map((i) => (

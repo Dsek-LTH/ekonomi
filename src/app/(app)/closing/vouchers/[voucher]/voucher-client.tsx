@@ -177,7 +177,7 @@ export default function ClosingVoucherClient({
 
             {voucher.history.length > 0 && (
               <details className="text-sm">
-                <summary className="cursor-pointer text-muted">
+                <summary className="text-muted">
                   {tReview("history", { count: voucher.history.length })}
                 </summary>
                 <ul className="mt-2 flex flex-col gap-1">

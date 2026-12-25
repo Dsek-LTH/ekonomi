@@ -144,10 +144,7 @@ export function NewInvoiceClient({
   const byId = useMemo(() => new Map(docs.map((d) => [d.id, d])), [docs]);
   // The documents on the invoice, in order: the first is the invoice, the rest its specification.
   const [ids, setIds] = useState<string[]>(initialDocumentId ? [initialDocumentId] : []);
-  const picked = useMemo(
-    () => ids.flatMap((id) => (byId.has(id) ? [byId.get(id)!] : [])),
-    [ids, byId],
-  );
+  const picked = useMemo(() => ids.flatMap((id) => byId.get(id) ?? []), [ids, byId]);
   const first = picked[0];
   // Each document is read once it is on the form, not as it arrived (use-document-scans.ts).
   const reading = useDocumentScans(picked, put);
@@ -168,10 +165,9 @@ export function NewInvoiceClient({
   };
 
   const scan = useScanMarks(picked.flatMap((d) => (d.scan ? [d.scan] : [])));
-  const at = (f: ScanField) => scan.target(f);
   /** A field's cell in the grid: its scan mark's props, with its place in the grid added to their class. */
   const cell = (f: ScanField, place: string) => {
-    const props = at(f);
+    const props = scan.target(f);
     return { ...props, className: cn(props.className, place) };
   };
   // "Ytterligare uppgifter", open as Fortnox has it, folded by whoever wants it out of the way.
@@ -190,8 +186,7 @@ export function NewInvoiceClient({
   const assigneeId = assigneePicked ?? suggestedAssignee;
   const assignee = assignees.find((a) => a.id === assigneeId) ?? null;
 
-  const [rows, setRowsState] = useState<AllocationRow[]>([makeRow("")]);
-  const setRows = useCallback((next: AllocationRow[]) => setRowsState(next), []);
+  const [rows, setRows] = useState<AllocationRow[]>([makeRow("")]);
   // The invoice's rows, read once it is split in two or more fördelning rows: each given to one of them, whose amount
   // becomes the sum of its rows (components/receipt/use-receipt-rows.ts).
   const rowFiles = useMemo(
@@ -217,7 +212,7 @@ export function NewInvoiceClient({
 
   // ── Fortnox's register ─────────────────────────────────────────────────
   const suppliers = useQuery<FortnoxSupplier[]>(canPickSupplier ? "/api/fortnox/suppliers" : null);
-  const register = useMemo(() => suppliers.data ?? [], [suppliers.data]);
+  const register = suppliers.data ?? [];
   const supplierNo =
     facts.fortnoxSupplierNumber ||
     (typed.has("fortnoxSupplierNumber") ? "" : (matchSupplier(facts, register)?.number ?? ""));
@@ -531,7 +526,6 @@ export function NewInvoiceClient({
 
               <div className="mt-5">
                 <PlainButton
-                  type="button"
                   onClick={() => setMoreOpen(!moreOpen)}
                   aria-expanded={moreOpen}
                   className="flex w-full items-center gap-1.5 text-sm font-semibold"

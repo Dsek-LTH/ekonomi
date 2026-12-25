@@ -259,17 +259,17 @@ export default function BudgetClient({
   // whole loader for nothing. Holds the top progress bar for request and reload, since a
   // committed cell already shows its value.
   const api = useCallback(
-    async (
+    async <T = unknown,>(
       url: string,
       method: string,
       body?: unknown,
-      apply?: (budget: Budget, data: unknown) => Budget,
-      onDone?: (data: unknown) => void,
+      apply?: (budget: Budget, data: T) => Budget,
+      onDone?: (data: T) => void,
     ) => {
       const settled = startRouteProgress();
       try {
         return await tracked(async () => {
-          const data = await mutate(url, {
+          const data = await mutate<T>(url, {
             method,
             body,
             error: tCommon("error.action"),
@@ -351,13 +351,13 @@ export default function BudgetClient({
     },
     createLine: async (accountId, body) => {
       let id: string | null = null;
-      const ok = await api(
+      const ok = await api<LineItem>(
         `/api/budget-accounts/${accountId}/line-items`,
         "POST",
         body,
-        (b, data) => withLine(b, accountId, data as LineItem),
-        (data) => {
-          id = (data as LineItem).id;
+        (b, line) => withLine(b, accountId, line),
+        (line) => {
+          id = line.id;
         },
       );
       return ok ? id : null;
@@ -375,20 +375,19 @@ export default function BudgetClient({
         created: (LineItem & { accountId: string })[];
         orders: { accountId: string; ids: string[] }[];
       };
-      const ok = await api(
+      const ok = await api<Restored>(
         `/api/budgets/${budgetId}/lines/restore`,
         "POST",
         {
           lines: lines.map((l) => ({ key: l.lineId, accountId: l.accountId, ...l.body })),
           orders,
         },
-        (b, data) => {
-          const r = data as Restored;
+        (b, r) => {
           const withMade = r.created.reduce((acc, li) => withLine(acc, li.accountId, li), b);
           return r.orders.reduce((acc, o) => withLineOrder(acc, o.accountId, o.ids), withMade);
         },
-        (data) => {
-          made = (data as Restored).made;
+        (r) => {
+          made = r.made;
         },
       );
       return ok ? made : null;

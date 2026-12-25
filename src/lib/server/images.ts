@@ -59,22 +59,19 @@ async function isTransparent(load: () => Sharp): Promise<boolean> {
 
 export async function normaliseImage(input: Buffer): Promise<NormalisedImage> {
   const load = await open(input);
-  // `.rotate()` with no angle bakes in the EXIF orientation, then strips it.
-  const base = load().rotate();
-
   // JPEG would composite a transparent image onto black, so anything transparent stays PNG.
   const transparent = await isTransparent(load);
   const mimeType: NormalisedMime = transparent ? "image/png" : "image/jpeg";
 
-  const encode = (pipeline: Sharp, quality: number) =>
+  // `.rotate()` with no angle bakes in the EXIF orientation, then strips it.
+  const resized = load()
+    .rotate()
+    .resize({ width: MAX_FULL, height: MAX_FULL, fit: "inside", withoutEnlargement: true });
+  const full = await (
     transparent
       ? // No `palette`: it quantises to 256 colours, ruinous to a photograph.
-        pipeline.png({ compressionLevel: 9 })
-      : pipeline.jpeg({ quality, mozjpeg: true });
-
-  const full = await encode(
-    base.resize({ width: MAX_FULL, height: MAX_FULL, fit: "inside", withoutEnlargement: true }),
-    QUALITY,
+        resized.png({ compressionLevel: 9 })
+      : resized.jpeg({ quality: QUALITY, mozjpeg: true })
   ).toBuffer();
 
   return { full, mimeType };

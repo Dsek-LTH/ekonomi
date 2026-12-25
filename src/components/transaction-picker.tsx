@@ -91,7 +91,6 @@ export function TransactionPicker({
           <Amount value={picked.txn.amount} />
           <Button
             variant="link"
-            type="button"
             onClick={() => setChanging(true)}
             disabled={busy}
             className="text-sm"

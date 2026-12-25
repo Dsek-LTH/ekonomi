@@ -1,16 +1,8 @@
 "use client";
 
 // Filters, sorts and cuts in the browser, for lists that hold every row they will show. DataTable only renders.
-import { useMemo } from "react";
-
 import { PAGE_SIZES, isWholeDate } from "@/lib/data/list-query";
-import {
-  DataTable,
-  type Column,
-  type SelectFilter,
-  type TabFilter,
-  type TabOption,
-} from "./data-table";
+import { DataTable, type Column, type TabFilter, type TabOption } from "./data-table";
 import type { ClientControls } from "@/lib/data/use-list-query";
 import { foldForSearch } from "@/lib/domain/search";
 
@@ -31,11 +23,6 @@ export type ClientSelectFilter<T> = {
   options: { value: string; label: string; predicate?: (row: T) => boolean }[];
 };
 
-type ClientSelectFilters<T> = ClientSelectFilter<T> | ClientSelectFilter<T>[];
-
-const asFilters = <T,>(filter: ClientSelectFilters<T> | undefined): ClientSelectFilter<T>[] =>
-  filter ? (Array.isArray(filter) ? filter : [filter]) : [];
-
 const collator = new Intl.Collator("sv");
 
 // Every active filter composed into one predicate: text columns match if any contains the query, date columns must be in range,
@@ -44,7 +31,7 @@ function buildRowFilter<T>(
   cols: Column<T>[],
   controls: ClientControls,
   activeTab: ClientTabOption<T> | undefined,
-  filter: ClientSelectFilters<T> | undefined,
+  filter: ClientSelectFilter<T>[],
 ): (row: T) => boolean {
   const { query, dateFrom: from, dateTo: to } = controls;
   const q = foldForSearch(query.trim());
@@ -59,7 +46,7 @@ function buildRowFilter<T>(
   const within = (v: string) => (!after || v >= after) && (!before || v <= before);
   const tabPred = activeTab?.predicate;
   // A dropdown with nothing picked drops out rather than matching nothing.
-  const groups = asFilters(filter)
+  const groups = filter
     .map((f) =>
       f.options
         .filter((o) => controls.picks.includes(o.value))
@@ -74,8 +61,8 @@ function buildRowFilter<T>(
     (tabPred?.(row) ?? true);
 }
 
-/** The rows the table shows across every page, in its order: for a page that needs to know what is next. */
-export function visibleRows<T>({
+/** The rows the table shows across every page, in its order. */
+function visibleRows<T>({
   columns,
   rows,
   controls,
@@ -86,7 +73,7 @@ export function visibleRows<T>({
   rows: T[];
   controls: ClientControls;
   tabs?: ClientTabFilter<T>;
-  filter?: ClientSelectFilters<T>;
+  filter: ClientSelectFilter<T>[];
 }): T[] {
   const cols = columns.filter((c) => !c.hidden);
   const activeTab = tabs?.find((o) => o.value === controls.tab) ?? tabs?.[0];
@@ -108,7 +95,7 @@ export function ClientDataTable<T>({
   rows,
   controls,
   tabs,
-  filter,
+  filter = [],
   summary,
   action,
   actionPanel,
@@ -130,7 +117,7 @@ export function ClientDataTable<T>({
   rows: T[];
   controls: ClientControls;
   tabs?: ClientTabFilter<T>;
-  filter?: ClientSelectFilters<T>;
+  filter?: ClientSelectFilter<T>[];
   summary?: React.ReactNode;
   action?: React.ReactNode;
   actionPanel?: React.ReactNode;
@@ -149,36 +136,17 @@ export function ClientDataTable<T>({
   /** Leave out search and pager while every row fits on the first page: a short list is read, not searched. */
   quietWhenShort?: boolean;
 }) {
-  const cols = useMemo(() => columns.filter((c) => !c.hidden), [columns]);
-
-  const { query, dateFrom, dateTo, picks, sortKey, sortDir } = controls;
-  const data = useMemo(
-    () => visibleRows({ columns: cols, rows, controls, tabs, filter }),
-    // `controls` is recreated every render; the fields the filter reads are
-    // listed individually so the work only repeats when one of them changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, cols, tabs, filter, controls.tab, query, dateFrom, dateTo, picks, sortKey, sortDir],
-  );
+  const data = visibleRows({ columns, rows, controls, tabs, filter });
 
   // Counted over every row, not the searched or filtered ones, so the badge says what is waiting.
-  const plainTabs: TabFilter | undefined = useMemo(
-    () =>
-      tabs?.map(({ value, label, badge, waiting, predicate, waitingOn }) => {
-        if (!waitingOn) return { value, label, badge, waiting };
-        const n = rows.filter(
-          (r) => (!predicate || predicate(r)) && (waitingOn === true || waitingOn(r)),
-        ).length;
-        return { value, label, badge: n || undefined, waiting: true };
-      }),
-    [tabs, rows],
-  );
-  const plainFilter: SelectFilter[] = useMemo(
-    () =>
-      asFilters(filter).map((f) => ({
-        label: f.label,
-        options: f.options.map(({ value, label }) => ({ value, label })),
-      })),
-    [filter],
+  const plainTabs: TabFilter | undefined = tabs?.map(
+    ({ value, label, badge, waiting, predicate, waitingOn }) => {
+      if (!waitingOn) return { value, label, badge, waiting };
+      const n = rows.filter(
+        (r) => (!predicate || predicate(r)) && (waitingOn === true || waitingOn(r)),
+      ).length;
+      return { value, label, badge: n || undefined, waiting: true };
+    },
   );
 
   return (
@@ -187,7 +155,7 @@ export function ClientDataTable<T>({
       rows={controls.paginate(data)}
       controls={{ ...controls, server: true, total: data.length }}
       tabs={plainTabs}
-      filter={plainFilter}
+      filter={filter}
       summary={summary}
       action={action}
       actionPanel={actionPanel}

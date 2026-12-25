@@ -118,7 +118,7 @@ export function NotificationBanners() {
   const list = useContext(ListCtx);
   if (!list || list.items.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 top-[4.25rem] z-[220] flex justify-center px-4 md:top-6">
+    <div className="pointer-events-none fixed inset-x-0 top-17 z-220 flex justify-center px-4 md:top-6">
       <div className="flex w-full max-w-lg flex-col gap-2">
         {list.items.map((n) => {
           const t = TONE_STYLE[n.tone];

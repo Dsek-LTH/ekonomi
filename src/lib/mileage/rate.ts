@@ -7,8 +7,8 @@ export interface MileageRateLike {
 }
 
 /** The rate in force on `date`, or null for a day before the first rate (never a fallback constant). Does not mutate the list. */
-export function rateOn(rates: MileageRateLike[], date: string): MileageRateLike | null {
-  let best: MileageRateLike | null = null;
+export function rateOn<R extends MileageRateLike>(rates: readonly R[], date: string): R | null {
+  let best: R | null = null;
   for (const r of rates) {
     // String comparison is date comparison for ISO dates and avoids timezone shifts from `new Date(...)`.
     if (r.validFrom <= date && (!best || r.validFrom > best.validFrom)) best = r;

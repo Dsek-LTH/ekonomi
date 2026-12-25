@@ -86,7 +86,7 @@ export function InkorgClient({
       />
       {selected && (
         <ReceiptPanelFooter>
-          <DocumentBar key={selected.id} document={selected} />
+          <DocumentBar document={selected} />
         </ReceiptPanelFooter>
       )}
       <DocumentTable

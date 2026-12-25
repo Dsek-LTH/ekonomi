@@ -144,10 +144,10 @@ function withoutSubtotals(rows: (ReceiptRow & { detailed: boolean })[]): Receipt
 }
 
 /** A date or an amount as printed on a receipt, with its words. */
-export interface PrintedValue {
+export interface PrintedValue<T extends string | number> {
   words: number[];
   /** A date's YYYY-MM-DD, or an amount's öre, signed. */
-  value: string | number;
+  value: T;
 }
 
 /**
@@ -156,11 +156,11 @@ export interface PrintedValue {
  * first, a word in one value at most. A time beside a date ("2026-12-20 14:32") is no part of it.
  */
 export function printedValues(words: readonly DocWord[]): {
-  dates: PrintedValue[];
-  amounts: PrintedValue[];
+  dates: PrintedValue<string>[];
+  amounts: PrintedValue<number>[];
 } {
-  const dates: PrintedValue[] = [];
-  const amounts: PrintedValue[] = [];
+  const dates: PrintedValue<string>[] = [];
+  const amounts: PrintedValue<number>[] = [];
   for (const line of linesOf(words)) {
     const ws = line.words;
     const used = new Set<number>();
@@ -197,14 +197,14 @@ const OLDEST_DAYS = 400;
  */
 export function receiptDate(
   words: readonly DocWord[],
-  dates: readonly PrintedValue[],
+  dates: readonly PrintedValue<string>[],
   extracted: string | null | undefined,
   today: string,
 ): string | null {
   const oldest = addDays(today, -OLDEST_DAYS);
   const score = new Map<string, number>();
   for (const d of dates) {
-    const value = d.value as string;
+    const value = d.value;
     if (value > today || value < oldest) continue;
     const line = words[d.words[0]!]!.line;
     const page = words[d.words[0]!]!.page;

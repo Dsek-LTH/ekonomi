@@ -86,7 +86,7 @@ export function NotesSection({ expense }: { expense: Expense }) {
 
 function Fact({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-y-0.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-4">
+    <div className="grid grid-cols-1 gap-y-0.5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:gap-x-4">
       <dt className={cn(LABEL, "sm:pt-0.5")}>{label}</dt>
       <dd className="min-w-0 break-words">{children}</dd>
     </div>
@@ -345,10 +345,7 @@ export function TimelineSection({ revisions }: { revisions: Expense["revisions"]
       <h2 className={cn(LABEL, "mb-2")}>{t("history")}</h2>
       <ol className="space-y-1.5 text-xs">
         {revisions.map((r) => (
-          <li
-            key={r.id}
-            className="grid grid-cols-[minmax(0,1fr)] gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]"
-          >
+          <li key={r.id} className="grid grid-cols-1 gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
             <span className="tabular-nums text-muted">{dateTime(r.date)}</span>
             <span className="min-w-0">
               <span className={cn("font-medium", EVENT_TONE[r.action])}>{tEvent(r.action)}</span>

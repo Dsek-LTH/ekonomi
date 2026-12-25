@@ -211,10 +211,7 @@ export function ReportCard({
                     aria-sort={active ? (sort.down ? "descending" : "ascending") : "none"}
                     className={cn(TH, FIGURE, only(c))}
                   >
-                    <PlainButton
-                      onClick={() => sortBy(c)}
-                      className="inline-flex cursor-pointer items-center"
-                    >
+                    <PlainButton onClick={() => sortBy(c)} className="inline-flex items-center">
                       {/* Before the word, so the heading still ends where its figures do. */}
                       <span
                         aria-hidden

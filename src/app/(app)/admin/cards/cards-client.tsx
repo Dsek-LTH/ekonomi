@@ -23,11 +23,11 @@ import { useConfirm } from "@/components/confirm-dialog";
 import { useNotify } from "@/components/shell/notifications";
 import { useMutation } from "@/components/shell/use-mutation";
 import { useTableControls } from "@/lib/data/use-list-query";
-import type { Card as SectionCard, User } from "@/lib/domain/types";
+import type { Card as SectionCard } from "@/lib/domain/types";
 
 type CardsProps = {
   cards: SectionCard[];
-  users: User[];
+  users: { id: string; name: string }[];
   resultUnits: { id: string; name: string }[];
 };
 

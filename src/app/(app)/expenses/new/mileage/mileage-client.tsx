@@ -358,7 +358,6 @@ export default function MileageClient({
             <div className="flex flex-wrap items-center gap-4 pt-2">
               <Button
                 variant="link"
-                type="button"
                 onClick={() => setStops([...stops, ""])}
                 disabled={stops.length >= MAX_STOPS}
                 className="text-sm"
@@ -370,7 +369,6 @@ export default function MileageClient({
                 stops[stops.length - 1].trim() !== stops[0].trim() && (
                   <Button
                     variant="link"
-                    type="button"
                     onClick={() => setStops([...stops, stops[0]])}
                     className="text-sm"
                   >

@@ -1253,8 +1253,8 @@ input:focus-visible + [data-check] {
 .grid-lines {
   --color-border: var(--color-grid-line); /* outer frame + row-group separators */
 }
-/* One quiet hairline colour on every rule (keeps each utility's border WIDTH but
-   defeats the soft /40-/60 opacity tints used elsewhere). */
+/* One quiet hairline colour on every rule, also on a cell that names no colour of
+   its own. Each utility keeps its border WIDTH. */
 .grid-lines :is(th, td, tr, tbody) {
   border-color: var(--color-grid-line);
 }

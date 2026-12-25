@@ -14,13 +14,9 @@ import { safeName } from "@/lib/storage-keys";
 
 const BUCKET = serverEnv("S3_BUCKET");
 
-// An unset variable in production is a refusal to start (connection settings are shared with lib/s3-config.ts).
-function createClient() {
-  return new S3Client(s3ClientOptions(serverEnv));
-}
-
 const globalForS3 = globalThis as unknown as { s3?: S3Client };
-const s3 = globalForS3.s3 ?? createClient();
+// An unset variable in production is a refusal to start (connection settings are shared with lib/s3-config.ts).
+const s3 = globalForS3.s3 ?? new S3Client(s3ClientOptions(serverEnv));
 if (process.env.NODE_ENV !== "production") globalForS3.s3 = s3;
 
 // Create the bucket on first use, memoised per process.
@@ -41,8 +37,6 @@ function ensureBucket(): Promise<void> {
   }
   return bucketReady;
 }
-
-export { receiptKey } from "@/lib/storage-keys";
 
 // The rendered intäktsräkning for a day's takings. Re-rendering replaces the object at the same key.
 export function incomeDocumentKey(reportId: string, filename: string): string {
@@ -98,25 +92,17 @@ export async function getObjectStream(key: string): Promise<ObjectStream> {
   if (!res.Body) throw new Error(`Empty object body for key ${key}`);
   return {
     // Web stream so it pipes into a Next Response unbuffered.
-    body: (res.Body as { transformToWebStream(): ReadableStream }).transformToWebStream(),
+    body: res.Body.transformToWebStream(),
     contentType: res.ContentType ?? "application/octet-stream",
     contentLength: res.ContentLength,
   };
 }
 
 // Read a whole object into memory, for handing the bytes to another API (e.g. Fortnox).
-export async function getObjectBuffer(
-  key: string,
-): Promise<{ bytes: Buffer; contentType: string }> {
+export async function getObjectBuffer(key: string): Promise<{ bytes: Buffer }> {
   const res = await s3.send(new GetObjectCommand({ Bucket: BUCKET, Key: key }));
   if (!res.Body) throw new Error(`Empty object body for key ${key}`);
-  const arr = await (
-    res.Body as { transformToByteArray(): Promise<Uint8Array> }
-  ).transformToByteArray();
-  return {
-    bytes: Buffer.from(arr),
-    contentType: res.ContentType ?? "application/octet-stream",
-  };
+  return { bytes: Buffer.from(await res.Body.transformToByteArray()) };
 }
 
 /** Whether storage answered that the object is not there, as opposed to not answering. */

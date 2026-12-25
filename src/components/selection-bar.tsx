@@ -51,7 +51,7 @@ export function SelectionBar({
       className={cn(
         // Clear of the phone's home indicator, and of the edge from md.
         "fixed inset-x-0 bottom-[calc(var(--tab-bar)+1rem)] z-30 flex justify-center px-4 md:bottom-6 print:hidden",
-        "pointer-events-none transition-[translate,opacity] duration-200 ease-[var(--ease-out-quint)]",
+        "pointer-events-none transition-[translate,opacity] duration-200 ease-out-quint",
         up ? "translate-y-0 opacity-100" : "translate-y-4 opacity-0",
       )}
     >

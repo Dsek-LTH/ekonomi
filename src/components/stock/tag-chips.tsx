@@ -24,8 +24,8 @@ export function TagChips({
         <li
           key={tag}
           className={cn(
-            "flex items-center gap-1 rounded-control border border-border bg-surface px-2 text-xs text-muted",
-            onRemove ? "h-6 pr-1" : "h-6",
+            "flex h-6 items-center gap-1 rounded-control border border-border bg-surface px-2 text-xs text-muted",
+            onRemove && "pr-1",
           )}
         >
           <span className="max-w-40 truncate">{tag}</span>

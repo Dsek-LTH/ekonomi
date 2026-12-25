@@ -82,7 +82,6 @@ export function SidebarItem({
   return (
     <PlainButton
       {...rest}
-      type="button"
       onClick={(e) => {
         onClick?.(e);
         picked?.();

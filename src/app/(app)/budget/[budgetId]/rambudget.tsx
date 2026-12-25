@@ -63,6 +63,7 @@ export function Rambudget({
   const tGroup = useTranslations("budget.group");
   const tAlloc = useTranslations("allocation");
   const showCompare = comparison.otherLabel !== null;
+  const show = { showCompare, vsActuals: comparison.vsActuals, showImpact };
 
   // In sheet order (compareSheets), as in the sidebar.
   const rows: Row[] = [...comparison.joined.sheets]
@@ -109,12 +110,7 @@ export function Rambudget({
           </tr>
           <tr className="border-b-2 border-border bg-surface font-semibold">
             <td className="px-3 py-2">{t("total")}</td>
-            <Amounts
-              {...sum(rows)}
-              showCompare={showCompare}
-              vsActuals={comparison.vsActuals}
-              showImpact={showImpact}
-            />
+            <Amounts {...sum(rows)} {...show} />
           </tr>
         </thead>
         <tbody>
@@ -123,9 +119,7 @@ export function Rambudget({
               key={g.resultUnit}
               resultUnit={resultUnitLabel(g.resultUnit, tGroup)}
               {...sum(g.items)}
-              showCompare={showCompare}
-              vsActuals={comparison.vsActuals}
-              showImpact={showImpact}
+              {...show}
             >
               {g.items.map((row) => {
                 const id = ccIdOf(row.sheet.key);
@@ -133,7 +127,7 @@ export function Rambudget({
                   <tr
                     key={row.sheet.key}
                     className={cn(
-                      "border-b border-border/50",
+                      "border-b border-border",
                       id ? "cursor-pointer hover:bg-hover" : "text-muted",
                     )}
                     onClick={id ? () => onPick(id) : undefined}
@@ -153,15 +147,7 @@ export function Rambudget({
 
                       {!id && <span className="ml-2 text-xs">- {t("notInThisBudget")}</span>}
                     </td>
-                    <Amounts
-                      own={row.own}
-                      other={row.other}
-                      impact={row.impact}
-                      showCompare={showCompare}
-                      vsActuals={comparison.vsActuals}
-                      showImpact={showImpact}
-                      soft
-                    />
+                    <Amounts own={row.own} other={row.other} impact={row.impact} {...show} />
                   </tr>
                 );
               })}
@@ -173,31 +159,22 @@ export function Rambudget({
   );
 }
 
-// The numeric tail of a row. `soft` picks the lighter divider. `data-rule="l"` marks cells
-// with a left divider, which only matters in <thead> where pinned cells redraw their rules
-// (see globals.css).
-function Amounts({
-  own,
-  other,
-  impact,
-  showCompare,
-  vsActuals,
-  showImpact,
-  soft,
-}: {
+type AmountsProps = {
   own: Totals;
   other: Totals;
   impact: number;
   showCompare: boolean;
   vsActuals: boolean;
   showImpact: boolean;
-  soft?: boolean;
-}) {
-  const divider = soft ? "border-l border-border/50" : "border-l border-border";
+};
+
+// The numeric tail of a row. `data-rule="l"` marks cells with a left divider, which only
+// matters in <thead> where pinned cells redraw their rules (see globals.css).
+function Amounts({ own, other, impact, showCompare, vsActuals, showImpact }: AmountsProps) {
   const diff = compareDiff(own.result, other.result, vsActuals);
   return (
     <>
-      <td data-rule="l" className={cn(divider, numCls)}>
+      <td data-rule="l" className={cn("border-l border-border", numCls)}>
         {fmt(own.income)}
       </td>
       <td className={numCls}>{fmt(own.cost)}</td>
@@ -214,7 +191,7 @@ function Amounts({
         </td>
       )}
       {showCompare && (
-        <td data-rule="l" className={cn(divider, numCls)}>
+        <td data-rule="l" className={cn("border-l border-border", numCls)}>
           {fmtSigned(other.result)}
         </td>
       )}
@@ -225,21 +202,10 @@ function Amounts({
 
 function FragmentGroup({
   resultUnit,
-  own,
-  other,
-  impact,
-  showCompare,
-  vsActuals,
-  showImpact,
   children,
-}: {
+  ...amounts
+}: AmountsProps & {
   resultUnit: string;
-  own: Totals;
-  other: Totals;
-  impact: number;
-  showCompare: boolean;
-  vsActuals: boolean;
-  showImpact: boolean;
   children: React.ReactNode;
 }) {
   const t = useTranslations("budget.rambudget");
@@ -248,7 +214,7 @@ function FragmentGroup({
       <tr className="border-b border-border bg-surface">
         <td
           className="px-3 py-1.5 text-xs font-medium text-muted"
-          colSpan={4 + (showCompare ? 2 : 0) + (showImpact ? 2 : 0)}
+          colSpan={4 + (amounts.showCompare ? 2 : 0) + (amounts.showImpact ? 2 : 0)}
         >
           {resultUnit}
         </td>
@@ -258,15 +224,7 @@ function FragmentGroup({
         <td className="px-3 py-1.5 pl-6 text-muted">
           {t("groupTotal", { resultUnit: resultUnit.toLowerCase() })}
         </td>
-        <Amounts
-          own={own}
-          other={other}
-          impact={impact}
-          showCompare={showCompare}
-          vsActuals={vsActuals}
-          showImpact={showImpact}
-          soft
-        />
+        <Amounts {...amounts} />
       </tr>
     </>
   );

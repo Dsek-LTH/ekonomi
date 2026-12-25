@@ -171,10 +171,7 @@ export function Timeline({ invoice }: { invoice: SupplierInvoiceView }) {
       <h3 className={cn(LABEL, "mb-2")}>{t("history")}</h3>
       <ol className="space-y-1.5 text-xs">
         {invoice.events.map((e) => (
-          <li
-            key={e.id}
-            className="grid grid-cols-[minmax(0,1fr)] gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]"
-          >
+          <li key={e.id} className="grid grid-cols-1 gap-x-4 sm:grid-cols-[10rem_minmax(0,1fr)]">
             <span className="tabular-nums text-muted">{dateTime(e.date)}</span>
             <span className="min-w-0">
               <span className={cn("font-medium", EVENT_TONE[e.type])}>

@@ -74,30 +74,27 @@ export function submitBlocker(e: SubmitCandidate): SubmitBlocker | null {
 /** An utlägg is editable only while in the submitter's own hands, so not while out for attest (an attester must not see it change). Recall first. Kept separate from SUBMITTABLE_STATUSES on purpose. */
 export const EDITABLE_STATUSES: ExpenseStatus[] = ["DRAFT", "CHANGES_REQUESTED"];
 
-export const isEditable = (status: string): boolean =>
-  EDITABLE_STATUSES.includes(status as ExpenseStatus);
+export const isEditable = (status: ExpenseStatus): boolean => EDITABLE_STATUSES.includes(status);
 
 // Pre-attest statuses: the owner may still send (or re-send) these for attest.
 export const SUBMITTABLE_STATUSES: ExpenseStatus[] = ["DRAFT", "CHANGES_REQUESTED"];
 
-export const isSubmittable = (status: string): boolean =>
-  SUBMITTABLE_STATUSES.includes(status as ExpenseStatus);
+export const isSubmittable = (status: ExpenseStatus): boolean =>
+  SUBMITTABLE_STATUSES.includes(status);
 
 // "Attested or further": once here, only an admin may delete the utlägg.
 export const SIGNED_STATUSES: ExpenseStatus[] = ["APPROVED", "BOOKED", "EXPORTED"];
 
-export const isSigned = (status: string): boolean =>
-  SIGNED_STATUSES.includes(status as ExpenseStatus);
+export const isSigned = (status: ExpenseStatus): boolean => SIGNED_STATUSES.includes(status);
 
 // An attester may pull their own attest back until the utlägg is bokfört (APPROVED drops back to PENDING_APPROVAL).
 const ATTEST_WITHDRAWABLE_STATUSES: ExpenseStatus[] = ["PENDING_APPROVAL", "APPROVED"];
 
-export const isAttestWithdrawable = (status: string): boolean =>
-  ATTEST_WITHDRAWABLE_STATUSES.includes(status as ExpenseStatus);
+export const isAttestWithdrawable = (status: ExpenseStatus): boolean =>
+  ATTEST_WITHDRAWABLE_STATUSES.includes(status);
 
 /** Whether the submitter may take their utlägg out of the attest queue. Only while waiting; pulling back a fully attested one is `return_approved`. Not `isAttestWithdrawable`. */
-export const isRecallable = (status: string): boolean =>
-  (status as ExpenseStatus) === "PENDING_APPROVAL";
+export const isRecallable = (status: ExpenseStatus): boolean => status === "PENDING_APPROVAL";
 
 /** Whether an edit-type event belongs on the timeline. Before the first submission (`reference` is null, never cleared after) a draft's saves are one act. Only the submitter's own edits are scoped out. */
 export function isQuietDraftEdit(

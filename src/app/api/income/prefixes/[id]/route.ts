@@ -51,10 +51,12 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ id: string 
   const g = await gate(canAccessSettings, "auth.adminOnly");
   if (!g.ok) return g.res;
 
-  const prefix = await prisma.incomeProductPrefix.findUnique({ where: { id } });
-  if (!prefix) return fail(404, "income.prefixNotFound");
-
   // Prefixes carry no history (lines record the account, not the rule), so this is a real delete.
-  await prisma.incomeProductPrefix.delete({ where: { id } });
+  const deleted = await orNotFound(
+    () => prisma.incomeProductPrefix.delete({ where: { id } }),
+    "income.prefixNotFound",
+  );
+  if (deleted instanceof NextResponse) return deleted;
+
   return new Response(null, { status: 204 });
 }

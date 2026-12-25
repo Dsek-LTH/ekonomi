@@ -174,7 +174,7 @@ function IdentityColumn({
           }}
         />
         <div className="mt-2 flex flex-wrap justify-center gap-x-3 text-sm">
-          <Button variant="link" type="button" onClick={pick}>
+          <Button variant="link" onClick={pick}>
             {hasAvatar ? tProfile("avatar.change") : tProfile("avatar.upload")}
           </Button>
           {hasAvatar && (
@@ -205,7 +205,7 @@ function IdentityColumn({
       {fortnox && (
         <div className="space-y-1.5 border-t border-border px-inset py-4 text-sm">
           <div className="flex items-center gap-2">
-            <FortnoxMark className="size-4" />
+            <FortnoxMark />
             <span className="font-medium">Fortnox</span>
             <span
               aria-hidden

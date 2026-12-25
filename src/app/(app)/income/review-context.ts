@@ -3,11 +3,7 @@ import "server-only";
 import { getActiveAccounts } from "@/lib/data/accounts";
 import { getActiveCostCenters } from "@/lib/data/cost-centers";
 import { getActiveProjects } from "@/lib/data/projects";
-import {
-  getIncomeMoveTargets,
-  type IncomeMoveTarget,
-  type IncomeReportRow,
-} from "@/lib/data/income";
+import type { IncomeReportRow } from "@/lib/data/income";
 import { getIncomeSettings, type IncomeSettingsRow } from "@/lib/data/income-config";
 import type { AccountRecord, CostCenter, ProjectRecord } from "@/lib/domain/types";
 
@@ -15,7 +11,6 @@ interface IncomeReviewContext {
   settings: IncomeSettingsRow;
   costCenters: CostCenter[];
   accounts: AccountRecord[];
-  moveTargets: IncomeMoveTarget[];
   projects: ProjectRecord[];
 }
 
@@ -23,8 +18,7 @@ interface IncomeReviewContext {
 export async function loadReviewContext(
   reports: readonly IncomeReportRow[],
 ): Promise<IncomeReviewContext> {
-  // The move targets are the verksamheter still taking money in (lib/income/lines.ts).
-  const [settings, moveTargets] = await Promise.all([getIncomeSettings(), getIncomeMoveTargets()]);
+  const settings = await getIncomeSettings();
 
   const [costCenters, accounts, projects] = await Promise.all([
     // Whatever the lines point at counts, retired or not, so the reviewer can see why the day will not book.
@@ -49,6 +43,5 @@ export async function loadReviewContext(
     costCenters,
     accounts,
     projects,
-    moveTargets,
   };
 }

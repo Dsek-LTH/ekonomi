@@ -25,18 +25,14 @@ interface FetchResult {
 
 export type FetchSource = "ZETTLE" | "SWISH";
 
-export function FetchPanel({
-  source,
-  ready,
-  title,
-}: {
-  source: FetchSource;
-  ready: boolean;
-  title: string;
-}) {
+export const fetchTitleKey = (source: FetchSource) =>
+  source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle";
+
+export function FetchPanel({ source, ready }: { source: FetchSource; ready: boolean }) {
+  const t = useTranslations("income");
   return (
     <Card>
-      <CardHeader title={title} />
+      <CardHeader title={t(fetchTitleKey(source))} />
       <FetchForm source={source} ready={ready} />
     </Card>
   );
@@ -54,15 +50,8 @@ export function FetchDialog({
 }) {
   const t = useTranslations("income");
   return (
-    <Modal
-      label={t(source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle")}
-      onClose={onClose}
-      className="max-w-xl"
-    >
-      <ModalHeader
-        title={t(source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle")}
-        subtitle={t("fetch.description")}
-      />
+    <Modal label={t(fetchTitleKey(source))} onClose={onClose} className="max-w-xl">
+      <ModalHeader title={t(fetchTitleKey(source))} subtitle={t("fetch.description")} />
       <FetchForm source={source} ready={ready} onDone={onClose} onCancel={onClose} />
     </Modal>
   );

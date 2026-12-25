@@ -82,7 +82,7 @@ const summaryInclude = {
   deadlineWaivedBy: { select: { name: true } },
   allocations: {
     // By cost-centre code (lib/expense/document.ts); without an order Postgres reshuffles updated rows
-    // under the reader. Cast for the same reason as the receipts' order below.
+    // under the reader. Cast because the literal would be readonly under `as const`, which Prisma's types refuse.
     orderBy: [
       { costCenter: { code: "asc" } },
       { id: "asc" },
@@ -90,9 +90,8 @@ const summaryInclude = {
     include: { costCenter: true, approvedBy: true },
   },
   // Every receipt in the submitter's order (RECEIPT_ORDER), also the staple order for Fortnox (lib/server/pdf-merge.ts).
-  // The annotation keeps this array mutable despite the `as const` below, as Prisma's argument types require.
   receipts: {
-    orderBy: RECEIPT_ORDER as Prisma.ReceiptOrderByWithRelationInput[],
+    orderBy: RECEIPT_ORDER,
     select: { id: true, filename: true, mimeType: true },
   },
   verification: true,
@@ -440,16 +439,15 @@ export async function getExpenseReceiptsForList(
 }
 
 /**
- * Everything that could be waiting on this viewer, and their own most recent utlägg (the dashboard).
+ * Everything that could be waiting on this viewer, and whether they have any utlägg of their own (the dashboard).
  * Only statuses that can wait are fetched; the filter is wider than `queueActionFor`, which still decides.
  * Attest is narrower on purpose: only the viewer's own result units' utlägg, as for the nav badge.
  */
 export async function getDashboardExpenses(
   viewer: Viewer,
-  minePreview: number,
   /** The räkenskapsår, by purchase date, for both halves. */
   { during }: { during?: During } = {},
-): Promise<{ queueCandidates: Expense[]; mine: Expense[] }> {
+): Promise<{ queueCandidates: Expense[]; hasOwn: boolean }> {
   const scope = expenseScopeWhere(await expenseScopeOf(viewer));
   const inYear: Prisma.ExpenseWhereInput = during ? { purchaseDate: during } : {};
 
@@ -471,30 +469,27 @@ export async function getDashboardExpenses(
     candidates.push({ status: { in: ["APPROVED", "BOOKED"] } });
   }
 
-  const [queueRows, mineRows, ctx, prefixes] = await Promise.all([
+  const [queueRows, own, ctx, prefixes] = await Promise.all([
     prisma.expense.findMany({
       where: { AND: [scope, inYear, { OR: candidates }] },
       orderBy: EXPENSE_DEFAULT_ORDER,
       include: summaryInclude,
     }),
-    prisma.expense.findMany({
+    prisma.expense.findFirst({
       where: { submitterId: viewer.id, ...inYear },
-      orderBy: [{ purchaseDate: "desc" }, { id: "desc" }],
-      take: minePreview,
-      include: summaryInclude,
+      select: { id: true },
     }),
     attestCtx(viewer),
     getPrefixes(),
   ]);
 
-  const map = (rows: SummaryRow[]) =>
-    rows.map((e) => {
-      const mapped = mapSummary(e, prefixes);
-      annotateAttest(e, mapped, ctx);
-      return mapped;
-    });
+  const queueCandidates = queueRows.map((e) => {
+    const mapped = mapSummary(e, prefixes);
+    annotateAttest(e, mapped, ctx);
+    return mapped;
+  });
 
-  return { queueCandidates: map(queueRows), mine: map(mineRows) };
+  return { queueCandidates, hasOwn: own !== null };
 }
 
 export async function getExpense(id: string, viewer?: Viewer): Promise<Expense | null> {

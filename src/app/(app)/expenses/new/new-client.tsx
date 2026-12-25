@@ -67,6 +67,16 @@ import { ReadingStatus } from "@/components/receipt/reading-status";
  * Every figure in the form is a magnitude. */
 type Direction = "out" | "return";
 
+/** What is being claimed, asked once: direction and payment type are one question with three answers (a return is a refund on the card it was paid from).
+ * It comes first because the payment type decides the 60-day deadline, the payout account and the card purchase card.
+ * The draft still stores the pair, so older drafts load. */
+type Claim = "card" | "cardReturn" | "own";
+const CLAIMS: Record<Claim, { direction: Direction; paymentType: PaymentType }> = {
+  card: { direction: "out", paymentType: "CARD" },
+  cardReturn: { direction: "return", paymentType: "CARD" },
+  own: { direction: "out", paymentType: "REIMBURSEMENT" },
+};
+
 /** What the wizard is holding: every field it fills in, and nothing derived. */
 type WizardDraft = {
   form: { title: string; purchaseDate: string; gross: string };
@@ -168,24 +178,14 @@ export default function NewExpenseClient({
   );
   const { form, direction, allocations, paymentType, matchId } = draft;
 
-  /** What is being claimed, asked once: direction and payment type are one question with three answers (a return is a refund on the card it was paid from).
-   * It comes first because the payment type decides the 60-day deadline, the payout account and the card purchase card.
-   * The draft still stores the pair, so older drafts load. */
-  type Claim = "card" | "cardReturn" | "own";
-  const CLAIMS: Record<Claim, { direction: Direction; paymentType: PaymentType }> = {
-    card: { direction: "out", paymentType: "CARD" },
-    cardReturn: { direction: "return", paymentType: "CARD" },
-    own: { direction: "out", paymentType: "REIMBURSEMENT" },
-  };
   const claim: Claim =
     paymentType === "CARD" ? (direction === "return" ? "cardReturn" : "card") : "own";
 
   /** Which of the three are on offer. Card ones only to somebody who holds a card, plus an utlägg already filed as one. Opened from a purchase there is no choice. */
   // `existing` as well as the current answer, so someone who lost the card can switch away and back.
   const cardAllowed = holdsCard || paymentType === "CARD" || existing?.paymentType === "CARD";
-  // Opened from one purchase all three still show. `presetTxn` always holds a card, so this agrees with `cardAllowed`.
-  const claimOptions: Claim[] =
-    presetTxn || cardAllowed ? (["card", "cardReturn", "own"] as Claim[]) : (["own"] as Claim[]);
+  // Opened from one purchase all three still show: a preset is on a card of the member's own, so it implies `cardAllowed`.
+  const claimOptions: Claim[] = cardAllowed ? ["card", "cardReturn", "own"] : ["own"];
   const locked = Boolean(presetTxn);
 
   const chooseClaim = (next: Claim) =>

@@ -29,7 +29,7 @@ export function MobileNav({
   onClose,
   overview,
   leaderboard,
-  inbox = null,
+  inbox,
   groups,
   settings,
   isActive,
@@ -43,7 +43,7 @@ export function MobileNav({
   /** Översikt's second page, a tab in its band from md. */
   leaderboard: NavItem;
   /** The Inkorg, under Översikt, for those who sort it. */
-  inbox?: NavItem | null;
+  inbox: NavItem | null;
   groups: NavGroup[];
   settings: NavItem | null;
   isActive: (href: string) => boolean;
@@ -93,8 +93,8 @@ export function MobileNav({
       inert={!open}
       className={cn(
         // Down to the tab bar, which stays over it: Mer closes the sheet again, a tab goes straight to its section.
-        // z-[31]: over the page's docked bars (z-30), under the tab bar (z-[32]) it slides up from behind.
-        "fixed inset-x-0 top-0 bottom-(--tab-bar) z-[31] flex flex-col bg-canvas transition-transform duration-200 ease-out md:hidden print:hidden",
+        // z-31: over the page's docked bars (z-30), under the tab bar (z-32) it slides up from behind.
+        "fixed inset-x-0 top-0 bottom-(--tab-bar) z-31 flex flex-col bg-canvas transition-transform duration-200 ease-out md:hidden print:hidden",
         "pt-[env(safe-area-inset-top)]",
         open ? "translate-y-0" : "translate-y-[calc(100%+var(--tab-bar))]",
       )}
@@ -113,10 +113,7 @@ export function MobileNav({
 
       <nav
         aria-label={t("mainNav")}
-        className={cn(
-          "min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 py-4",
-          "pb-6",
-        )}
+        className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-4 pt-4 pb-6"
       >
         <Link
           href="/profile"
@@ -160,7 +157,6 @@ export function MobileNav({
             ].map((id) => (
               <PlainButton
                 key={id}
-                type="button"
                 onClick={() => {
                   onClose();
                   start(id);

@@ -48,7 +48,7 @@ export function CompareCells({
 /** The comparison's two columns as groups apart from the budget's own: a heavier rule where the budget ends and a tint per column. */
 export const COMPARE_GROUP = {
   other: "border-l-2 border-border bg-surface/70",
-  diff: "border-l border-border/60 bg-surface/35",
+  diff: "border-l border-border bg-surface/35",
 };
 
 // Column header. Columns have no letters: a reference names a row (`#5`, lib/budget/grid.ts).
@@ -66,7 +66,7 @@ export function Hc({
     <th
       className={cn(
         "px-2 py-1",
-        ruled && "border-r border-border/60",
+        ruled && "border-r border-border",
         align === "right" ? "text-right" : "text-left",
       )}
     >

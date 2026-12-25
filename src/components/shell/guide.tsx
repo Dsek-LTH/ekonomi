@@ -392,14 +392,14 @@ function GuideLayer({
   const place = phone ? dockCard(lit, size, view, safe) : placeCard(lit, size, view);
 
   return (
-    <div className="fixed inset-0 z-[220] max-md:touch-none print:hidden">
+    <div className="fixed inset-0 z-220 max-md:touch-none print:hidden">
       <div
         aria-hidden
         style={{
           ...spot.box,
           boxShadow: `0 0 0 2px ${lit ? "var(--color-action-from)" : "transparent"}, 0 0 0 9999px rgb(0 0 0 / 0.45)`,
         }}
-        className="pointer-events-none absolute rounded-control transition-[top,left,width,height,box-shadow] duration-300 ease-[var(--ease-out-quint)]"
+        className="pointer-events-none absolute rounded-control transition-[top,left,width,height,box-shadow] duration-300 ease-out-quint"
       />
 
       <div
@@ -415,7 +415,7 @@ function GuideLayer({
           "absolute w-80 max-w-[calc(100vw-2rem)] rounded-panel border border-border bg-background p-4 shadow-[var(--shadow-pop)]",
           "max-md:inset-x-3 max-md:w-auto max-md:max-w-none",
           ready
-            ? "pointer-events-auto transition-[top,left,opacity] duration-300 ease-[var(--ease-out-quint)]"
+            ? "pointer-events-auto transition-[top,left,opacity] duration-300 ease-out-quint"
             : "opacity-0",
         )}
       >
@@ -431,7 +431,7 @@ function GuideLayer({
         {step.content === "install" && <InstallSteps platform={platform} />}
         <div className="mt-4 flex items-center gap-2">
           {!last && (
-            <Button variant="quiet" onClick={onSkip}>
+            <Button variant="ghost" onClick={onSkip}>
               {t("skip")}
             </Button>
           )}

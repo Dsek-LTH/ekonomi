@@ -8,6 +8,7 @@ import { fail } from "@/lib/api/guard";
 import { gateEntry } from "@/lib/api/stock-gate";
 import { parseBody } from "@/lib/api/parse";
 import { PatchStockEntry } from "@/lib/api/schemas/stock";
+import type { StockEntryKind } from "@/lib/domain/types";
 import { entryFault } from "@/lib/stock/entry";
 import type { OpenBottles } from "@/lib/stock/levels";
 import { assertPossible, NEGATIVE_STOCK, openColumns, openOf } from "@/lib/server/stock-state";
@@ -16,7 +17,7 @@ import { bulkTransaction } from "@/lib/server/tx";
 
 /** The figure a row shows a person: positive, in things. */
 const shown = (e: {
-  kind: string;
+  kind: StockEntryKind;
   units: number;
   spilledQty: number;
   level: number;

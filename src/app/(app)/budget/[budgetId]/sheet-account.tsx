@@ -20,7 +20,7 @@ import { headerKey } from "./use-range-select";
 
 // Every budget column is ruled off on its right except Belopp, the last: the actions beside it
 // are not a column of their own.
-const rule = (col: ColumnDef) => (col.key === "expression" ? "" : "border-r border-border/60");
+const rule = (col: ColumnDef) => (col.key === "expression" ? "" : "border-r border-border");
 
 function lineCell(sheet: SheetValue, col: ColumnDef, li: LineItem) {
   const {
@@ -59,12 +59,12 @@ function lineCell(sheet: SheetValue, col: ColumnDef, li: LineItem) {
   if (k === "konto")
     // Empty on a row with no number of its own. The indent in Beskrivning already says which
     // account the row belongs to; the row is moved by its number in the margin.
-    return <td key={k} className="border-r border-border/60 p-0" />;
+    return <td key={k} className="border-r border-border p-0" />;
   if (k === "beskrivning")
     return (
       <td
         key={k}
-        className={cn("relative border-r border-border/60 p-0", cut && "opacity-50")}
+        className={cn("relative border-r border-border p-0", cut && "opacity-50")}
         {...commentProps}
       >
         <CellMark target={target} count={count} />
@@ -164,11 +164,11 @@ export function AccountBlock({ account }: { account: Account }) {
       <tbody className="[&>tr:last-child>*]:border-b">
         <tr className="bg-background">
           {gut(grid.accountRow.get(`${ccCode}|${account.id}`))}
-          <td className="border-r border-border/60 px-2 py-1 text-center text-sm font-semibold tabular-nums">
+          <td className="border-r border-border px-2 py-1 text-center text-sm font-semibold tabular-nums">
             {account.accountCode}
           </td>
           <td
-            className="border-r border-border/60 px-3 py-1 text-sm font-medium"
+            className="border-r border-border px-3 py-1 text-sm font-medium"
             colSpan={columns.length - 2}
           >
             {account.accountName}
@@ -187,6 +187,20 @@ export function AccountBlock({ account }: { account: Account }) {
       </tbody>
     );
   }
+
+  // The blank row at the account's end. Created on leaving the row, not the field, so
+  // Beskrivning and Belopp can both be filled first. Enter creates at once and keeps the caret
+  // there, in the new blank row.
+  const leaveBlank = (e: React.FocusEvent<HTMLInputElement>) => {
+    const to = e.relatedTarget as Node | null;
+    if (to && e.currentTarget.closest("tr")?.contains(to)) return;
+    createLine(account.id);
+  };
+  const blankKeys = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") createLine(account.id);
+    if (e.key === "Escape") setDraft(account.id, { description: "", expression: "" });
+  };
+  const blankInput = "w-full bg-transparent px-2 py-1 text-sm placeholder:text-faint";
 
   return (
     // `data-drop-account`: the whole account is a drop zone for a dragged row (cost-center-sheet.tsx).
@@ -208,7 +222,7 @@ export function AccountBlock({ account }: { account: Account }) {
 
         {/* The account's number is the cell its comments are pinned to. */}
         <td
-          className="group relative border-r border-border/60 p-0 align-middle"
+          className="group relative border-r border-border p-0 align-middle"
           data-comment-field="account"
           onMouseEnter={
             account.comments.length
@@ -227,13 +241,12 @@ export function AccountBlock({ account }: { account: Account }) {
                 if (v === account.accountCode) return;
                 // The code pulls the name with it (resolved from the chart), so take both from the
                 // answer and nothing else, since the account's rows are not in it.
-                api(`/api/budget-accounts/${account.id}`, "PATCH", { accountCode: v }, (b, data) =>
-                  withAccountCode(
-                    b,
-                    account.id,
-                    (data as Account).accountCode,
-                    (data as Account).accountName,
-                  ),
+                api<Account>(
+                  `/api/budget-accounts/${account.id}`,
+                  "PATCH",
+                  { accountCode: v },
+                  (b, { accountCode, accountName }) =>
+                    withAccountCode(b, account.id, accountCode, accountName),
                 );
               }}
               placeholder={tBook("accountPlaceholder")}
@@ -254,7 +267,7 @@ export function AccountBlock({ account }: { account: Account }) {
         <td
           data-account-name
           data-range-col={0}
-          className="border-r border-border/60 px-3 py-1 text-sm"
+          className="border-r border-border px-3 py-1 text-sm"
           colSpan={columns.length - 2}
         >
           <span className="flex items-baseline gap-2">
@@ -348,34 +361,22 @@ export function AccountBlock({ account }: { account: Account }) {
       {adjRows.map((row) => (
         <tr key={row.change.id} className="*:border-t bg-warning-soft/40">
           {gut(undefined)}
-          {columns.map((col) => {
-            if (col.key === "beskrivning")
-              return (
-                <td key={col.key} className="border-r border-border/60 px-2 py-1 text-sm">
-                  <span className="flex items-center gap-1.5 pl-3">
-                    <span className="shrink-0 font-medium text-warning">
-                      {tChanges("label", {
-                        kind: row.change.kind,
-                        seq: row.change.seq,
-                      })}
-                    </span>
-                    <span className="min-w-0 truncate text-muted" title={row.change.reason}>
-                      {row.change.reason}
-                    </span>
-                    <span className="shrink-0 text-xs text-muted">
-                      {date(row.change.createdAt)}
-                    </span>
-                  </span>
-                </td>
-              );
-            if (col.key === "expression")
-              return (
-                <td key={col.key} className="px-2 py-1 text-right font-medium tabular-nums">
-                  {fmtSigned(row.amount)}
-                </td>
-              );
-            return <td key={col.key} className={rule(col)} />;
-          })}
+          <td className="border-r border-border" />
+          <td className="border-r border-border px-2 py-1 text-sm">
+            <span className="flex items-center gap-1.5 pl-3">
+              <span className="shrink-0 font-medium text-warning">
+                {tChanges("label", {
+                  kind: row.change.kind,
+                  seq: row.change.seq,
+                })}
+              </span>
+              <span className="min-w-0 truncate text-muted" title={row.change.reason}>
+                {row.change.reason}
+              </span>
+              <span className="shrink-0 text-xs text-muted">{date(row.change.createdAt)}</span>
+            </span>
+          </td>
+          <td className="px-2 py-1 text-right font-medium tabular-nums">{fmtSigned(row.amount)}</td>
           <td />
         </tr>
       ))}
@@ -400,52 +401,31 @@ export function AccountBlock({ account }: { account: Account }) {
         // lands in an account with no rows of its own.
         <tr className="group bg-background *:border-t transition-colors hover:bg-hover">
           {gut(undefined)}
-          {columns.map((col) => {
-            const base =
-              "w-full bg-transparent px-2 py-1 text-sm outline-none placeholder:text-faint";
-            // Created on leaving the row, not the field, so Beskrivning and Belopp can both be
-            // filled first. Enter creates at once and keeps the caret here, in the new blank row.
-            const leave = (e: React.FocusEvent<HTMLInputElement>) => {
-              const to = e.relatedTarget as Node | null;
-              if (to && e.currentTarget.closest("tr")?.contains(to)) return;
-              createLine(account.id);
-            };
-            const keys = (e: React.KeyboardEvent) => {
-              if (e.key === "Enter") createLine(account.id);
-              if (e.key === "Escape") setDraft(account.id, { description: "", expression: "" });
-            };
-            if (col.key === "beskrivning")
-              return (
-                <td key={col.key} className="border-r border-border/60 p-0">
-                  <input
-                    data-blank-cell
-                    aria-label={t("newLine")}
-                    // Faint, so the row still reads as an empty line, but says what it is for.
-                    placeholder={t("newLine")}
-                    value={d.description}
-                    onChange={(e) => setDraft(account.id, { description: e.target.value })}
-                    onKeyDown={keys}
-                    onBlur={leave}
-                    className={cn(base, "pl-5")}
-                  />
-                </td>
-              );
-            if (col.key === "expression")
-              return (
-                <td key={col.key} className="p-0">
-                  <input
-                    data-blank-cell
-                    aria-label={tCol("expression")}
-                    value={d.expression}
-                    onChange={(e) => setDraft(account.id, { expression: e.target.value })}
-                    onKeyDown={keys}
-                    onBlur={leave}
-                    className={cn(base, "text-right tabular-nums")}
-                  />
-                </td>
-              );
-            return <td key={col.key} className={rule(col)} />;
-          })}
+          <td className="border-r border-border" />
+          <td className="border-r border-border p-0">
+            <input
+              data-blank-cell
+              aria-label={t("newLine")}
+              // Faint, so the row still reads as an empty line, but says what it is for.
+              placeholder={t("newLine")}
+              value={d.description}
+              onChange={(e) => setDraft(account.id, { description: e.target.value })}
+              onKeyDown={blankKeys}
+              onBlur={leaveBlank}
+              className={cn(blankInput, "pl-5")}
+            />
+          </td>
+          <td className="p-0">
+            <input
+              data-blank-cell
+              aria-label={tCol("expression")}
+              value={d.expression}
+              onChange={(e) => setDraft(account.id, { expression: e.target.value })}
+              onKeyDown={blankKeys}
+              onBlur={leaveBlank}
+              className={cn(blankInput, "text-right tabular-nums")}
+            />
+          </td>
           <td />
         </tr>
       )}
@@ -461,11 +441,11 @@ export function GhostAccountBlock({ account }: { account: JoinedAccount }) {
       <tr className="bg-background text-muted">
         {gut(undefined)}
 
-        <td className="border-r border-border/60 px-2 py-1 text-center text-sm font-medium tabular-nums">
+        <td className="border-r border-border px-2 py-1 text-center text-sm font-medium tabular-nums">
           {account.code}
         </td>
         <td
-          className="border-r border-border/60 px-3 py-1 text-sm font-semibold"
+          className="border-r border-border px-3 py-1 text-sm font-semibold"
           colSpan={columns.length - 1}
         >
           {account.name}
@@ -486,8 +466,8 @@ export function AddAccountRow({ kind }: { kind: AccountKind }) {
       {/* Inside the column rules like any row: the picker where an account's number and name
           go, Belopp left empty, so the columns run unbroken from heading to heading. */}
       <tr className="bg-background">
-        <td className="w-9 border-r border-border/60" />
-        <td className="border-r border-border/60 p-0" colSpan={columns.length - 1}>
+        <td className="w-9 border-r border-border" />
+        <td className="border-r border-border p-0" colSpan={columns.length - 1}>
           <Combobox
             options={accountOptionsFor(kind)}
             value=""

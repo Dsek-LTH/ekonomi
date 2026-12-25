@@ -1,7 +1,7 @@
 "use client";
 
 // One event as a sheet: three columns (ut, in, spill) and a row per product. A cell holds the night's total for that column,
-// and leaving it writes the difference to the log, so a mistake is fixed where it was made.
+// and Spara writes the difference to the log, so a mistake is fixed where it was made.
 // A cell carries the total it was decided against and the server refuses it if the log has moved (lib/stock/cells.ts),
 // so two phones in a cellar do not overwrite each other. Untouched cells are never sent.
 // On a phone the three columns become one at a time, which keeps a row on one line.
@@ -445,10 +445,7 @@ export default function EventClient({
     knownTags: tagsInUse(products),
     onScanned: (id) => {
       add(id);
-      setSeeking(id);
-    },
-    onCreated: (id) => {
-      add(id);
+      // add stops early for a product this page has not received yet, so the caret is asked for here too.
       setSeeking(id);
     },
   });
@@ -693,7 +690,7 @@ export default function EventClient({
               size="sm"
               icon={<IconDots className="size-4" />}
             >
-              <MenuItem onClick={remove} className="text-danger hover:bg-danger-soft">
+              <MenuItem onClick={remove} className="text-danger">
                 <IconTrash className="size-4 shrink-0" />
                 {t("event.remove")}
               </MenuItem>
@@ -925,7 +922,7 @@ export default function EventClient({
                                       {/* Takes a product off the event entirely: removes its rows rather than zeroing them, since a wrong product is no movement. */}
                                       <MenuItem
                                         onClick={() => drop(productId)}
-                                        className="text-danger hover:bg-danger-soft"
+                                        className="text-danger"
                                       >
                                         <IconTrash className="size-4 shrink-0" />
                                         {t("event.sheet.remove")}

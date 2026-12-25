@@ -327,10 +327,7 @@ function SectionTabs({ label, tabs }: { label: string; tabs: SectionNav["tabs"] 
 
   return (
     <nav aria-label={label} className="-mb-px flex min-w-0 flex-1" data-tour="section-tabs">
-      <div
-        ref={strip}
-        className="scroll-strip relative flex min-w-0 flex-1 overflow-x-auto [scrollbar-width:none]"
-      >
+      <div ref={strip} className="scroll-strip relative flex min-w-0 flex-1 overflow-x-auto">
         <ul ref={list} className="flex items-stretch gap-1">
           {tabs.map((i, n) => {
             const Icon = i.icon;
@@ -362,7 +359,7 @@ function SectionTabs({ label, tabs }: { label: string; tabs: SectionNav["tabs"] 
         <span
           ref={line}
           aria-hidden
-          className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-linear-to-r from-action-from to-action-to opacity-0 motion-safe:transition-[transform,width] motion-safe:duration-300 motion-safe:ease-[var(--ease-out-quint)]"
+          className="pointer-events-none absolute bottom-0 left-0 h-0.5 bg-linear-to-r from-action-from to-action-to opacity-0 motion-safe:transition-[transform,width] motion-safe:duration-300 motion-safe:ease-out-quint"
         />
       </div>
     </nav>

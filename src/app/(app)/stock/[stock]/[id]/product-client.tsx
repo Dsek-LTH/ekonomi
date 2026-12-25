@@ -84,19 +84,16 @@ export default function StockProductClient({
   const t = useTranslations("stock");
   const { href, traits } = useStock();
   const [editing, setEditing] = useState(false);
-  const [buying, setBuying] = useState(false);
-  // What a stocktake handed over when it turned out to be a delivery.
-  const [buyingUnits, setBuyingUnits] = useState<number | undefined>(undefined);
+  // The delivery dialog while it is open. `units`: what a stocktake handed over when it turned out to be a delivery.
+  const [buying, setBuying] = useState<{ units?: number } | null>(null);
   const [counting, setCounting] = useState(false);
   const [spoiling, setSpoiling] = useState(false);
   const [returning, setReturning] = useState(false);
-  /** Which delivery is being ticked off, so only its own button spins. */
-  const [checking, setChecking] = useState<string | null>(null);
   const [fixing, setFixing] = useState<CellarRowDto | null>(null);
   const confirm = useConfirm();
   const notify = useNotify();
   const goUp = useGoUp();
-  const { mutate } = useMutation();
+  const { pending, mutate } = useMutation();
 
   // A stocktake that turned out to be a delivery becomes one (api/stock/entries/[id]/to-purchase).
   async function toPurchase(row: CellarRowDto) {
@@ -120,14 +117,11 @@ export default function StockProductClient({
    * Silences it only until the notice period has run again. What had gone off leaves the shelf as a write-off instead.
    */
   async function markChecked(entryId: string) {
-    setChecking(entryId);
-    const done = await mutate<{ id: string }>(`/api/stock/entries/${entryId}/checked`, {
-      method: "POST",
+    await mutate(`/api/stock/entries/${entryId}/checked`, {
+      key: `check:${entryId}`,
       error: t("expiry.checkFailed"),
+      success: t("expiry.checkedDone"),
     });
-    setChecking(null);
-    if (done === null) return;
-    notify.success(t("expiry.checkedDone"));
   }
 
   /** Undo a product and its log. The warning depends on the count: removing a fresh typo differs from rewriting two terms of history. */
@@ -170,6 +164,7 @@ export default function StockProductClient({
   const { onHand } = product;
   /** What one whole thing holds: a bottle or a can. */
   const size = product.volumeMl;
+  const perKrona = alcoholPerKrona(product);
 
   return (
     <PageShell
@@ -187,7 +182,7 @@ export default function StockProductClient({
       aside={
         canManage ? (
           <div className="flex flex-wrap items-center gap-2">
-            <Button size="sm" onClick={() => setBuying(true)}>
+            <Button size="sm" onClick={() => setBuying({})}>
               <IconPlus className="size-4" />
               {t("products.purchase")}
             </Button>
@@ -216,7 +211,7 @@ export default function StockProductClient({
                 <IconPencil className="size-4 shrink-0 text-muted" />
                 {t("products.edit")}
               </MenuItem>
-              <MenuItem onClick={remove} className="text-danger hover:bg-danger-soft">
+              <MenuItem onClick={remove} className="text-danger">
                 <IconTrash className="size-4 shrink-0" />
                 {t("products.remove")}
               </MenuItem>
@@ -235,8 +230,8 @@ export default function StockProductClient({
           )}
         </Notice>
       )}
-      {/* One column of cards. `grid-cols-[minmax(0,1fr)]`, not a bare `grid`: an implicit `auto` column is as wide as its widest content, which made cards wider than a phone. */}
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
+      {/* One column of cards. `grid-cols-1`, not a bare `grid`: an implicit `auto` column is as wide as its widest content, which made cards wider than a phone. */}
+      <div className="grid grid-cols-1 gap-6">
         {/* What there is of it, then what it is: one card, the two halves split by a rule and each across the full width. */}
         <Card>
           <section className="min-w-0">
@@ -278,7 +273,7 @@ export default function StockProductClient({
           </section>
           {/* What the product is, apart from what there is of it. Nothing the page already says: the counting is the figure beside it, and the type follows the drink type where that is filed. */}
           <section className="min-w-0 border-t border-divider">
-            <CardBody className="grid grid-cols-[minmax(0,1fr)] gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+            <CardBody className="grid grid-cols-1 gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
               {/* Where the drink type is filed it decides the type (its accounts), so the two would read alike. */}
               {!traits.filesRestaurangrapport && (
                 <Detail label={t("products.field.group")} value={product.groupName} />
@@ -292,9 +287,7 @@ export default function StockProductClient({
               <Detail
                 label={t("products.field.tags")}
                 value={
-                  product.tags.length === 0 ? (
-                    <span className="text-muted">-</span>
-                  ) : (
+                  product.tags.length === 0 ? null : (
                     <TagChips tags={product.tags} className="mt-0.5" />
                   )
                 }
@@ -338,17 +331,11 @@ export default function StockProductClient({
               />
               <Detail
                 label={t("product.size")}
-                value={size == null ? <span className="text-muted">-</span> : t("ml", { ml: size })}
+                value={size == null ? null : t("ml", { ml: size })}
               />
               <Detail
                 label={t("product.abv")}
-                value={
-                  product.abv == null ? (
-                    <span className="text-muted">-</span>
-                  ) : (
-                    `${formatNumber(product.abv, 0, 2)} %`
-                  )
-                }
+                value={product.abv == null ? null : `${formatNumber(product.abv, 0, 2)} %`}
               />
               {/* The two figures the form asks for. The stock is valued at their sum (costPriceOre includes the pant). */}
               <Detail
@@ -364,23 +351,13 @@ export default function StockProductClient({
               <Detail
                 label={t("product.deposit")}
                 value={
-                  product.depositOre > 0 ? (
-                    formatOreKr(product.depositOre, { decimals: 2 })
-                  ) : (
-                    <span className="text-muted">-</span>
-                  )
+                  product.depositOre > 0 ? formatOreKr(product.depositOre, { decimals: 2 }) : null
                 }
               />
               <Detail
                 label={t("product.alcoholPerKrona")}
                 value={
-                  alcoholPerKrona(product) == null ? (
-                    <span className="text-muted">-</span>
-                  ) : (
-                    t("clPerKrona", {
-                      cl: formatClPerKrona(alcoholPerKrona(product)!),
-                    })
-                  )
+                  perKrona == null ? null : t("clPerKrona", { cl: formatClPerKrona(perKrona) })
                 }
               />
             </CardBody>
@@ -399,7 +376,7 @@ export default function StockProductClient({
             <CheckTable
               checks={checks}
               canManage={canManage}
-              pending={checking}
+              pending={pending}
               onCheck={markChecked}
               onWriteOff={() => setSpoiling(true)}
             />
@@ -454,11 +431,8 @@ export default function StockProductClient({
       {buying && (
         <PurchaseDialog
           product={product}
-          initialUnits={buyingUnits}
-          onClose={() => {
-            setBuying(false);
-            setBuyingUnits(undefined);
-          }}
+          initialUnits={buying.units}
+          onClose={() => setBuying(null)}
         />
       )}
       {counting && (
@@ -467,8 +441,7 @@ export default function StockProductClient({
           onClose={() => setCounting(false)}
           onPurchaseInstead={(units) => {
             setCounting(false);
-            setBuyingUnits(units);
-            setBuying(true);
+            setBuying({ units });
           }}
         />
       )}
@@ -487,6 +460,7 @@ function Detail({
   large,
 }: {
   label: string;
+  /** Null for a value that is missing, drawn as a muted dash. */
   value: React.ReactNode;
   /** Nothing on this rung: kept visible but quiet. */
   dim?: boolean;
@@ -503,7 +477,7 @@ function Detail({
           dim && "font-normal text-muted",
         )}
       >
-        {value}
+        {value ?? <span className="text-muted">-</span>}
       </div>
     </div>
   );
@@ -674,19 +648,13 @@ function CellarTable({
       hidden: !canManage,
       cell: (r) =>
         r.fixable ? (
-          <Button
-            variant="link"
-            type="button"
-            onClick={() => onFix(r)}
-            className="relative z-10 text-xs"
-          >
+          <Button variant="link" onClick={() => onFix(r)} className="relative z-10 text-xs">
             {t("entry.fix")}
           </Button>
         ) : r.kind === "COUNT" && (r.units ?? 0) > 0 ? (
           // A count that found more sealed than expected is often a delivery booked as a stocktake. Offered, not assumed.
           <Button
             variant="link"
-            type="button"
             onClick={() => onToPurchase(r)}
             className="relative z-10 whitespace-nowrap text-xs"
           >
@@ -722,7 +690,7 @@ function CheckTable({
 }: {
   checks: Check[];
   canManage: boolean;
-  /** The delivery currently being ticked off, so one button spins and not all. */
+  /** The call in flight (useMutation's key), so only the button of the delivery being ticked off spins. */
   pending: string | null;
   onCheck: (entryId: string) => void;
   onWriteOff: () => void;
@@ -777,7 +745,7 @@ function CheckTable({
                   size="sm"
                   variant="secondary"
                   onClick={() => onCheck(check.entryId)}
-                  loading={pending === check.entryId}
+                  loading={pending === `check:${check.entryId}`}
                 >
                   <IconCheck className="size-4" />
                   {t("expiry.checked")}

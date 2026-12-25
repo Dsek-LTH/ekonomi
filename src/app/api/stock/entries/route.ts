@@ -44,7 +44,7 @@ async function recordStocktake(
     { level: 0, qty: body.counted.sealed },
     ...LEVELS.map((level) => ({
       level,
-      qty: body.counted?.open?.[String(level) as "80"] ?? 0,
+      qty: body.counted?.open?.[level] ?? 0,
     })),
   ].filter((w) => product.kind === "VOLUME" || w.level === 0);
 
@@ -161,7 +161,7 @@ export async function POST(req: Request) {
   let units = body.units ?? 0;
   const open: OpenBottles = {};
   for (const level of LEVELS) {
-    const n = body.open?.[String(level) as keyof typeof body.open] ?? 0;
+    const n = body.open?.[level] ?? 0;
     if (n !== 0) open[level] = n;
   }
 

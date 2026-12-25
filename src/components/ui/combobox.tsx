@@ -309,7 +309,6 @@ function ComboboxBase({
     <div className={cn("relative min-w-0", FIELD_WIDTH[width], className)}>
       <PlainButton
         ref={triggerRef}
-        type="button"
         disabled={disabled}
         aria-label={ariaLabel}
         aria-haspopup="listbox"
@@ -358,7 +357,7 @@ function ComboboxBase({
         </span>
         <IconChevronDown
           className={cn(
-            "size-4 shrink-0 transition-transform duration-200 ease-[var(--ease-out-quint)]",
+            "size-4 shrink-0 transition-transform duration-200 ease-out-quint",
             open && "rotate-180",
             align === "center" && "pointer-events-none absolute right-1",
             chevronClassName ?? "text-faint",
@@ -396,9 +395,9 @@ function ComboboxBase({
             data-combobox-panel=""
             data-popup-layer=""
             style={phone ? undefined : menuStyle()}
-            // Above dialogs (z-[200]): the menu is portalled to <body> and a field inside a dialog would otherwise open behind it.
+            // Above dialogs (z-200): the menu is portalled to <body> and a field inside a dialog would otherwise open behind it.
             className={cn(
-              "z-[210] flex flex-col overflow-hidden bg-background",
+              "z-210 flex flex-col overflow-hidden bg-background",
               phone
                 ? "fixed inset-0 pt-[env(safe-area-inset-top)]"
                 : "rounded-panel border border-border shadow-[var(--shadow-pop)]",

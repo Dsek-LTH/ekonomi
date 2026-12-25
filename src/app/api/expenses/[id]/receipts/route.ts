@@ -2,7 +2,8 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/server/db";
-import { deleteObjectBestEffort, putObject, receiptKey } from "@/lib/server/storage";
+import { deleteObjectBestEffort, putObject } from "@/lib/server/storage";
+import { receiptKey } from "@/lib/storage-keys";
 import { readDocumentUpload } from "@/lib/server/document-upload";
 import { isEditable, isQuietDraftEdit, isRecallable } from "@/lib/domain/status";
 import { fail, gate } from "@/lib/api/guard";

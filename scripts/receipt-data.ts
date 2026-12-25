@@ -133,8 +133,8 @@ function withoutCovers(doc: DocumentText): DocumentText {
   if (covers.size === 0) return doc;
   const keep = doc.lines.map((_, i) => !covers.has(doc.boxes[i]?.page ?? -1));
   // A word's line indexes the lines kept: renumbered as they were dropped.
-  const renumbered: number[] = [];
-  keep.reduce((n, k, i) => ((renumbered[i] = n), k ? n + 1 : n), 0);
+  let n = 0;
+  const renumbered = keep.map((k) => (k ? n++ : n));
   return {
     ...doc,
     lines: doc.lines.filter((_, i) => keep[i]),

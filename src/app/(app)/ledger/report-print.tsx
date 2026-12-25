@@ -7,7 +7,7 @@ import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/ui/utils";
 import { printLines, type Figures, type PrintLine } from "./print-layout";
-import type { LedgerReport, ResultColumn, ViewOptions } from "./report-types";
+import type { LedgerReport, ResultColumn } from "./report-types";
 import { resultColumns } from "./report-types";
 import { formatNumber } from "@/lib/ui/format";
 
@@ -32,7 +32,7 @@ type Column =
 
 export function ReportPrint({
   report,
-  view,
+  diff,
   columns: picked,
   showComparison,
   comparison,
@@ -45,7 +45,8 @@ export function ReportPrint({
   comparedWith,
 }: {
   report: LedgerReport;
-  view: ViewOptions;
+  /** Whether the difference against the comparison is a column of its own. */
+  diff: boolean;
   columns: readonly ResultColumn[];
   showComparison: boolean;
   comparison: "PRIOR" | "BUDGET" | "NONE";
@@ -77,7 +78,7 @@ export function ReportPrint({
       ? (["opening", "amount", "closing"] as const)
       : resultColumns(picked).map((c) => (c === "period" ? ("amount" as const) : c))),
     ...(showComparison ? (["comparison"] as const) : []),
-    ...(showComparison && view.diff ? (["diff"] as const) : []),
+    ...(showComparison && diff ? (["diff"] as const) : []),
   ];
   const heading: Record<Column, string> = {
     opening: t("col.opening"),

@@ -131,7 +131,7 @@ export function ChangesSheet({
     setRows((rs) => {
       const kept =
         next === "AVSTEG" ? rs.filter((r) => r.costCenterId || r.accountCode || r.amount) : rs;
-      const out = kept.length ? [...kept] : [];
+      const out = [...kept];
       while (out.length < minRows(next))
         out.push(emptyRow(out[out.length - 1]?.costCenterId ?? ""));
       return out;

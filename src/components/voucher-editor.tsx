@@ -303,34 +303,24 @@ export function VoucherEditor({
       <Issues
         className="px-inset pt-3"
         items={[
-          ...(unknownAccounts.length > 0
-            ? [
-                {
-                  key: "accounts",
-                  tone: "danger" as const,
-                  text: t("unknownAccounts", { list: unknownAccounts.join(", ") }),
-                },
-              ]
-            : []),
-          ...(unknownCostCenters.length > 0
-            ? [
-                {
-                  key: "costCenters",
-                  tone: "danger" as const,
-                  text: t("unknownCostCenters", { list: unknownCostCenters.join(", ") }),
-                },
-              ]
-            : []),
-          ...(unknownProjects.length > 0
-            ? [
-                {
-                  key: "projects",
-                  tone: "danger" as const,
-                  text: t("unknownProjects", { list: unknownProjects.join(", ") }),
-                },
-              ]
-            : []),
-        ]}
+          {
+            key: "accounts",
+            text: t("unknownAccounts", { list: unknownAccounts.join(", ") }),
+            list: unknownAccounts,
+          },
+          {
+            key: "costCenters",
+            text: t("unknownCostCenters", { list: unknownCostCenters.join(", ") }),
+            list: unknownCostCenters,
+          },
+          {
+            key: "projects",
+            text: t("unknownProjects", { list: unknownProjects.join(", ") }),
+            list: unknownProjects,
+          },
+        ]
+          .filter(({ list }) => list.length > 0)
+          .map(({ key, text }) => ({ key, tone: "danger" as const, text }))}
       />
 
       <div className="flex justify-end px-inset py-1.5 md:hidden">

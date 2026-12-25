@@ -89,7 +89,7 @@ export function CellMark({ target, count }: { target: CommentTarget; count: numb
     <PlainButton
       aria-label={t("cellComments", { count })}
       onClick={(e) => comments.open(target, e.currentTarget.closest("td") ?? e.currentTarget)}
-      className="absolute right-0 top-0 z-[1] size-3"
+      className="absolute right-0 top-0 z-1 size-3"
     >
       <span
         aria-hidden
@@ -200,9 +200,9 @@ function Panel({ thread, leaving }: { thread: OpenThread; leaving: boolean }) {
       onMouseLeave={pinned ? undefined : threads.leave}
       onPointerDown={threads.pin}
       className={cn(
-        "z-[205] flex flex-col overflow-hidden rounded-panel border border-border bg-background shadow-[var(--shadow-pop)]",
+        "z-205 flex flex-col overflow-hidden rounded-panel border border-border bg-background shadow-[var(--shadow-pop)]",
         // Fades in from where it is drawn (@starting-style) and back out while `leaving`.
-        "transition-[opacity,scale] duration-150 ease-[var(--ease-out-quint)] starting:scale-[0.98] starting:opacity-0 motion-reduce:transition-none",
+        "transition-[opacity,scale] duration-150 ease-out-quint starting:scale-[0.98] starting:opacity-0 motion-reduce:transition-none",
         leaving && "pointer-events-none scale-[0.98] opacity-0",
       )}
     >

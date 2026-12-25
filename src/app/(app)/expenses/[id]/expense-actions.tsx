@@ -56,8 +56,7 @@ type Action = {
   /** A link (edit, book) rather than a button. */
   href?: string;
   onClick?: () => void;
-  disabled?: boolean;
-  /** Why it is disabled, on hover and for a screen reader. */
+  /** Set when it is disabled: why, on hover and for a screen reader. */
   disabledReason?: string;
   danger?: boolean;
 };
@@ -89,7 +88,7 @@ export function ExpenseActions({
   /** Bokföring: the voucher sent to Fortnox from here. */
   onExport: () => void;
   busy: boolean;
-  onTransition: (action: "submit" | Explained, comment?: string) => Promise<boolean>;
+  onTransition: (action: "submit" | Explained, comment?: string) => Promise<void>;
   /** Signs every row the viewer may attest. */
   onApprove: () => void;
   /** How many rows that is, when there is more than one. Null otherwise. */
@@ -142,7 +141,6 @@ export function ExpenseActions({
             key: "export",
             label: t("review"),
             onClick: onExport,
-            disabled: reason !== null,
             disabledReason: reason ?? undefined,
           };
         })(),
@@ -220,11 +218,8 @@ export function ExpenseActions({
     ] as (Action | false)[]
   ).filter((a): a is Action => a !== false);
 
-  // Deleting is never what the page is waiting for, so it never leads.
-  const [primary, ...rest] = [
-    ...actions.filter((a) => !a.danger),
-    ...actions.filter((a) => a.danger),
-  ];
+  // Deleting is never what the page is waiting for. It stays last in the array, so it leads only when alone.
+  const [primary, ...rest] = actions;
 
   if (!primary) return null;
 
@@ -249,12 +244,7 @@ export function ExpenseActions({
           </ButtonLink>
         ) : (
           // The spinner goes on the primary action only.
-          <Button
-            loading={busy}
-            disabled={primary.disabled}
-            onClick={primary.onClick}
-            className="flex-1 sm:flex-none"
-          >
+          <Button loading={busy} onClick={primary.onClick} className="flex-1 sm:flex-none">
             {primary.icon ?? LEAD_ICONS[primary.key] ?? <IconCheck className="size-4" />}
             {primary.label}
           </Button>
@@ -276,7 +266,7 @@ export function ExpenseActions({
                 {/* A rule only when there is something above to divide. */}
                 {a.danger && i > 0 && <MenuSeparator />}
                 <MenuItem
-                  disabled={busy || a.disabled}
+                  disabled={busy || Boolean(a.disabledReason)}
                   onClick={() => (a.href ? router.push(a.href) : a.onClick?.())}
                   // Colour only: MenuItem sets a hover background and `cn` joins rather than merges.
                   className={a.danger ? "text-danger" : undefined}

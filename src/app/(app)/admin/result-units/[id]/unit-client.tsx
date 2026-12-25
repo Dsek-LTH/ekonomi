@@ -34,8 +34,6 @@ import { Menu, MenuItem } from "@/components/ui/menu";
 import type { ResultUnit } from "@/lib/domain/types";
 import { CostCenterList } from "../cost-center-list";
 
-const LINK = "font-medium link";
-
 export function UnitClient(props: { unit: ResultUnit; knownGroups: string[] }) {
   return (
     <SettingsForm>
@@ -161,7 +159,7 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
           loading={pending === unit.id}
           icon={<IconDots className="size-4" />}
         >
-          <MenuItem onClick={remove} className="text-danger hover:bg-danger-soft">
+          <MenuItem onClick={remove} className="text-danger">
             <IconTrash className="size-4 shrink-0" />
             {t("delete")}
           </MenuItem>
@@ -298,7 +296,7 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
               }
             >
               <div className="sm:text-right">
-                <SettingsLink href="/admin/income#units" className={`text-sm ${LINK}`}>
+                <SettingsLink href="/admin/income#units" className="text-sm font-medium link">
                   {t("editInSales")}
                 </SettingsLink>
               </div>

@@ -195,7 +195,9 @@ export default function StockClient({
     },
     {
       // What a krona buys of this bottle in pure alcohol, from its own size and cost price (not the shelf's value).
+      // The bar's question: a soft drink has no answer to it.
       key: "alcoholPerKrona",
+      hidden: !traits.filesRestaurangrapport,
       header: t("products.col.alcoholPerKrona"),
       align: "right",
       className: "tabular-nums",
@@ -227,25 +229,18 @@ export default function StockClient({
         </span>
       ),
     },
-    // Only when some product has a tag: a column of dashes says nothing.
-    ...(tags.length > 0
-      ? [
-          {
-            key: "tags",
-            header: t("products.col.tags"),
-            // Searchable so a whisky is found by the word on it. Not sortable.
-            value: (p: StockLevelDto) => p.tags.join(" "),
-            searchable: true,
-            mobile: "hide" as const,
-            cell: (p: StockLevelDto) =>
-              p.tags.length === 0 ? (
-                <span className="text-muted">-</span>
-              ) : (
-                <TagChips tags={p.tags} />
-              ),
-          },
-        ]
-      : []),
+    {
+      key: "tags",
+      // Only when some product has a tag: a column of dashes says nothing.
+      hidden: tags.length === 0,
+      header: t("products.col.tags"),
+      // Searchable so a whisky is found by the word on it. Not sortable.
+      value: (p) => p.tags.join(" "),
+      searchable: true,
+      mobile: "hide",
+      cell: (p) =>
+        p.tags.length === 0 ? <span className="text-muted">-</span> : <TagChips tags={p.tags} />,
+    },
     {
       key: "onHand",
       header: t("products.col.onHand"),
@@ -377,12 +372,7 @@ export default function StockClient({
             />
           </div>
           {asOf && (
-            <Button
-              variant="link"
-              type="button"
-              onClick={() => setDate("")}
-              className="shrink-0 text-sm"
-            >
+            <Button variant="link" onClick={() => setDate("")} className="shrink-0 text-sm">
               {t("asOf.today")}
             </Button>
           )}
@@ -401,12 +391,7 @@ export default function StockClient({
       )}
       <Card>
         <ClientDataTable
-          // Alcohol per krona is the bar's question. A soft drink has no answer to it.
-          columns={
-            traits.filesRestaurangrapport
-              ? columns
-              : columns.filter((c) => c.key !== "alcoholPerKrona")
-          }
+          columns={columns}
           rows={levels}
           controls={controls}
           // The work queue beside the whole list; the count is drawn only when there is something in it.

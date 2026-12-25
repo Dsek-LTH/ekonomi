@@ -28,7 +28,7 @@ crowding. These rules keep every form and card on one scale.
   `--color-edge`, transparent on a light page and a hairline in dark, where a
   shadow does not read. A menu or popover floats instead: a border and
   `--shadow-pop`.
-- Corners are 2, 6 and 10px (mark, control, panel), so a card rounds clearly
+- Corners are 4, 6 and 12px (mark, control, panel), so a card rounds clearly
   more than what is in it.
 - Two line weights. `--color-border` is structural: a table's head, a total,
   the band under the page's header. `--color-divider` is everything inside a

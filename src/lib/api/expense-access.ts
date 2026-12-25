@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { expenseScopeOf, scopeIncludes } from "@/lib/data/expense-scope";
 import { isAdmin } from "@/lib/domain/permissions";
 import { isSigned } from "@/lib/domain/status";
+import type { ExpenseStatus } from "@/lib/domain/types";
 import { fail, type Actor } from "@/lib/api/guard";
 
 /** Whether `actor` may see this expense at all, see `ExpenseScope`. */
@@ -29,7 +30,7 @@ export const canEditExpense = (actor: Actor, expense: { submitterId: string }) =
 /** Whether `actor` may delete this expense and its receipts: an admin any, the submitter their own until signed. */
 export function denyExpenseDelete(
   actor: Actor,
-  expense: { submitterId: string; status: string },
+  expense: { submitterId: string; status: ExpenseStatus },
 ): NextResponse | null {
   if (isAdmin(actor.capabilities)) return null;
   const isOwner = expense.submitterId === actor.id;

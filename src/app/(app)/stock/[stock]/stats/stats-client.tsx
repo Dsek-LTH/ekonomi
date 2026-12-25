@@ -133,7 +133,7 @@ export default function StockStatsClient({
       stockReportCsv(stats.report, {
         inUnits: units,
         byProduct: products,
-        t: (key) => t(`stats.report.${key}` as Parameters<typeof t>[0]),
+        t: (key) => t(`stats.report.${key}`),
       }),
     );
 
@@ -308,7 +308,7 @@ function PlacesCard({
                 onClick={() => onPick(p.id)}
                 className={cn(
                   "flex w-full items-center gap-3 px-inset py-2.5 text-left text-sm hover:bg-hover",
-                  on && "bg-accent-soft hover:bg-accent-soft",
+                  on && "bg-accent-soft",
                 )}
               >
                 <span className="min-w-0 flex-1 truncate font-medium">{p.name}</span>

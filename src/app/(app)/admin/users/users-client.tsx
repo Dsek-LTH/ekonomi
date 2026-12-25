@@ -82,7 +82,7 @@ export function UsersClient({ holders }: { holders: User[] }) {
         columns={columns}
         rows={holders}
         controls={controls}
-        filter={roleFilter}
+        filter={[roleFilter]}
         rowKey={(u) => u.id}
         rowHref={href}
         empty={holders.length === 0 ? t("nobodyHasRole") : t("noMatch")}

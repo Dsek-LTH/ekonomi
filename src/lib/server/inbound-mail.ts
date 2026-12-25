@@ -180,6 +180,14 @@ async function processMessage(
       });
     }
 
+    if (docs.length === 0) {
+      await prisma.inboundMail.update({
+        where: { id: mailId },
+        data: { status: "REJECTED", rejectReason: "noPdf" },
+      });
+      return "rejected";
+    }
+
     const owned = sender ? await ownedResultUnits({ id: sender.id, roles: sender.roles }) : null;
     const forwarderUnitIds = owned
       ? ctx.units.filter((u) => owned.names.includes(u.name)).map((u) => u.id)
@@ -202,13 +210,6 @@ async function processMessage(
       inboundMailId: mailId,
     });
 
-    if (docs.length === 0) {
-      await prisma.inboundMail.update({
-        where: { id: mailId },
-        data: { status: "REJECTED", rejectReason: "noPdf" },
-      });
-      return "rejected";
-    }
     if (docs.length > 1 || !unit) {
       await prisma.supplierInvoiceDocument.createMany({ data: docs.map(documentRow) });
       return "accepted";
@@ -291,32 +292,26 @@ export function syncInbox(): Promise<SyncResult | null> {
   return withMailbox(async (c) => {
     const state = await syncState();
 
-    let ids: string[];
-    let next: string;
     const fromScratch = async (days: number) => {
       // The current id before the listing, so a mail arriving between is read twice rather than not at all.
-      next = (await profile(c)).historyId;
-      ids = await recentMessages(c, days);
+      const { historyId } = await profile(c);
+      return { historyId, ids: await recentMessages(c, days) };
     };
-    if (!state.historyId) {
-      await fromScratch(2);
-    } else {
-      try {
-        ({ ids, historyId: next } = await messagesAddedSince(c, state.historyId));
-      } catch (err) {
-        // Gmail keeps about a week of history; further back the week's mail is listed (deduped by Gmail id).
-        if (!(err instanceof GmailError && err.status === 404)) throw err;
-        await fromScratch(7);
-      }
-    }
+    const { ids, historyId } = state.historyId
+      ? await messagesAddedSince(c, state.historyId).catch((err: unknown) => {
+          // Gmail keeps about a week of history. Further back the week's mail is listed (deduped by Gmail id).
+          if (!(err instanceof GmailError && err.status === 404)) throw err;
+          return fromScratch(7);
+        })
+      : await fromScratch(2);
 
     const result: SyncResult = { accepted: 0, rejected: 0, skipped: 0 };
     const ctx = await assignCtx();
-    for (const id of ids!) result[await processMessage(c, id, ctx)]++;
+    for (const id of ids) result[await processMessage(c, id, ctx)]++;
 
     await prisma.gmailSync.update({
       where: { id: STATE },
-      data: { historyId: next!, lastSyncAt: new Date(), lastError: null },
+      data: { historyId, lastSyncAt: new Date(), lastError: null },
     });
     if (result.accepted) deliverSoon();
     return result;

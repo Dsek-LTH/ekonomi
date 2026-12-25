@@ -23,7 +23,7 @@ import type { AccountRecord, CostCenter, ProjectRecord } from "@/lib/domain/type
 import type { IncomeSetupStep } from "@/lib/income/setup";
 import { incomeDayHref, type IncomeSourceSlug } from "@/lib/income/source-slug";
 
-import { FetchDialog, FetchPanel } from "./fetch-panel";
+import { FetchDialog, FetchPanel, fetchTitleKey } from "./fetch-panel";
 import { IncomeSetupNotice } from "./setup-notice";
 import { INCOME_TABS, type IncomeTab } from "./tabs";
 import { dayVoucher, lineFindings } from "./voucher-draft";
@@ -296,11 +296,7 @@ export default function IncomeClient({
 
       {empty && canBook ? (
         // Nothing yet, so bringing days in is the only thing to do: the form is the page.
-        <FetchPanel
-          source={source}
-          ready={ready}
-          title={t(source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle")}
-        />
+        <FetchPanel source={source} ready={ready} />
       ) : (
         <Card>
           <DataTable
@@ -330,7 +326,7 @@ export default function IncomeClient({
                     </Button>
                   )}
                   <Button
-                    phoneIcon={t(source === "SWISH" ? "fetch.titleSwish" : "fetch.titleZettle")}
+                    phoneIcon={t(fetchTitleKey(source))}
                     size="sm"
                     onClick={() => setFetchOpen(true)}
                   >

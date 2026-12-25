@@ -6,7 +6,7 @@
 // Kept in the browser as it is typed (lib/ui/use-local-draft.ts), since a count is half an hour on a phone that locks itself.
 import { addToDeliveryDraft } from "../delivery/delivery-client";
 import { useStock } from "@/components/stock/stock-context";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { PageShell } from "@/components/page-shell";
@@ -141,19 +141,15 @@ export default function StocktakeClient({
     );
   };
 
-  const groups = useMemo(() => {
-    const q = foldForSearch(query.trim());
-    const shown = products.filter(
-      (p) =>
-        (!q || foldForSearch(p.name).includes(q) || p.ean?.includes(q)) &&
-        (!onlyDiffering || (counted(p.id) && differences(p).any)),
-    );
-    const by = new Map<string, StockLevelDto[]>();
-    for (const p of shown) by.set(p.groupId, [...(by.get(p.groupId) ?? []), p]);
-    return [...by.entries()];
-    // `counted` and `differences` read the draft, which is the dependency.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [products, query, onlyDiffering, draft]);
+  const q = foldForSearch(query.trim());
+  const shown = products.filter(
+    (p) =>
+      (!q || foldForSearch(p.name).includes(q) || p.ean?.includes(q)) &&
+      (!onlyDiffering || (counted(p.id) && differences(p).any)),
+  );
+  const byGroup = new Map<string, StockLevelDto[]>();
+  for (const p of shown) byGroup.set(p.groupId, [...(byGroup.get(p.groupId) ?? []), p]);
+  const groups = [...byGroup.entries()];
 
   const boxes = useRef(new Map<string, HTMLInputElement | null>());
   const jumpTo = (id: string) => {
@@ -492,12 +488,7 @@ export default function StocktakeClient({
               <span className="min-w-0 md:truncate">
                 {t("stocktakeSheet.increases", { count: increases.length })}
               </span>
-              <Button
-                variant="link"
-                type="button"
-                onClick={increasesToDelivery}
-                className="shrink-0"
-              >
+              <Button variant="link" onClick={increasesToDelivery} className="shrink-0">
                 {t("stocktakeSheet.toDelivery")}
               </Button>
             </div>

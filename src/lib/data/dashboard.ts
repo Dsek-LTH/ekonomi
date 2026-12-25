@@ -13,8 +13,8 @@ const day = (iso: string) => new Date(`${iso}T00:00:00Z`);
 /** An utlägg sent in and not attested for this long is stuck. */
 const STUCK_DAYS = 14;
 
-/** Utlägg last sent in over `olderThan` days ago, with the days. The latest SUBMITTED event counts (resent starts over). */
-async function staleSince(ids: string[], olderThan: number): Promise<Map<string, number>> {
+/** Days since each utlägg was last sent in. The latest SUBMITTED event counts (resent starts over). */
+async function daysSinceSubmitted(ids: string[]): Promise<Map<string, number>> {
   if (ids.length === 0) return new Map();
   const rows = await prisma.expenseEvent.groupBy({
     by: ["expenseId"],
@@ -26,8 +26,7 @@ async function staleSince(ids: string[], olderThan: number): Promise<Map<string,
   for (const r of rows) {
     const at = r._max.createdAt;
     if (!at) continue;
-    const days = Math.floor((now - at.getTime()) / DAY_MS);
-    if (days > olderThan) out.set(r.expenseId, days);
+    out.set(r.expenseId, Math.max(0, Math.floor((now - at.getTime()) / DAY_MS)));
   }
   return out;
 }
@@ -46,10 +45,7 @@ export async function getWaitingOnOthers(userId: string): Promise<WaitingOwn[]> 
     where: { submitterId: userId, status: { in: ["PENDING_APPROVAL", "APPROVED", "BOOKED"] } },
     select: { id: true, title: true, status: true },
   });
-  const since = await staleSince(
-    rows.map((e) => e.id),
-    -1,
-  );
+  const since = await daysSinceSubmitted(rows.map((e) => e.id));
   return rows
     .map((e) => {
       const days = since.get(e.id) ?? 0;

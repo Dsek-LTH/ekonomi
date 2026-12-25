@@ -10,7 +10,7 @@ export function withBlankRows<T>(
   isBlank: (row: T) => boolean,
   makeBlank: () => T,
 ): T[] | null {
-  const blanks = rows.length - rows.filter((r) => !isBlank(r)).length;
+  const blanks = rows.filter((r) => isBlank(r)).length;
   if (blanks === count) return null;
   if (blanks < count) {
     return [...rows, ...Array.from({ length: count - blanks }, makeBlank)];

@@ -158,7 +158,7 @@ export function ReceiptPanelProvider({
 }) {
   const [source, setSource] = useState<Source | null>(null);
   const [collapsed, setCollapsedState] = useState(defaultCollapsed);
-  const [width, setWidthState] = useState(defaultWidth);
+  const [width, setWidth] = useState(defaultWidth);
   const [wideWidth, setWideWidth] = useState(defaultWideWidth);
   const [footerSlot, setFooterSlot] = useState<HTMLElement | null>(null);
   const [openRequests, setOpenRequests] = useState(0);
@@ -176,8 +176,6 @@ export function ReceiptPanelProvider({
     setCollapsedState(next);
     if (persist) writeCookie(RECEIPT_COLLAPSED_COOKIE, next ? "1" : "0");
   }, []);
-
-  const setWidth = useCallback((w: number) => setWidthState(w), []);
 
   const value = useMemo(
     () => ({
@@ -201,7 +199,6 @@ export function ReceiptPanelProvider({
       collapsed,
       setCollapsed,
       width,
-      setWidth,
       wideWidth,
       footerSlot,
       openRequests,
@@ -755,7 +752,7 @@ export function ReceiptPanelColumn() {
         <IconReceipt className="size-8" />
         <p className="mt-3 text-sm font-medium text-foreground">{source.empty?.title}</p>
         {source.empty?.description && (
-          <p className="mt-1 max-w-[22rem] text-xs">{source.empty.description}</p>
+          <p className="mt-1 max-w-88 text-xs">{source.empty.description}</p>
         )}
       </div>
     ) : (

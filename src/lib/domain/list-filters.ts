@@ -1,4 +1,4 @@
-// The utlägg and levfaktura lists' dropdowns share one `picks` list in the URL (SelectFilters in
+// The utlägg and levfaktura lists' dropdowns share one `picks` list in the URL (SelectFilter in
 // components/ui/data-table.tsx), so each value carries the prefix of its dropdown: "kst:SKT01", "konto:4010",
 // "proj:12". The server strips them with picksWith (lib/data/list-query.ts).
 export const LIST_FILTER = {

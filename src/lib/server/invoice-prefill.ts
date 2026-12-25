@@ -1,8 +1,9 @@
 // Filling a levfaktura's fields from its document. Read when triage makes an invoice of it, or when the invoice's
-// pages first need it, and kept on the document (SupplierInvoiceDocument.scan). Only into empty fields: what was read
-// is recorded in `prefilled` so the page can mark it for the treasurer to check. A PDF is read by its text layer. A
-// scanned PDF (no text) and a photo go through our own OCR service (lib/server/receipt-ocr.ts), never anywhere else.
-// The fields are found in the words by lib/domain/invoice-extract, measured on real invoices (docs/invoice-ocr.md).
+// pages first need it, and kept on the document (SupplierInvoiceDocument.scan). Only into empty fields: what was
+// read is recorded in `prefilled`, and a field typed over is taken off it. No page shows it. A PDF is read by its
+// text layer. A scanned PDF (no text) and a photo go through our own OCR service (lib/server/receipt-ocr.ts),
+// never anywhere else. The fields are found in the words by lib/domain/invoice-extract, measured on real invoices
+// (docs/invoice-ocr.md).
 import "server-only";
 
 import {

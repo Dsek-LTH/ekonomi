@@ -33,13 +33,13 @@ export type BudgetClip =
  * where the caller can say what changed (before figures are re-derived); without it the
  * whole budget is read back.
  */
-export type ApiFn = (
+export type ApiFn = <T = unknown>(
   url: string,
   method: string,
   body?: unknown,
-  apply?: (budget: Budget, data: unknown) => Budget,
+  apply?: (budget: Budget, data: T) => Budget,
   /** Called with the server's answer once the write has succeeded (a created row's id, say). */
-  onDone?: (data: unknown) => void,
+  onDone?: (data: T) => void,
 ) => Promise<boolean>;
 
 // The page's `useMutation().mutate` as the sheets need it.

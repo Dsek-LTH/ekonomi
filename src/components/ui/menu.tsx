@@ -2,13 +2,12 @@
 
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button } from "@/components/ui/button";
 import { IconChevronDown } from "@/components/ui/icons";
 import { cn } from "@/lib/ui/utils";
 import { useEscape } from "@/lib/ui/escape";
 import { useDismissOnOutside } from "@/lib/ui/dismiss";
 import { placeAnchored, useAnchorRect } from "@/lib/ui/anchored-panel";
-import { PlainButton } from "./button";
+import { Button, PlainButton } from "./button";
 
 const CloseCtx = createContext<() => void>(() => {});
 
@@ -104,7 +103,6 @@ export function Menu({
       {trigger ? (
         <PlainButton
           ref={triggerRef}
-          type="button"
           disabled={disabled}
           aria-haspopup="menu"
           aria-expanded={shown}
@@ -137,7 +135,7 @@ export function Menu({
           {!iconOnly && !phoneIcon && (
             <IconChevronDown
               className={cn(
-                "size-4 transition-transform duration-200 ease-[var(--ease-out-quint)]",
+                "size-4 transition-transform duration-200 ease-out-quint",
                 shown && "rotate-180",
               )}
             />
@@ -146,7 +144,7 @@ export function Menu({
       )}
 
       {/* Portalled with fixed positioning so overflow ancestors (TableScroll) cannot clip it.
-      z-[210] is the combobox's layer: above modals at z-[200], below notifications at z-[220].
+      z-210 is the combobox's layer: above modals at z-200, below notifications at z-220.
       Never on paper: a "PDF" item prints while its panel is still closing. */}
       {shown &&
         rect &&
@@ -160,7 +158,7 @@ export function Menu({
 
             style={panelStyle()}
             className={cn(
-              "z-[210] max-h-[min(70vh,26rem)] w-max print:hidden max-w-[min(22rem,80vw)] overflow-y-auto rounded-panel border border-border bg-background p-1 nest-panel-[5px] shadow-[var(--shadow-pop)]",
+              "z-210 max-h-[min(70vh,26rem)] w-max print:hidden max-w-[min(22rem,80vw)] overflow-y-auto rounded-panel border border-border bg-background p-1 nest-panel-[5px] shadow-[var(--shadow-pop)]",
               narrow ? "min-w-28" : "min-w-56",
             )}
           >
@@ -267,7 +265,7 @@ export function ContextMenu({
       tabIndex={-1}
       onContextMenu={(e) => e.preventDefault()}
       // Fades in (@starting-style). It goes at once on a pick, so what was picked shows without a wait.
-      className="z-[210] w-56 overflow-y-auto rounded-panel border border-border bg-background p-1 nest-panel-[5px] shadow-[var(--shadow-pop)] transition-[opacity,scale] duration-150 ease-[var(--ease-out-quint)] starting:scale-[0.98] starting:opacity-0 motion-reduce:transition-none"
+      className="z-210 w-56 overflow-y-auto rounded-panel border border-border bg-background p-1 nest-panel-[5px] shadow-[var(--shadow-pop)] transition-[opacity,scale] duration-150 ease-out-quint starting:scale-[0.98] starting:opacity-0 motion-reduce:transition-none"
     >
       <CloseCtx.Provider value={onClose}>{children}</CloseCtx.Provider>
     </div>,

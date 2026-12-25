@@ -1,9 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
-
-// Measures before paint so the pill is in place on first frame. useLayoutEffect is a warned no-op on the server.
-const useMeasureEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
+import { useLayoutEffect, useRef, useState } from "react";
 
 /** Where the active option is in the track's coordinates. `animate` is off for the first placement, so the pill does not slide in from the corner. */
 export type Placement = { x: number; y: number; w: number; h: number; animate: boolean };
@@ -39,7 +36,8 @@ export function useSlidingPill(activeIndex: number, shape: string) {
   const itemRefs = useRef<(HTMLElement | null)[]>([]);
   const [placement, setPlacement] = useState<Placement | null>(null);
 
-  useMeasureEffect(() => {
+  // Measured before paint, so the pill is in place on the first frame.
+  useLayoutEffect(() => {
     const el = itemRefs.current[activeIndex];
     if (!el) {
       setPlacement(null);

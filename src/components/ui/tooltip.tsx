@@ -49,7 +49,7 @@ export function Tooltip({
             aria-hidden
             style={placeAnchored(rect, { wanted: 40, align, minHeight: 0 })}
             // Over dialogs. Not interactive, so it never sits between the reader and what they reached for.
-            className="pointer-events-none z-[210] w-max max-w-72 rounded-control border border-border bg-background px-2.5 py-1.5 text-xs text-foreground shadow-[var(--shadow-pop)]"
+            className="pointer-events-none z-210 w-max max-w-72 rounded-control border border-border bg-background px-2.5 py-1.5 text-xs text-foreground shadow-[var(--shadow-pop)]"
           >
             {label}
           </span>,

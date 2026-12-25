@@ -40,8 +40,7 @@ export function MileageRatesClient({ rates }: { rates: MileageRateRow[] }) {
   const [note, setNote] = useState("");
 
   const day = today();
-  const inForce = rateOn(rates, day);
-  const current = inForce ? (rates.find((r) => r.validFrom === inForce.validFrom) ?? null) : null;
+  const current = rateOn(rates, day);
   const upcoming = rates.filter((r) => r.validFrom > day);
   const earlier = rates.filter((r) => r.validFrom <= day && r.id !== current?.id);
 

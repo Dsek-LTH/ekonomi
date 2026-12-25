@@ -44,8 +44,8 @@ export function TabBar({
     <nav
       aria-label={t("mainNav")}
       // Edge to edge and down to the bottom of the screen. The padding keeps the tabs above the home indicator.
-      // z-[32]: over the menu (z-[31]), under the full-screen document panel (z-40).
-      className="fixed inset-x-0 bottom-0 z-[32] flex h-(--tab-bar) border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden print:hidden"
+      // z-32: over the menu (z-31), under the full-screen document panel (z-40).
+      className="fixed inset-x-0 bottom-0 z-32 flex h-(--tab-bar) border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-xl md:hidden print:hidden"
     >
       {items.map(({ href, label, icon: Icon, active, count }) => (
         <Link
@@ -63,7 +63,6 @@ export function TabBar({
         </Link>
       ))}
       <PlainButton
-        type="button"
         onClick={onMore}
         aria-expanded={menuOpen}
         className={cn(TAB, moreActive || menuOpen ? "text-foreground" : "text-muted")}

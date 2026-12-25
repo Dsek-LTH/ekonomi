@@ -116,7 +116,7 @@ export function useReminderPicks<T>({
     // Only while something is ticked. See SelectionBar.
     bar: (
       <SelectionBar count={ticked.length} label={(count) => t("picked", { count })}>
-        <Button iconOnly={t("clearPicked")} variant="quiet" onClick={() => setPicked([])}>
+        <Button iconOnly={t("clearPicked")} variant="ghost" onClick={() => setPicked([])}>
           <IconX className="size-4" />
         </Button>
         {actions?.(

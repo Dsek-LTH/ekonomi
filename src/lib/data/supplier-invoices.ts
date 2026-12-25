@@ -550,6 +550,10 @@ export async function getInvoice(
   });
   if (!inv) return null;
 
+  const facts = invoiceFactsOf(v, inv);
+  const can = invoiceCapabilities(v, facts);
+  const m = inv.inboundMail;
+
   // Account names, looked up once for every row (the column is a plain number). See SupplierInvoiceAllocation.account.
   const numbers = [
     ...new Set([
@@ -557,32 +561,29 @@ export async function getInvoice(
       ...inv.lines.map((l) => l.account),
     ]),
   ];
-  const accounts = numbers.length
-    ? await prisma.account.findMany({
-        where: { number: { in: numbers } },
-        select: { number: true, name: true },
-      })
-    : [];
-  const accountName = new Map(accounts.map((a) => [a.number, a.name]));
-
-  const facts = invoiceFactsOf(v, inv);
-  const can = invoiceCapabilities(v, facts);
-  const m = inv.inboundMail;
-  const suggestedCostCenter =
+  const [accounts, suggestedCostCenter, suggestedAccounts, register] = await Promise.all([
+    numbers.length
+      ? prisma.account.findMany({
+          where: { number: { in: numbers } },
+          select: { number: true, name: true },
+        })
+      : [],
     can.canAllocate && inv.allocations.length === 0
-      ? await costCenterSuggestionFor({
+      ? costCenterSuggestionFor({
           ...inv,
           ourReference: inv.ourReference ?? reading?.fields.ourReference ?? null,
           supplierName: inv.supplierName ?? reading?.supplier?.name ?? null,
         })
-      : null;
-  const suggestedAccounts = can.canBook ? await accountSuggestionsFor(inv) : {};
-  const register = inv.fortnoxSupplierNumber
-    ? await prisma.supplier.findUnique({
-        where: { number: inv.fortnoxSupplierNumber },
-        select: { name: true, bankgiro: true, plusgiro: true },
-      })
-    : null;
+      : null,
+    can.canBook ? accountSuggestionsFor(inv) : ({} as Record<string, string>),
+    inv.fortnoxSupplierNumber
+      ? prisma.supplier.findUnique({
+          where: { number: inv.fortnoxSupplierNumber },
+          select: { name: true, bankgiro: true, plusgiro: true },
+        })
+      : null,
+  ]);
+  const accountName = new Map(accounts.map((a) => [a.number, a.name]));
   return {
     can,
     invoice: {

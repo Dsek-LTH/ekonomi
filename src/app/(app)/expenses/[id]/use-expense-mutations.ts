@@ -29,18 +29,16 @@ export function useExpenseMutations(expenseId: string) {
 
   const url = (path = "") => `/api/expenses/${expenseId}${path}`;
 
-  // Returns whether it went through, so the caller can clear its own form state.
   async function transition(
     act: TransitionAction,
     comment?: string,
     allocationIds?: string[],
-  ): Promise<boolean> {
-    const data = await action.mutate(url("/transition"), {
+  ): Promise<void> {
+    await action.mutate(url("/transition"), {
       body: { action: act, comment, allocationIds },
       // One confirmation per transition, under `expenses.mutations.transition`.
       success: t(`transition.${act}`),
     });
-    return data !== null;
   }
 
   /** Taking a dispens back, confirmed: the utlägg is late by definition, so nobody can submit it again without a new dispens. */
@@ -57,7 +55,7 @@ export function useExpenseMutations(expenseId: string) {
   // Confirmed, because on a fully approved expense it visibly knocks the status
   // back to "awaiting approval" for everyone else too. With `row`, only that
   // cost centre's signature, and the dialog names it.
-  async function withdrawAttest(row?: { id: string; costCenter: string }): Promise<boolean> {
+  async function withdrawAttest(row?: { id: string; costCenter: string }): Promise<void> {
     const ok = await confirm({
       title: t("withdraw.title"),
       message: row
@@ -65,8 +63,7 @@ export function useExpenseMutations(expenseId: string) {
         : t("withdraw.message"),
       confirmLabel: t("withdraw.confirm"),
     });
-    if (!ok) return false;
-    return transition("withdraw_attest", undefined, row ? [row.id] : undefined);
+    if (ok) await transition("withdraw_attest", undefined, row ? [row.id] : undefined);
   }
 
   /** The submitter taking their whole claim back, to a draft. Always confirmed, worded by what it costs (attested signatures are thrown away).
@@ -114,7 +111,6 @@ export function useExpenseMutations(expenseId: string) {
     const data = await action.mutate<{ label: string; attachWarning: string | null }>(
       url("/export"),
       {
-        key: "export",
         error: tBookkeeping("exportFailed", { id: label }),
       },
     );

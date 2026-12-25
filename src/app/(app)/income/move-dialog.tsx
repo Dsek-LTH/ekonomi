@@ -128,7 +128,6 @@ export function MoveLinesDialog({
             {target.accounts.map((a) => (
               <PlainButton
                 key={a.account}
-                type="button"
                 onClick={() =>
                   setAccountFor(Object.fromEntries(lines.map((l) => [l.id, a.account])))
                 }

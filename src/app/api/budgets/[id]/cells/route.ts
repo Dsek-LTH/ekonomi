@@ -35,10 +35,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     for (const l of lines) {
       await tx.budgetLineItem.update({
         where: { id: l.id },
-        data: {
-          ...(l.description !== undefined && { description: l.description }),
-          ...(l.expression !== undefined && { expression: l.expression }),
-        },
+        data: { description: l.description, expression: l.expression },
       });
     }
     // Appended in order, each account's list locked first (lib/server/sort-order.ts).

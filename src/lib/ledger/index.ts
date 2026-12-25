@@ -1,6 +1,7 @@
 // Queries over the local Fortnox ledger mirror (see lib/fortnox/sync.ts).
 // Amounts are returned in SEK (the rest of the UI works in SEK), except the
 // budget-vs-actual helper which stays in öre for exact matching.
+import { cache } from "react";
 import { prisma } from "@/lib/server/db";
 import { oreToSEK } from "@/lib/domain/money";
 import { costCenterWhere } from "./cost-center-filter";
@@ -15,7 +16,8 @@ export interface LedgerYear {
   toDate: string; // YYYY-MM-DD
 }
 
-export async function getLedgerYears(): Promise<LedgerYear[]> {
+// Deduped per request: the layout reads the years too (getFiscalYears).
+export const getLedgerYears = cache(async (): Promise<LedgerYear[]> => {
   const years = await prisma.fortnoxFinancialYear.findMany({ orderBy: { fromDate: "desc" } });
   return years.map((y) => ({
     id: y.id,
@@ -24,7 +26,7 @@ export async function getLedgerYears(): Promise<LedgerYear[]> {
     fromDate: isoDay(y.fromDate),
     toDate: isoDay(y.toDate),
   }));
-}
+});
 
 // Resolve a Fortnox financial-year id from a calendar year. Null if that year hasn't been synced.
 export async function financialYearIdForCalendarYear(year: number): Promise<number | null> {

@@ -10,14 +10,9 @@ export async function PATCH(req: Request) {
 
   const parsed = await parseBody(req, PatchProfile);
   if (!parsed.ok) return parsed.res;
-  const body = parsed.data;
-  const data: { bankClearingNumber?: string | null; bankAccountNumber?: string | null } = {};
-  if (body.bankClearingNumber !== undefined) data.bankClearingNumber = body.bankClearingNumber;
-  if (body.bankAccountNumber !== undefined) data.bankAccountNumber = body.bankAccountNumber;
-
   const user = await prisma.user.update({
     where: { id: g.actor.id },
-    data,
+    data: parsed.data,
     select: { bankClearingNumber: true, bankAccountNumber: true },
   });
   return NextResponse.json(user);

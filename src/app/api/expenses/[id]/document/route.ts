@@ -1,7 +1,7 @@
 // Serve the utläggsräkning, the cover page naming who attested what, alone (the underlag is paged separately,
 // lib/expense/document-url.ts, and stapled on only on the way to Fortnox, lib/server/pdf-merge.ts).
-// An exported utlägg's stored cover is served, since those bytes went to Fortnox and must never be re-made.
-// Anything not yet exported gets one drawn on the way past.
+// Once an export has stored the cover, that one is served, since those bytes go to Fortnox and must never be
+// re-made. Until then one is drawn on the way past.
 import { fail, gate } from "@/lib/api/guard";
 import { denyExpenseView } from "@/lib/api/expense-access";
 import { renderExpenseDocument, type DocumentFailure } from "@/lib/expense/document";
@@ -39,7 +39,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   const hidden = await denyExpenseView(g.actor, expense);
   if (hidden) return fail(404, "expense.notFound");
 
-  // ── Stored once exported, drawn otherwise ──
+  // ── Stored by an export, drawn otherwise ──
 
   let cover: Uint8Array;
   let filename: string;
@@ -70,7 +70,7 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string }> 
   return new Response(new Uint8Array(cover), {
     headers: {
       "Content-Type": "application/pdf",
-      // A cover not yet exported is drawn per request from moving attestations, so held briefly and never written to disk.
+      // A cover not yet stored is drawn per request from moving attestations, so held briefly and never written to disk.
       "Cache-Control": "private, max-age=60",
       "Content-Disposition": `inline; filename="${encodeURIComponent(filename)}"`,
     },

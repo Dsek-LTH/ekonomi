@@ -2,9 +2,6 @@
 // The panel gets them as stored, not merged (merging is a printing operation, done for Fortnox in lib/server/pdf-merge.ts).
 // Client-safe: its sibling document.ts is `server-only`. One function, so the screens never disagree.
 
-/** The status whose cover page says nothing yet. See below. */
-const DRAFT = "DRAFT";
-
 interface ExpenseDocumentSubject {
   id: string;
   status: string;
@@ -49,8 +46,6 @@ export function expenseDocuments(
   /** Captions for the two, passed in because this file is client-safe and knows no locales. Omitted, the stack goes uncaptioned. */
   labels?: { cover: string; underlag: string },
 ): PanelDocument[] {
-  const coverLabel = labels?.cover;
-  const underlagLabel = labels?.underlag;
   if (!expense) return [];
 
   // A milersättning has no underlag: its journey is a section of the cover. The one utlägg whose cover is shown as a draft.
@@ -64,18 +59,18 @@ export function expenseDocuments(
     src: `/api/receipts/${r.id}`,
     mimeType: r.mimeType || "image/jpeg",
     filename: alt,
-    label: underlagLabel
-      ? underlagCaption(underlagLabel, i, expense.receipts.length, r.filename)
+    label: labels?.underlag
+      ? underlagCaption(labels.underlag, i, expense.receipts.length, r.filename)
       : undefined,
   }));
-  if (expense.status === DRAFT) return underlag;
+  if (expense.status === "DRAFT") return underlag;
 
   // No cache key on the cover: it is the cover alone, and each receipt has its own id.
   return [
     {
       src: `/api/expenses/${expense.id}/document`,
       mimeType: "application/pdf",
-      label: coverLabel,
+      label: labels?.cover,
     },
     ...underlag,
   ];

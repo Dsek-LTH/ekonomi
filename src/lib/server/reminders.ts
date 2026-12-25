@@ -205,14 +205,10 @@ export async function sendReminders(
   }
 
   await prisma.$transaction(async (tx) => {
-    for (const [personId, { expenses, txns }] of byPerson) {
-      await notify(
-        tx,
-        "EXPENSE_REMINDER",
-        [personId],
-        reminderEmail(actor.name, message, expenses, txns),
-      );
-    }
+    await notify(tx, "EXPENSE_REMINDER", byPerson.keys(), (p) => {
+      const { expenses, txns } = byPerson.get(p.id)!;
+      return reminderEmail(actor.name, message, expenses, txns);
+    });
     await tx.expenseEvent.createMany({
       data: plan.items
         .filter((i) => i.subject === "expense")

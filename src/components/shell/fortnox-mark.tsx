@@ -6,19 +6,16 @@ import { cn } from "@/lib/ui/utils";
 
 export function IconFortnox({ className }: { className?: string }) {
   const [missing, setMissing] = useState(false);
-  const size = className ?? "size-[18px]";
-  if (missing) return <IconLink className={cn(size, "shrink-0 text-muted")} />;
+  if (missing) return <IconLink className={cn(className, "shrink-0 text-muted")} />;
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src="/fortnox.svg" alt="" className={size} onError={() => setMissing(true)} />
+    <img src="/fortnox.svg" alt="" className={className} onError={() => setMissing(true)} />
   );
 }
 
-export function FortnoxMark({ className }: { className?: string }) {
+export function FortnoxMark() {
   return (
-    <span
-      className={cn("flex size-8 shrink-0 items-center justify-center rounded-control", className)}
-    >
+    <span className="flex size-8 shrink-0 items-center justify-center rounded-control">
       <IconFortnox className="size-6" />
     </span>
   );

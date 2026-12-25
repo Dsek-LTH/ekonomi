@@ -98,18 +98,18 @@ export default function DayClient({
     if (done) back("BOOKED");
   }
 
-  async function undo(path: "unexport" | "reopen", confirmKey: "unexport" | "reopen") {
+  async function undo(action: "unexport" | "reopen") {
     const ok = await confirm({
-      title: t(`undo.${confirmKey}Title`),
-      message: t(`undo.${confirmKey}Body`, { voucher: report.voucherLabel ?? "" }),
-      confirmLabel: t(`undo.${confirmKey}Confirm`),
-      tone: path === "unexport" ? "danger" : undefined,
+      title: t(`undo.${action}Title`),
+      message: t(`undo.${action}Body`, { voucher: report.voucherLabel ?? "" }),
+      confirmLabel: t(`undo.${action}Confirm`),
+      tone: action === "unexport" ? "danger" : undefined,
     });
     if (!ok) return;
-    await mutate(`/api/income/reports/${report.id}/${path}`, {
-      key: path,
+    await mutate(`/api/income/reports/${report.id}/${action}`, {
+      key: action,
       error: t("undo.failed"),
-      success: t(`undo.${path}Done`),
+      success: t(`undo.${action}Done`),
     });
   }
 
@@ -175,6 +175,8 @@ export default function DayClient({
   type Action = {
     key: string;
     label: string;
+    /** Drawn on the lead button only. */
+    icon?: React.ReactNode;
     onClick: () => void;
     disabledReason?: string | null;
     danger?: boolean;
@@ -184,6 +186,7 @@ export default function DayClient({
       ? {
           key: "book",
           label: t("actions.kontera"),
+          icon: <IconBook className="size-4" />,
           onClick: () => void kontera(),
           disabledReason: voucher.blocker
             ? t(`blocker.${voucher.blocker}`, { account: voucher.clearing })
@@ -193,6 +196,7 @@ export default function DayClient({
         ? {
             key: "export",
             label: t("actions.review"),
+            icon: <IconCheck className="size-4" />,
             onClick: () => void bokfor(),
             disabledReason: ownBooking ? t("list.ownBookingHint") : null,
           }
@@ -204,13 +208,13 @@ export default function DayClient({
         !report.legacy && {
           key: "reopen",
           label: t("undo.reopen"),
-          onClick: () => void undo("reopen", "reopen"),
+          onClick: () => void undo("reopen"),
         },
       canManage &&
         report.status === "EXPORTED" && {
           key: "unexport",
           label: t("undo.unexport"),
-          onClick: () => void undo("unexport", "unexport"),
+          onClick: () => void undo("unexport"),
         },
       ((draft && canBook) || (canManage && report.status === "BOOKED")) && {
         key: "delete",
@@ -292,11 +296,7 @@ export default function DayClient({
                     className="flex-1 sm:flex-none"
                   >
                     <Button disabled className="w-full">
-                      {lead.key === "book" ? (
-                        <IconBook className="size-4" />
-                      ) : (
-                        <IconCheck className="size-4" />
-                      )}
+                      {lead.icon}
                       {lead.label}
                       <span className="sr-only">{`. ${lead.disabledReason}`}</span>
                     </Button>
@@ -308,11 +308,7 @@ export default function DayClient({
                     onClick={lead.onClick}
                     className="flex-1 sm:flex-none"
                   >
-                    {lead.key === "book" ? (
-                      <IconBook className="size-4" />
-                    ) : (
-                      <IconCheck className="size-4" />
-                    )}
+                    {lead.icon}
                     {lead.label}
                   </Button>
                 ))}

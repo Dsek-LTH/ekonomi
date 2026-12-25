@@ -3,19 +3,19 @@ import { NextResponse } from "next/server";
 import type { z } from "zod";
 import { fail } from "./guard";
 
-/**
- * The parsed body, or the response to send instead. Same `{ ok }` shape as `gate()`:
- *
- *     const body = await parseBody(req, BookVoucher);
- *     if (!body.ok) return body.res;
- */
+/** The parsed body, or the response to send instead. Same `{ ok }` shape as `gate()`. */
 export type Parsed<T> = { ok: true; data: T } | { ok: false; res: NextResponse };
 
 /** Which fields were wrong, as `"allocations.0.amount"` paths. For the log, not prose (zod messages are English). */
 const fieldPaths = (error: z.ZodError): string[] =>
   error.issues.map((i) => (i.path.length ? i.path.join(".") : "(body)"));
 
-/** Parses a request's JSON body against `schema`. Non-JSON and wrong shape are the same 422 `request.invalidBody`. */
+/**
+ * Parses a request's JSON body against `schema`. Non-JSON and wrong shape are the same 422 `request.invalidBody`:
+ *
+ *     const body = await parseBody(req, BookVoucher);
+ *     if (!body.ok) return body.res;
+ */
 export async function parseBody<S extends z.ZodType>(
   req: Request,
   schema: S,
@@ -27,11 +27,6 @@ export async function parseBody<S extends z.ZodType>(
     // No body or not JSON. Schemas with all-optional fields still accept `{}`, so a bodyless POST works.
     raw = {};
   }
-  return parseValue(raw, schema);
-}
-
-/** The same for a value already in hand (a query string, or a body read before choosing the schema). */
-function parseValue<S extends z.ZodType>(raw: unknown, schema: S): Parsed<z.infer<S>> {
   const result = schema.safeParse(raw);
   if (result.success) return { ok: true, data: result.data };
 

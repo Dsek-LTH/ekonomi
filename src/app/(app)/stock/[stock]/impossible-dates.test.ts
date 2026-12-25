@@ -8,6 +8,7 @@ vi.mock("@/lib/server/stock-page", () => ({
 vi.mock("@/lib/data/stock", () => ({
   getStockLog: h.log,
   getStockLevels: h.levels,
+  getStockProducts: async () => [],
   getStockPlaces: async () => [],
   getExpiryChecks: async () => null,
 }));

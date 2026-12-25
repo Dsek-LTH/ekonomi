@@ -7,10 +7,10 @@ export default function Loading() {
       titleWidth="w-96 max-w-full"
       aside={
         <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto">
-          <Skeleton className="h-8 w-64 rounded-control" />
+          <Skeleton className="h-8 w-64" />
           <div className="flex w-full min-w-0 items-center gap-2 sm:w-auto">
-            <Skeleton className="h-8 min-w-0 flex-1 rounded-control md:w-64 md:flex-none" />
-            <Skeleton className="h-8 w-8 rounded-control md:w-24" />
+            <Skeleton className="h-8 min-w-0 flex-1 md:w-64 md:flex-none" />
+            <Skeleton className="h-8 w-8 md:w-24" />
           </div>
         </div>
       }

@@ -61,7 +61,7 @@ export function NotificationSettings({
                     checked={!!on.get(kind)}
                     onChange={() => toggle(kind)}
                     label={t(`kind.${kind}`)}
-                    className="flex w-full items-start gap-3"
+                    className="w-full items-start gap-3"
                   >
                     {/* One line each, the description on hover: thirteen of them two lines tall made the page. */}
                     <span className="text-sm" title={t(`hint.${kind}`)}>

@@ -376,9 +376,8 @@ const refuse = (
 export type ExportTarget = { kind: "DAILY"; date: string } | { kind: "CORRECTION" };
 
 /** The series a stock's vouchers land in, or null when none has been chosen for it (there is no shared default). */
-export async function stockVoucherSeries(settings: StockSettingsView): Promise<string | null> {
-  return settings.voucherSeries?.trim() || null;
-}
+const stockVoucherSeries = (settings: StockSettingsView): string | null =>
+  settings.voucherSeries?.trim() || null;
 
 /**
  * Freeze the voucher: written down with its posting lines and its rows, and locked, in one transaction that holds
@@ -562,7 +561,7 @@ export async function exportStockVoucher(
   token: string,
 ): Promise<ExportOutcome> {
   const settings = await getStockSettings(stock);
-  const series = await stockVoucherSeries(settings);
+  const series = stockVoucherSeries(settings);
   if (!series) return refuse(409, "settings.stockSeriesUnset");
 
   const frozen = await freeze(stock, target, seen, actorId);
@@ -644,7 +643,7 @@ export async function resolveStockVoucher(
   const settings = await getStockSettings(voucher.stockId as StockSlug);
   // The series it was sent in is the one in force when it was sent, which is what the setting still says
   // unless somebody changed it in between. Both are looked in.
-  const series = await stockVoucherSeries(settings);
+  const series = stockVoucherSeries(settings);
   if (!series) return refuse(409, "settings.stockSeriesUnset");
 
   const date = isoDay(voucher.date);
@@ -845,7 +844,7 @@ export async function exportReconciliation(
   token: string,
 ): Promise<ExportOutcome> {
   const settings = await getStockSettings(stock);
-  const series = await stockVoucherSeries(settings);
+  const series = stockVoucherSeries(settings);
   if (!series) return refuse(409, "settings.stockSeriesUnset");
 
   const recon = await getReconciliation(stock);

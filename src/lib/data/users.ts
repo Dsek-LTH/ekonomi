@@ -38,12 +38,11 @@ async function toUsers(
 // Only the columns `toUsers` maps, so bank details never leave with the row.
 const userSelect = { id: true, name: true, email: true, roles: true } as const;
 
-export async function getUsers(): Promise<User[]> {
-  const users = await prisma.user.findMany({
+export async function getUserOptions(): Promise<{ id: string; name: string }[]> {
+  return prisma.user.findMany({
     orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    select: userSelect,
+    select: { id: true, name: true },
   });
-  return toUsers(users);
 }
 
 // Only members holding something beyond the baseline ORDINARIE, through a group or a personal grant in force.
@@ -60,9 +59,7 @@ export async function searchUsers(query: string): Promise<User[]> {
   const q = query.trim();
   if (!q) return [];
   const users = await prisma.user.findMany({
-    where: {
-      OR: [{ id: { in: await idsMatching("User", ["name", "email"], q) } }],
-    },
+    where: { id: { in: await idsMatching("User", ["name", "email"], q) } },
     orderBy: [{ name: "asc" }, { id: "asc" }],
     take: 20,
     select: userSelect,

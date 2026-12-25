@@ -76,6 +76,11 @@ export function oreOf(text: string): number {
 const TIMES = String.raw`(?:\s*[^\d\s,.]\s*|\s+)`;
 
 const WHOLE_AMOUNT = new RegExp(String.raw`^${AMOUNT}$`);
+const ANY_AMOUNT = new RegExp(AMOUNT);
+
+// The web total, "Totalsumma 27 648,80", or a till's "Total 3 250,00 kr". Not "Totalt" in the VAT table.
+// The T can be lost at the paper's edge on a photo ("otal 425,90 kr"), and some tills print "Kr".
+const TOTAL = new RegExp(String.raw`^(?:Totalsumma|T?otal)\s+(${AMOUNT})(?:\s*[kK][rR])?$`);
 
 /**
  * A web order's line split into name, quantity, price and sum. Spaces both separate the columns and group thousands,
@@ -236,11 +241,7 @@ export function parseReceipt(text: string): Receipt {
     const order = /^Beställningsnummer\s+(\S+)/.exec(row);
     if (order) orderNumber = order[1];
 
-    // The web total, "Totalsumma 27 648,80", or a till's "Total 3 250,00 kr". Not "Totalt" in the VAT table.
-    // The T can be lost at the paper's edge on a photo ("otal 425,90 kr"), and some tills print "Kr".
-    const total = new RegExp(
-      String.raw`^(?:Totalsumma|T?otal)\s+(${AMOUNT})(?:\s*[kK][rR])?$`,
-    ).exec(row);
+    const total = TOTAL.exec(row);
     if (total) {
       totalOre = oreOf(total[1]!);
       totalAt = Math.min(totalAt, at);
@@ -358,14 +359,13 @@ export function parseReceipt(text: string): Receipt {
   }
 
   const used = new Set(lines.flatMap((l) => l.rows));
-  const anyAmount = new RegExp(AMOUNT);
   const missed = rows
     .filter(
       ({ row, at }) =>
         at > startAt &&
         at < totalAt &&
         !used.has(at) &&
-        anyAmount.test(row) &&
+        ANY_AMOUNT.test(row) &&
         !/^(Antal varor|Moms|Totalt|Netto|Brutto|Avgift)\b/i.test(row),
     )
     .map((r) => r.at);
@@ -381,8 +381,8 @@ function finish(
     dateRow?: number;
     orderNumber?: string;
     totalOre?: number;
-    refund?: boolean;
-    missed?: number[];
+    refund: boolean;
+    missed: number[];
   },
 ): Receipt {
   const back = lines.some((l) => l.sumOre < 0);
@@ -397,7 +397,7 @@ function finish(
     lines: kind === "none" ? [] : lines,
     totalOre,
     balanced: totalOre !== undefined && lines.length > 0 && added === Math.abs(totalOre),
-    missed: kind === "none" ? [] : (meta.missed ?? []),
+    missed: kind === "none" ? [] : meta.missed,
   };
 }
 

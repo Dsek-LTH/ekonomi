@@ -18,12 +18,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { DateInput } from "@/components/ui/field";
 import { cn } from "@/lib/ui/utils";
 import { useTableControls } from "@/lib/data/use-list-query";
-import type { StockLevelDto, StockLogRowDto } from "@/lib/data/stock";
+import type { StockLogRowDto } from "@/lib/data/stock";
 import { levelSummary } from "@/lib/stock/levels";
 import type { StockEntryKind } from "@/lib/domain/types";
 import { formatOreKr, formatSigned } from "@/lib/ui/format";
-
-const formatOreKrSigned = (ore: number) => formatOreKr(ore, { sign: true });
 
 const KINDS: StockEntryKind[] = [
   "PURCHASE",
@@ -63,7 +61,7 @@ export default function StockLogClient({
   filter,
 }: {
   log: StockLogRowDto[];
-  products: StockLevelDto[];
+  products: { id: string; name: string }[];
   /** The stock's places, for the filter. Empty in a stock without them. */
   places: { id: string; name: string }[];
   /** The reader may open everybody's board tab, so a withdrawal links to the member's. */
@@ -182,7 +180,9 @@ export default function StockLogClient({
         r.valueDeltaOre === 0 ? (
           <span className="text-muted">-</span>
         ) : (
-          <span className={toneFor(r.valueDeltaOre)}>{formatOreKrSigned(r.valueDeltaOre)}</span>
+          <span className={toneFor(r.valueDeltaOre)}>
+            {formatOreKr(r.valueDeltaOre, { sign: true })}
+          </span>
         ),
     },
     // A night in the bar's stock, a place in the café's: where the movement was charged. A withdrawal names who took it.
@@ -269,7 +269,7 @@ export default function StockLogClient({
                 {t("log.showRevisions")}
               </span>
               {/* Several at a time, so "everything except stocktakes" is one pass. */}
-              <div className="col-span-2 min-w-0 sm:min-w-[12rem]">
+              <div className="col-span-2 min-w-0 sm:min-w-48">
                 <MultiCombobox
                   size="sm"
                   values={filter.productIds}
@@ -281,7 +281,7 @@ export default function StockLogClient({
                   aria-label={t("log.filter.product")}
                 />
               </div>
-              <div className={cn("min-w-0 sm:min-w-[9rem]", places.length === 0 && "col-span-2")}>
+              <div className={cn("min-w-0 sm:min-w-36", places.length === 0 && "col-span-2")}>
                 <MultiCombobox
                   size="sm"
                   values={filter.kinds}
@@ -296,7 +296,7 @@ export default function StockLogClient({
                 />
               </div>
               {places.length > 0 && (
-                <div className="min-w-0 sm:min-w-[9rem]">
+                <div className="min-w-0 sm:min-w-36">
                   <MultiCombobox
                     size="sm"
                     values={filter.placeIds}

@@ -32,7 +32,6 @@ export function LanguageSwitcher() {
       {LOCALES.map(({ value, label, Flag }) => (
         <PlainButton
           key={value}
-          type="button"
           onClick={() => select(value)}
           aria-label={label}
           aria-pressed={locale === value}

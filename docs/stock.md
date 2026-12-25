@@ -522,9 +522,8 @@ mean the capability of that stock.
 | `POST /api/stock-vouchers/[stock]/[date]/unexport` | The voucher was voided in Fortnox by hand. Drops the posting lines so the day is computed again | `EXPORT_UNDO` |
 | `GET /api/stock-vouchers/[stock]/reconciliation` | App value, Fortnox balance, and the alcohol purchase matching | `BOOKKEEPING_VIEW` |
 | `POST /api/stock-vouchers/[stock]/opening`, `.../reconcile` | The `OPENING` and `RECONCILIATION` vouchers | `BOOKKEEPING` + Fortnox login |
-| `GET /api/board/invoices?year=` | Preview: per member, lines and total, and what blocks each | `BOOKKEEPING_VIEW` |
 | `POST /api/board/invoices` | `{ memberId, customer }`. Creates one person's invoice and sends it to Fortnox | `BOOKKEEPING` + Fortnox login |
-| `POST /api/board/invoices/[id]/export` | Retry one that failed | same |
+| `POST /api/board/invoices/[id]/send` | Retry one that failed | same |
 
 No cron route is needed for posting, since a waiting day is computed on read.
 

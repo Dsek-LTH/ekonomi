@@ -72,13 +72,3 @@ export interface QueryState {
   // Fetch last year's figures for the prior-year columns; derived from the picked columns (needsPriorYear).
   prior: boolean;
 }
-
-// How the fetched report is narrowed and presented on screen, applied instantly in memory.
-export interface ViewOptions {
-  // Show the difference against the comparison column (off by default: it costs width).
-  diff: boolean;
-}
-
-export const EMPTY_VIEW: ViewOptions = {
-  diff: false,
-};

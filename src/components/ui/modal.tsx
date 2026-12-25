@@ -40,7 +40,7 @@ export function DialogLayer({
   return createPortal(
     // Clicking away is a mouse affordance; Escape is the keyboard equivalent.
     // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div className={cn("fixed inset-0 z-[200] bg-black/40", className)} onClick={onDismiss}>
+    <div className={cn("fixed inset-0 z-200 bg-black/40", className)} onClick={onDismiss}>
       <div ref={boxRef} className="contents">
         {children}
       </div>

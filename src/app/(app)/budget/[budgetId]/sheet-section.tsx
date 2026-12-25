@@ -65,7 +65,7 @@ function SheetHeadRows() {
         {narrow ? (
           <th className="p-0" />
         ) : (
-          <th className="select-none border-r border-border/60 px-1 py-1 text-center text-[11px] text-muted">
+          <th className="select-none border-r border-border px-1 py-1 text-center text-[11px] text-muted">
             #
           </th>
         )}
@@ -80,10 +80,7 @@ function SheetHeadRows() {
         ))}
         {showCompare && compare && (
           <th
-            className={cn(
-              COMPARE_GROUP.other,
-              "truncate whitespace-nowrap px-2 py-1 text-right font-medium",
-            )}
+            className={cn(COMPARE_GROUP.other, "truncate px-2 py-1 text-right font-medium")}
             title={compare.label}
           >
             {compare.label}
@@ -172,7 +169,7 @@ function SectionRows({ section, first }: { section: Section; first: boolean }) {
         <tr className={cn("bg-background *:border-b", !first && "*:border-t-2")}>
           {gut(grid.sectionRow.get(`${ccCode}|${kind}`))}
           <td
-            className="border-r border-border/60 px-3 py-1.5 font-semibold"
+            className="border-r border-border px-3 py-1.5 font-semibold"
             colSpan={columns.length - 1}
           >
             {label}
@@ -323,7 +320,7 @@ function HeldBoxes({ wrap }: { wrap: RefObject<HTMLDivElement | null> }) {
   // The selected cell's box in weight and place (1px, just inside the edge: globals.css), so the
   // two lie on the same line. Dashed and in the text colour, so it does not read as a gridline.
   // Over the selected cell's box (z-10), which shares its line, and under the pinned card (z-15).
-  const frame = "z-[11] outline-1 -outline-offset-1 outline-dashed outline-foreground";
+  const frame = "z-11 outline-1 -outline-offset-1 outline-dashed outline-foreground";
   return (
     <>
       {heldRuns.map((run) => (

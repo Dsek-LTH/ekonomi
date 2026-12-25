@@ -356,14 +356,13 @@ export function SpoilageDialog({
   const t = useTranslations("stock");
   const { pending, mutate } = useMutation();
   const isVolume = product.kind === "VOLUME";
-  const [level, setLevel] = useState(0);
+  const [level, setLevel] = useState<0 | Level>(0);
   const [qty, setQty] = useState("");
   const [occurredAt, setOccurredAt] = useState(today());
   const [note, setNote] = useState("");
 
   const count = int(qty);
-  const onShelf =
-    level === 0 ? product.onHand.units : bottlesAt(product.onHand.open, level as Level);
+  const onShelf = level === 0 ? product.onHand.units : bottlesAt(product.onHand.open, level);
 
   // Why the save button is dead (see ModalFooter).
   const blocker =
@@ -383,7 +382,7 @@ export function SpoilageDialog({
       productId: product.id,
       kind: "SPOILAGE",
       occurredAt,
-      level: level as 0 | 80 | 60 | 40 | 20,
+      level,
       // Negative, because the shelf is what this takes from. The route refuses the row if sign and kind disagree.
       units: level === 0 ? -count : 0,
       open: level === 0 ? undefined : { [String(level)]: -count },
@@ -407,7 +406,7 @@ export function SpoilageDialog({
           <Field label={t("spoilage.level")} requirement="required">
             <SegmentedControl
               value={String(level)}
-              onChange={(v) => setLevel(Number(v))}
+              onChange={(v) => setLevel(Number(v) as 0 | Level)}
               options={[
                 { value: "0", label: t("spoilage.sealed") },
                 ...LEVELS.map((l) => ({

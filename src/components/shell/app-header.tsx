@@ -116,7 +116,6 @@ export function MenuButton({
   return (
     <PlainButton
       ref={buttonRef}
-      type="button"
       onClick={onClick}
       aria-expanded={open}
       aria-controls={controls}
@@ -156,7 +155,7 @@ export function FiscalYearPicker({ fiscal }: { fiscal: FiscalYears }) {
       <Menu
         label={year}
         accessibleName={`${t("fiscalYear")} ${year}`}
-        variant="quiet"
+        variant="ghost"
         className="[&_button]:gap-1 [&_button]:px-2"
         narrow
         disabled={!applies}

@@ -28,8 +28,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       return fail(404, "budget.sheetNotFound");
     }
     const cloneId = await bulkTransaction((tx) => cloneCostCenter(tx, cloneFromId));
-    const clone = await prisma.budgetCostCenter.findUnique({ where: { id: cloneId! } });
-    return NextResponse.json(clone, { status: 201 });
+    if (!cloneId) return fail(404, "budget.sheetNotFound");
+    return NextResponse.json({ id: cloneId }, { status: 201 });
   }
 
   const costCenterId = parsed.data.costCenterId ?? null;

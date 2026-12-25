@@ -28,7 +28,7 @@ export interface ExpenseCoverJourney {
   rate: string;
 }
 
-/** The dispens that let a late utlägg be filed. On the cover because it is archived beside the voucher. Null when in time. */
+/** The dispens that let a late utlägg be filed. The template does not print it. Null when in time. */
 export interface ExpenseCoverWaiver {
   /** Who granted it. */
   by: string;

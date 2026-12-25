@@ -81,8 +81,6 @@ export type NavGroup = {
 
 const ALL = () => true;
 
-const SETTINGS_HOME = SETTINGS_ROOT;
-
 const OVERVIEW: NavItem = { href: "/dashboard", label: "overview", icon: IconGrid, visible: ALL };
 
 // Översikt's tabs. The sidebar keeps one Översikt row: the tabs are its pages, in the band.
@@ -109,7 +107,7 @@ const INBOX: NavItem = {
 const HELP: NavItem = { href: "/faq", label: "faq", icon: IconHelp, visible: ALL };
 
 const SETTINGS: NavItem = {
-  href: SETTINGS_HOME,
+  href: SETTINGS_ROOT,
   label: "settings",
   icon: IconGear,
   visible: (u) => canSeeUsers(u.capabilities),
@@ -345,13 +343,13 @@ const sectionHref = (path: string): string | null => owningRoute(path, Object.ke
 export function AppShell({
   children,
   fortnox,
-  counts: seededCounts = {},
-  fiscal = null,
+  counts: seededCounts,
+  fiscal,
 }: {
   children: React.ReactNode;
   fortnox?: FortnoxLogin;
-  counts?: Record<string, number>;
-  fiscal?: FiscalYears | null;
+  counts: Record<string, number>;
+  fiscal: FiscalYears | null;
 }) {
   const pathname = usePathname();
   const { user } = useRole();

@@ -47,7 +47,7 @@ export function VariablesSheet({
   const ghosts = showCompare ? comparison.joined.vars.filter((v) => !own.has(v.name)) : [];
 
   return (
-    <div {...cellEdit}>
+    <div {...cellEdit.props}>
       <TableScroll minWidth="min-w-[34rem]">
         <table className="w-full border-collapse text-sm">
           <thead>
@@ -66,8 +66,8 @@ export function VariablesSheet({
               const url = `/api/budget-variables/${v.id}`;
               const bad = ev.badVariables.includes(v.name);
               return (
-                <tr key={v.id} className="group border-b border-border/60">
-                  <td className="border-r border-border/60 p-0">
+                <tr key={v.id} className="group border-b border-border">
+                  <td className="border-r border-border p-0">
                     {renderCell({
                       id: v.id,
                       field: "name",
@@ -77,7 +77,7 @@ export function VariablesSheet({
                       payload: (x) => ({ name: x.toUpperCase() }),
                     })}
                   </td>
-                  <td className="border-r border-border/60 p-0">
+                  <td className="border-r border-border p-0">
                     {renderFormula({
                       id: v.id,
                       field: "expression",
@@ -95,7 +95,7 @@ export function VariablesSheet({
                     {fmtScalar(ev.vars[v.name])}
                   </td>
                   {showCompare && (
-                    <td className="border-l border-border/40 px-3 py-1.5 text-right tabular-nums text-muted">
+                    <td className="border-l border-border px-3 py-1.5 text-right tabular-nums text-muted">
                       {fmtScalar(compareValue.get(v.name))}
                     </td>
                   )}
@@ -118,15 +118,13 @@ export function VariablesSheet({
             })}
 
             {ghosts.map((v) => (
-              <tr key={`ghost-${v.name}`} className="border-b border-border/60 text-muted">
-                <td className="border-r border-border/60 px-3 py-1.5 font-mono text-xs">
-                  {v.name}
-                </td>
-                <td className="border-r border-border/60 px-3 py-1.5 text-xs">
+              <tr key={`ghost-${v.name}`} className="border-b border-border text-muted">
+                <td className="border-r border-border px-3 py-1.5 font-mono text-xs">{v.name}</td>
+                <td className="border-r border-border px-3 py-1.5 text-xs">
                   - {tRam("notInThisBudget")}
                 </td>
                 <td />
-                <td className="border-l border-border/40 px-3 py-1.5 text-right tabular-nums">
+                <td className="border-l border-border px-3 py-1.5 text-right tabular-nums">
                   {fmtScalar(v.values[1])}
                 </td>
                 {isAdmin && <td />}
@@ -134,27 +132,27 @@ export function VariablesSheet({
             ))}
 
             {isAdmin && (
-              <tr className="border-b border-border/60">
-                <td className="border-r border-border/60 p-0" colSpan={2}>
+              <tr className="border-b border-border">
+                <td className="border-r border-border p-0" colSpan={2}>
                   <input
                     aria-label={t("addPlaceholder")}
                     value={newVar}
                     onChange={(e) => setNewVar(e.target.value)}
                     onKeyDown={async (e) => {
                       if (e.key !== "Enter" || !newVar.trim()) return;
-                      const ok = await api(
+                      const ok = await api<Variable>(
                         `/api/budgets/${budgetId}/variables`,
                         "POST",
                         {
                           name: newVar.trim().toUpperCase(),
                           expression: "0",
                         },
-                        (b, data) => withVariable(b, data as Variable),
+                        withVariable,
                       );
                       if (ok) setNewVar("");
                     }}
                     placeholder={t("addPlaceholder")}
-                    className="w-full bg-transparent px-3 py-1.5 font-mono text-xs outline-none placeholder:text-muted"
+                    className="w-full bg-transparent px-3 py-1.5 font-mono text-xs placeholder:text-muted"
                   />
                 </td>
                 <td />

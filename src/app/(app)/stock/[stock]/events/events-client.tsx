@@ -78,20 +78,16 @@ export default function EventsClient({
   const q = foldForSearch(query.trim());
 
   /** Every match of a search, as rows under their month. */
-  const matches = useMemo(() => {
-    if (!q) return [];
-    const out: { key: string; label: string; events: StockEventDto[] }[] = [];
+  const matches: { key: string; label: string; events: StockEventDto[] }[] = [];
+  if (q) {
     for (const e of events) {
       if (!foldForSearch(e.name).includes(q) && !e.date.includes(q)) continue;
       const key = e.date.slice(0, 7);
-      const last = out[out.length - 1];
+      const last = matches[matches.length - 1];
       if (last?.key === key) last.events.push(e);
-      else out.push({ key, label: monthName(dayOf(e.date)), events: [e] });
+      else matches.push({ key, label: monthName(dayOf(e.date)), events: [e] });
     }
-    return out;
-    // monthName only reads fmt.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [events, q, fmt]);
+  }
 
   /** The nights on each day, in the order they were made (oldest first, as a day reads). */
   const byDay = useMemo(() => {
@@ -125,7 +121,7 @@ export default function EventsClient({
                 {/* The whole row is the link: the name's own hit area is stretched over it. */}
                 <Link
                   href={href(`/events/${e.id}`)}
-                  className="block truncate font-medium after:absolute after:inset-0 after:content-[''] hover:underline"
+                  className="block truncate font-medium after:absolute after:inset-0 hover:underline"
                 >
                   {e.name}
                 </Link>
@@ -287,55 +283,53 @@ export default function EventsClient({
 
   return (
     <PageShell title={t("event.title")} width="content">
-      <>
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="w-full min-w-0 sm:w-auto sm:max-w-sm sm:flex-1">
-            <SearchInput
-              placeholder={t("event.search")}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </div>
-          {actions}
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="w-full min-w-0 sm:w-auto sm:max-w-sm sm:flex-1">
+          <SearchInput
+            placeholder={t("event.search")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
         </div>
+        {actions}
+      </div>
 
-        {q ? (
-          matches.length > 0 ? (
-            <Card className="divide-y divide-divider overflow-hidden">
-              {matches.map((m) => (
-                <section key={m.key}>
-                  <h2 className="border-b border-border bg-surface/60 px-inset py-1.5 text-xs font-medium text-muted">
-                    {m.label}
-                  </h2>
-                  {rows(m.events)}
-                </section>
-              ))}
-            </Card>
-          ) : (
-            <Card>
-              <EmptyNote size="page">{t("event.noMatch")}</EmptyNote>
-            </Card>
-          )
+      {q ? (
+        matches.length > 0 ? (
+          <Card className="divide-y divide-divider overflow-hidden">
+            {matches.map((m) => (
+              <section key={m.key}>
+                <h2 className="border-b border-border bg-surface/60 px-inset py-1.5 text-xs font-medium text-muted">
+                  {m.label}
+                </h2>
+                {rows(m.events)}
+              </section>
+            ))}
+          </Card>
         ) : (
-          <>
-            {calendar}
-            {/* On a phone the grid only marks the nights, so the month's nights are listed under it. */}
-            {phone && (
-              <Card className="overflow-hidden">
-                {inMonth.length > 0 ? (
-                  rows(inMonth)
-                ) : (
-                  <EmptyNote>
-                    {events.length === 0
-                      ? t("event.empty")
-                      : t("event.calendar.noneInMonth", { month: monthName(monthDate) })}
-                  </EmptyNote>
-                )}
-              </Card>
-            )}
-          </>
-        )}
-      </>
+          <Card>
+            <EmptyNote size="page">{t("event.noMatch")}</EmptyNote>
+          </Card>
+        )
+      ) : (
+        <>
+          {calendar}
+          {/* On a phone the grid only marks the nights, so the month's nights are listed under it. */}
+          {phone && (
+            <Card className="overflow-hidden">
+              {inMonth.length > 0 ? (
+                rows(inMonth)
+              ) : (
+                <EmptyNote>
+                  {events.length === 0
+                    ? t("event.empty")
+                    : t("event.calendar.noneInMonth", { month: monthName(monthDate) })}
+                </EmptyNote>
+              )}
+            </Card>
+          )}
+        </>
+      )}
 
       {making && <EventDialog date={making} onClose={() => setMaking(null)} />}
     </PageShell>

@@ -496,7 +496,7 @@ export default function DeliveryClient({
   // ── Booking ──
 
   /** The rows that would be written: a product and a positive count. */
-  const pending_rows = rows
+  const pendingRows = rows
     .map((id) => ({ id, qty: number(id) }))
     .filter((r) => r.qty > 0 && byId.has(r.id));
 
@@ -519,7 +519,7 @@ export default function DeliveryClient({
   };
   const freeOre = freeLines.reduce((sum, i) => sum + lineOre(i), 0);
   const groups = SPLIT_KEYS.map((key) => {
-    const onSheet = pending_rows.filter((r) => (byId.get(r.id)?.category ?? "OTHER") === key);
+    const onSheet = pendingRows.filter((r) => (byId.get(r.id)?.category ?? "OTHER") === key);
     const amount =
       key === "ALCOHOL_FREE"
         ? freeOre
@@ -581,7 +581,7 @@ export default function DeliveryClient({
     if (!receipt) return true;
     const patches = new Map<string, Record<string, unknown>>();
     let priced = 0;
-    for (const { id } of pending_rows) {
+    for (const { id } of pendingRows) {
       const product = byId.get(id)!;
       const price = returning ? null : receiptPrice(id);
       if (price && price.costPriceOre !== product.costPriceOre) {
@@ -666,7 +666,7 @@ export default function DeliveryClient({
    * (`replayProduct`). Rows the server refuses stay in the draft, booked ones are removed.
    */
   async function save() {
-    if (pending_rows.length === 0 || saving || waiting.length > 0 || splitUnpicked > 0) return;
+    if (pendingRows.length === 0 || saving || waiting.length > 0 || splitUnpicked > 0) return;
     setSaving(true);
     const written: string[] = [];
     let expenseId: string | null = null;
@@ -677,7 +677,7 @@ export default function DeliveryClient({
         if (!expenseId) return;
         setRemembered((r) => ({ ...r, ...Object.fromEntries(groups.map((g) => [g.key, g.code])) }));
       }
-      for (const row of pending_rows) {
+      for (const row of pendingRows) {
         const body: CreateStockEntry = {
           productId: row.id,
           kind: returning ? "SUPPLIER_RETURN" : "PURCHASE",
@@ -716,7 +716,7 @@ export default function DeliveryClient({
       rows: d.rows.filter((id) => !done.has(id)),
       typed: Object.fromEntries(Object.entries(d.typed).filter(([id]) => !done.has(id))),
     }));
-    const all = written.length === pending_rows.length;
+    const all = written.length === pendingRows.length;
     if (all) forgetReceipt();
     if (expenseId && all) {
       // The utlägg is the next thing to do: sending it for attest.
@@ -733,7 +733,7 @@ export default function DeliveryClient({
   async function discard() {
     const ok = await confirm({
       title: t("delivery.discardTitle"),
-      message: t("delivery.discardMessage", { count: pending_rows.length }),
+      message: t("delivery.discardMessage", { count: pendingRows.length }),
       confirmLabel: t("delivery.discard"),
       tone: "danger",
     });
@@ -792,7 +792,7 @@ export default function DeliveryClient({
         inputMode="numeric"
         className={cn(
           "absolute inset-0 block size-full bg-transparent px-2 text-center text-sm tabular-nums placeholder:text-muted focus-inset",
-          changed ? "bg-warning-soft/60 font-medium" : working && "bg-accent-soft/40",
+          changed && "bg-warning-soft/60 font-medium",
         )}
         value={display(id)}
         title={working ? raw : undefined}
@@ -855,6 +855,7 @@ export default function DeliveryClient({
   }
 
   const headerCell = "px-2 py-2.5 text-center font-medium";
+  const headRow = "divide-x divide-border border-b border-border bg-surface text-xs text-muted";
   const productOptions = useMemo(
     () => products.map((p) => ({ value: p.id, label: p.name })),
     [products],
@@ -866,8 +867,8 @@ export default function DeliveryClient({
       ? t("receipt.unmatched", { count: waiting.length })
       : splitUnpicked > 0
         ? t("delivery.split.unpicked", { count: splitUnpicked })
-        : pending_rows.length > 0
-          ? t("delivery.rowCount", { count: pending_rows.length })
+        : pendingRows.length > 0
+          ? t("delivery.rowCount", { count: pendingRows.length })
           : null;
   const saveLabel =
     paidWith === "NONE"
@@ -888,7 +889,7 @@ export default function DeliveryClient({
         {saveStatus && <div className="text-xs text-muted">{saveStatus}</div>}
       </div>
       <div className="flex items-center gap-2">
-        {pending_rows.length > 0 && (
+        {pendingRows.length > 0 && (
           <Button variant="secondary" onClick={discard} disabled={saving}>
             <IconX className="size-4" />
             {t("delivery.discard")}
@@ -896,7 +897,7 @@ export default function DeliveryClient({
         )}
         <Button
           onClick={save}
-          disabled={pending_rows.length === 0 || waiting.length > 0 || splitUnpicked > 0}
+          disabled={pendingRows.length === 0 || waiting.length > 0 || splitUnpicked > 0}
           loading={saving}
         >
           <IconCheck className="size-4" />
@@ -956,7 +957,7 @@ export default function DeliveryClient({
         <div className="overflow-hidden rounded-control border border-border">
           <table className="w-full table-fixed border-collapse text-sm">
             <thead>
-              <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+              <tr className={headRow}>
                 {/* The row's name, then the columns in the order of every other allocation (allocation-editor.tsx):
                     cost centre, comment, amount. */}
                 <th className={cn(headerCell, "w-[22%] text-left")}>{t("delivery.split.group")}</th>
@@ -1115,7 +1116,7 @@ export default function DeliveryClient({
   ) => (
     <table className="w-full table-fixed border-collapse border-b border-border text-sm">
       <thead>
-        <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+        <tr className={headRow}>
           <th className={cn(headerCell, "w-[44%] text-left")}>{heading}</th>
           {secondHead}
         </tr>
@@ -1281,7 +1282,7 @@ export default function DeliveryClient({
                   }}
                   className={cn(
                     "flex flex-col items-center rounded-control border border-dashed border-border px-6 py-6 text-center transition-colors",
-                    dropping && "border-action-from/50 bg-accent-soft/40",
+                    dropping && "bg-accent-soft/40",
                   )}
                 >
                   <p className="text-sm font-medium">
@@ -1304,7 +1305,7 @@ export default function DeliveryClient({
 
             <table className="w-full table-fixed border-collapse text-sm">
               <thead className={cn(empty && "hidden")}>
-                <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted">
+                <tr className={headRow}>
                   <th className={cn(headerCell, "w-[44%] text-left")}>
                     {t("delivery.col.product")}
                   </th>

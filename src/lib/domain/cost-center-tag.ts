@@ -41,11 +41,11 @@ const costCenterTag = (code: string): string => `(${code})`;
 
 const hasTag = (text: string, code: string) => text.includes(costCenterTag(code));
 
-/** `text` with the cost centre's tag at the end, unless already there. Shortens the text, not the tag, when they do not fit in `max`. */
-export function withCostCenterTag(text: string, code: string, max = ROW_TEXT_MAX): string {
+/** `text` with the cost centre's tag at the end, unless already there. Shortens the text, not the tag, when they do not fit in ROW_TEXT_MAX. */
+export function withCostCenterTag(text: string, code: string): string {
   if (!code || hasTag(text, code)) return text;
   const tag = costCenterTag(code);
-  const room = max - tag.length - 1;
+  const room = ROW_TEXT_MAX - tag.length - 1;
   const body = text.trim().slice(0, Math.max(0, room)).trim();
   return body ? `${body} ${tag}` : tag;
 }

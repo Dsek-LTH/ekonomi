@@ -310,13 +310,7 @@ export function LoadFailed({ onRetry, pdfHref }: { onRetry: () => void; pdfHref?
       <p className="text-sm font-medium text-foreground">{t("loadFailed")}</p>
       <p className="text-xs text-muted">{t("loadFailedHint")}</p>
       <div className="mt-1 flex items-center gap-3">
-        <Button
-          phoneIcon={t("retry")}
-          type="button"
-          variant="secondary"
-          size="sm"
-          onClick={onRetry}
-        >
+        <Button phoneIcon={t("retry")} variant="secondary" size="sm" onClick={onRetry}>
           <IconSync className="size-4" />
         </Button>
         {pdfHref && (

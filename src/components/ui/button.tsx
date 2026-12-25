@@ -2,7 +2,7 @@ import Link from "next/link";
 import { cn } from "@/lib/ui/utils";
 import { Spinner } from "./spinner";
 
-type Variant = "primary" | "secondary" | "ghost" | "quiet" | "danger" | "dangerOutline" | "link";
+type Variant = "primary" | "secondary" | "ghost" | "danger" | "dangerOutline" | "link";
 type Size = "xs" | "sm" | "md";
 
 /**
@@ -17,13 +17,12 @@ export const TEXT_HOVER = "hover:bg-action-from/10";
 
 // A primary button is a grey pill with a pink icon (.action-pill in globals.css), as a list's Nytt utlägg
 // first was: every primary button carries an icon for it. Secondary is the same without the pink. Ghost
-// and quiet are text, with the faint hue on hover. Danger is red, which is a warning and not a fourth colour.
+// is text, with the faint hue on hover. Danger is red, which is a warning and not a fourth colour.
 const VARIANTS: Record<Variant, string> = {
   primary: "action-pill border active:scale-[0.98]",
   // A soft grey tint and no edge, as a field and the primary have.
   secondary: "control-fill text-foreground active:scale-[0.98]",
   ghost: `text-foreground ${TEXT_HOVER}`,
-  quiet: `text-foreground ${TEXT_HOVER}`,
   danger: "bg-danger text-on-danger hover:bg-danger-hover active:scale-[0.98]",
   dangerOutline: "control-fill text-danger hover:bg-danger-soft",
   link: "font-medium link disabled:opacity-40",
@@ -54,7 +53,7 @@ export function PlainButton({
 
 // Dimming is applied per render: a busy button is disabled but must not fade. cn() only concatenates, so never both.
 const BASE =
-  "inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 ease-[var(--ease-out-quint)] disabled:pointer-events-none whitespace-nowrap";
+  "inline-flex items-center justify-center gap-2 font-medium transition-all duration-150 ease-out-quint disabled:pointer-events-none whitespace-nowrap";
 // Not for the primary, which has its own disabled look in .action-pill (globals.css).
 const DIMMED = "disabled:opacity-40";
 

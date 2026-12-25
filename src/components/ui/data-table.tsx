@@ -36,18 +36,13 @@ export type TabOption = {
 export type TabFilter = TabOption[];
 
 // A dropdown filter over one dimension. Picked options are OR-ed; none picked means no narrowing (unlike `tabs`).
+// Several share one `picks` list, so option values must be unique across them. They are AND-ed with each other.
 export type SelectFilter = {
   label: string;
   options: { value: string; label: string }[];
   /** A heading the dropdown sits under in the filter panel ("Kontering"). Unset joins the dates and amounts at the top. */
   group?: string;
 };
-
-/** Several dropdowns along different dimensions. They share one `picks` list, so option values must be unique across them. OR-ed within a filter, AND-ed across. */
-export type SelectFilters = SelectFilter | SelectFilter[];
-
-const asFilters = (filter: SelectFilters | undefined): SelectFilter[] =>
-  filter ? (Array.isArray(filter) ? filter : [filter]) : [];
 
 /** One dropdown over the part of `picks` that belongs to it; a change replaces only those. */
 function FilterPicker({
@@ -134,7 +129,7 @@ function FilterFields({
                     size={size}
                     width="full"
                     tight
-                    className="min-w-0 flex-1"
+                    className="flex-1"
                     value={controls.dateFrom}
                     onChange={(e) => controls.setDateFrom(e.target.value)}
                     aria-label={t("dateFromTitle")}
@@ -145,7 +140,7 @@ function FilterFields({
                     size={size}
                     width="full"
                     tight
-                    className="min-w-0 flex-1"
+                    className="flex-1"
                     value={controls.dateTo}
                     onChange={(e) => controls.setDateTo(e.target.value)}
                     aria-label={t("dateToTitle")}
@@ -273,7 +268,7 @@ export function DataTable<T>({
   rows,
   controls,
   tabs,
-  filter,
+  filter: filters = [],
   amountRange = false,
   summary,
   action,
@@ -297,7 +292,7 @@ export function DataTable<T>({
   // ServerControls specifically: the browser-side useTableControls is a compile error here.
   controls: ServerControls;
   tabs?: TabFilter;
-  filter?: SelectFilters;
+  filter?: SelectFilter[];
   /** Belopp från and till in the filter row. The server reads them as `min` and `max` (amountRangeFilter in lib/data/list-query.ts). */
   amountRange?: boolean;
   /** A figure about the whole list (e.g. "Lagervärde 48 312 kr"), at the end of the tab row or toolbar. Never an action: those go in `action`. */
@@ -345,10 +340,6 @@ export function DataTable<T>({
 
   const activeTab = tabs?.find((o) => o.value === controls.tab) ?? tabs?.[0];
 
-  const data = rows;
-  const pageRows = rows;
-  const totalItems = controls.total;
-
   const hasText = !bare && cols.some((c) => c.searchable);
   const hasTabs = !!tabs && tabs.length > 0;
   const toolbarSummary = !hasTabs && !!summary;
@@ -356,7 +347,6 @@ export function DataTable<T>({
 
   // Below sm the narrowing folds into one button with a count badge (so a forgotten filter stays visible); the search stays out. From sm the controls sit in the row.
   const [filtering, setFiltering] = useState(false);
-  const filters = asFilters(filter);
   const activeFilters =
     controls.picks.length +
     (controls.dateFrom ? 1 : 0) +
@@ -374,8 +364,6 @@ export function DataTable<T>({
     <div
       data-tour="list-action"
       className={cn(
-        // `list-action`: its primary button is the grey pill with a pink icon, as every primary is.
-        "list-action",
         "flex items-center gap-2 sm:order-5 sm:[&>*]:flex-none",
         compactAction ? "shrink-0" : "[&>*:not([data-icon-only])]:flex-1",
         !toolbarSummary && "sm:ml-auto",
@@ -409,8 +397,7 @@ export function DataTable<T>({
     </thead>
   );
 
-  const hasToolbar =
-    hasText || hasDate || amountRange || filters.length > 0 || toolbarSummary || action;
+  const hasToolbar = hasText || canFilter || toolbarSummary || action;
 
   return (
     <>
@@ -429,12 +416,7 @@ export function DataTable<T>({
           <div className="flex flex-wrap items-center justify-between gap-x-4 px-inset md:min-w-0 md:max-w-full md:px-0">
             <div className="min-w-0" data-tour="stage-tabs">
               <FilterTabs
-                options={tabs.map((o) => ({
-                  value: o.value,
-                  label: o.label,
-                  badge: o.badge,
-                  waiting: o.waiting,
-                }))}
+                options={tabs}
                 value={activeTab?.value ?? ""}
                 onChange={controls.setTab}
                 aria-label={t("tabsLabel")}
@@ -461,7 +443,7 @@ export function DataTable<T>({
             {/* sm:contents: below sm one row with the trigger and search; from sm it dissolves. */}
             <div className="flex min-w-0 items-center gap-2 sm:contents">
               {/* With a search the phone's filter is an icon inside its end (below), so the search keeps the row. */}
-              {(filters.length > 0 || hasDate || amountRange) && !hasText && (
+              {canFilter && !hasText && (
                 <PlainButton
                   onClick={() => setFiltering(true)}
                   aria-label={t("filters")}
@@ -582,7 +564,7 @@ export function DataTable<T>({
         <div
           inert={!filtersOpen}
           className={cn(
-            "hidden transition-[grid-template-rows,opacity] duration-200 ease-[var(--ease-out-quint)] sm:grid",
+            "hidden transition-[grid-template-rows,opacity] duration-200 ease-out-quint sm:grid",
             filtersOpen ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0",
           )}
         >
@@ -647,7 +629,7 @@ export function DataTable<T>({
         </Modal>
       )}
 
-      {data.length === 0 ? (
+      {rows.length === 0 ? (
         // An empty list keeps its heads; on a phone the note stands alone.
         <>
           <EmptyNote size="page" className="md:hidden">
@@ -669,7 +651,7 @@ export function DataTable<T>({
       ) : (
         <>
           <div className="divide-y divide-divider border-t border-divider md:hidden">
-            {pageRows.map((row) => {
+            {rows.map((row) => {
               const key = rowKey(row);
               const under = expansion?.(row);
               const open = Boolean(under) && (expandAll || opened.has(key));
@@ -710,7 +692,7 @@ export function DataTable<T>({
             <table className="w-full text-sm">
               {head}
               <tbody className="divide-y divide-divider">
-                {pageRows.map((row) => {
+                {rows.map((row) => {
                   const href = rowHref?.(row);
                   const key = rowKey(row);
                   const under = expansion?.(row);
@@ -783,7 +765,7 @@ export function DataTable<T>({
           page={controls.page}
           onPageChange={controls.setPage}
           pageSize={controls.pageSize}
-          totalItems={totalItems}
+          totalItems={controls.total}
         />
       )}
     </>
@@ -910,7 +892,7 @@ function SortableHeader({
       {/* A button, not the cell: a <th> with onClick has no tab stop or Enter. */}
       <PlainButton
         onClick={() => controls.toggleSort(key)}
-        className="-mx-1.5 inline-flex cursor-pointer items-center whitespace-nowrap rounded-control px-1.5 py-0.5"
+        className="-mx-1.5 inline-flex items-center whitespace-nowrap rounded-control px-1.5 py-0.5"
       >
         {children}
         {/* Decoration, transparent on unsorted columns to keep width; aria-sort carries the meaning. */}

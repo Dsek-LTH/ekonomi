@@ -42,7 +42,7 @@ export function LoginClient({
     <div className="relative isolate flex min-h-screen flex-col items-center justify-center overflow-hidden px-6 py-12">
       <div aria-hidden className="pointer-events-none absolute inset-0 -z-10">
         {GLOW.map((patch) => (
-          <div key={patch} className={cn("absolute max-w-none rounded-full blur-[150px]", patch)} />
+          <div key={patch} className={cn("absolute rounded-full blur-[150px]", patch)} />
         ))}
       </div>
 
@@ -50,7 +50,7 @@ export function LoginClient({
 
       <div className="w-full max-w-sm text-center">
         <LogoCoin />
-        <h1 className="text-2xl font-semibold tracking-tight">{t("title")}</h1>
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <p className="mx-auto mt-2 max-w-xs text-[15px] text-muted">{t("description")}</p>
 
         {error && (

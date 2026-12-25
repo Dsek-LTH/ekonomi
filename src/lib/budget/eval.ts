@@ -19,8 +19,7 @@ type CellValues = Map<string, number>;
 type KnownAccounts = ReadonlySet<string>;
 
 // "bad" is a character with no meaning. `parseAtom` answers NaN for it, so `=350 kr` is not read as 350.
-type TokKind =
-  "num" | "id" | "ref" | "acct" | "total" | "op" | "lparen" | "rparen" | "comma" | "bad" | "eof";
+type TokKind = "num" | "id" | "ref" | "acct" | "total" | "op" | "lparen" | "rparen" | "bad" | "eof";
 interface Tok {
   kind: TokKind;
   val: string;
@@ -88,9 +87,6 @@ function tokenise(src: string): Tok[] {
     } else if (ch === ")") {
       toks.push({ kind: "rparen", val: ")" });
       i++;
-    } else if (ch === ",") {
-      toks.push({ kind: "comma", val: "," });
-      i++;
     } else {
       toks.push({ kind: "bad", val: ch });
       i++;
@@ -124,10 +120,6 @@ function evalExpr(src: string, ctx: EvalCtx): number {
   const consume = () => toks[pos++];
 
   function parseExpr(): number {
-    return parseAddSub();
-  }
-
-  function parseAddSub(): number {
     let left = parseMulDiv();
     while (peek().kind === "op" && (peek().val === "+" || peek().val === "-")) {
       const op = consume().val;
@@ -267,6 +259,9 @@ export interface EvalResult {
   errors: string[]; // human-readable warnings (circular etc.)
 }
 
+/** When a circular dependency is given up on. */
+const MAX_PASSES = 8;
+
 export function evaluate(
   variables: VariableInput[],
   lineItems: LineItemInput[],
@@ -276,7 +271,6 @@ export function evaluate(
   adjustments: AdjustmentInput[] = [],
   // Every account the budget holds, rows or not: tells an empty account (zero) from a missing one (error). Omitted means only accounts with rows resolve.
   knownAccounts: Iterable<string> = [],
-  maxPasses = 8,
 ): EvalResult {
   const known: KnownAccounts = new Set(knownAccounts);
   const vars: VarValues = new Map();
@@ -304,7 +298,7 @@ export function evaluate(
   let pass = 0;
   let stable = false;
 
-  while (!stable && pass < maxPasses) {
+  while (!stable && pass < MAX_PASSES) {
     pass++;
     const prevVars = new Map(vars);
     const prevAccts = new Map(accounts);

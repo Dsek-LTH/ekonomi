@@ -164,7 +164,7 @@ export function coverFilename(reference: string | null, expenseId: string): stri
   return `utlaggsrakning-${reference ?? expenseId}.pdf`;
 }
 
-/** Draw the cover page, keeping nothing. Served until the utlägg is exported. From then on the stored bytes are. */
+/** Draw the cover page, keeping nothing. Served until an export has stored one (storeExpenseDocument). From then on the stored bytes are. */
 export async function renderExpenseDocument(expenseId: string): Promise<RenderResult> {
   const expense = await prisma.expense.findUnique({
     where: { id: expenseId },

@@ -390,7 +390,7 @@ export async function getClosingVoucherPage(
   const { vouchers: all, orphaned } = await yearVouchers(year);
   const progress = progressOf(all, orphaned);
 
-  // Both filters share `picks`, told apart by prefix (SelectFilters in data-table.tsx). OR within one, AND across.
+  // Both filters share `picks`, told apart by prefix (SelectFilter in data-table.tsx). OR within one, AND across.
   const reviewPicks = picksWith(q, "review:");
   const flagPicks = picksWith(q, "flag:");
 

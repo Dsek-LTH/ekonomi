@@ -188,7 +188,7 @@ export function MemberScorePanel({ score, own }: { score: MemberScore; own: bool
 
       {/* Folded: what was counted, and how. It explains the score; nothing in it can be acted on any more. */}
       <details className="group rounded-panel border border-border">
-        <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-sm font-medium hover:bg-hover [&::-webkit-details-marker]:hidden">
+        <summary className="flex list-none items-center gap-2 px-3 py-2.5 text-sm font-medium hover:bg-hover [&::-webkit-details-marker]:hidden">
           <IconChevronRight className="size-4 shrink-0 text-muted transition-transform group-open:rotate-90" />
           {t("historyTitle")}
         </summary>

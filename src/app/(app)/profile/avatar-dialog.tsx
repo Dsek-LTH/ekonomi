@@ -214,7 +214,7 @@ export function AvatarDialog({ file, onClose }: { file: File; onClose: () => voi
                 value={at.zoom}
                 disabled={!img}
                 onChange={(e) => zoomTo(Number(e.target.value))}
-                className="w-full accent-[var(--color-action-to)]"
+                className="w-full accent-action-to"
               />
             </label>
           </div>

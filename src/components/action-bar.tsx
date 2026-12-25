@@ -27,7 +27,7 @@ export function PinnedBar({
     // The negative margins reach over the main column's own padding (shell/app-shell.tsx), at the sides and the bottom.
     <div
       className={cn(
-        "z-20 -ml-4 mr-[calc(var(--main-pr)*-1)] mt-2 py-3 pl-4 pr-(--main-pr) md:pointer-events-none md:sticky md:bottom-0 md:-mb-20 md:-ml-6 md:bg-gradient-to-t md:from-canvas md:from-65% md:to-transparent md:pb-4 md:pl-6 md:pt-10 md:[&>*]:pointer-events-auto",
+        "z-20 -ml-4 mr-[calc(var(--main-pr)*-1)] mt-2 py-3 pl-4 pr-(--main-pr) md:pointer-events-none md:sticky md:bottom-0 md:-mb-20 md:-ml-6 md:bg-linear-to-t md:from-canvas md:from-65% md:to-transparent md:pb-4 md:pl-6 md:pt-10 md:[&>*]:pointer-events-auto",
         phone === "dock" &&
           "max-md:fixed max-md:inset-x-0 max-md:bottom-(--tab-bar) max-md:m-0 max-md:border-t max-md:border-border max-md:bg-background max-md:px-4 max-md:shadow-[var(--shadow-dock)]",
         className,
@@ -78,7 +78,7 @@ export function ActionBar({
     <PinnedBar className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-4">
       {/* From md, as tall as the summary and its line under it, there or not, so the bar keeps its height while the
           form is filled in. With no line the summary stands in the middle, level with the buttons. */}
-      <div className="flex min-w-0 flex-col text-sm md:min-h-[2.375rem] md:flex-1 md:justify-center">
+      <div className="flex min-w-0 flex-col text-sm md:min-h-9.5 md:flex-1 md:justify-center">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">{summary}</div>
         {/* One line from md. A note too long for it truncates (the form says it in full where it applies, such as under
             the date). */}

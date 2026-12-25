@@ -70,14 +70,14 @@ export function SkeletonTable({
           {tabs && (
             <div className="flex flex-wrap gap-1">
               {["w-16", "w-24", "w-20"].map((w) => (
-                <Skeleton key={w} className={cn("h-6 rounded-control", w)} />
+                <Skeleton key={w} className={cn("h-6", w)} />
               ))}
             </div>
           )}
           {toolbar && (
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              <Skeleton className="h-9 rounded-control sm:h-8 sm:w-52 sm:shrink-0" />
-              <Skeleton className="h-9 rounded-control sm:h-8 sm:min-w-48 sm:flex-1" />
+              <Skeleton className="h-9 sm:h-8 sm:w-52 sm:shrink-0" />
+              <Skeleton className="h-9 sm:h-8 sm:min-w-48 sm:flex-1" />
             </div>
           )}
         </div>
@@ -198,7 +198,7 @@ export function SkeletonFields({ fields = 3 }: { fields?: number }) {
       {Array.from({ length: fields }, (_, i) => (
         <div key={i}>
           <Skeleton className="h-3.5 w-24" />
-          <Skeleton className="mt-1.5 h-10 w-full rounded-control" />
+          <Skeleton className="mt-1.5 h-10 w-full" />
         </div>
       ))}
     </div>

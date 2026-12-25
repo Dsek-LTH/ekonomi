@@ -27,7 +27,7 @@ export default async function NewInvoicePage({
   return (
     <NewInvoiceClient
       documents={documents}
-      initialDocumentId={documents.some((d) => d.id === document) ? document! : null}
+      initialDocumentId={documents.find((d) => d.id === document)?.id ?? null}
       costCenters={costCenters}
       reach={attestReachOf(ctx)}
       assignees={assignees}

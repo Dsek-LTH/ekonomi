@@ -9,7 +9,6 @@ import { EXPENSE_STATUSES } from "@/lib/domain/status";
 import { Amount } from "@/components/ui/amount";
 import { PersonName } from "@/components/ui/avatar";
 import type { Expense } from "@/lib/domain/types";
-import { cn } from "@/lib/ui/utils";
 
 // Each column says where it lands in DataTable's phone card (title headline, amount opposite,
 // the rest labelled lines). Headers are passed in: built outside a component, headed differently per page.
@@ -29,20 +28,13 @@ export const expenseDateColumn = (
   cell: (e) => date(e.purchaseDate),
 });
 
-// Title with payment type and reference beside it. Each is `true` (always), `false` (the list
-// gives it its own column) or "below-xl" (its own column is there only from xl, so the title
-// carries it on narrower tables).
-type SecondLine = boolean | "below-xl";
-
+// Title with payment type and reference beside it. Their own columns are there only from xl, so the title carries
+// them on narrower tables.
 export const expenseTitleColumn = (
   header: string,
   {
-    reference = true,
-    paymentType = false,
     waiting,
   }: {
-    reference?: SecondLine;
-    paymentType?: SecondLine;
     /**
      * Mark the rows waiting on the reader (`waitsOnViewer`) with a pink dot before the title, the colour of the
      * counts it adds to, so on a list of everyone's utlägg their own share stands out. The label is the dot's
@@ -72,29 +64,23 @@ export const expenseTitleColumn = (
     ),
   // One line, so a row is one line high: the type as an icon before the title and the reference
   // after it, small and muted. The title is what gives when the row is short of room.
-  cell: (e) => {
-    // An utlägg not yet submitted has no reference.
-    const ref = reference && e.reference;
-    const narrow = (part: SecondLine) => (part === "below-xl" ? "xl:hidden" : undefined);
-    return (
-      <span className="flex min-w-0 items-center gap-2">
-        {waiting && (
-          <span className="flex size-2 shrink-0 items-center justify-center">
-            {waiting.show(e) && <WaitingDot label={waiting.label} />}
-          </span>
-        )}
-        {paymentType && <PaymentGlyph type={e.paymentType} className={narrow(paymentType)} />}
-        <span className="min-w-0 truncate font-medium" title={e.title}>
-          {e.title}
+  cell: (e) => (
+    <span className="flex min-w-0 items-center gap-2">
+      {waiting && (
+        <span className="flex size-2 shrink-0 items-center justify-center">
+          {waiting.show(e) && <WaitingDot label={waiting.label} />}
         </span>
-        {ref && (
-          <span className={cn("shrink-0 text-xs tabular-nums text-muted", narrow(reference))}>
-            {ref}
-          </span>
-        )}
+      )}
+      <PaymentGlyph type={e.paymentType} className="xl:hidden" />
+      <span className="min-w-0 truncate font-medium" title={e.title}>
+        {e.title}
       </span>
-    );
-  },
+      {/* An utlägg not yet submitted has no reference. */}
+      {e.reference && (
+        <span className="shrink-0 text-xs tabular-nums text-muted xl:hidden">{e.reference}</span>
+      )}
+    </span>
+  ),
 });
 
 // A real circle, so `rounded-full`. The pink of the waiting counts (filter-tabs.tsx) at full strength: their pale
@@ -128,14 +114,14 @@ export const expensePaymentTypeColumn = (
 
 // The utlägg's own reference ("DEK26-0043"), not the Fortnox voucher label. A dash until it
 // has one: it is handed out at submit for attest.
-export const expenseReferenceColumn = (header: string, dash = "-"): Column<Expense> => ({
+export const expenseReferenceColumn = (header: string): Column<Expense> => ({
   key: "reference",
   header,
   value: (e) => e.reference ?? "",
   sortable: true,
   searchable: true,
   className: "whitespace-nowrap tabular-nums text-muted",
-  cell: (e) => e.reference ?? dash,
+  cell: (e) => e.reference ?? "-",
 });
 
 export const expenseSubmitterColumn = (header: string, hidden = false): Column<Expense> => ({

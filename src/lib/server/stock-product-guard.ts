@@ -37,8 +37,8 @@ export async function nameTaken(name: string, self?: string): Promise<NextRespon
 
 /**
  * The next of the section's own barcodes: one past the highest given out. See lib/stock/barcode.ts.
- * Two simultaneous products could get the same number. The unique index refuses the second, which is answered as a
- * barcode already in use.
+ * Two simultaneous products could get the same number. The unique index refuses the second: a new product is
+ * answered as a barcode already in use, an edit fails.
  */
 export async function nextInternalCode(): Promise<string> {
   const rows = await prisma.stockProduct.findMany({

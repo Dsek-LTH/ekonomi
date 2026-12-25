@@ -42,7 +42,6 @@ export function ViewToggle<T extends string>({
           <PlainButton
             key={opt.value}
             ref={collect(i)}
-            type="button"
             role="tab"
             aria-selected={active}
             aria-label={labels ? undefined : opt.label}

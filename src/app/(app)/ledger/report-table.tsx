@@ -47,30 +47,25 @@ interface ColumnSpec {
   /** A key under `ledger.col`, except `comparison`, whose heading names the
    *  thing being compared against and is built by the client. */
   label: string;
-  width: number | null; // non-null: a figure column, var(--report-fig) wide; null = the account, takes the rest
 }
 
 export function reportColumns(shape: Shape): ColumnSpec[] {
-  const cols: ColumnSpec[] = [{ key: "account", label: "account", width: null }];
+  const cols: ColumnSpec[] = [{ key: "account", label: "account" }];
   if (shape.isBalance) {
     cols.push(
-      { key: "opening", label: "opening", width: 9 },
-      { key: "amount", label: "period", width: 9 },
-      { key: "closing", label: "closing", width: 9 },
+      { key: "opening", label: "opening" },
+      { key: "amount", label: "period" },
+      { key: "closing", label: "closing" },
     );
   } else {
     for (const c of resultColumns(shape.columns)) {
-      cols.push(
-        c === "period"
-          ? { key: "amount", label: "amount", width: 9 }
-          : { key: c, label: c, width: 9 },
-      );
+      cols.push(c === "period" ? { key: "amount", label: "amount" } : { key: c, label: c });
     }
   }
   if (shape.showComparison) {
     // Already worded by the client. See `comparisonLabel` on Shape.
-    cols.push({ key: "comparison", label: shape.comparisonLabel, width: 9 });
-    if (shape.diff) cols.push({ key: "diff", label: "diff", width: 9 });
+    cols.push({ key: "comparison", label: shape.comparisonLabel });
+    if (shape.diff) cols.push({ key: "diff", label: "diff" });
   }
   return cols;
 }
@@ -80,10 +75,12 @@ export function reportSurfaceVars(cols: ColumnSpec[]): React.CSSProperties {
   return {
     // Through --report-fig and --report-account (globals.css), which are narrower on a phone: an account and one
     // figure fit its width there, and more figures scroll beside the account column, which stays put.
-    "--report-cols": cols
-      .map((c) => (c.width ? "var(--report-fig)" : "minmax(var(--report-account), 1fr)"))
-      .join(" "),
-    "--report-min-w": `calc(var(--report-account) + ${cols.filter((c) => c.width).length} * var(--report-fig))`,
+    // The account is always the first column and takes the rest. Every other column is a figure.
+    "--report-cols": [
+      "minmax(var(--report-account), 1fr)",
+      ...cols.slice(1).map(() => "var(--report-fig)"),
+    ].join(" "),
+    "--report-min-w": `calc(var(--report-account) + ${cols.length - 1} * var(--report-fig))`,
   } as React.CSSProperties;
 }
 
@@ -93,7 +90,7 @@ const GRID = "grid grid-cols-[var(--report-cols)]";
 // On a phone the first cell (the account) holds still while the figures scroll under it.
 const ROW = cn(
   "col-span-full grid grid-cols-subgrid items-center",
-  "max-md:[&>:first-child]:sticky max-md:[&>:first-child]:left-0 max-md:[&>:first-child]:z-[1] max-md:[&>:first-child]:bg-background",
+  "max-md:[&>:first-child]:sticky max-md:[&>:first-child]:left-0 max-md:[&>:first-child]:z-1 max-md:[&>:first-child]:bg-background",
 );
 
 const AMOUNT_CELL = "px-2 py-2 text-right tabular-nums whitespace-nowrap last:pr-inset md:px-3";
@@ -115,7 +112,7 @@ export function ReportScroller({
       className={cn(
         // Contained sideways only below lg: there the page scrolls down, and a swipe down that started on the report
         // was held by it (overscroll-contain on both axes) and moved nothing. From lg the report is the scroller.
-        "overflow-x-auto overscroll-x-contain max-sm:p-px lg:overflow-y-auto lg:overscroll-contain print:overflow-visible",
+        "min-h-0 flex-1 overflow-x-auto overscroll-x-contain max-sm:p-px lg:overflow-y-auto lg:overscroll-contain print:overflow-visible",
         className,
       )}
     >
@@ -244,7 +241,7 @@ export function ReportSkeleton({ shape }: { shape: Shape }) {
               key={c.key}
               className={cn(
                 "py-2.5 font-medium",
-                c.key === "account" ? "pl-inset pr-3" : cn(AMOUNT_CELL, "py-2.5"),
+                c.key === "account" ? "pl-inset pr-3" : AMOUNT_CELL,
               )}
             >
               {c.key === "comparison" ? c.label : t(`col.${c.label}`)}
@@ -300,7 +297,7 @@ export function ReportGroupCard({
   const cols = reportColumns(shape);
 
   return (
-    <Card className="overflow-hidden print:overflow-visible">
+    <Card className="overflow-hidden">
       <div role="table" className={cn(GRID, "text-sm")}>
         {groupMode === "SPECIFIED" && (
           <SummaryRow
@@ -326,7 +323,7 @@ export function ReportGroupCard({
               role="columnheader"
               className={cn(
                 "py-2.5 font-medium",
-                c.key === "account" ? "pl-inset pr-3" : cn(AMOUNT_CELL, "py-2.5"),
+                c.key === "account" ? "pl-inset pr-3" : AMOUNT_CELL,
               )}
             >
               {c.key === "comparison" ? c.label : t(`col.${c.label}`)}
@@ -423,7 +420,7 @@ function SectionRows({
               role="row"
               className={cn(
                 ROW,
-                "group relative cursor-pointer border-t border-divider hover:bg-hover focus-within:bg-surface",
+                "relative cursor-pointer border-t border-divider hover:bg-hover focus-within:bg-surface",
                 open && "bg-surface",
               )}
             >
@@ -431,7 +428,7 @@ function SectionRows({
                 <PlainButton
                   aria-expanded={open}
                   onClick={() => onToggle(group, a)}
-                  className="cursor-pointer text-left after:absolute after:inset-0 after:content-['']"
+                  className="text-left after:absolute after:inset-0"
                 >
                   <span className="font-medium tabular-nums">{a.account}</span>{" "}
                   <span className="text-muted">{a.accountName}</span>

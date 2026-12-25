@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Card } from "@/components/ui/card";
-import { ButtonLink } from "@/components/ui/button";
+import { ButtonLink, PlainButton } from "@/components/ui/button";
 import { Menu, MenuItem, MenuLabel, MenuNote, MenuSeparator } from "@/components/ui/menu";
 import { useRole } from "@/components/shell/role-context";
 import { useConfirm } from "@/components/confirm-dialog";
@@ -20,10 +20,10 @@ import { isAdmin } from "@/lib/domain/permissions";
 import { oreToSEK } from "@/lib/domain/money";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import { useFormat } from "@/lib/ui/use-format";
+import { cn } from "@/lib/ui/utils";
 import type { BudgetSummary } from "@/lib/data/budget";
 import type { Totals } from "@/lib/budget/compare";
 import { budgetInForce } from "@/lib/budget";
-import { PlainButton } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/field";
 import { isCompleteDate } from "@/lib/domain/date";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -104,7 +104,6 @@ export function BudgetListClient({
   // the year is the header's (the route holds to it) and the name is the file's.
   async function importCsv(file: File) {
     const base = file.name.replace(/\.[^.]+$/, "");
-    const year = thisYear;
     const data = await mutate<{
       budgetId: string;
       sheets: number;
@@ -112,7 +111,7 @@ export function BudgetListClient({
       lines: number;
       unmatchedCostCenters: string[];
       problems: { line: number; message: string }[];
-    }>(`/api/budgets/import?year=${year}&name=${encodeURIComponent(base)}`, {
+    }>(`/api/budgets/import?year=${thisYear}&name=${encodeURIComponent(base)}`, {
       key: "import",
       body: file,
       contentType: "text/csv",
@@ -267,7 +266,10 @@ export function BudgetListClient({
     <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-0.5">
       {pick(b)}
       <p
-        className={`flex min-w-0 items-center gap-2 font-semibold ${lead ? "text-base" : "text-sm"}`}
+        className={cn(
+          "flex min-w-0 items-center gap-2 font-semibold",
+          lead ? "text-base" : "text-sm",
+        )}
       >
         {titleLink(b)}
         {tags(b)}
@@ -319,43 +321,41 @@ export function BudgetListClient({
           placeholder={t("searchPlaceholder")}
           aria-label={t("searchPlaceholder")}
         />
-        <div className="ml-auto shrink-0">
-          <div className="flex items-center gap-2">
-            <span className="flex" data-tour="budget-compare">
-              {/* With some ticked, those. With none, the compare view opens on the budget in force, and more are added there. */}
-              <ButtonLink
-                variant="secondary"
-                size="sm"
-                href={
-                  picked.length > 0
-                    ? `/budget/compare?b=${picked.join(",")}`
-                    : inForceNow
-                      ? `/budget/compare?b=${inForceNow.id}`
-                      : "/budget/compare"
-                }
-                phoneIcon={picked.length >= 2 ? undefined : t("compare")}
-                aria-label={
-                  picked.length >= 2 ? t("compareCount", { count: picked.length }) : undefined
-                }
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          <span className="flex" data-tour="budget-compare">
+            {/* With some ticked, those. With none, the compare view opens on the budget in force, and more are added there. */}
+            <ButtonLink
+              variant="secondary"
+              size="sm"
+              href={
+                picked.length > 0
+                  ? `/budget/compare?b=${picked.join(",")}`
+                  : inForceNow
+                    ? `/budget/compare?b=${inForceNow.id}`
+                    : "/budget/compare"
+              }
+              phoneIcon={picked.length >= 2 ? undefined : t("compare")}
+              aria-label={
+                picked.length >= 2 ? t("compareCount", { count: picked.length }) : undefined
+              }
+            >
+              <IconCompare className="size-4" />
+              {picked.length >= 2 && <span className="tabular-nums">{picked.length}</span>}
+            </ButtonLink>
+          </span>
+          {admin && (
+            <span className="flex" data-tour="budget-new">
+              <Menu
+                label={t("new")}
+                icon={<IconPlus className="size-4" />}
+                phoneIcon
+                compact
+                loading={pending === "create" || pending === "import"}
               >
-                <IconCompare className="size-4" />
-                {picked.length >= 2 && <span className="tabular-nums">{picked.length}</span>}
-              </ButtonLink>
+                {newItems}
+              </Menu>
             </span>
-            {admin && (
-              <span className="flex" data-tour="budget-new">
-                <Menu
-                  label={t("new")}
-                  icon={<IconPlus className="size-4" />}
-                  phoneIcon
-                  compact
-                  loading={pending === "create" || pending === "import"}
-                >
-                  {newItems}
-                </Menu>
-              </span>
-            )}
-          </div>
+          )}
         </div>
       </div>
       <input

@@ -32,9 +32,9 @@ export default async function DashboardPage() {
   const watchesAll = canAccessBudget(user.capabilities) && canViewBookkeeping(user.capabilities);
   const watchesOwn = canAccessBudget(user.capabilities) && owned.names.length > 0;
 
-  const [{ queueCandidates, mine }, payout, overview, score, everyone, upcoming, waiting] =
+  const [{ queueCandidates, hasOwn }, payout, overview, score, everyone, upcoming, waiting] =
     await Promise.all([
-      getDashboardExpenses(user, 1, { during }),
+      getDashboardExpenses(user, { during }),
       getPayoutAccount(user.id),
       watchesAll || watchesOwn ? getBudgetOverview(year) : null,
       getMemberScore(user.id),
@@ -85,7 +85,7 @@ export default async function DashboardPage() {
       waiting={waiting}
       calendar={upcoming.filter((u) => !listed.has(u.id))}
       budget={budget}
-      fresh={mine.length === 0 && todos.items.length === 0}
+      fresh={!hasOwn && todos.items.length === 0}
       score={score.score}
     />
   );

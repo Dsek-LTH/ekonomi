@@ -12,6 +12,7 @@ import { deliverSoon, notify } from "@/lib/server/notify";
 import { invoiceNotice } from "@/lib/email/content";
 import {
   awaitsAllocation,
+  duplicateBlocker,
   exportBlocker,
   isInvoiceReturnable,
   isWithTreasury,
@@ -26,7 +27,7 @@ import { applied, commit } from "@/lib/api/stale-write";
 import { parseBody } from "@/lib/api/parse";
 import { TransitionSupplierInvoice } from "@/lib/api/schemas/supplier-invoice";
 import { planAllocation } from "@/lib/server/invoice-allocation";
-import { duplicateBlocker, findInvoiceDuplicates } from "@/lib/server/supplier-invoice-duplicates";
+import { findInvoiceDuplicates } from "@/lib/server/supplier-invoice-duplicates";
 import {
   exportFactsOf,
   loadInvoiceFor,

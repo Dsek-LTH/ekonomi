@@ -11,12 +11,7 @@ export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }>
 
   const parsed = await parseBody(req, PatchVariable);
   if (!parsed.ok) return parsed.res;
-  const body = parsed.data;
-  const data: Record<string, unknown> = {};
-  if (body.name !== undefined) data.name = body.name;
-  if (body.expression !== undefined) data.expression = body.expression;
-
-  const variable = await prisma.budgetVariable.update({ where: { id }, data });
+  const variable = await prisma.budgetVariable.update({ where: { id }, data: parsed.data });
   return NextResponse.json(variable);
 }
 
