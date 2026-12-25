@@ -36,6 +36,12 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
   if (!costCenterId) return fail(422, "request.costCenterIdRequired");
 
   const cc = await appendInOrder({ model: "budget", id: budgetId }, async (tx) => {
+    // Checked under the lock, so two people adding the same one do not both get past it.
+    const taken = await tx.budgetCostCenter.findFirst({
+      where: { budgetId, costCenterId },
+      select: { id: true },
+    });
+    if (taken) return null;
     const last = await tx.budgetCostCenter.findFirst({
       where: { budgetId },
       orderBy: { sortOrder: "desc" },
@@ -46,5 +52,6 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
       include: { costCenter: true },
     });
   });
+  if (!cc) return fail(409, "budget.sheetExists");
   return NextResponse.json(cc, { status: 201 });
 }

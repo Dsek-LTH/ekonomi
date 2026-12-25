@@ -49,6 +49,9 @@ function connect(): Promise<void> {
     void client.end().catch(() => {});
     if (state.subscribers.size > 0) setTimeout(() => void connect(), RETRY_MS);
   };
+  // Before connecting: an error with nobody listening is an uncaught exception. Until the client is in use `lost`
+  // does nothing, and the catch below tries again.
+  client.on("error", lost);
   state.connecting = (async () => {
     try {
       await client.connect();
@@ -57,7 +60,6 @@ function connect(): Promise<void> {
         if (msg.channel !== CHANNEL || !msg.payload) return;
         for (const fn of state.subscribers.get(msg.payload) ?? []) fn();
       });
-      client.on("error", lost);
       client.on("end", lost);
       state.client = client;
       if (state.wasUp) tellAll();

@@ -2,6 +2,7 @@ import { requireStockPage } from "@/lib/server/stock-page";
 import { getStockLevels, getStockLog, getStockPlaces } from "@/lib/data/stock";
 import { redirect } from "next/navigation";
 import { stockPath } from "@/lib/stock/stocks";
+import { isCompleteDate } from "@/lib/domain/date";
 import { canViewBookkeeping } from "@/lib/domain/permissions";
 import type { StockEntryKind } from "@/lib/domain/types";
 import StockLogClient from "./log-client";
@@ -17,7 +18,7 @@ type Params = Record<string, string | string[] | undefined>;
 const first = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
 const list = (v: string | string[] | undefined): string[] =>
   first(v)?.split(",").filter(Boolean) ?? [];
-const isDate = (v: unknown): v is string => typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isDate = (v: unknown): v is string => typeof v === "string" && isCompleteDate(v);
 
 export default async function StockHistoryPage({
   params,

@@ -11,10 +11,10 @@ import { IconSync } from "@/components/ui/icons";
 
 export default function AppError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   const t = useTranslations("errorPage");
 
@@ -30,7 +30,7 @@ export default function AppError({
         description={t("description")}
         action={
           <div className="flex flex-wrap items-center justify-center gap-2.5">
-            <Button onClick={reset}>
+            <Button onClick={() => retry()}>
               <IconSync className="size-4" />
               {t("retry")}
             </Button>

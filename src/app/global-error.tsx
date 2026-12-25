@@ -3,10 +3,10 @@ import { PlainButton } from "@/components/ui/button";
 
 export default function GlobalError({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  retry: () => void;
 }) {
   return (
     <html lang="sv">
@@ -37,7 +37,7 @@ export default function GlobalError({
             </p>
           )}
           <PlainButton
-            onClick={reset}
+            onClick={() => retry()}
             style={{
               marginTop: "1.5rem",
               padding: "0.625rem 1.25rem",

@@ -8,6 +8,9 @@ export function initials(name: string): string {
   return (first + last).toUpperCase();
 }
 
+// Swedish time wherever this runs: the server is in UTC, and the page it draws must match the one the browser draws.
+const TIME_ZONE = "Europe/Stockholm";
+
 // UI locale to date locale. en-GB, not en-US: day before month.
 const DATE_LOCALE: Record<string, string> = { sv: "sv-SE", en: "en-GB" };
 const DEFAULT_LOCALE = "sv";
@@ -48,6 +51,7 @@ export function formatDate(iso: string, locale: string = DEFAULT_LOCALE): string
     year: "numeric",
     month: "short",
     day: "numeric",
+    timeZone: TIME_ZONE,
   }).format(d);
 }
 
@@ -57,6 +61,7 @@ export function formatDateTime(iso: string, locale: string = DEFAULT_LOCALE): st
   return formatter(dateTimeCache, locale, {
     dateStyle: "medium",
     timeStyle: "short",
+    timeZone: TIME_ZONE,
   }).format(d);
 }
 

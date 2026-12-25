@@ -2,6 +2,7 @@
 // say), every page of it. Or, with `ids`, of the rows ticked on the list. For whoever may see all utlägg. Files are read from MinIO one at a time and streamed, so
 // the archive is never held in memory.
 import { gate } from "@/lib/api/guard";
+import { today } from "@/lib/domain/date";
 import { canViewBookkeeping } from "@/lib/domain/permissions";
 import { getExpenseReceiptsForList } from "@/lib/data/expenses";
 import { parseListQuery, type SearchParams } from "@/lib/data/list-query";
@@ -80,7 +81,7 @@ export async function GET(req: Request) {
     return null;
   }
 
-  const day = new Date().toISOString().slice(0, 10);
+  const day = today();
   return new Response(zipStream(next), {
     headers: {
       "Content-Type": "application/zip",

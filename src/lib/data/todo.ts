@@ -125,6 +125,7 @@ async function invoiceTodos(viewer: Viewer, today: string) {
         id: true,
         status: true,
         resultUnitId: true,
+        assigneeId: true,
         reference: true,
         supplierName: true,
         description: true,

@@ -755,7 +755,8 @@ export async function getProductCellar(productId: string): Promise<CellarRowDto[
       valueDeltaOre: e.valueDeltaOre,
       note: opt(e.note),
       // A stocktake is corrected by counting again; a night's figures belong to its sheet.
-      fixable: true,
+      // A withdrawal is changed on the board tab.
+      fixable: e.kind !== "WITHDRAWAL",
     });
   }
 

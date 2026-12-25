@@ -12,7 +12,6 @@ export async function POST() {
   } catch (e) {
     return fortnoxFailure(e, {
       forbidden: "fortnox.missingCostCenterScope",
-      fallback: "fortnox.syncFailed",
     });
   }
 }

@@ -14,7 +14,6 @@ export async function POST() {
   } catch (e) {
     return fortnoxFailure(e, {
       forbidden: "fortnox.missingProjectScope",
-      fallback: "fortnox.syncFailed",
     });
   }
 }

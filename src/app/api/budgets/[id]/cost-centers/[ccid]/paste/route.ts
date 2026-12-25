@@ -175,11 +175,11 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; cc
   const updated = await prisma.budgetCostCenter.findUnique({
     where: { id: ccId },
     include: {
-      costCenter: true,
       accounts: {
         // Same order as lib/data/budget.ts.
         orderBy: { accountCode: "asc" },
         include: {
+          account: { select: { name: true } },
           lineItems: {
             orderBy: { sortOrder: "asc" },
             include: {
@@ -197,6 +197,9 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; cc
       },
     },
   });
+  if (!updated) return fail(404, "notFound");
+  // Named as lib/data/budget.ts names them: the sheet replaces its accounts with these.
+  const named = updated.accounts.map(({ account, ...a }) => ({ ...a, accountName: account.name }));
   // The sheet as it now stands, and which lines the paste wrote over or made (for ⌘Z).
-  return NextResponse.json({ ...updated, pasted }, { status: 201 });
+  return NextResponse.json({ ...updated, accounts: named, pasted }, { status: 201 });
 }

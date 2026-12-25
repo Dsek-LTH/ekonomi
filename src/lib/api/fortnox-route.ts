@@ -36,14 +36,15 @@ export async function gateFortnoxService(
 /** A failed Fortnox call as a response. 403 gets its own message: the connection lacks a scope, fixed by reconnecting. `forbidden` names the scope. */
 export function fortnoxFailure(
   e: unknown,
-  opts: { forbidden?: string; fallback?: string } = {},
+  { forbidden }: { forbidden?: string } = {},
 ): NextResponse {
-  const { forbidden, fallback = "fortnox.syncFailed" } = opts;
   if (e instanceof FortnoxError) {
     if (e.status === 403) {
       return fail(403, forbidden ?? "fortnox.missingScope");
     }
     return fail(e.status ?? 502, e.message);
   }
-  return fail(502, e instanceof Error ? e.message : fallback);
+  // Not Fortnox's answer but a fault here (the database, a bug), which is not logged anywhere else.
+  console.error("[fortnox] failed outside Fortnox", e);
+  return fail(502, e instanceof Error ? e.message : "fortnox.syncFailed");
 }

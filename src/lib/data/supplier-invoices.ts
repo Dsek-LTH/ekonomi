@@ -126,14 +126,14 @@ export function invoiceFactsOf(
   inv: {
     status: SupplierInvoiceStatus;
     resultUnitId: string | null;
-    assigneeId?: string | null;
+    assigneeId: string | null;
     allocations: { approvedById: string | null; costCenter: { code: string } }[];
   },
 ) {
   return {
     status: inv.status,
     resultUnitId: inv.resultUnitId,
-    assigneeId: inv.assigneeId ?? null,
+    assigneeId: inv.assigneeId,
     allocations: inv.allocations.map((a) => ({
       approved: a.approvedById !== null,
       approvedById: a.approvedById,
@@ -300,6 +300,7 @@ export async function getInvoiceWaiting(
     select: {
       status: true,
       resultUnitId: true,
+      assigneeId: true,
       allocations: { select: { approvedById: true, costCenter: { select: { code: true } } } },
     },
   });

@@ -1,7 +1,7 @@
 import { requireStockPage } from "@/lib/server/stock-page";
 import { canManageStock } from "@/lib/domain/permissions";
 import { getExpiryChecks, getStockLevels } from "@/lib/data/stock";
-import { today } from "@/lib/domain/date";
+import { isCompleteDate, today } from "@/lib/domain/date";
 import StockClient from "./stock-client";
 import { titled } from "@/lib/server/page-title";
 
@@ -18,7 +18,7 @@ export default async function StockPage({
   const query = await searchParams;
   // In the URL so a "what did we hold at the end of April" view can be sent to someone.
   const raw = query.date;
-  const asOf = typeof raw === "string" && /^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw : undefined;
+  const asOf = typeof raw === "string" && isCompleteDate(raw) ? raw : undefined;
 
   // The checks are always as of today, whatever date the list is read at.
   const [levels, checks] = await Promise.all([getStockLevels(stock, asOf), getExpiryChecks(stock)]);
