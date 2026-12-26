@@ -180,14 +180,14 @@ const amountToUrl = (v: string) => (v === "" ? "" : String(parseSEK(v)));
 const amountFromUrl = (v: string) => (v === "" ? "" : sekToInput(Number(v)));
 
 /** A whole date, or nothing at all. Anything in between is still being typed. */
-const wholeOrEmpty = (v: string) => v === "" || isWholeDate(v);
+export const wholeOrEmpty = (v: string) => v === "" || isWholeDate(v);
 
 /**
  * A control whose value lives in the URL but is typed into. A URL change is a Server Component round trip,
  * so a controlled input would lose characters. The draft is echoed and the URL written on the caller's terms:
  * the search box commits anything once typing stops; a date commits only a whole one (or empty to clear).
  */
-function useUrlDraft(
+export function useUrlDraft(
   committed: string,
   commit: (value: string) => void,
   {

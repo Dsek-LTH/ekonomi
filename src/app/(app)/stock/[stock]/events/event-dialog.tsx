@@ -45,23 +45,22 @@ export function EventDialog({
 
   return (
     <Modal label={title} onClose={onClose} className="max-w-md">
-      <ModalHeader title={title} subtitle={t("event.newHint")} />
+      <ModalHeader title={title} />
       <ModalBody>
-        <Field
-          label={t("event.field.name")}
-          hint={t("event.field.nameHint")}
-          requirement="required"
-        >
-          <Input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder={t("event.field.namePlaceholder")}
-            autoFocus
-          />
-        </Field>
-        <Field label={t("event.field.date")} requirement="required">
-          <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
-        </Field>
+        {/* The name takes what the date leaves. Under each other on a phone, where the two do not fit. */}
+        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Field label={t("event.field.name")} requirement="required">
+            <Input
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder={t("event.field.namePlaceholder")}
+              autoFocus
+            />
+          </Field>
+          <Field label={t("event.field.date")} requirement="required">
+            <DateInput value={date} onChange={(e) => setDate(e.target.value)} />
+          </Field>
+        </div>
       </ModalBody>
       <ModalFooter blocker={named ? null : t("event.field.nameRequired")}>
         <div className="ml-auto flex items-center gap-2">

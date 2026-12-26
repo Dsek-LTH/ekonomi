@@ -7,7 +7,7 @@ import { DateInput } from "@/components/ui/field";
 import { isCompleteDate } from "@/lib/domain/date";
 import { PlainButton } from "./button";
 
-// An input the whole time, dressed as plain text at rest. Enter commits, Escape reverts, blur commits.
+// An input the whole time, dressed as plain text at rest (a date is the ordinary date field). Enter commits, Escape reverts, blur commits.
 // Width follows the content via the sizer below.
 
 // Shared by the input and its sizer: text metrics must be identical on both.
@@ -98,7 +98,7 @@ export function EditableText({
         value={draft}
         aria-label={label}
         placeholder={placeholder}
-        // Empty, the box is as wide as the placeholder ("Inte antagen" is past the date's 10ch).
+        // Empty, wide enough for the placeholder ("Inte antagen" is past the date's 10ch).
         style={!draft && placeholder ? { minWidth: `${placeholder.length + 1}ch` } : undefined}
         onChange={(e) => {
           const next = e.target.value;
@@ -113,15 +113,9 @@ export function EditableText({
         onFocus={onFocus}
         onBlur={() => (draft === "" ? void commit() : !isCompleteDate(draft) && setDraft(value))}
         onKeyDown={onKeyDown}
-        // Important because cn joins rather than merges: the box's own border and background would win or lose by CSS order.
-        className={cn(
-          "inline-flex! w-auto! border-transparent! bg-transparent! text-inherit! text-[length:inherit]!",
-          // As tall as the text around it, as a text EditableText is (METRICS), not a 32px form field.
-          "h-auto! gap-0.5! py-0.5! pl-1.5! pr-0.5! sm:h-auto!",
-          "hover:border-border-control! hover:bg-hover! focus-within:border-border-control! focus-within:bg-background!",
-          saving && "opacity-60",
-          className,
-        )}
+        // The app's date field as it is everywhere, filled at rest: dressed as text it needed its own box, padding and
+        // hover, which came apart from the field's.
+        className={cn(saving && "opacity-60", className)}
       />
     );
   }
@@ -144,7 +138,7 @@ export function EditableText({
       aria-label={label}
       className={cn(
         METRICS,
-        // The border is transparent, not absent, so gaining one on hover does not move the text.
+        // Never a border to see: a field answers with its fill. Transparent, not absent, as the sizer has one too.
         "rounded-control border border-transparent bg-transparent text-inherit",
         "placeholder:text-muted transition-[color,background-color,border-color,box-shadow] duration-150",
         bare
@@ -152,7 +146,7 @@ export function EditableText({
               "rounded-none outline-none! hover:shadow-[inset_0_-1px_0_var(--color-faint)]",
               "focus:text-foreground focus:shadow-[inset_0_-2px_0_var(--color-action-from)]",
             )
-          : "field-ring hover:border-border hover:bg-hover",
+          : "field-ring hover:bg-hover",
         saving && "opacity-60",
         "col-start-1 row-start-1 w-full min-w-0",
       )}

@@ -48,6 +48,9 @@ import { useHeldReceipt } from "./use-held-receipt";
 import { DATE_COLOUR, DATE_KEY, useReceiptMarks } from "./use-receipt-marks";
 import { useProductScan } from "@/components/stock/use-product-scan";
 import { onItsDay } from "@/lib/stock/sheet-day";
+import { isCompleteDate, isFutureDate } from "@/lib/domain/date";
+import { fiscalYearLabel, outsideFiscalYear } from "@/lib/ui/fiscal-year";
+import { useFiscalYear } from "@/components/shell/fiscal-year-context";
 import { tagsInUse } from "@/lib/stock/tags";
 import { quantity } from "@/lib/stock/quantity";
 import { abvOf, foldName, volumeOf } from "@/lib/stock/receipt";
@@ -81,6 +84,9 @@ export default function DeliveryClient({
   costCenters: { code: string; name: string }[];
 }) {
   const t = useTranslations("stock");
+  const tCommon = useTranslations("common");
+  const tExpense = useTranslations("expenses.wizard");
+  const fiscalYear = useFiscalYear();
   const { href, stock } = useStock();
   const router = useProgressRouter();
   const notify = useNotify();
@@ -324,7 +330,19 @@ export default function DeliveryClient({
     return g.comment.trim() ? `${label} - ${g.comment.trim()}` : label;
   };
   const splitUnpicked = makingExpense ? groups.filter((g) => !g.code).length : 0;
-  const canSave = pendingRows.length > 0 && waiting.length === 0 && splitUnpicked === 0;
+  // The utlägg's own rules for its date (api/expenses/[id]), asked before anything is written. Refused there, the
+  // delivery would be booked beside an utlägg with no date, amount or rows.
+  const dateError = !makingExpense
+    ? undefined
+    : !isCompleteDate(occurredAt)
+      ? tExpense("dateIncomplete")
+      : isFutureDate(occurredAt)
+        ? tExpense("dateFuture")
+        : outsideFiscalYear(fiscalYear, occurredAt)
+          ? tCommon("dateOutsideFiscalYear", { year: fiscalYearLabel(fiscalYear!) })
+          : undefined;
+  const canSave =
+    pendingRows.length > 0 && waiting.length === 0 && splitUnpicked === 0 && !dateError;
   /** A group's cost centre. Picking one also fills the groups still without, the usual case being one for all. */
   function pickCostCenter(key: SplitKey, code: string) {
     setDraft((d) => {
@@ -951,7 +969,7 @@ export default function DeliveryClient({
                   className="-m-1.5 scroll-my-24 rounded-control p-1.5 transition-colors"
                   style={marks.lit(DATE_KEY, dateBox && DATE_COLOUR)}
                 >
-                  <Field label={t("field.date")} requirement="required">
+                  <Field label={t("field.date")} requirement="required" error={dateError}>
                     <DateInput value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
                   </Field>
                 </div>

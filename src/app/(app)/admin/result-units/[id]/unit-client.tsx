@@ -147,6 +147,7 @@ function Unit({ unit, knownGroups }: { unit: ResultUnit; knownGroups: string[] }
           value={draft.value.name}
           label={t("renameAria", { name: draft.value.name })}
           onSave={rename}
+          bare
         />
       }
       back="/admin/result-units"

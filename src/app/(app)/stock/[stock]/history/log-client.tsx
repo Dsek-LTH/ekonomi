@@ -1,11 +1,11 @@
 "use client";
 
-// The lagerbokföring itself: every movement, newest first. Read-only: registering lives on the event (/stock/events/[id]) and the product.
+// The lagerbokföring itself, newest first: a row per thing that happened (lib/stock/log-groups.ts), its products under it. Read-only: registering lives on the event (/stock/events/[id]) and the product.
 // Both dates are on the row, the day it happened and the day it was written down, since the gap is what gets asked about.
 // Filters (product, kind, dates) are narrowed on the server and live in the URL.
 import type { StockTraits } from "@/lib/stock/stocks";
 import { useStock } from "@/components/stock/stock-context";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useOwnLocation } from "@/components/shell/page-location";
 import { useProgressRouter } from "@/components/shell/route-progress";
 import Link from "next/link";
@@ -16,14 +16,16 @@ import { IconX } from "@/components/ui/icons";
 import { Card } from "@/components/ui/card";
 import { ClientDataTable } from "@/components/ui/client-data-table";
 import type { Column } from "@/components/ui/data-table";
-import { MultiCombobox } from "@/components/ui/combobox";
-import { Checkbox } from "@/components/ui/checkbox";
-import { DateInput } from "@/components/ui/field";
+import { ExpandToggle } from "@/components/ui/expand-toggle";
 import { cn } from "@/lib/ui/utils";
-import { useTableControls } from "@/lib/data/use-list-query";
+import {
+  useTableControls,
+  useUrlDraft,
+  wholeOrEmpty,
+  type ClientControls,
+} from "@/lib/data/use-list-query";
 import type { StockLogRowDto } from "@/lib/data/stock";
-import { levelSummary } from "@/lib/stock/levels";
-import { isCompleteDate } from "@/lib/domain/date";
+import { changedLevels, groupLog, movedQty, type StockLogGroup } from "@/lib/stock/log-groups";
 import type { StockEntryKind } from "@/lib/domain/types";
 import { formatOreKr, formatSigned } from "@/lib/ui/format";
 
@@ -86,169 +88,184 @@ export default function StockLogClient({
   const { href, traits } = useStock();
   const router = useProgressRouter();
   const { params } = useOwnLocation();
-  const controls = useTableControls();
-  // Opens every night's breakdown at once, for reconciling a night by hand.
-  const [showRevisions, setShowRevisions] = useState(false);
+  const local = useTableControls();
+  // Opens every row's products at once, for reading the log line by line.
+  const [showAll, setShowAll] = useState(false);
 
-  // The filters live in the URL, not state, so a filtered view can be linked.
-  const setParam = (key: string, value: string) => {
+  // The filters live in the URL, not state, so a filtered view can be linked: several values in one comma-separated
+  // parameter (`?kind=PURCHASE,COUNT`), narrowed on the server. Everything in one write, since each is a navigation.
+  const setParams = (values: Record<string, string>) => {
     const next = new URLSearchParams(params.toString());
-    if (value) next.set(key, value);
-    else next.delete(key);
-    router.push(`${href("/history")}?${next.toString()}`);
+    for (const [key, value] of Object.entries(values)) {
+      if (value) next.set(key, value);
+      else next.delete(key);
+    }
+    local.setPage(0);
+    const search = next.toString();
+    router.replace(href("/history") + (search ? `?${search}` : ""), { scroll: false });
   };
+  const [dateFrom, setDateFrom] = useUrlDraft(filter.from ?? "", (from) => setParams({ from }), {
+    ready: wholeOrEmpty,
+  });
+  const [dateTo, setDateTo] = useUrlDraft(filter.to ?? "", (to) => setParams({ to }), {
+    ready: wholeOrEmpty,
+  });
+  // The table's filter panel holds every dropdown's picks in one list, so each value names its parameter.
+  const picked = { product: filter.productIds, kind: filter.kinds, place: filter.placeIds };
+  const controls: ClientControls = {
+    ...local,
+    picks: Object.entries(picked).flatMap(([key, ids]) => ids.map((id) => `${key}:${id}`)),
+    setPicks: (picks) =>
+      setParams(
+        Object.fromEntries(
+          Object.keys(picked).map((key) => [
+            key,
+            picks
+              .filter((v) => v.startsWith(`${key}:`))
+              .map((v) => v.slice(key.length + 1))
+              .join(","),
+          ]),
+        ),
+      ),
+    dateFrom,
+    setDateFrom,
+    dateTo,
+    setDateTo,
+    clearFilters: () => setParams({ product: "", kind: "", place: "", from: "", to: "" }),
+  };
+  // No predicates: the server has already narrowed the rows.
+  const filters = [
+    {
+      label: t("log.filter.product"),
+      options: products.map((p) => ({ value: `product:${p.id}`, label: p.name })),
+    },
+    {
+      label: t("log.filter.kind"),
+      options: kindsOf(traits).map((k) => ({ value: `kind:${k}`, label: t(`kind.${k}`) })),
+    },
+    ...(places.length > 0
+      ? [
+          {
+            label: t("log.filter.place"),
+            options: places.map((p) => ({ value: `place:${p.id}`, label: p.name })),
+          },
+        ]
+      : []),
+  ];
 
-  // Several values in one comma-separated parameter: `?kind=PURCHASE,COUNT`.
-  const setMany = (key: string, values: string[]) => setParam(key, values.join(","));
+  const groups = useMemo(() => groupLog(log), [log]);
 
-  // On a phone a movement is "what, when, how much" and a chevron. The rest is `hide` (a tap away): seven labelled lines per row reads worst on a narrow screen.
-  const columns: Column<StockLogRowDto>[] = [
+  /** What happened, in words: the kind, with the place it went to or who on the board took it. */
+  const whatOf = ({ head }: StockLogGroup) => {
+    if (head.eventId) return head.tagName ?? t("log.duringTheNight");
+    const kind = head.kind ? t(`kind.${head.kind}`) : t("log.duringTheNight");
+    const who = head.placeName ?? head.memberName;
+    return who ? `${kind} - ${who}` : kind;
+  };
+  const whatHref = ({ head }: StockLogGroup) =>
+    head.eventId
+      ? href(`/events/${head.eventId}`)
+      : head.memberId && boardLinked
+        ? `/board/invoices/${head.memberId}`
+        : null;
+
+  // A row is one thing that happened, and what it did to each product is under it. On a phone it is "what, when, how much".
+  const columns: Column<StockLogGroup>[] = [
     {
       key: "date",
       header: t("log.col.date"),
       className: "tabular-nums whitespace-nowrap",
-      value: (r) => r.occurredAt,
+      value: (g) => g.head.occurredAt,
       sortable: true,
+      dateRange: true,
       mobile: "meta",
       mobileOrder: 1,
-      mobileCell: (r) => r.occurredAt,
-      cell: (r) => (
-        <>
-          {r.occurredAt}
-          {r.recordedAt !== r.occurredAt && (
-            <span className="block text-xs text-muted">
-              {t("log.recorded", { date: r.recordedAt })}
-            </span>
-          )}
-        </>
-      ),
-    },
-    {
-      key: "product",
-      header: t("log.col.product"),
-      value: (r) => r.productName,
-      sortable: true,
-      searchable: true,
-      mobile: "title",
-      cell: (r) => (
-        <Link href={href(`/${r.productId}`)} className="font-medium hover:underline">
-          {r.productName}
-        </Link>
-      ),
+      cell: (g) => g.head.occurredAt,
     },
     {
       key: "kind",
       header: t("log.col.kind"),
-      value: (r) => (r.kind ? t(`kind.${r.kind}`) : t("log.duringTheNight")),
+      value: (g) => `${whatOf(g)} ${g.head.note ?? ""}`,
       sortable: true,
       searchable: true,
-      mobile: "meta",
-      // A night's line covers up to three directions, so it is named by the event instead.
-      cell: (r) =>
-        r.kind ? (
-          t(`kind.${r.kind}`)
-        ) : (
-          <span className="text-muted">{t("log.duringTheNight")}</span>
-        ),
-    },
-    {
-      key: "units",
-      header: t("log.col.units"),
-      align: "right",
-      className: "tabular-nums",
-      mobile: "status",
-      // A pub spill keeps its count in its own column, since it must not move the shelf. A cellar write-off took stock off the shelf, so it reads out of `units` like any removal.
-      cell: (r) => {
-        const n = r.kind === "WASTE" ? -r.spilledQty : r.units;
-        return n === 0 ? (
-          <span className="text-muted">-</span>
-        ) : (
-          <span className={toneFor(n)}>{formatSigned(n)}</span>
+      mobile: "title",
+      mobileCell: whatOf,
+      cell: (g) => {
+        const to = whatHref(g);
+        return (
+          <span className="min-w-0">
+            {to ? (
+              <Link href={to} className="font-medium hover:underline">
+                {whatOf(g)}
+              </Link>
+            ) : (
+              <span className="font-medium">{whatOf(g)}</span>
+            )}
+            {g.head.eventId && (
+              <span className="block text-xs text-muted">{t("log.col.event")}</span>
+            )}
+            {g.head.note && <span className="block text-xs text-muted">{g.head.note}</span>}
+          </span>
         );
       },
-      value: (r) => (r.kind === "WASTE" ? -r.spilledQty : r.units),
-      sortable: true,
     },
     {
-      key: "open",
-      header: t("log.col.open"),
-      align: "right",
-      className: "tabular-nums whitespace-nowrap",
-      mobile: "hide",
-      cell: (r) => levelSummary(r.open) || <span className="text-muted">-</span>,
+      key: "products",
+      header: t("log.col.products"),
+      value: (g) => g.lines.map((l) => l.productName).join(", "),
+      searchable: true,
+      mobile: "meta",
+      mobileOrder: 2,
+      mobileCell: (g) =>
+        g.lines.length === 1
+          ? g.lines[0]!.productName
+          : t("log.productCount", { count: g.lines.length }),
+      cell: (g) => <ProductsCell group={g} />,
     },
     {
       key: "value",
       header: t("log.col.value"),
       align: "right",
-      className: "tabular-nums",
-      mobile: "trailing",
-      cell: (r) =>
-        r.valueDeltaOre === 0 ? (
-          <span className="text-muted">-</span>
-        ) : (
-          <span className={toneFor(r.valueDeltaOre)}>
-            {formatOreKr(r.valueDeltaOre, { sign: true })}
-          </span>
-        ),
-    },
-    // A night in the bar's stock, a place in the café's: where the movement was charged. A withdrawal names who took it.
-    {
-      key: "event",
-      header: traits.usesPlaces ? t("log.col.place") : t("log.col.event"),
-      value: (r) =>
-        r.tagName ??
-        r.placeName ??
-        (r.memberName ? t("log.boardMember", { name: r.memberName }) : ""),
+      className: "tabular-nums whitespace-nowrap",
+      value: (g) => g.valueDeltaOre,
       sortable: true,
-      searchable: true,
-      mobile: "hide",
-      cell: (r) =>
-        r.eventId ? (
-          <Link href={href(`/events/${r.eventId}`)} className="hover:underline">
-            {r.tagName}
-          </Link>
-        ) : r.placeName ? (
-          r.placeName
-        ) : r.memberName ? (
-          boardLinked ? (
-            <Link href={`/board/invoices/${r.memberId}`} className="hover:underline">
-              {t("log.boardMember", { name: r.memberName })}
-            </Link>
-          ) : (
-            t("log.boardMember", { name: r.memberName })
-          )
-        ) : (
-          <span className="text-muted">-</span>
-        ),
+      mobile: "trailing",
+      cell: (g) => <Value ore={g.valueDeltaOre} />,
     },
     {
       key: "actor",
       header: t("log.col.actor"),
       className: "text-muted",
-      value: (r) => r.actorName,
+      value: (g) => g.actorNames.join(", "),
       sortable: true,
       searchable: true,
       mobile: "hide",
-      cell: (r) => r.actorName,
+      from: "lg",
+      cell: (g) => g.actorNames.join(", "),
     },
     {
-      key: "note",
-      header: t("log.col.note"),
-      className: "text-muted",
-      searchable: true,
-      value: (r) => r.note ?? "",
+      key: "recorded",
+      header: t("log.col.recorded"),
+      className: "tabular-nums whitespace-nowrap text-muted",
+      value: (g) => g.head.recordedAt,
+      sortable: true,
       mobile: "hide",
-      cell: (r) => (
-        <>
-          {r.expenseId && (
-            <Link href={`/expenses/${r.expenseId}`} className="link">
-              {r.expenseReference ?? t("log.expense")}
-            </Link>
-          )}
-          {r.note && <span className="block">{r.note}</span>}
-        </>
-      ),
+      cell: (g) => g.head.recordedAt,
+    },
+    {
+      key: "expense",
+      header: t("log.expense"),
+      className: "whitespace-nowrap",
+      value: (g) => g.head.expenseReference ?? "",
+      searchable: true,
+      mobile: "hide",
+      hidden: !log.some((r) => r.expenseId),
+      cell: ({ head }) =>
+        head.expenseId && (
+          <Link href={`/expenses/${head.expenseId}`} className="link">
+            {head.expenseReference ?? t("log.expense")}
+          </Link>
+        ),
     },
   ];
 
@@ -256,92 +273,41 @@ export default function StockLogClient({
     // No back link: the log is one of Lager's tabs.
     <PageShell title={t("history.title")} width="wide">
       <Card>
-        {/* No header: the title names the log. Filters ride the table's toolbar beside the search. */}
+        {/* No header: the title names the log. */}
         <ClientDataTable
           columns={columns}
-          rows={log}
+          rows={groups}
           controls={controls}
-          rowKey={(r) => r.id}
+          rowKey={(g) => g.id}
           searchPlaceholder={t("log.searchPlaceholder")}
+          filter={filters}
           action={
-            // `shrink!`: the toolbar sets its action `flex-none`, which kept these filters on one line past the card's edge.
-            // On a phone a grid: the product across, kind and place side by side, the two dates across, the box last.
-            <div className="grid min-w-0 grid-cols-2 gap-2 sm:flex sm:shrink! sm:flex-wrap sm:items-center sm:justify-end">
-              <span className="order-last col-span-2 flex h-9 items-center gap-2 text-sm text-muted sm:order-none sm:h-8">
-                <Checkbox
-                  checked={showRevisions}
-                  onChange={() => setShowRevisions((on) => !on)}
-                  label={t("log.showRevisions")}
-                />
-                {t("log.showRevisions")}
-              </span>
+            <>
               {/* Arrived at from a night, not picked here, so it is shown only while it holds, and pressed away. */}
               {filter.eventId && (
                 <Button
                   variant="secondary"
-                  className="col-span-2 min-w-0"
-                  onClick={() => setParam("event", "")}
+                  className="min-w-0"
+                  onClick={() => setParams({ event: "" })}
                   title={t("log.filter.clearEvent")}
                 >
                   <span className="truncate">{eventName ?? t("log.filter.event")}</span>
                   <IconX className="size-4" aria-label={t("log.filter.clearEvent")} />
                 </Button>
               )}
-              {/* Several at a time, so "everything except stocktakes" is one pass. */}
-              <div className="col-span-2 min-w-0 sm:min-w-48">
-                <MultiCombobox
-                  values={filter.productIds}
-                  onChange={(v) => setMany("product", v)}
-                  options={products.map((p) => ({ value: p.id, label: p.name }))}
-                  placeholder={t("log.filter.allProducts")}
-                  searchPlaceholder={t("log.filter.searchProduct")}
-                  clearLabel={t("log.filter.allProducts")}
-                  aria-label={t("log.filter.product")}
-                />
-              </div>
-              <div className={cn("min-w-0 sm:min-w-36", places.length === 0 && "col-span-2")}>
-                <MultiCombobox
-                  values={filter.kinds}
-                  onChange={(v) => setMany("kind", v)}
-                  options={kindsOf(traits).map((k) => ({
-                    value: k,
-                    label: t(`kind.${k}`),
-                  }))}
-                  placeholder={t("log.filter.allKinds")}
-                  clearLabel={t("log.filter.allKinds")}
-                  aria-label={t("log.filter.kind")}
-                />
-              </div>
-              {places.length > 0 && (
-                <div className="min-w-0 sm:min-w-36">
-                  <MultiCombobox
-                    values={filter.placeIds}
-                    onChange={(v) => setMany("place", v)}
-                    options={places.map((p) => ({ value: p.id, label: p.name }))}
-                    placeholder={t("log.filter.allPlaces")}
-                    clearLabel={t("log.filter.allPlaces")}
-                    aria-label={t("log.filter.place")}
-                  />
-                </div>
-              )}
-              <span className="col-span-2 flex items-center gap-2">
-                <DateFilter
-                  label={t("log.filter.from")}
-                  value={filter.from ?? ""}
-                  onCommit={(v) => setParam("from", v)}
-                />
-                <span className="text-xs text-muted">-</span>
-                <DateFilter
-                  label={t("log.filter.to")}
-                  value={filter.to ?? ""}
-                  onCommit={(v) => setParam("to", v)}
-                />
-              </span>
-            </div>
+              <ExpandToggle open={showAll} onToggle={() => setShowAll((on) => !on)}>
+                {t("log.showAll")}
+              </ExpandToggle>
+            </>
           }
-          // What a night's line is made of: up to three directions and, for a spirit, several rungs.
-          expansion={(r) => (r.parts?.length ? <Parts row={r} /> : null)}
-          expandAll={showRevisions}
+          // A lone product with nothing more to say is all on its row already.
+          expansion={(g) =>
+            g.lines.length > 1 || changedLevels(g.lines).length > 0 ? (
+              <Lines lines={g.lines} />
+            ) : null
+          }
+          // Open while searching too: the product searched for may be one of those the row only counts.
+          expandAll={showAll || controls.query.trim() !== ""}
           empty={t("log.empty")}
         />
       </Card>
@@ -349,61 +315,104 @@ export default function StockLogClient({
   );
 }
 
-/** One of the two date filters. The masked input reports every keystroke, so it keeps what is typed and commits only a complete date or nothing. */
-function DateFilter({
-  label,
-  value,
-  onCommit,
-}: {
-  label: string;
-  value: string;
-  onCommit: (value: string) => void;
-}) {
-  const [typed, setTyped] = useState(value);
-  // A date arriving from the URL wins over a half-typed one, adjusted during render so the field never paints the previous filter's date.
-  const [fromUrl, setFromUrl] = useState(value);
-  if (fromUrl !== value) {
-    setFromUrl(value);
-    setTyped(value);
-  }
-
-  return (
-    // 10rem, as the table's own date filter (components/ui/data-table.tsx). At 8rem the field ran into the next one.
-    <span className="min-w-0 flex-1 sm:w-40 sm:flex-none sm:shrink-0">
-      <DateInput
-        value={typed}
-        placeholder={label}
-        aria-label={label}
-        onChange={(e) => {
-          const next = e.target.value;
-          setTyped(next);
-          if (next === "" || isCompleteDate(next)) onCommit(next);
-        }}
-      />
-    </span>
+function Value({ ore }: { ore: number }) {
+  return ore === 0 ? (
+    <span className="text-muted">-</span>
+  ) : (
+    <span className={toneFor(ore)}>{formatOreKr(ore, { sign: true })}</span>
   );
 }
 
-/** What a night's line is made of: the movements behind it (out, back, spilled, and the rung for a spirit). Who did it is the event's own feed. */
-function Parts({ row }: { row: StockLogRowDto }) {
+function Quantity({ n }: { n: number }) {
+  return n === 0 ? (
+    <span className="text-muted">-</span>
+  ) : (
+    <span className={toneFor(n)}>{formatSigned(n)}</span>
+  );
+}
+
+/** How many names a row gives before it counts the rest. */
+const NAMED = 2;
+
+/** The products of a row: a lone one with how many, else the first names and how many more. */
+function ProductsCell({ group: { lines } }: { group: StockLogGroup }) {
   const t = useTranslations("stock");
+  const { href } = useStock();
+  if (lines.length === 1) {
+    const line = lines[0]!;
+    return (
+      <>
+        <Link href={href(`/${line.productId}`)} className="hover:underline">
+          {line.productName}
+        </Link>
+        <span className="ml-2 tabular-nums">
+          <Quantity n={movedQty(line)} />
+        </span>
+      </>
+    );
+  }
+  const more = lines.length - NAMED;
   return (
-    <ul className="divide-y divide-divider py-1 text-xs">
-      {row.parts?.map((part) => (
-        <li key={`${part.kind}-${part.level}`} className="flex items-baseline gap-3 py-1.5">
-          <span className="w-16 shrink-0 font-medium">
-            {part.kind === "COUNT" ? t("log.counted") : t(`kind.${part.kind}`)}
-          </span>
-          <span className="w-20 shrink-0 text-muted">
-            {row.productKind === "VOLUME"
-              ? part.level === 0
-                ? t("event.level.sealed")
-                : t("event.level.rung", { level: part.level })
-              : ""}
-          </span>
-          <span className="tabular-nums">{part.qty}</span>
-        </li>
-      ))}
-    </ul>
+    <>
+      {lines
+        .slice(0, NAMED)
+        .map((l) => l.productName)
+        .join(", ")}
+      {more > 0 && <span className="text-muted"> {t("log.more", { count: more })}</span>}
+    </>
+  );
+}
+
+const FIGURE = "w-16 py-1.5 pl-3 text-right tabular-nums whitespace-nowrap";
+
+/**
+ * What a row changed for each product, as a table: whole ones, opened bottles by level, and the value. The difference
+ * only: what went out and came back is on the event. Only the levels that changed get a column.
+ */
+function Lines({ lines }: { lines: StockLogRowDto[] }) {
+  const t = useTranslations("stock");
+  const { href } = useStock();
+  const levels = changedLevels(lines);
+  return (
+    <div className="overflow-x-auto py-1">
+      <table className="text-sm">
+        <thead>
+          <tr className="text-left text-xs text-muted">
+            <th className="min-w-40 py-1.5 font-medium md:w-64">{t("log.col.product")}</th>
+            <th className={cn(FIGURE, "font-medium")}>
+              {levels.length > 0 ? t("log.col.whole") : t("log.col.units")}
+            </th>
+            {levels.map((level) => (
+              <th key={level} className={cn(FIGURE, "font-medium")}>
+                {t("event.level.rung", { level })}
+              </th>
+            ))}
+            <th className={cn(FIGURE, "w-28 font-medium")}>{t("log.col.value")}</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-divider border-t border-divider">
+          {lines.map((line) => (
+            <tr key={line.id}>
+              <td className="py-1.5">
+                <Link href={href(`/${line.productId}`)} className="hover:underline">
+                  {line.productName}
+                </Link>
+              </td>
+              <td className={FIGURE}>
+                <Quantity n={movedQty(line)} />
+              </td>
+              {levels.map((level) => (
+                <td key={level} className={FIGURE}>
+                  <Quantity n={line.open[level]} />
+                </td>
+              ))}
+              <td className={FIGURE}>
+                <Value ore={line.valueDeltaOre} />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

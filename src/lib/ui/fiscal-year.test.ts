@@ -21,6 +21,12 @@ describe("fiscalYearApplies", () => {
     }
   });
 
+  it("applies to the stock sheets that open an utlägg", () => {
+    expect(fiscalYearApplies("/stock/alcohol/delivery")).toBe(true);
+    expect(fiscalYearApplies("/stock/alcohol/return")).toBe(true);
+    expect(fiscalYearApplies("/stock/alcohol/history")).toBe(false);
+  });
+
   it("does not apply to pages outside the books", () => {
     expect(fiscalYearApplies("/stock")).toBe(false);
     expect(fiscalYearApplies("/faq")).toBe(false);

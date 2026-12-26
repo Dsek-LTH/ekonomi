@@ -423,15 +423,16 @@ export default function EventClient({
   });
 
   // ── The grid ──
-  // Same cell vocabulary as the voucher editor (components/voucher-editor.tsx): `divide-*` rules, a fixed layout, and `p-0` cells around a bare
-  // full-height input so the focus ring lands on the cell.
-  const headerCell = "px-2 py-1.5 text-center font-medium";
+  // A ruled grid, in the lightest rule there is: forty rows of figures are followed across by their lines. Tinted fields in an open
+  // list were tried and read worse, since the boxes outweighed the figures. So a cell is bare until pointed at or typed in.
+  const headerCell = "py-1.5 font-medium";
   /** How many columns a full-width row spans: all from md, the three that show on a phone. A span counts only displayed cells. */
   const span = phone ? 3 : CELL_KINDS.length + 2;
-  // 32px, not the voucher editor's 40: an event sheet runs to forty products and their rungs.
+  // 32px, not the voucher editor's 40: an event sheet runs to forty products and their rungs. A figure is heavier than the 0 of an
+  // empty box, so what the night moved stands out.
   // `scroll-mt`: a cell moved to by keyboard stops below the pinned toolbar and head, not under them.
   const cellInput =
-    "block h-8 w-full scroll-mt-[calc(var(--sticky-top)+0.5rem+var(--sheet-tools,0px)+2rem)] px-2 text-center text-sm tabular-nums placeholder:text-muted focus-inset";
+    "focus-inset block h-8 w-full scroll-mt-[calc(var(--sticky-top)+0.5rem+var(--sheet-tools,0px)+2rem)] px-2 text-center text-sm font-medium tabular-nums transition-colors placeholder:font-normal placeholder:text-faint";
 
   /**
    * The rows a product takes up: a can is one row, a spirit its name then one row per rung of its ladder.
@@ -561,15 +562,17 @@ export default function EventClient({
         className={cn(
           cellInput,
           // A figure that cannot be booked over one on its way to the log over one that merely holds working.
-          // One background per cell, never two: cn() only joins, and a `bg-transparent` beside a tint won or lost
+          // One background per cell, never two: cn() only joins, and a second one beside a tint won or lost
           // by stylesheet order (it hid the red).
           fault
-            ? "bg-danger-soft font-medium text-danger"
+            ? "bg-danger-soft text-danger"
             : changed
-              ? "bg-warning-soft/60 font-medium"
+              ? "bg-warning-soft/60"
               : sum
                 ? "bg-accent-soft/40"
-                : "bg-transparent",
+                : canManage
+                  ? "bg-transparent hover:bg-hover"
+                  : "bg-transparent",
         )}
         title={fault ? t(`fault.${fault}`) : sum}
         aria-invalid={fault ? true : undefined}
@@ -590,8 +593,24 @@ export default function EventClient({
     month: "long",
     year: "numeric",
   }).format(new Date(`${event.date}T12:00:00`));
-  const weekday = new Intl.DateTimeFormat(locale, { weekday: "long" }).format(
-    new Date(`${event.date}T12:00:00`),
+
+  // What the night's consumption is charged on. Empty, the stock's place or the stock itself decides.
+  const costCenter = (
+    <>
+      <span className="text-muted">{t("event.field.costCenter")}</span>
+      <Combobox
+        value={event.costCenterId ?? ""}
+        onChange={(id) =>
+          void patchEvent({ name: event.name, date: event.date, costCenterId: id || null })
+        }
+        options={costCenterOptions}
+        placeholder={t("event.field.costCenterDefault")}
+        aria-label={t("event.field.costCenter")}
+        disabled={!canManage || pending !== null}
+        allowClear
+        width="md"
+      />
+    </>
   );
 
   return (
@@ -605,6 +624,7 @@ export default function EventClient({
           placeholder={t("event.field.namePlaceholder")}
           disabled={!canManage}
           onSave={rename}
+          bare
         />
       }
       back={href("/events")}
@@ -612,18 +632,15 @@ export default function EventClient({
       // What applies to the whole night: how it is drawn and the menu of what is done to the night itself.
       aside={
         <>
-          {/* The night's date at the end of the title line, the weekday in words beside the field. */}
+          {/* The night's date at the end of the title line. */}
           <span className="text-sm text-muted">
             {canManage ? (
-              <>
-                <span className="capitalize">{weekday}</span>{" "}
-                <EditableText
-                  value={event.date}
-                  type="date"
-                  label={t("event.changeDate")}
-                  onSave={(date) => (date ? patchEvent({ name: event.name, date }) : false)}
-                />
-              </>
+              <EditableText
+                value={event.date}
+                type="date"
+                label={t("event.changeDate")}
+                onSave={(date) => (date ? patchEvent({ name: event.name, date }) : false)}
+              />
             ) : (
               <span className="capitalize">{longDate}</span>
             )}
@@ -667,21 +684,9 @@ export default function EventClient({
         </Card>
       ) : (
         <>
-          {/* What the night's consumption is charged on. Empty, the stock's place or the stock itself decides. */}
-          <div className="mb-3 flex items-center gap-3 text-sm">
-            <span className="text-muted">{t("event.field.costCenter")}</span>
-            <Combobox
-              value={event.costCenterId ?? ""}
-              onChange={(id) =>
-                void patchEvent({ name: event.name, date: event.date, costCenterId: id || null })
-              }
-              options={costCenterOptions}
-              placeholder={t("event.field.costCenterDefault")}
-              aria-label={t("event.field.costCenter")}
-              disabled={!canManage || pending !== null}
-              allowClear
-              width="md"
-            />
+          {/* From sm a manager has it at the end of the toolbar instead. On a phone the pinned toolbar has no room to spare. */}
+          <div className={cn("mb-3 flex items-center gap-3 text-sm", canManage && "sm:hidden")}>
+            {costCenter}
           </div>
           <Card ref={cardRef}>
             {/* Add and scan, pinned with the column head below so they are at hand down a
@@ -698,7 +703,7 @@ export default function EventClient({
               {/* Add and scan, for whoever may book. There is no search: the sheet is one night's
                   products, short enough to read, and adding by name already finds a product. */}
               {canManage && (
-                <div className="flex flex-wrap items-center gap-2 border-b border-border px-inset py-2">
+                <div className="flex flex-wrap items-center gap-2 px-inset py-2">
                   {/* Picking by name puts that product on the event, and an unknown name offers to
                     make it. A code the event already has, scanned, jumps to its row. */}
                   <div className="min-w-0 flex-1 sm:w-64 sm:flex-none">
@@ -716,12 +721,15 @@ export default function EventClient({
                       align="left"
                     />
                   </div>
-                  <Button phoneIcon={t("event.sheet.scan")} variant="secondary" onClick={scan}>
+                  <Button iconOnly={t("scan.title")} variant="secondary" onClick={scan}>
                     <IconScan className="size-4" />
                   </Button>
+                  <div className="ml-auto hidden items-center gap-3 text-sm sm:flex">
+                    {costCenter}
+                  </div>
                 </div>
               )}
-              <div className="border-b border-border px-inset md:hidden">
+              <div className="px-inset md:hidden">
                 <FilterTabs
                   options={CELL_KINDS.map((kind) => ({ value: kind, label: t(`kind.${kind}`) }))}
                   value={column}
@@ -732,7 +740,7 @@ export default function EventClient({
               </div>
             </div>
 
-            {/* No CardBody: the sheet is ruled to the card's own edge, as in the voucher editor. */}
+            {/* No CardBody: the rules between products run to the card's own edge. */}
             {/* A manager's empty event still draws the head, under the toolbar that fills it. */}
             {rows.length === 0 && !canManage ? (
               <div className="px-inset py-6">
@@ -749,11 +757,11 @@ export default function EventClient({
                 {/* table-fixed: header percentages decide the columns, so a long name cannot push them. */}
                 <table className="w-full table-fixed border-collapse text-sm">
                   {/* Pinned under the toolbar (--sheet-tools) and whatever the shell pins
-                      (--sticky-top, app-shell.tsx). A collapsed border stays behind with the
-                      table, so the rule under the head is a shadow. */}
+                      (--sticky-top, app-shell.tsx), so it is filled. A collapsed border stays behind
+                      with the table, so the rule under the head is a shadow. */}
                   <thead className="sticky top-[calc(var(--sticky-top)+0.5rem+var(--sheet-tools,0px))] z-10">
-                    <tr className="divide-x divide-border border-b border-border bg-surface text-xs text-muted [&>th]:shadow-[inset_0_-1px_0_var(--color-border)]">
-                      <th className={cn(headerCell, "w-[34%] text-left")}>
+                    <tr className="divide-x divide-divider bg-background text-xs text-muted [&>th]:shadow-[inset_0_-1px_0_var(--color-divider)]">
+                      <th className={cn(headerCell, "w-[34%] pl-inset pr-2 text-left")}>
                         {t("event.col.product")}
                       </th>
                       {CELL_KINDS.map((kind) => (
@@ -761,32 +769,32 @@ export default function EventClient({
                           key={kind}
                           className={cn(
                             headerCell,
-                            "w-[15%]",
+                            "w-[15%] px-2 text-center",
                             kind !== column && "hidden md:table-cell",
                           )}
                         >
                           {t(`kind.${kind}`)}
                         </th>
                       ))}
-                      <th className={cn(headerCell, "w-[21%]")}>{t("event.col.sold")}</th>
+                      <th className={cn(headerCell, "w-[21%] pl-2 pr-inset text-right")}>
+                        {t("event.col.sold")}
+                      </th>
                     </tr>
                   </thead>
 
                   {groups.map(([group, ids]) => (
                     <Fragment key={group}>
                       <tbody>
-                        {/* The type's header in ink on the full surface, so the sheet reads as its groups. A
-                            spirit's own row is a fainter tint of it, which binds its rungs to it and keeps one
-                            spirit apart from the next without passing for a header. */}
-                        <tr className="border-y border-border bg-surface">
-                          <td colSpan={span - 1} className="px-3 py-1.5">
+                        {/* The type's header, a band, so the sheet reads as its groups at a glance. */}
+                        <tr className="border-y border-divider bg-surface">
+                          <td colSpan={span - 1} className="py-1.5 pl-inset pr-2">
                             <span className="flex items-center gap-2 text-sm font-semibold">
                               <CategoryMark category={byId.get(ids[0])?.category} />
                               {byId.get(ids[0])?.groupName}
                             </span>
                           </td>
                           {/* The group's cost, under Gick åt: the sum of its rows. */}
-                          <td className="px-2 py-1.5 text-center text-sm font-semibold tabular-nums">
+                          <td className="py-1.5 pl-2 pr-inset text-right text-sm font-semibold tabular-nums">
                             {groupOre(ids) > 0 && formatOreKr(groupOre(ids))}
                           </td>
                         </tr>
@@ -835,11 +843,11 @@ export default function EventClient({
                   {/* The whole night: the figure the occasions list shows. */}
                   {rows.length > 0 && (
                     <tfoot>
-                      <tr className="border-t border-border bg-surface/60 font-medium">
-                        <td colSpan={span - 1} className="px-2 py-1.5">
+                      <tr className="border-t border-border font-semibold">
+                        <td colSpan={span - 1} className="py-3 pl-inset pr-2">
                           {t("event.sheet.total")}
                         </td>
-                        <td className="px-2 py-1.5 text-center tabular-nums">
+                        <td className="py-3 pl-2 pr-inset text-right tabular-nums">
                           {formatOreKr(groupOre(rows))}
                         </td>
                       </tr>

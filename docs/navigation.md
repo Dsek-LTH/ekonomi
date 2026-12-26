@@ -215,4 +215,7 @@ that cares asks for it there.
   its path or list of years to pick from.
 - On a page it does not narrow, the picker stands greyed out
   (`fiscalYearApplies`), so the header keeps its shape.
+- A stock's delivery and return sheets keep the picker live, since the utlägg
+  they open is made in the picked year. The sheet checks the date before it
+  writes anything. Saved without an utlägg, its date is not held to the year.
 - No page has a year picker of its own, and nothing else uses the cookie.

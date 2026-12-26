@@ -50,7 +50,7 @@ export function SidebarPanel({
         {open && (
           <Modal label={sheetLabel} onClose={() => setOpen(false)} className="max-w-md">
             <ModalHeader title={sheetLabel} />
-            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2">
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-2 nest-panel-2">
               <PickedCtx.Provider value={() => setOpen(false)}>{children}</PickedCtx.Provider>
             </div>
           </Modal>

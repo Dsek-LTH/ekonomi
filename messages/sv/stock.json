@@ -81,16 +81,10 @@
   },
   "log": {
     "empty": "Inga rörelser i det här urvalet.",
-    "recorded": "infört {date}",
     "expense": "Utlägg",
     "filter": {
       "product": "Produkt",
-      "allProducts": "Alla produkter",
-      "searchProduct": "Sök produkt…",
       "kind": "Vad hände",
-      "allKinds": "Allt",
-      "from": "Från",
-      "to": "Till",
       "place": "Plats",
       "allPlaces": "Alla platser",
       "event": "Tillfälle",
@@ -98,21 +92,21 @@
     },
     "col": {
       "date": "Datum",
+      "recorded": "Infört",
       "product": "Produkt",
+      "whole": "Hela",
+      "products": "Produkter",
       "kind": "Vad hände",
       "units": "Antal",
       "actor": "Registrerad av",
-      "note": "Anteckning",
-      "open": "Öppnade",
       "value": "Värde",
-      "event": "Tillfälle",
-      "place": "Plats"
+      "event": "Tillfälle"
     },
     "searchPlaceholder": "Sök i loggen…",
-    "showRevisions": "Visa uppdelning",
-    "duringTheNight": "Under kvällen",
-    "counted": "Räknat",
-    "boardMember": "Styrelsen, {name}"
+    "showAll": "Fäll ut alla",
+    "productCount": "{count} produkter",
+    "more": "och {count} till",
+    "duringTheNight": "Under kvällen"
   },
   "products": {
     "systembolaget": {
@@ -341,7 +335,6 @@
     "search": "Sök tillfälle…",
     "empty": "Inga tillfällen ännu. Skapa ett innan du tar ut varor.",
     "new": "Nytt tillfälle",
-    "newHint": "Ett tillfälle är en kväll eller ett evenemang. Allt som tas ut och lämnas tillbaka bokförs på det.",
     "create": "Skapa",
     "saveFailed": "Tillfället kunde inte skapas.",
     "rename": "Byt namn på tillfället",
@@ -359,7 +352,6 @@
     "movements": "{count, plural, =1 {1 rörelse i loggen} other {# rörelser i loggen}}",
     "field": {
       "name": "Namn",
-      "nameHint": "Det du kallar kvällen. Namnet väljs sedan i listan, så stavningen behöver bara bestämmas en gång.",
       "costCenter": "Kostnadsställe",
       "costCenterDefault": "Lagrets vanliga",
       "nameRequired": "Tillfället behöver ett namn",
@@ -390,7 +382,6 @@
         "nothingOut": "Inget är utlämnat på tillfället ännu, så inget kan komma tillbaka eller gå sönder."
       },
       "newProduct": "Lägg upp ”{name}”",
-      "scan": "Skanna streckkod. Produkten läggs till. Står den redan på tillfället hoppar du till dess rad",
       "save": "Spara",
       "discard": "Rensa",
       "unsaved": "{count, plural, =1 {1 ruta väntar på att sparas} other {# rutor väntar på att sparas}}",

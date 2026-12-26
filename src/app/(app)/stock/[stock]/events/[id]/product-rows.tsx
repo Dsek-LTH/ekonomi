@@ -6,10 +6,10 @@ import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { Bottle } from "@/components/stock/bottle-levels";
 import { useStock } from "@/components/stock/stock-context";
-import { PlainButton } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import { Combobox, type ComboOption } from "@/components/ui/combobox";
 import { IconButton } from "@/components/ui/icon-button";
-import { IconAlert, IconDots, IconSwap, IconTrash, IconX } from "@/components/ui/icons";
+import { IconAlert, IconDots, IconPlus, IconSwap, IconTrash, IconX } from "@/components/ui/icons";
 import { Menu, MenuItem } from "@/components/ui/menu";
 import type { StockLevelDto } from "@/lib/data/stock";
 import { CELL_KINDS, WHOLE, type CellKind } from "@/lib/stock/cells";
@@ -74,11 +74,12 @@ export function ProductRows({
   const isVolume = product.kind === "VOLUME";
   const span = phone ? 3 : CELL_KINDS.length + 2;
 
+  // The rule between products is a step darker than those within one, so a spirit and its rungs read as one thing.
   return (
     <tbody className="divide-y divide-divider border-b border-border last:border-0">
       {/* A spirit's own row carries its name and total, typing happens on the ladder below. A can's one row is both. */}
-      <tr className={cn("divide-x divide-border", isVolume && "bg-surface/40")}>
-        <td className="group px-2 py-1 align-middle">
+      <tr className="divide-x divide-divider">
+        <td className="group py-1 pl-inset pr-2 align-middle">
           <div className="flex items-center justify-between gap-2">
             {swapOptions ? (
               // The name while it is being changed, in place: the row is where "which product is this" is answered.
@@ -163,7 +164,7 @@ export function ProductRows({
           </td>
         ))}
 
-        <td className="px-2 py-1.5 text-center align-middle font-medium tabular-nums">
+        <td className="py-1 pl-2 pr-inset text-right align-middle font-medium tabular-nums">
           {/* What it cost leads, as the event list sums it (lib/stock/event.ts
                                     `soldValue`), and the quantity follows it on the same line, so the
                                     row stays the 32px of its boxes. A product with no cost yet shows
@@ -183,9 +184,9 @@ export function ProductRows({
 
       {isVolume &&
         lines.map((level) => (
-          <tr key={level} className="divide-x divide-border">
+          <tr key={level} className="divide-x divide-divider">
             {/* The rung as the bottle it stands for, and how many of those the night found on the shelf. */}
-            <td className="py-1 pl-4 pr-2 align-middle">
+            <td className="py-1 pl-8 pr-2 align-middle">
               <span className="flex items-center gap-1.5 text-xs text-muted">
                 <Bottle level={level === WHOLE ? 100 : level} />
                 <span className="text-foreground">{rungName(level)}</span>
@@ -208,25 +209,27 @@ export function ProductRows({
           </tr>
         ))}
 
-      {/* The rungs left out, as small buttons under the ladder. Only the first column: the row is a way in, not a line of figures. */}
+      {/* The rungs left out, as the app's small buttons under the ladder, in line with its bottles. The whole row, or
+          four of them wrap in the name's column. */}
       {left.length > 0 && (
         <tr>
-          <td className="py-0.5 pl-4 pr-2">
-            <span className="flex flex-wrap items-center gap-x-3 text-xs">
+          <td colSpan={span} className="py-1 pl-8 pr-2">
+            <span className="flex flex-wrap items-center gap-1.5">
               {left.map((level) => (
-                <PlainButton
+                <Button
                   key={level}
+                  variant="secondary"
+                  size="xs"
                   onClick={() => onShowLevel(level)}
                   title={t("event.sheet.showLevel", { level })}
                   aria-label={t("event.sheet.showLevel", { level })}
-                  className="rounded-control text-muted hover:text-foreground"
                 >
-                  + {rungName(level)}
-                </PlainButton>
+                  <IconPlus className="size-3" />
+                  {rungName(level)}
+                </Button>
               ))}
             </span>
           </td>
-          <td colSpan={span - 1} />
         </tr>
       )}
     </tbody>

@@ -4,7 +4,7 @@ import "server-only";
 import { prisma } from "@/lib/server/db";
 import { impossible, onHand, type OnHand } from "@/lib/stock/onhand";
 import { soldValue, tagTotals, type TagMovement } from "@/lib/stock/event";
-import { cellQty, cellTotals, type CellKind, type CellRow } from "@/lib/stock/cells";
+import { cellTotals, type CellKind, type CellRow } from "@/lib/stock/cells";
 import type { DrinkCategory, StockEntryKind, StockKind } from "@/lib/domain/types";
 import { checkOf, lastEmptied, soonestCheck, type Check, type ShelfStep } from "@/lib/stock/expiry";
 import { OPEN_SUM, openOf } from "@/lib/server/stock-state";
@@ -135,23 +135,14 @@ export async function getStockLevels(stock: StockSlug, asOf?: string): Promise<S
   });
 }
 
-interface StockLogPartDto {
-  kind: StockEntryKind;
-  /** 0 for a whole thing, or the rung. */
-  level: number;
-  /** The cell's own figure: positive, in things. */
-  qty: number;
-}
-
 /**
- * One line of the log: a night's worth of one product, or a single delivery or stocktake. The rows are in
- * `parts`. Who did it is not here: a line covering several movements has no single author (see `getStockChanges`).
+ * One line of the log: a night's worth of one product, or a single delivery or stocktake, as the difference it
+ * made. Who did it is not here: a line covering several movements has no single author (see `getStockChanges`).
  */
 export interface StockLogRowDto {
   id: string;
   productId: string;
   productName: string;
-  productKind: StockKind;
   eventId?: string;
   tagName?: string;
   /** The place a move went to or came back from (docs/stock.md, section 11). */
@@ -172,7 +163,6 @@ export interface StockLogRowDto {
   note?: string;
   expenseId?: string;
   expenseReference?: string;
-  parts?: StockLogPartDto[];
 }
 
 interface StockLogFilter {
@@ -208,7 +198,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
       id: true,
       productId: true,
       kind: true,
-      level: true,
       units: true,
       open80: true,
       open60: true,
@@ -216,13 +205,12 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
       open20: true,
       valueDeltaOre: true,
       spilledQty: true,
-      countedQty: true,
       eventId: true,
       occurredAt: true,
       createdAt: true,
       note: true,
       expenseId: true,
-      product: { select: { name: true, kind: true } },
+      product: { select: { name: true } },
       event: { select: { name: true } },
       actor: { select: { name: true } },
       expense: { select: { reference: true } },
@@ -242,7 +230,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
     const base = {
       productId: r.productId,
       productName: r.product.name,
-      productKind: r.product.kind,
       occurredAt: isoDay(r.occurredAt),
       recordedAt: isoDay(r.createdAt),
       actorName: r.actor.name,
@@ -261,7 +248,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
           spilledQty: 0,
           valueDeltaOre: 0,
           note: opt(r.note),
-          parts: [],
         };
         counts.set(key, line);
         lines.push(line);
@@ -272,9 +258,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
       line.open[40] += r.open40;
       line.open[20] += r.open20;
       line.valueDeltaOre += r.valueDeltaOre;
-      if (r.countedQty != null) {
-        line.parts!.push({ kind: "COUNT", level: r.level, qty: r.countedQty });
-      }
       continue;
     }
 
@@ -310,7 +293,6 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
         open: { 80: 0, 60: 0, 40: 0, 20: 0 },
         spilledQty: 0,
         valueDeltaOre: 0,
-        parts: [],
       };
       nights.set(key, line);
       lines.push(line);
@@ -322,26 +304,8 @@ export async function getStockLog(filter: StockLogFilter): Promise<StockLogRowDt
     line.open[20] += r.open20;
     line.spilledQty += r.spilledQty;
     line.valueDeltaOre += r.valueDeltaOre;
-    line.parts!.push({
-      kind: r.kind,
-      level: r.level,
-      qty: cellQty({
-        kind: r.kind,
-        level: r.level,
-        units: r.units,
-        open: { 80: r.open80, 60: r.open60, 40: r.open40, 20: r.open20 },
-        spilledQty: r.spilledQty,
-      }),
-    });
   }
 
-  // Out, then in, then spill; whole things before the ladder (the order a night is read in).
-  const order: Record<string, number> = { CHECKOUT: 0, RETURN: 1, WASTE: 2 };
-  for (const line of nights.values()) {
-    line.parts!.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || a.level - b.level);
-  }
-  // A count reads whole things first, then down the ladder (the order a shelf is walked).
-  for (const line of counts.values()) line.parts!.sort((a, b) => a.level - b.level);
   return lines;
 }
 

@@ -18,9 +18,7 @@ Scoring system fix
 
 the error handling for levfakt is not nice since you cant see what you missed.
 
-the checkbox when kontering in intäkter moves up and down when clicking it, also center it
 if something lands under skattmästeriet and I move kostnadställe it still says skattmästeriet on the rendered pdf
 add numbered notification under intäkter
 having a datatable sorted, clicking an item and returning should keep the sorting
 behöver dig kolumnen i intäkter visar IR-XXX
-skuggan when hovering icon in profile is not centered

@@ -81,16 +81,10 @@
   },
   "log": {
     "empty": "No movements in this selection.",
-    "recorded": "entered {date}",
     "expense": "Expense",
     "filter": {
       "product": "Product",
-      "allProducts": "All products",
-      "searchProduct": "Search products…",
       "kind": "What happened",
-      "allKinds": "Everything",
-      "from": "From",
-      "to": "To",
       "place": "Place",
       "allPlaces": "All places",
       "event": "Event",
@@ -98,21 +92,21 @@
     },
     "col": {
       "date": "Date",
+      "recorded": "Entered",
       "product": "Product",
+      "whole": "Whole",
+      "products": "Products",
       "kind": "What happened",
       "units": "Quantity",
       "actor": "Recorded by",
-      "note": "Note",
-      "open": "Open bottles",
       "value": "Value",
-      "event": "Event",
-      "place": "Place"
+      "event": "Event"
     },
     "searchPlaceholder": "Search the log…",
-    "showRevisions": "Show the breakdown",
-    "duringTheNight": "During the night",
-    "counted": "Counted",
-    "boardMember": "Board, {name}"
+    "showAll": "Expand all",
+    "productCount": "{count} products",
+    "more": "and {count} more",
+    "duringTheNight": "During the night"
   },
   "products": {
     "systembolaget": {
@@ -341,7 +335,6 @@
     "search": "Search events…",
     "empty": "No events yet. Create one before taking stock out.",
     "new": "New event",
-    "newHint": "An event is a night, or anything else stock is taken out for. Everything taken out and brought back is booked against it.",
     "create": "Create",
     "saveFailed": "The event could not be created.",
     "rename": "Rename the event",
@@ -359,7 +352,6 @@
     "movements": "{count, plural, =1 {1 movement in the log} other {# movements in the log}}",
     "field": {
       "name": "Name",
-      "nameHint": "What you call the night. The name is picked from a list afterwards, so the spelling only has to be settled once.",
       "costCenter": "Cost centre",
       "costCenterDefault": "The stock's usual",
       "nameRequired": "The event needs a name",
@@ -390,7 +382,6 @@
         "nothingOut": "Nothing has gone out on this event yet, so nothing can come back or break."
       },
       "newProduct": "Add “{name}”",
-      "scan": "Scan a barcode. It adds the product. If the event already has it, you jump to its row",
       "save": "Save",
       "discard": "Clear",
       "unsaved": "{count, plural, =1 {1 cell waiting to be saved} other {# cells waiting to be saved}}",

@@ -37,8 +37,11 @@ const APPLIES = [
   "/closing",
 ];
 
+/** A stock's delivery and return sheets: the utlägg they open is made in the year. The rest of the stock is not narrowed. */
+const STOCK_SHEET = /^\/stock\/[^/]+\/(delivery|return)$/;
+
 export function fiscalYearApplies(path: string): boolean {
-  return owningRoute(path, APPLIES) !== null;
+  return owningRoute(path, APPLIES) !== null || STOCK_SHEET.test(path);
 }
 
 /** Whether a `YYYY-MM-DD` (or ISO timestamp) falls in the year. The server uses lib/server/fiscal-year.ts. */
