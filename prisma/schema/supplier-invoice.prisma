@@ -303,8 +303,9 @@ model SupplierInvoiceDocument {
   /// Kontera's facts through readInvoiceScan), so they read nothing again. By
   /// its text layer, or for a scan or a photo by our own OCR service
   /// (docker/ocr). An InvoiceScan (lib/server/invoice-prefill.ts):
-  /// `{ v, fields, where }`, the fields and where each is printed. One of an
-  /// older `v` is read again. Null until read.
+  /// `{ v, fields, where, rows }`, the fields, where each is printed, and the
+  /// invoice's rows for its fördelning. One of an older `v` is read again.
+  /// Null until read.
   scan      Json?
   scannedAt DateTime?
 

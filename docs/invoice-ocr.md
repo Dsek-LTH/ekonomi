@@ -167,15 +167,22 @@ for receipts), and 8 to 12 ms to choose the fields.
   receipt each row is marked in the colour of its fördelning row, and only shown, since a click there belongs to the
   viewer (`components/receipt/use-receipt-rows.ts`, `receipt-rows-list.tsx`).
 - A levfaktura gets the same list once it is split, on `/invoices/new` and on its fördelning
-  (`/invoices/[id]/allocate`). Its documents are read for their rows only when it is split (`lazy`), since its facts
-  and their marks come from the scan at triage. The row reader finds two or more rows on 836 of 1226 cached invoices.
+  (`/invoices/[id]/allocate`). Its rows are kept with the scan at triage (`InvoiceScan.rows`, `lib/server/document-rows.ts`)
+  and fetched when it is split (`GET /api/supplier-invoice-documents/[id]/rows`), so it is not read twice. One
+  scanned before rows were kept is read for them then. Raise `ROWS_VERSION` when rows or moms are read better. The row reader finds two or more rows on 836 of 1226 cached invoices.
 - An invoice prints its rows without moms, mostly, so they get theirs (`lib/domain/invoice-vat.ts`, through
   `/api/receipt-rows?kind=invoice`). A row printing its rate ("25 %") gets it, unless its sum already has it (unit
   price times quantity with moms). The rest share the moms table's moms ("Momspliktigt belopp" over "Moms 12%"): one
-  rate goes to all. With two rates: the rows that make up one base exactly, when only one set of them does. Else, on
-  a wholesaler's long invoice, the rows naming no food (tallrik, gaffel, sopsäck, diskmedel, and short forms like
-  TOALETTPAP) for the 25 % base, if they make it up exactly. Else each row its share by amount. Pant goes at 0 %
+  rate goes to all. With two rates: the rows that make up one base exactly, when only one set of them does. Else the
+  split nearest to what the names say that makes both bases exactly, with at most three rows changed (`closestSplit`).
+  Else any split that makes the bases with the fewest rows changed (`nearestSplit`), the changed rows marked uncertain. Rows
+  that do not add up (one misread or missing) get a rate by their names and are all marked uncertain. A row only ever
+  gets a rate the invoice has, never a blend. The reader can set the rate of one row or of several picked ones
+  (`lib/domain/row-vat.ts`). Pant goes at 0 %
   when the table has a 0 % base the pant rows make up. A rate in a row's name ("GRÄDDFIL 12%", its fat) is no rate:
-  it must stand after the unit price, and be one the table has. 95 of 159 two-rate invoices get rates row by row. Rows not adding up to the base are left as printed. On 821 cached invoices with rows, they
+  it must stand after the unit price, and be one the table has. On 164 of 173 cached two-rate invoices every base is made up
+  exactly and for certain, 2 have several ways, and on 7 the rows do not add up. The 0 % base is mostly the return
+  crates (RETURLÅDA), while the pant on cans and bottles follows the rate of the drink. With one rate, rows not adding up to its base
+  are left as printed. On 821 cached invoices with rows, they
   matched what Fortnox paid on 128 before and 481 after, none worse. The VAT lines ("Momspl. belopp", "Momsbelopp")
   and a group's sum under its rows are no rows (receipts: rows matching the total went from 275 to 324 of 885).

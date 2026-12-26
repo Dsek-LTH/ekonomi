@@ -19,8 +19,8 @@
 // stored one through its own URL. Nothing about them is saved. What the picks did is the amounts they left.
 //
 // A levfaktura's documents are the same (invoices/new, invoices/[id]/allocate), with `lazy`: its facts and where they
-// are printed come from its scan at triage (scan-marks.tsx), so its documents are read for their rows only, and only
-// once it is split.
+// are printed come from its scan at triage (scan-marks.tsx). Its rows are kept with that scan and only fetched, once it
+// is split. A document scanned before rows were kept is read here for them.
 import { useEffect, useMemo, useRef, useState } from "react";
 import { oreToSEK, sekToInput } from "@/lib/domain/money";
 import { CHART_NEUTRAL, seriesColor } from "@/lib/ui/chart-colors";
@@ -28,6 +28,7 @@ import type { AllocationRow } from "@/components/allocation-editor";
 import type { ViewerMark } from "@/components/receipt/receipt-viewer-impl";
 import type { ReadReceipt } from "@/app/api/receipt-rows/route";
 import type { ReadStep, TimedStep } from "@/lib/receipt-read-steps";
+import { withRates } from "@/lib/domain/row-vat";
 
 type Read = ReadReceipt | "loading" | "failed";
 
@@ -61,8 +62,12 @@ export interface ListedReceiptRow {
   amount: number;
   /** As printed without moms, when it was given moms. */
   net?: number;
-  /** Its moms rate in per cent, null for a share of the invoice's moms. Left out with no moms put on. */
+  /** Its moms rate in per cent. Left out with no moms put on. */
   rate?: number | null;
+  /** Why the rate is not certain (lib/domain/invoice-vat.ts). */
+  guess?: "tie" | "sum";
+  /** The rate was set here, by hand. */
+  rateSet: boolean;
   /** The fördelning row it is given to, if any. */
   to: string | null;
 }
@@ -76,6 +81,7 @@ export function useReceiptRows({
   onRead,
   lazy = false,
   kind = "receipt",
+  waiting = false,
 }: {
   files: readonly { src: string }[];
   allocations: AllocationRow[];
@@ -90,12 +96,16 @@ export function useReceiptRows({
   lazy?: boolean;
   /** An invoice's rows are mostly printed without moms, and are given theirs (lib/domain/invoice-vat.ts). */
   kind?: "receipt" | "invoice";
+  /** The document is being scanned, and its rows come with that: nothing is asked for until it is done. */
+  waiting?: boolean;
 }) {
   const split = allocations.length >= 2;
   const [reads, setReads] = useState<Record<string, Read>>({});
   // Which fördelning row each receipt row is given to, by the receipt row's key. A fördelning row taken away takes its
   // picks with it: they are left out where they are read.
   const [allPicks, setPicks] = useState<Record<string, string>>({});
+  // The moms rate set by hand on an invoice's rows, in per cent, by the row's key.
+  const [rates, setRates] = useState<Record<string, number>>({});
   // The receipt row pointed at, in the list or on the receipt.
   const [hovered, setHovered] = useState<string | null>(null);
   // The form field pointed at, or whose mark is.
@@ -110,7 +120,7 @@ export function useReceiptRows({
   });
 
   useEffect(() => {
-    if (!src || (lazy && !split) || asked.current.has(src)) return;
+    if (!src || waiting || (lazy && !split) || asked.current.has(src)) return;
     asked.current.add(src);
     setReads((r) => ({ ...r, [src]: "loading" }));
     const step = (st: ReadStep) =>
@@ -127,6 +137,16 @@ export function useReceiptRows({
       });
     void (async () => {
       try {
+        if (kind === "invoice") {
+          const rows = await keptRowsOf(src);
+          if (rows) {
+            setReads((r) => ({
+              ...r,
+              [src]: { rows, dates: [], amounts: [], date: null, amount: null },
+            }));
+            return;
+          }
+        }
         step({ step: "fetch" });
         const file = await (await fetch(src)).blob();
         const body = await readReceipt(file, step, kind);
@@ -135,12 +155,18 @@ export function useReceiptRows({
         setReads((r) => ({ ...r, [src]: "failed" }));
       }
     })();
-  }, [src, lazy, split, kind]);
+  }, [src, waiting, lazy, split, kind]);
 
-  /** A document's rows, once read. */
-  const rowsOf = (src: string) => {
+  /** A document's rows, once read, with the moms rates in `set`: those set by hand. */
+  const rowsOf = (src: string, set = rates) => {
     const read = reads[src];
-    return typeof read === "object" ? read.rows : undefined;
+    if (typeof read !== "object") return undefined;
+    const byPlace = new Map<number, number>();
+    read.rows.forEach((_, i) => {
+      const rate = set[keyOf(src, i)];
+      if (rate != null) byPlace.set(i, rate);
+    });
+    return withRates(read.rows, byPlace);
   };
 
   // Told of the first document, whether it was read just now or before it was put first.
@@ -163,19 +189,29 @@ export function useReceiptRows({
 
   const indexOf = new Map(allocations.map((a, i) => [a.id, i]));
 
-  /** The amount of each receipt row, by its key. */
-  const amountOf = useMemo(() => {
-    const out = new Map<string, number>();
-    for (const [src, read] of Object.entries(reads)) {
-      if (typeof read === "object") read.rows.forEach((r, i) => out.set(keyOf(src, i), r.amount));
-    }
-    return out;
-  }, [reads]);
+  /** What each fördelning row holds, by its id: the sum of the receipt rows given to it, with the moms rates in `set`. */
+  function held(given: Record<string, string>, set = rates) {
+    const sum = new Map<string, number>();
+    if (!src) return sum;
+    rowsOf(src, set)?.forEach((r, i) => {
+      const id = given[keyOf(src, i)];
+      if (id) sum.set(id, (sum.get(id) ?? 0) + r.amount);
+    });
+    return sum;
+  }
 
-  /**
-   * Give receipt rows to a fördelning row, or take them back with `to` null. The fördelning rows the change touched
-   * get the sum of what they now hold. One left with none keeps its amount.
-   */
+  /** The fördelning rows in `touched` get the sum of what they hold. One left with none keeps its amount. */
+  function fill(sum: Map<string, number>, touched: Set<string>) {
+    setAllocations(
+      allocations.map((a) =>
+        touched.has(a.id) && sum.has(a.id)
+          ? { ...a, amount: sekToInput(oreToSEK(Math.abs(sum.get(a.id)!))) }
+          : a,
+      ),
+    );
+  }
+
+  /** Give receipt rows to a fördelning row, or take them back with `to` null. */
   function assign(keys: readonly string[], to: string | null) {
     const next = { ...picks };
     const touched = new Set<string>();
@@ -188,17 +224,21 @@ export function useReceiptRows({
       } else delete next[key];
     }
     setPicks(next);
-    const sum = new Map<string, number>();
-    for (const [k, id] of Object.entries(next)) {
-      sum.set(id, (sum.get(id) ?? 0) + (amountOf.get(k) ?? 0));
+    fill(held(next), touched);
+  }
+
+  /** Set the moms rate of an invoice's rows, or leave it to the reading again with null
+   *  (lib/domain/row-vat.ts). Every fördelning row whose sum changed is filled in anew. */
+  function setRate(keys: readonly string[], rate: number | null) {
+    const next = { ...rates };
+    for (const key of keys) {
+      if (rate == null) delete next[key];
+      else next[key] = rate;
     }
-    setAllocations(
-      allocations.map((a) =>
-        touched.has(a.id) && sum.has(a.id)
-          ? { ...a, amount: sekToInput(oreToSEK(Math.abs(sum.get(a.id)!))) }
-          : a,
-      ),
-    );
+    setRates(next);
+    const before = held(picks);
+    const after = held(picks, next);
+    fill(after, new Set([...after.keys()].filter((id) => after.get(id) !== before.get(id))));
   }
 
   /** The rows for the list, in the order of the receipt. */
@@ -212,7 +252,8 @@ export function useReceiptRows({
         doc,
         text: r.text,
         amount: r.amount,
-        ...(r.net != null ? { net: r.net, rate: r.rate ?? null } : {}),
+        ...(r.net != null ? { net: r.net, rate: r.rate ?? null, guess: r.guess } : {}),
+        rateSet: rates[key] != null,
         to: picks[key] ?? null,
       };
     });
@@ -270,7 +311,7 @@ export function useReceiptRows({
     });
   };
 
-  const reading = split && firstRead === "loading";
+  const reading = split && (firstRead === "loading" || (waiting && !firstRead));
   const failed = split && firstRead === "failed";
 
   return {
@@ -282,6 +323,7 @@ export function useReceiptRows({
     split,
     listed,
     assign,
+    setRate,
     marksFor,
     hovered,
     setHovered,
@@ -291,6 +333,16 @@ export function useReceiptRows({
     setPointed,
     foundOnReceipt,
   };
+}
+
+/** An invoice's rows as kept with its scan (api/supplier-invoice-documents/[id]/rows), or null to have it read. */
+async function keptRowsOf(src: string): Promise<ReadReceipt["rows"] | null> {
+  try {
+    const res = await fetch(`${src}/rows`);
+    return res.ok ? ((await res.json()) as { rows: ReadReceipt["rows"] | null }).rows : null;
+  } catch {
+    return null;
+  }
 }
 
 /**

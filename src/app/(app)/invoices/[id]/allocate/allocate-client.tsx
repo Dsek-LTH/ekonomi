@@ -343,6 +343,7 @@ export function InvoiceAllocateClient({
                 hovered={invoiceRows.hovered}
                 onHover={invoiceRows.setHovered}
                 onAssign={invoiceRows.assign}
+                onRate={invoiceRows.setRate}
               />
             )}
           </FieldGroup>

@@ -18,10 +18,20 @@
   "rowNumber": "Row {n}",
   "rowGive": "Put {row} on {to}",
   "rowsWithVat": "with VAT",
-  "rowsRate": "+{rate} % VAT",
-  "rowsVatShare": "+ VAT",
+  "rowsRate": "{rate} % VAT",
   "rowsNet": "{net} without VAT",
   "allGiven": "Everything is distributed",
   "leftToGive": "{amount} left to distribute",
-  "tooMuch": "{amount} too much"
+  "tooMuch": "{amount} too much",
+  "rowsVat": "VAT",
+  "rowsSetVat": "Pick VAT",
+  "rowsRatePick": "{rate} %",
+  "rowsRateReset": "As read",
+  "rowsPicked": "{count} picked to",
+  "rowsPickAll": "Select all rows",
+  "rowsPickNone": "Deselect",
+  "rowPick": "Select {row}",
+  "rowsVatNone": "No VAT added",
+  "rowsGuess": "uncertain",
+  "rowsDoubt": "{why, select, sum {The rows do not add up to the invoice’s VAT sums. The rates go by the item names, check them.} other {Several choices of rows add up to the invoice’s VAT. Check the rates in grey.}}"
 }

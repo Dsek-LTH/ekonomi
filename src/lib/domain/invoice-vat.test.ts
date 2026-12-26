@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { grossAlready, onlyChoice, vatTable, withVat } from "./invoice-vat";
+import {
+  notFood,
+  grossAlready,
+  onlyChoice,
+  vatTable,
+  withVat,
+  closestSplit,
+  nearestSplit,
+} from "./invoice-vat";
 import { receiptRows } from "./receipt-rows";
 import type { DocWord } from "@/lib/server/pdf-text";
 
@@ -100,7 +108,7 @@ describe("withVat", () => {
     expect(v.reduce((s, r) => s + r.amount, 0)).toBe(89940 + 16330 + 10793 + 4083);
   });
 
-  it("with two rates and the rows not told apart, shares the moms by amount, right in sum", () => {
+  it("with several sets making up each rate, takes one that does and says which rows were moved for it", () => {
     const v = gross(
       "Mjölk 1,000 ST 20,00",
       "Juice 1,000 ST 20,00",
@@ -111,8 +119,46 @@ describe("withVat", () => {
       "Momspliktigt belopp 30,00",
       "Moms 25% 7,50",
     );
-    expect(v.every((r) => r.rate === null)).toBe(true);
+    const at = (rate: number) => v.filter((r) => r.rate === rate);
+    expect(at(25).reduce((s, r) => s + r.net, 0)).toBe(3000);
+    expect(at(12).reduce((s, r) => s + r.net, 0)).toBe(3000);
+    expect(at(25).every((r) => r.guess === "tie")).toBe(true);
     expect(v.reduce((s, r) => s + r.amount, 0)).toBe(6000 + 360 + 750);
+  });
+
+  it("with a row missing, goes by the names at the invoice's own rates and says so", () => {
+    const v = gross(
+      "GAS TRÄKNIV 100P 1,00 ST 19,90",
+      "GAR PASTA 500G 1,00 ST 100,00",
+      "GAR RIS 1KG 1,00 ST 60,00",
+      "Momspliktigt belopp 79,80",
+      "Moms 25% 19,95",
+      "Momspliktigt belopp 260,00",
+      "Moms 6% 15,60",
+    );
+    expect(v.map((r) => [r.rate, r.amount, r.guess])).toEqual([
+      [25, 2488, "sum"],
+      [6, 10600, "sum"],
+      [6, 6360, "sum"],
+    ]);
+  });
+
+  it("tells three rates apart", () => {
+    const v = gross(
+      "PANT ENG PET 8,00 ST 1,79 14,32",
+      "GAS TRÄKNIV 100P 1,00 ST 19,90",
+      "GAR PASTA 500G 1,00 ST 100,00",
+      "Bok 1,00 ST 61,00",
+      "Momspliktigt belopp 19,90",
+      "Moms 25% 4,98",
+      "Momspliktigt belopp 100,00",
+      "Moms 12% 12,00",
+      "Momspliktigt belopp 61,00",
+      "Moms 6% 3,66",
+      "Momsfritt belopp 0% 14,32",
+    );
+    expect(v.map((r) => r.rate)).toEqual([0, 25, 12, 6]);
+    expect(v.some((r) => r.guess)).toBe(false);
   });
 
   it("takes no fat or strength in a name for a rate", () => {
@@ -197,5 +243,62 @@ describe("grossAlready", () => {
   it("tells a sum with moms from one without", () => {
     expect(grossAlready("Sandwich Press SEK 559,20 1 25 %", 69900, 25)).toBe(true);
     expect(grossAlready("La Trappe 48 23,26 25 %", 111648, 25)).toBe(false);
+  });
+});
+
+describe("closestSplit", () => {
+  const item = (amount: number, guess = false, count = 1) => ({ amount, guess, count });
+
+  it("keeps the guess when it makes the sum", () => {
+    expect(closestSplit([item(1990, true), item(3000)], 1990)).toEqual([1, 0]);
+  });
+
+  it("changes the fewest items that make the sum, either way", () => {
+    // 50 is also 20 + 30, but one item is nearer the guess than two.
+    expect(closestSplit([item(100, true), item(50), item(20), item(30)], 150)).toEqual([
+      1, 1, 0, 0,
+    ]);
+    expect(closestSplit([item(100, true), item(40, true), item(70)], 100)).toEqual([1, 0, 0]);
+  });
+
+  it("moves some of several rows alike", () => {
+    expect(closestSplit([item(100, true), item(30, false, 3)], 160)).toEqual([1, 2]);
+  });
+
+  it("gives nothing when two changes are as near, or none makes it", () => {
+    expect(closestSplit([item(100, true), item(50), item(50)], 150)).toBeNull();
+    expect(closestSplit([item(100, true), item(50)], 137)).toBeNull();
+  });
+});
+
+describe("notFood", () => {
+  it("knows strong drink by its strength, and cream by its unit", () => {
+    expect(notFood("FRA VODKA 70CL 37,5% PREM")).toBe(true);
+    expect(notFood("STA STAROPRAMEN 50CL 5% 40,000 ST")).toBe(true);
+    expect(notFood("LÄTTÖL 33CL 2,1% 24,00 ST")).toBe(false);
+    expect(notFood("VAL VISPGRÄDDE 1L 38% LF")).toBe(false);
+  });
+});
+
+describe("nearestSplit", () => {
+  const row = (amount: number, guess = false) => ({ amount, guess });
+
+  it("makes the sum with the fewest rows changed", () => {
+    expect(nearestSplit([row(100, true), row(20), row(30), row(50)], 150)).toEqual([
+      true,
+      false,
+      false,
+      true,
+    ]);
+  });
+
+  it("holds with rows below zero", () => {
+    const rows = [row(100, true), row(-40), row(70), row(-30, true)];
+    const taken = nearestSplit(rows, 60)!;
+    expect(rows.reduce((s, r, i) => (taken[i] ? s + r.amount : s), 0)).toBe(60);
+  });
+
+  it("gives nothing when no rows make it", () => {
+    expect(nearestSplit([row(100), row(50)], 120)).toBeNull();
   });
 });

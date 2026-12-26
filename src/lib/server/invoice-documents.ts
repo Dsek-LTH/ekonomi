@@ -4,6 +4,7 @@ import "server-only";
 import { prisma } from "@/lib/server/db";
 import { getObjectBuffer } from "@/lib/server/storage";
 import { readInvoiceDocument, SCAN_VERSION, type InvoiceScan } from "@/lib/server/invoice-prefill";
+import { ROWS_VERSION, type ReadReceiptRow } from "@/lib/server/document-rows";
 import { supplierMatcher, type KnownSupplier } from "@/lib/server/supplier-register";
 import type { InvoiceTextFields } from "@/lib/domain/invoice-extract";
 import type { Prisma } from "@/lib/generated/prisma/client";
@@ -26,6 +27,12 @@ export interface DocumentReading {
 export function keptScan(stored: unknown): InvoiceScan | null {
   const s = stored as Partial<InvoiceScan> | null;
   return s && s.v === SCAN_VERSION && s.fields ? (s as InvoiceScan) : null;
+}
+
+/** The rows kept with a scan, or null when there are none of this version. */
+export function keptRows(stored: unknown): ReadReceiptRow[] | null {
+  const rows = keptScan(stored)?.rows;
+  return rows?.v === ROWS_VERSION ? rows.list : null;
 }
 
 async function readNow(doc: LooseDocument, onStep?: (step: ReadStep) => void) {

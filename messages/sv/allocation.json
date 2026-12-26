@@ -18,10 +18,20 @@
   "rowNumber": "Rad {n}",
   "rowGive": "Lägg {row} på {to}",
   "rowsWithVat": "med moms",
-  "rowsRate": "+{rate} % moms",
-  "rowsVatShare": "+ moms",
+  "rowsRate": "{rate} % moms",
   "rowsNet": "{net} utan moms",
   "allGiven": "Allt är fördelat",
   "leftToGive": "{amount} kvar att fördela",
-  "tooMuch": "{amount} för mycket"
+  "tooMuch": "{amount} för mycket",
+  "rowsVat": "Moms",
+  "rowsSetVat": "Välj moms",
+  "rowsRatePick": "{rate} %",
+  "rowsRateReset": "Som avläst",
+  "rowsPicked": "{count, plural, one {# vald} other {# valda}} till",
+  "rowsPickAll": "Markera alla rader",
+  "rowsPickNone": "Avmarkera",
+  "rowPick": "Markera {row}",
+  "rowsVatNone": "Ingen moms tillagd",
+  "rowsGuess": "osäker",
+  "rowsDoubt": "{why, select, sum {Raderna går inte ihop med fakturans momssummor. Satserna är valda efter varunamn, kontrollera dem.} other {Flera val av rader går ihop med fakturans moms. Kontrollera satserna i grått.}}"
 }

@@ -6,15 +6,17 @@
 //
 // - A row that prints its own rate ("25 %") gets that rate.
 // - The moms table says what each rate is reckoned on and what it comes to ("Momspliktigt belopp 3 998,09" over
-//   "Moms 12% 479,77", "Momspl. belopp 538,30" over "Moms 25% 134,58"). The rows without a rate share what is left of
-//   the moms. With one rate they all get it. With two, the rows whose sum is the base of one rate exactly, if only one
-//   set of rows is, get that rate and the rest the other. Otherwise each row gets its share of the moms by its
-//   amount: right in sum, if not row by row.
+//   "Moms 12% 479,77", "Momspl. belopp 538,30" over "Moms 25% 134,58"). The rows without a rate take what is left of
+//   the moms. With one rate they all get it. With several, each rate gets the rows whose sum is its base exactly.
+//   When several sets of rows are, the names tell which: the rows that name no food at 25 %, with the fewest changed
+//   that make every sum. A row never gets anything but a rate the invoice has. Where that rate is not certain the row
+//   says so (`guess`), and the reader can set it (row-vat.ts).
 //
 // The rows are only taken to be without moms when they add up to what the moms is reckoned on (or carry rates of
 // their own). Rows that already add up to the total, or an invoice with no moms table, are left as they are.
 import { fold, linesOf, type DocWord } from "@/lib/domain/invoice-extract/text";
 import { readAmount } from "@/lib/domain/invoice-extract/values";
+import { apportion } from "@/lib/domain/row-vat";
 
 /** A rate printed on its own, or in "Moms 12%". */
 const RATE = /(?:^|\s)(25|12|6|0)(?:[,.]0+)? ?%/;
@@ -107,49 +109,127 @@ export function rowRate(text: string): number | null {
  * "glass" (ice cream) is food.
  */
 const NOT_FOOD =
-  /(tallrik|gaffel|kniv|sked|bestick|mugg|\w*glas\b|servett|sopsack|plastpase|papperspase|folie|bakplatspapper|bakpapper|diskmedel|handdisk|diskborste|disksvamp|kokssvamp|wettex|tval|rengoring|allrengoring|ytrengoring|varmeljus|stearinljus|blockljus|batteri|biljett|hushallspapper|toalettpapper|handduk|lunchserv|servis|engangs|eng\.?hand|handske|sugror|tandpetare|grillkol|tandvatska|tandare|kaffefilter|ballong|bordsduk|tejp|plastlock|lock till|bagare|pappmugg|kopp\b|kasse|fryspase|plastfilm|aluminiumform|engangsform|pinnar|spett|tandsticka|trasa|mikrofiber|skurmedel|tvattmedel|handsprit|ytspray|torkpapper|pappershandduk|hushallsrulle|toapapper|duk\b|stearin|gasol|matlada|plastlada|penna|toalettpap|hushpap|plastgl|pappgl|plastbest|alufolie|kaffefilt)/;
+  /(tallrik|gaffel|kniv|sked|bestick|mugg|\w*glas\b|servett|sopsack|plastpase|papperspase|folie|bakplatspapper|bakpapper|diskmedel|handdisk|diskborste|disksvamp|kokssvamp|wettex|tval|rengoring|allrengoring|ytrengoring|varmeljus|stearinljus|blockljus|batteri|biljett|hushallspapper|toalettpapper|handduk|lunchserv|servis|engangs|eng\.?hand|handske|sugror|tandpetare|grillkol|tandvatska|tandare|kaffefilter|ballong|bordsduk|tejp|plastlock|lock till|bagare|pappmugg|kopp\b|kasse|fryspase|plastfilm|aluminiumform|engangsform|pinnar|grillspett|tandsticka|trasa|mikrofiber|skurmedel|tvattmedel|handsprit|ytspray|torkpapper|pappershandduk|hushallsrulle|toapapper|duk\b|stearin|gasol|matlada|plastlada|penna|toalettpap|hushpap|plastgl|pappgl|plastbest|alufolie|kaffefilt|assiett|combifork|\btallr\b|dukrulle|torkrulle|middagserv|hamb\.?ficka|smorgasficka|pizzakart|pizza kart|pizw\b|upplagg fat|amuse.bouc|hot cup|handsk|\bsack ?\d+p|mopp\b|fryspas|konservoppnare|\block ?\d+p|salladsf\b|mikrofr\b|\w*lager 30l|\bpant fat|\bfat ?\d* 30l|kockrock|kockskjorta|kockmossa|parasoll|grillbrikett|maskindisk|\blikor\b|vodka)/;
 
 /** A deposit on a bottle or a can, at 0 % on a wholesaler's invoice. */
 const PANT = /\bpant/;
 
-/** Whether a row names a thing that is no food (`NOT_FOOD`). */
+/** A crate that goes back ("RETURBACK 33CL M GLAS", "RETURLÅDA HEL"): named for its glass, but a deposit, at 0 %. */
+const CRATE = /\bretur(b|lad)/;
+
+/** A drink by the centilitre with its strength in the name ("VODKA 70CL 37,5%"). Cream says its fat, but in dl or l. */
+const STRENGTH = /\d ?cl\b.*?\b(\d{1,2}(?:[.,]\d)?) ?%/;
+
+/** Whether a row names a thing at 25 % among food: what is no food (`NOT_FOOD`), or alcohol over 2,25 %. */
 export function notFood(text: string): boolean {
-  return NOT_FOOD.test(fold(text));
+  const name = fold(text);
+  if (NOT_FOOD.test(name)) return true;
+  const strength = STRENGTH.exec(name);
+  return strength != null && Number(strength[1]!.replace(",", ".")) > 2.25;
 }
 
+/** How many combinations closestSplit looks through at a size. With more, one of them fits by chance too often. */
+const MAX_COMBINATIONS = 2500;
+
 /**
- * The most rows among `amounts` that add up to `target` exactly, by their places, or null if none do. Öre, all
- * positive. Left untried when it would take too long.
+ * Which items are the ones adding up to `target`, going by a guess for each (`guess`) and the sum: the guess with the
+ * fewest items changed, at most three, that makes the target exactly. Null when the fewest can be chosen in several
+ * ways, or among so many that a fit says little. Items alike are one, with a count. Gives how many of each.
  */
-export function largestSubset(amounts: readonly number[], target: number): number[] | null {
-  if (target <= 0 || amounts.some((a) => a < 0)) return null;
-  if (amounts.length * (target + 1) > 20_000_000) return null;
-  // most[s]: the most rows reaching s, -1 for none. Kept row by row, to trace the rows back.
-  const layers: Int16Array[] = [];
-  let cur = new Int16Array(target + 1).fill(-1);
-  cur[0] = 0;
-  for (const a of amounts) {
-    layers.push(cur);
-    const next = cur.slice();
-    for (let s = target; s >= a; s--) {
-      const from = cur[s - a]!;
-      if (from >= 0 && from + 1 > next[s]!) next[s] = from + 1;
+export function closestSplit(
+  items: readonly { amount: number; count: number; guess: boolean }[],
+  target: number,
+): number[] | null {
+  const taken = items.map((it) => (it.guess ? it.count : 0));
+  const gap = target - items.reduce((s, it, i) => s + it.amount * taken[i]!, 0);
+  if (gap === 0) return taken;
+  // A change is an item's rows, one or more of them, moved to the other side.
+  const moves = items.flatMap((it, item) =>
+    Array.from({ length: it.count }, (_, k) => {
+      const by = it.guess ? -(k + 1) : k + 1;
+      return { item, by, amount: by * it.amount };
+    }),
+  );
+  let combinations = 1;
+  for (let size = 1; size <= 3; size++) {
+    combinations = (combinations * (moves.length - size + 1)) / size;
+    if (combinations > MAX_COMBINATIONS) return null;
+    const fits: (typeof moves)[] = [];
+    const look = (from: number, left: number, chosen: typeof moves) => {
+      if (chosen.length === size) {
+        if (left === 0) fits.push(chosen);
+        return;
+      }
+      for (let i = from; i < moves.length && fits.length < 2; i++) {
+        const m = moves[i]!;
+        if (chosen.some((c) => c.item === m.item)) continue;
+        look(i + 1, left - m.amount, [...chosen, m]);
+      }
+    };
+    look(0, gap, []);
+    if (fits.length > 1) return null;
+    if (fits.length === 1) {
+      for (const m of fits[0]!) taken[m.item]! += m.by;
+      return taken;
     }
-    cur = next;
   }
-  if (cur[target]! < 0) return null;
-  const taken: number[] = [];
-  let s = target;
-  let want = cur[target]!;
-  for (let i = amounts.length - 1; i >= 0; i--) {
-    const before = layers[i]!;
-    // Without this row the sum is reached with as many rows: leave it out.
-    if (before[s] === want) continue;
-    taken.push(i);
-    s -= amounts[i]!;
-    want--;
+  return null;
+}
+
+/** The most steps nearestSplit takes, a fraction of a second. */
+const MAX_STEPS = 150_000_000;
+
+/**
+ * Which rows add up to `target` exactly with the fewest changed from the guess, however many that is and whether or not
+ * others do as well. Null when no rows make it, or it would take too long to say.
+ */
+export function nearestSplit(
+  rows: readonly { amount: number; guess: boolean }[],
+  target: number,
+): boolean[] | null {
+  // A row below zero is reckoned as one taken from the start, that can be left out: then every step is upwards.
+  const below = rows.map((r) => r.amount < 0);
+  const size = rows.map((r) => Math.abs(r.amount));
+  let goal = target - rows.reduce((s, r) => s + Math.min(0, r.amount), 0);
+  const all = size.reduce((s, a) => s + a, 0);
+  if (goal < 0 || goal > all) return null;
+  // The rows left out make up the rest, which may be the shorter way.
+  const inverted = goal > all / 2;
+  if (inverted) goal = all - goal;
+  const flip = below.map((b) => b !== inverted);
+  const gcd = (a: number, b: number): number => (b === 0 ? a : gcd(b, a % b));
+  const unit = size.reduce(gcd, 0) || 1;
+  if (goal % unit !== 0) return null;
+  const end = goal / unit;
+  if (rows.length * (end + 1) > MAX_STEPS) return null;
+
+  const NEVER = 60_000;
+  const cost = new Uint16Array(end + 1).fill(NEVER);
+  cost[0] = 0;
+  // Per row, a bit for each sum: whether it is in the best way there.
+  const used = rows.map((r, k) => {
+    const bits = new Uint8Array((end >> 3) + 1);
+    const step = size[k]! / unit;
+    const guess = r.guess !== flip[k]!;
+    const without = guess ? 1 : 0;
+    const withIt = guess ? 0 : 1;
+    for (let s = end; s >= 0; s--) {
+      const a = cost[s]! + without;
+      const b = s >= step ? cost[s - step]! + withIt : NEVER;
+      if (b < a) bits[s >> 3]! |= 1 << (s & 7);
+      cost[s] = Math.min(a, b, NEVER);
+    }
+    return bits;
+  });
+  if (cost[end]! >= NEVER) return null;
+  const taken = rows.map(() => false);
+  let s = end;
+  for (let k = rows.length - 1; k >= 0; k--) {
+    const inIt = (used[k]![s >> 3]! & (1 << (s & 7))) !== 0;
+    if (inIt) s -= size[k]! / unit;
+    taken[k] = inIt !== flip[k]!;
   }
-  return s === 0 ? taken.reverse() : null;
+  return taken;
 }
 
 /**
@@ -188,21 +268,13 @@ export interface VatRow {
   amount: number;
   /** As printed, öre, signed. */
   net: number;
-  /** The rate it got, in per cent, or null for a share of the moms reckoned on its amount. */
+  /** The rate it got, in per cent, always one the invoice has. Null when no moms was put on it. */
   rate: number | null;
-}
-
-/** Rounded to öre, keeping the sum: the largest remainders get the öre left over. */
-function apportion(exact: number[], total: number): number[] {
-  const floor = exact.map(Math.floor);
-  let left = total - floor.reduce((s, x) => s + x, 0);
-  const order = exact.map((x, i) => [x - Math.floor(x), i] as const).sort((a, b) => b[0] - a[0]);
-  for (const [, i] of order) {
-    if (left <= 0) break;
-    floor[i]!++;
-    left--;
-  }
-  return floor;
+  /**
+   * The rate is not certain. `tie`: several choices of rows add up, and this row was moved from what its name says to
+   * make one of them. `sum`: the rows do not add up to the moms table (one is misread or missing), so it goes by name.
+   */
+  guess?: "tie" | "sum";
 }
 
 /**
@@ -283,7 +355,18 @@ export function withVat(
   const near = (a: number, b: number) =>
     Math.abs(a - b) <= Math.max(100, Math.round(Math.abs(b) * 0.002));
   const rated = own.some((r) => r != null);
-  if (!rated && (base == null || !near(sum, base))) return asPrinted;
+  const tableVat = [...table.rates.entries()].reduce<number | null>(
+    // A 0 % rate has no moms, printed or not.
+    (s, [r, t]) => (s == null ? null : r === 0 ? s : t.vat == null ? null : s + t.vat),
+    0,
+  );
+  const withMoms = [...table.rates.entries()].filter(([r, t]) => r !== 0 && (t.vat ?? 1) !== 0);
+  if (!rated) {
+    if (base == null) return asPrinted;
+    // Not adding up: printed with their moms, or with one rate too little to go by. With several a row is misread.
+    if (!near(sum, base) && (withMoms.length < 2 || near(sum, base + (tableVat ?? 0))))
+      return asPrinted;
+  }
 
   const out: VatRow[] = rows.map((r, i) => {
     const rate = own[i];
@@ -306,90 +389,129 @@ export function withVat(
   const open = unrated.filter((i) => !free.has(i));
   if (open.length === 0) return out;
 
-  // The moms left for the rows without a rate: the table's, less what the rated rows took at their rates.
-  // A 0 % rate has no moms, printed or not.
-  const tableVat = [...table.rates.entries()].reduce<number | null>(
-    (s, [r, t]) => (s == null ? null : r === 0 ? s : t.vat == null ? null : s + t.vat),
-    0,
-  );
-  const taken = out.reduce((s, r, i) => (own[i] == null ? s : s + (r.amount - r.net)), 0);
-  const withRates = [...table.rates.entries()].filter(([r, t]) => r !== 0 && (t.vat ?? 1) !== 0);
-  const openSum = open.reduce((s, i) => s + rows[i]!.amount, 0);
-
-  const give = (idx: number[], rate: number | null, vat: number) => {
-    const part = idx.reduce((s, i) => s + rows[i]!.amount, 0);
+  const sumOf = (idx: readonly number[]) => idx.reduce((s, i) => s + rows[i]!.amount, 0);
+  /** Gives rows a rate. The table's moms where it is the rate's on them, give or take its rounding, so they come to what is paid. */
+  const give = (idx: readonly number[], rate: number, guess?: (i: number) => VatRow["guess"]) => {
+    const part = sumOf(idx);
+    const t = table.rates.get(rate);
+    const printed = own.some((r) => r === rate);
+    const vat =
+      t?.vat != null && !printed && Math.abs(t.vat - (part * rate) / 100) <= 5
+        ? t.vat
+        : Math.round((part * rate) / 100);
     const shares = apportion(
       idx.map((i) => (part === 0 ? 0 : (rows[i]!.amount * vat) / part)),
       vat,
     );
-    idx.forEach(
-      (i, k) => (out[i] = { amount: rows[i]!.amount + shares[k]!, net: rows[i]!.amount, rate }),
-    );
-  };
-  const vatAt = (rate: number, of: number) => {
-    const t = table.rates.get(rate);
-    return t?.vat != null && t.base != null && near(of, t.base)
-      ? t.vat
-      : Math.round((of * rate) / 100);
+    idx.forEach((i, k) => {
+      const net = rows[i]!.amount;
+      const g = guess?.(i);
+      out[i] = { amount: net + shares[k]!, net, rate, ...(g && { guess: g }) };
+    });
   };
 
-  if (withRates.length === 1) {
-    const [rate] = withRates[0]!;
-    const vat = tableVat != null && !rated ? tableVat : vatAt(rate, openSum);
-    give(open, rate, vat);
-    return out;
-  }
-  if (withRates.length === 2 && !rated) {
-    // Which rows are which rate: the rows that make up the smaller base exactly, if only one set of them does.
-    const [[r1, t1], [r2, t2]] = withRates as [[number, VatRate], [number, VatRate]];
-    const b1 = t1.base ?? (t1.vat != null ? Math.round((t1.vat * 100) / r1) : null);
-    const b2 = t2.base ?? (t2.vat != null ? Math.round((t2.vat * 100) / r2) : null);
-    if (b1 != null && b2 != null && open.length <= 400) {
-      const [small, smallRate, otherRate] = b1 <= b2 ? [b1, r1, r2] : [b2, r2, r1];
-      // Rows alike (the same text and price) are one item: which of them is taken makes no difference.
-      const groups = new Map<string, number[]>();
-      for (const i of open) {
-        const key = `${rows[i]!.amount}|${fold(rows[i]!.text)}`;
-        groups.set(key, [...(groups.get(key) ?? []), i]);
-      }
-      const list = [...groups.values()];
-      const counts = onlyChoice(
-        list.map((g) => ({ amount: rows[g[0]!]!.amount, count: g.length })),
-        small,
+  // What each rate has left to be made up, less the rows that print it. The rates are taken off one at a time and the
+  // last has the rest: first 0 % (pant), then 25 %, the two a name says something of.
+  const place = (r: number) => (r === 0 ? 0 : r === 25 ? 1 : 2);
+  const left = [...table.rates.entries()]
+    .map(([rate, t]) => {
+      const whole =
+        t.base ?? (rate === 0 ? 0 : t.vat != null ? Math.round((t.vat * 100) / rate) : 0);
+      const taken = out.reduce(
+        (s, r, i) => (own[i] === rate || (rate === 0 && free.has(i)) ? s + r.net : s),
+        0,
       );
-      if (counts) {
-        const inSmall = list.flatMap((g, k) => g.slice(0, counts[k]));
-        const inOther = list.flatMap((g, k) => g.slice(counts[k]));
-        give(inSmall, smallRate, vatAt(smallRate, small));
-        give(inOther, otherRate, vatAt(otherRate, openSum - small));
-        return out;
-      }
-      // Many sets make it up (a long invoice): the 25 % base from the rows that name no food (plates, forks,
-      // washing-up liquid), if those make it up exactly. The rest is the food at the other rate.
-      if (Math.max(r1, r2) === 25) {
-        const [high, low] = r1 === 25 ? [b1, r2] : [b2, r1];
-        const candidates = open.filter((i) => notFood(rows[i]!.text));
-        const picked = largestSubset(
-          candidates.map((i) => rows[i]!.amount),
-          high,
-        );
-        if (picked) {
-          const inHigh = new Set(picked.map((k) => candidates[k]!));
-          const highVat = vatAt(25, high);
-          const food = open.filter((i) => !inHigh.has(i));
-          const foodSum = food.reduce((s, i) => s + rows[i]!.amount, 0);
-          give([...inHigh], 25, highVat);
-          // The food takes the rest of the table's moms, so the rows come to what is paid.
-          give(food, low, tableVat != null ? tableVat - highVat : vatAt(low, foodSum));
-          return out;
-        }
+      return { rate, base: whole - taken };
+    })
+    .filter((r) => Math.abs(r.base) > 1)
+    .sort((a, b) => place(a.rate) - place(b.rate));
+  if (left.length === 0) return out;
+
+  // At 0 % is mostly the crates that go back, and the pant on bottles and cans at the rate of the drink. Some
+  // suppliers have the pant at 0 % too, so the first of these that makes up the 0 % base is taken.
+  const goal0 = left.find((r) => r.rate === 0)?.base;
+  const zeroGuesses = [/\breturlad/, CRATE, PANT, /\b(pant|returb|returlad)/].map(
+    (re) => (i: number) => re.test(fold(rows[i]!.text)),
+  );
+  const zeroGuess =
+    zeroGuesses.find((g) => goal0 != null && sumOf(open.filter(g)) === goal0) ?? zeroGuesses[0]!;
+  const named = (i: number, rate: number) => {
+    const crate = CRATE.test(fold(rows[i]!.text));
+    if (rate === 0) return zeroGuess(i);
+    return rate === 25 && !crate && notFood(rows[i]!.text);
+  };
+  const fits = Math.abs(sumOf(open) - left.reduce((s, r) => s + r.base, 0)) <= 100;
+  let rest = open;
+  // With a row misread or missing no rate is certain, even where a base is made up.
+  let unsure = !fits;
+  const moved = new Set<number>();
+  left.forEach(({ rate, base: goal }, at) => {
+    if (at === left.length - 1) {
+      give(rest, rate, (i) => (unsure ? "sum" : moved.has(i) ? "tie" : undefined));
+      return;
+    }
+    const guess = (i: number) => named(i, rate);
+    let taken = surely(rows, rest, goal, guess);
+    // Two rates left and the rows not adding up: the other may be the one with every row in place.
+    if (!taken && !fits && at === left.length - 2) {
+      const others = surely(rows, rest, left[at + 1]!.base, (i) => !guess(i));
+      if (others) taken = new Set(rest.filter((i) => !others.has(i)));
+    }
+    if (!taken && fits) {
+      const split = nearestSplit(
+        rest.map((i) => ({ amount: rows[i]!.amount, guess: guess(i) })),
+        goal,
+      );
+      if (split) {
+        taken = new Set(rest.filter((_, k) => split[k]));
+        for (const i of rest) if (taken.has(i) !== guess(i)) moved.add(i);
       }
     }
-  }
-  // Rates unknown row by row: each row gets its share of the moms by its amount.
-  if (tableVat != null && tableVat > 0) {
-    give(open, null, Math.max(0, tableVat - taken));
-    return out;
-  }
+    if (!taken) {
+      taken = new Set(rest.filter(guess));
+      unsure = true;
+    }
+    const mine = taken;
+    give(
+      rest.filter((i) => mine.has(i)),
+      rate,
+      (i) => (unsure ? "sum" : moved.has(i) ? "tie" : undefined),
+    );
+    rest = rest.filter((i) => !mine.has(i));
+  });
   return out;
+}
+
+/**
+ * The rows of `among` that make up `goal`, when that can be told for certain: only one set of them does, or one is
+ * nearer than any other to what the names say (`guess`). Rows alike (the same text and price) are one item: which of
+ * them is taken makes no difference.
+ */
+function surely(
+  rows: readonly { text: string; amount: number }[],
+  among: readonly number[],
+  goal: number,
+  guess: (i: number) => boolean,
+): Set<number> | null {
+  if (among.length > 400) return null;
+  const groups = new Map<string, number[]>();
+  for (const i of among) {
+    const key = `${rows[i]!.amount}|${fold(rows[i]!.text)}`;
+    groups.set(key, [...(groups.get(key) ?? []), i]);
+  }
+  const list = [...groups.values()];
+  const items = list.map((g) => ({
+    amount: rows[g[0]!]!.amount,
+    count: g.length,
+    guess: guess(g[0]!),
+  }));
+  const whole = items.reduce((s, it) => s + it.amount * it.count, 0);
+  // The smaller part is the quicker to look for.
+  const other = whole - goal;
+  const smaller =
+    other < goal
+      ? onlyChoice(items, other)?.map((n, k) => items[k]!.count - n)
+      : onlyChoice(items, goal);
+  const counts = smaller ?? closestSplit(items, goal);
+  return counts ? new Set(list.flatMap((g, k) => g.slice(0, counts[k]))) : null;
 }

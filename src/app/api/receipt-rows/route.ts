@@ -5,32 +5,16 @@
 // service (lib/server/receipt-ocr.ts).
 import { readFormFile } from "@/lib/api/form-file";
 import { fail, gate } from "@/lib/api/guard";
+import { documentRows, type ReadReceiptRow } from "@/lib/server/document-rows";
 import { documentText } from "@/lib/server/invoice-prefill";
 import { markOfWords, type DocumentMark } from "@/lib/document-marks";
 import { today } from "@/lib/domain/date";
-import {
-  printedValues,
-  receiptDate,
-  receiptRows,
-  type PrintedValue,
-} from "@/lib/domain/receipt-rows";
+import { printedValues, receiptDate, type PrintedValue } from "@/lib/domain/receipt-rows";
 import { extractReceipt } from "@/lib/domain/invoice-extract";
-import { withVat } from "@/lib/domain/invoice-vat";
 import type { ReadStep } from "@/lib/receipt-read-steps";
 
 /** A receipt is a page or two, or one phone photo. */
 const MAX_BYTES = 15 * 1024 * 1024;
-
-export interface ReadReceiptRow {
-  text: string;
-  /** Öre, signed. On an invoice with its moms (lib/domain/invoice-vat.ts). */
-  amount: number;
-  /** As printed, öre, signed: on an invoice without its moms. Left out when the row has no moms put on it. */
-  net?: number;
-  /** The moms rate it got, in per cent. Null for a share of the invoice's moms by its amount. */
-  rate?: number | null;
-  mark: DocumentMark | null;
-}
 
 /** A date (YYYY-MM-DD) or an amount (öre, signed) printed on the receipt, and where. */
 export interface ReadPrintedValue<T> {
@@ -81,25 +65,7 @@ export async function POST(req: Request) {
           lines: text.lines.length,
           pages: new Set(text.words.map((w) => w.page)).size,
         });
-        step({ step: "rows" });
-        const found = receiptRows(text.words);
-        let rows: ReadReceiptRow[] = found.map((r) => ({
-          text: r.text,
-          amount: r.amount,
-          mark: markOfWords(r.words, text.words),
-        }));
-        step({ step: "rowsFound", rows: rows.length, sum: rows.reduce((t, r) => t + r.amount, 0) });
-        // An invoice prints its rows without moms, mostly: they get theirs, to be split in what is paid.
-        if (invoice && rows.length > 0) {
-          step({ step: "vat" });
-          const vat = withVat(found, text.words);
-          rows = rows.map((r, i) =>
-            vat[i]!.amount === r.amount
-              ? r
-              : { ...r, amount: vat[i]!.amount, net: vat[i]!.net, rate: vat[i]!.rate },
-          );
-          step({ step: "vatAdded", vat: vat.reduce((t, v) => t + v.amount - v.net, 0) });
-        }
+        const rows = documentRows(text.words, { invoice, onStep: step });
         step({ step: "values" });
         const printed = printedValues(text.words);
         const marked = <T extends string | number>(list: PrintedValue<T>[]) =>

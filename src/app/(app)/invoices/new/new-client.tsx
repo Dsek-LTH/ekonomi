@@ -198,6 +198,7 @@ export function NewInvoiceClient({
     setAllocations: setRows,
     lazy: true,
     kind: "invoice",
+    waiting: first != null && !["read", "failed"].includes(reading.stateOf(first.id) ?? ""),
   });
 
   // ── Money ───────────────────────────────────────────────────────────────
@@ -634,6 +635,7 @@ export function NewInvoiceClient({
                     hovered={rowsOf.hovered}
                     onHover={rowsOf.setHovered}
                     onAssign={rowsOf.assign}
+                    onRate={rowsOf.setRate}
                     attestUnits={others}
                   />
                 )}

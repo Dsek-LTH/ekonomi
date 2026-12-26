@@ -15,6 +15,7 @@ import {
 import { isoToDate } from "@/lib/domain/date";
 import { SECTION } from "@/lib/domain/section";
 import { markOfWords, type DocumentMark } from "@/lib/document-marks";
+import { documentRows, ROWS_VERSION, type KeptRows } from "./document-rows";
 import { isNormalisableImage, normaliseImage } from "./images";
 import { pdfHasHiddenText, pdfRows, wordsOfRow, type DocWord, type PdfBox } from "./pdf-text";
 import { ocrDocument, type OcrRead } from "./receipt-ocr";
@@ -29,6 +30,8 @@ export interface InvoiceScan {
   v: 5;
   fields: InvoiceTextFields;
   where: Partial<Record<keyof InvoiceTextFields, DocumentMark>>;
+  /** Its rows with their moms, for the fördelning. Left out of a scan kept before they were, or with nothing read. */
+  rows?: KeptRows;
   /** The OCR service did not answer, so finding nothing says nothing about the document. Never kept. */
   unread?: true;
 }
@@ -182,7 +185,15 @@ export function scanOf(text: DocumentText, x: Extraction = extractionOf(text)): 
     const mark = markOfWords(found.words, text.words);
     if (mark) where[key as keyof InvoiceTextFields] = mark;
   }
-  return { v: SCAN_VERSION, fields: x.fields, where, ...(text.unread && { unread: true }) };
+  return {
+    v: SCAN_VERSION,
+    fields: x.fields,
+    where,
+    ...(text.words.length > 0 && {
+      rows: { v: ROWS_VERSION, list: documentRows(text.words, { invoice: true }) },
+    }),
+    ...(text.unread && { unread: true }),
+  };
 }
 
 /** The invoice columns a prefill can write, and what each is called in `prefilled`. */

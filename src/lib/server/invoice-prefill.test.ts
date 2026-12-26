@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { PDFDocument, StandardFonts } from "pdf-lib";
 import { pdfLines } from "./pdf-text";
 import { prefillData, readInvoiceDocument } from "./invoice-prefill";
+import { ROWS_VERSION } from "./document-rows";
 
 // The whole path of a real invoice: a PDF with a text layer (drawn here with pdf-lib, labels left and values
 // far right) read by pdfjs, parsed, and turned into the write that fills the invoice.
@@ -39,7 +40,11 @@ describe("reading an invoice PDF", () => {
   });
 
   it("finds the fields", async () => {
-    const { fields, where } = await readInvoiceDocument(await invoicePdf(), "application/pdf");
+    const { fields, where, rows } = await readInvoiceDocument(
+      await invoicePdf(),
+      "application/pdf",
+    );
+    expect(rows?.v).toBe(ROWS_VERSION);
     // Each where it is printed: the amount on the line "Att betala 1 250,00", low on the page.
     expect(where.amount?.page).toBe(0);
     expect(where.amount!.y0).toBeGreaterThan(0.45);
